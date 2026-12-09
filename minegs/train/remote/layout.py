@@ -17,9 +17,11 @@ from minegs.core.errors import ContractError
 
 #: Identifiers that become path segments and worker arguments. The RunPod SDK interpolates
 #: ``docker_args`` into GraphQL without escaping, so nothing outside this set may reach it.
-SAFE_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$")
-SAFE_MOUNT = re.compile(r"^/[A-Za-z0-9_./-]+$")
-_HEX64 = re.compile(r"^[0-9a-f]{64}$")
+# ``\Z``, not ``$``: ``$`` also matches before a trailing newline, and these values reach
+# worker arguments and remote paths.
+SAFE_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}\Z")
+SAFE_MOUNT = re.compile(r"^/[A-Za-z0-9_./-]+\Z")
+_HEX64 = re.compile(r"^[0-9a-f]{64}\Z")
 
 ROOT = "minegs"
 INPUTS_FILE = "inputs.json"

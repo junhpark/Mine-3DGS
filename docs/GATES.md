@@ -34,8 +34,12 @@ gate 를 통과했다는 뜻이 아니다.**
 * 0D.2 는 로컬 docker 기준선이다: native 나 RunPod config 로는 `ready` 가 되지 않는다 (§5).
 * 디스크: 얼마가 충분한지는 survey 가 정하므로 숫자는 운영자가 `--min-free-gb` 로 준다 (이 명령은 추정하지
   않는다). 디스크가 요건인 gate 2 는 숫자가 없으면 `unknown` 이다.
-* `sync.remote` 값은 검증을 통과한 뒤에만 앞부분 (`name:`) 을 보여 준다. 연결 문자열 remote
-  (`:s3,…secret_access_key=…:`) 는 비밀값을 담으므로 값을 출력하지 않고 `missing` 으로 보고한다.
+* `sync.remote` 는 존재하는 mount 디렉터리면 경로 전체를, rclone remote 면 검증을 통과한 뒤 앞부분 (`name:`)
+  만 보여 준다. 그 밖의 값 (없는 mount 경로, 연결 문자열 remote `:s3,…secret_access_key=…:` 등) 은 출력하지
+  않고 `missing` 으로 보고한다. runner config 의 schema 오류·YAML 오류 메시지에도 입력값을 싣지 않는다.
+* runner config 의 `runner` 가 `local`·`runpod` 가 아니면 어느 학습 gate 도 `ready` 가 되지 않는다.
+* gate 6 은 pod 쪽 요건과 이 머신의 docker·GPU 만 본다. 로컬 짝 run 의 장치·architecture 는
+  `-g 0d --config configs/runner/local.yaml` 로 따로 확인한다.
 
 ## 1. GPU 이미지: build · push · digest 고정 (공통 차단 1)
 

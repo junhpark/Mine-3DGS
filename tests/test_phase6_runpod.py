@@ -156,6 +156,10 @@ def test_a_local_run_is_unchanged_by_phase_6(synthetic, tmp_path, monkeypatch):
         ("no gpu types", {"gpu_types": []}, "gpu_types"),
         ("no remote", {"sync": {}}, "sync.remote"),
         ("bad remote", {"sync": {"remote": "not a remote"}}, "rclone remote"),
+        # re-verify N5: "$" matched before a trailing newline
+        ("volume id newline", {"network_volume_id": "vol123\n"}, "network_volume_id"),
+        ("mount newline", {"volume_mount": "/data\n"}, "volume_mount"),
+        ("remote newline", {"sync": {"remote": "rs3:vol\n"}}, "rclone remote"),
     ],
 )
 def test_an_incomplete_runner_config_costs_nothing(synthetic, pod_env, why, over, match):

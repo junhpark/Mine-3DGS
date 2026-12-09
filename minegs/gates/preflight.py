@@ -5,8 +5,9 @@ ask it about CUDA, and runs a few local probes with a timeout: ``nvidia-smi -L``
 ``nvidia-smi --query-gpu=index,compute_cap``, the ``colmap`` banner, and ``rclone listremotes``
 (the local rclone config, no remote is contacted). ffmpeg and docker are looked up on PATH only.
 It never pulls an image, starts a container, calls a provider or writes anything but the report
-it is asked for. A secret's *presence* may be reported; its value never is, and neither is a
-``sync.remote`` that fails validation (a connection-string remote carries credentials inline).
+it is asked for. A secret's *presence* may be reported; its value never is. Of ``sync.remote``
+only an existing mount directory is shown in full and an rclone remote only as its ``name:``;
+anything else is not shown (a connection-string remote carries credentials inline).
 
 The gate list and what each needs come from docs/GATES.md (and the phase runbooks it points
 to). A check that cannot decide says so (``unknown``) rather than passing, and ``unknown`` is
@@ -437,11 +438,12 @@ def _rclone_remote(remote: str) -> Check:
 def check_runpod_config(runner_config: Any | None) -> list[Check]:
     """What ``RunPodRunner`` refuses before any cost, reported item by item."""
     if runner_config is None or runner_config.runner != "runpod":
+        given = "" if runner_config is None else f" (the one given names {runner_config.runner!r})"
         return [
             Check(
                 "config:runpod",
                 MISSING,
-                "no RunPod runner config given (--config)",
+                f"no RunPod runner config given (--config){given}",
                 "pass configs/runner/runpod.yaml filled in",
             )
         ]
@@ -512,7 +514,8 @@ def check_runpod_config(runner_config: Any | None) -> list[Check]:
                 Check(
                     "config:sync.remote",
                     MISSING,
-                    f"mounted path {remote} is not an existing directory",
+                    "sync.remote names a mount path that is not an existing directory "
+                    "(value not shown)",
                     "mount the network volume there",
                 )
             )
@@ -606,10 +609,28 @@ def _runpod(rc: Any | None) -> list[Check]:
     ]
 
 
+#: The runner names ``get_runner`` accepts. Any other name trains nowhere.
+RUNNERS = ("local", "runpod")
+
+
+def _unknown_runner(rc: Any | None) -> Check | None:
+    if rc is None or rc.runner in RUNNERS:
+        return None
+    return Check(
+        "config:runner",
+        MISSING,
+        f"runner {rc.runner!r} is not one the runners accept {RUNNERS}; nothing would train",
+        "write runner: local or runner: runpod",
+    )
+
+
 def _gpu_training(ctx: dict[str, Any]) -> list[Check]:
     """Training on the route the runner config names: local docker (the only local route that
     records an image digest), local native, or RunPod (billable; gate 6's checks)."""
     rc = ctx.get("runner_config")
+    bad = _unknown_runner(rc)
+    if bad is not None:
+        return [bad]
     if rc is not None and rc.runner == "runpod":
         return _runpod(rc)
     if ctx.get("native"):
@@ -621,6 +642,9 @@ def _gpu_baseline(ctx: dict[str, Any]) -> list[Check]:
     """0D.2 is the local docker baseline: item 1 is the image digest, which only the docker
     route records (ROADMAP §Phase 0D; docs/GATES.md §5)."""
     rc = ctx.get("runner_config")
+    bad = _unknown_runner(rc)
+    if bad is not None:
+        return [bad]
     route: list[Check] = []
     if rc is not None and rc.runner == "runpod":
         route.append(
@@ -707,12 +731,19 @@ GATES: dict[str, Gate] = {
         Gate(
             "6",
             "Phase 6 live RunPod + Local<->RunPod (G3; billable, PO approval)",
-            # the pod half, then the local docker half of the pair (same image digest)
+            # The pod half, then what the local docker half needs on this machine. Which local
+            # device trains is configs/runner/local.yaml's, not the RunPod config's (RunPod never
+            # reads ``gpus``), so its architecture is checked with -g 0d and that config.
             lambda ctx: [
                 *_runpod(ctx.get("runner_config")),
                 check_nvidia(),
                 check_docker(),
-                check_gpu_arch(ctx.get("runner_config")),
+                Check(
+                    "local-half",
+                    INFO,
+                    "the local run of the pair trains on configs/runner/local.yaml; check it "
+                    "with -g 0d --config configs/runner/local.yaml",
+                ),
             ],
         ),
         Gate(

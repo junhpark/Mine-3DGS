@@ -22,6 +22,11 @@ IMAGE = "ghcr.io/example/minegs:gpu@sha256:" + "ab" * 32
 REPO = Path(__file__).resolve().parents[1]
 
 
+def _flat(text: str) -> str:
+    """The terminal wraps long lines; a secret split across two must still be found."""
+    return "".join(text.split())
+
+
 def _runner_yaml(tmp_path, **over):
     d = {"schema_version": "1.1", "runner": "local", "native": False, "image": IMAGE}
     d.update(over)
@@ -109,7 +114,7 @@ def test_preflight_reports_presence_of_a_secret_never_its_value(tmp_path, monkey
         app, ["gate", "preflight", "-g", "6", "--config", str(cfg), "--out", str(out)]
     )
     assert res.exit_code == 0, res.output
-    assert secret not in res.output and secret not in out.read_text()
+    assert secret not in _flat(res.output) and secret not in out.read_text()
     report = json.loads(out.read_text())
     (g,) = report["gates"]
     assert g["gate"] == "6" and g["ready"] is True
@@ -317,6 +322,10 @@ def test_a_driver_that_cannot_report_compute_cap_is_unknown(monkeypatch):
             {"sync": {"remote": "other:vol"}},
             "config:sync.remote",
         ),
+        # re-verify N5: "$" matched before a trailing newline in all three validators
+        ("volume id then newline", {"network_volume_id": "vol\n"}, "config:network_volume_id"),
+        ("mount then newline", {"volume_mount": "/data\n"}, "config:volume_mount"),
+        ("remote then newline", {"sync": {"remote": "rs3:vol\n"}}, "config:sync.remote"),
     ],
 )
 def test_preflight_refuses_what_the_runpod_runner_refuses(tmp_path, monkeypatch, why, over, name):
@@ -359,7 +368,7 @@ def test_a_credential_in_sync_remote_is_never_printed(tmp_path, monkeypatch):
         app, ["gate", "preflight", "-g", "6", "--config", str(cfg), "--out", str(out)]
     )
     assert res.exit_code == 2
-    assert secret not in res.output and secret not in out.read_text()
+    assert secret not in _flat(res.output) and secret not in out.read_text()
     checks = {c["name"]: c for c in json.loads(out.read_text())["gates"][0]["checks"]}
     assert checks["config:sync.remote"]["status"] == "missing"
     # and the runner's own refusal (store.py) does not echo it either
@@ -521,3 +530,61 @@ def test_the_phase8_gate_checks_the_viewer_and_export_versions(monkeypatch):
     assert c.status == pf.MISSING and ">=1.1.1,<1.2" in c.detail
     monkeypatch.setattr(md, "version", lambda m: "1.1.1" if m == "viser" else real(m))
     assert pf.check_viser().status == pf.OK
+
+
+@pytest.mark.parametrize("name", ["rundpod", "RunPod", "runpod ", "slurm"])
+def test_a_runner_no_runner_accepts_is_never_ready(monkeypatch, name):
+    """Re-verify N1: a name get_runner refuses is not the local docker route by default."""
+    from minegs.gates.preflight import GATES, preflight
+    from minegs.train.runner import get_runner
+
+    _Machine(monkeypatch)
+    with pytest.raises(ContractError, match="unknown runner"):
+        get_runner(name, _rc(runner=name))
+    for g in preflight(
+        [k for k in GATES if k not in ("0b", "0c", "3-acceptance", "8")], _rc(runner=name)
+    ):
+        assert not g.ready, g.gate
+
+
+def test_gate_6_does_not_take_the_local_device_from_the_runpod_config(tmp_path, monkeypatch):
+    """Re-verify N2: RunPod never reads ``gpus``; the local half's device is local.yaml's."""
+    from minegs.gates.preflight import preflight
+
+    _Machine(monkeypatch)
+    monkeypatch.setenv("RUNPOD_API_KEY", "x")
+    (g,) = preflight(["6"], runner_config=_pod_rc(tmp_path, gpus="device=1"))  # 12.0 there
+    names = _by_name(g)
+    assert "gpu:architecture" not in names and names["local-half"].status == "info"
+
+
+def test_a_missing_mount_path_is_not_echoed(tmp_path, monkeypatch):
+    """Re-verify N4: only an existing mount directory is shown in full."""
+    from minegs.gates.preflight import check_runpod_config
+
+    remote = "/mnt/secret-looking-path-xyz"
+    checks = {c.name: c for c in check_runpod_config(_pod_rc(tmp_path, sync={"remote": remote}))}
+    c = checks["config:sync.remote"]
+    assert c.status == "missing" and remote not in c.detail
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        "api_key: {secret}\n",  # a key pasted into the wrong place (extra="forbid")
+        'sync: ":s3,secret_access_key={secret}:b"\n',  # the flat shape (sync is a mapping)
+        # unterminated quote; short, because PyYAML's quoted snippet is cut at ~75 columns
+        'sync: {{remote: ":s3,k={secret}}}\n',
+    ],
+)
+def test_a_runner_config_error_never_prints_what_it_holds(tmp_path, body):
+    """Re-verify N3: pydantic's input_value and PyYAML's quoted line are not printed."""
+    from minegs.cli.main import app
+    from typer.testing import CliRunner
+
+    secret = "Zq9SECRET"
+    cfg = tmp_path / "rp.yaml"
+    cfg.write_text("schema_version: '1.1'\nrunner: runpod\n" + body.format(secret=secret))
+    res = CliRunner().invoke(app, ["gate", "preflight", "-g", "6", "--config", str(cfg)])
+    assert res.exit_code == 2, res.output
+    assert secret not in _flat(res.output) and secret not in str(res.exception or "")

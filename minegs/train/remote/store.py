@@ -20,7 +20,7 @@ from pathlib import Path, PurePosixPath
 from minegs.core.errors import ContractError
 from minegs.train.remote.secrets import redact
 
-_RCLONE_REMOTE = re.compile(r"^[A-Za-z0-9_.-]+:[A-Za-z0-9_./-]*$")
+_RCLONE_REMOTE = re.compile(r"^[A-Za-z0-9_.-]+:[A-Za-z0-9_./-]*\Z")  # \Z: not before a "\n"
 
 
 def _rel(rel: str) -> str:

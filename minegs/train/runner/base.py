@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import Any, ClassVar
 
 import numpy as np
-from pydantic import Field
+from pydantic import ConfigDict, Field
 
 from minegs.core.config import MigrationRegistry, VersionedModel
 from minegs.core.errors import ContractError
@@ -97,6 +97,11 @@ IMAGE_CUDA_ARCHS = ("7.5", "8.0", "8.6", "8.9", "9.0")
 
 
 class RunnerConfig(VersionedModel):
+    #: A runner config sits next to credentials (``sync.remote`` may be a connection string, an
+    #: operator may paste a key into the wrong field), and a validation error is printed:
+    #: pydantic's ``input_value=`` would print it with it.
+    model_config = ConfigDict(extra="forbid", validate_assignment=True, hide_input_in_errors=True)
+
     SCHEMA_VERSION: ClassVar[str] = "1.1"
     MIGRATIONS: ClassVar[MigrationRegistry | None] = RUNNER_CONFIG_MIGRATIONS
     runner: str = "local"

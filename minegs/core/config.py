@@ -103,7 +103,16 @@ class VersionedModel(BaseModel):
         path = Path(path)
         try:
             raw = load_structured(path)
-        except (json.JSONDecodeError, yaml.YAMLError, UnicodeDecodeError) as e:
+        except yaml.YAMLError as e:
+            # PyYAML's message quotes the offending line, which may hold a secret: say where.
+            mark = getattr(e, "problem_mark", None)
+            where = (
+                f"line {mark.line + 1}, column {mark.column + 1}" if mark else "unknown position"
+            )
+            raise ContractError(
+                f"{path}: not readable as {cls.__name__} (YAML error at {where}; content not shown)"
+            ) from e
+        except (json.JSONDecodeError, UnicodeDecodeError) as e:
             raise ContractError(f"{path}: not readable as {cls.__name__} ({e})") from e
         if not isinstance(raw, dict):
             raise ContractError(f"{path}: expected a mapping at top level")
