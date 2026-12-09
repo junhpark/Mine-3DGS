@@ -316,6 +316,12 @@ G2 는 숫자만으로 통과시키지 않는다. 사람이 최소한 다음을 
 - [ ] **section overlay** — 예측 단면과 TLS 단면이 같은 자리에 그려지는가
 - [ ] **명백한 이상** — frame flip, 축 교환, 스케일(1 unit = 1 m) 오류
 
+`minegs viz view` (Phase 8, 표시 전용) 가 이 중 네 항목을 돕는다: **camera / TLS overlay** (`--tls` 의
+`TLS_GLOBAL` 파일 또는 `--golden-gate`), **surface vs TLS overlay** (`--surface`, 선택 `--heatmap-max-m`),
+**holdout 위치** (holdout band 와 holdout-excluded 카메라 색), **section overlay** (`--sections`). run layer 는
+surface 가 아니라 Gaussian splat 이다 (DC 색만, 보는 방향 무관). viewer 는 아무 status 도 쓰지 않는다 —
+검토 기록은 여전히 사람이 하고, 그 기록은 `viz view --describe` 파일의 sha256 을 인용한다.
+
 검토가 끝나면 `phase2_report.json` 의 `maturity.human_visual_review_status` 를 사람이
 `pass` 또는 `fail` 로 바꾼다. **minegs 는 이 값에 `pending` 외의 것을 쓰지 않는다.**
 

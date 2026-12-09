@@ -2,7 +2,8 @@
 
 지하 갱도 **metric** Gaussian Splatting 연구 프레임워크.
 TLS(E57)·영상(일반/360) 두 입력 경로 → 하나의 데이터셋 계약 → gsplat 학습(로컬/RunPod 동일 이미지) →
-정합·형상·단면·체적·change 평가 → Viser 시각화. 설계 문서는 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+정합·형상·단면·체적 평가 → Viser 시각화 (표시 전용)·배포 export. change 평가는 Phase 7 이 구현될 때까지 pipeline
+출력이 아니다 (진단용 `eval change` 만). 설계 문서는 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## 원칙 (요약)
 
@@ -24,7 +25,8 @@ pip install -e ".[dev]"          # 코어 + 테스트 (CPU, 순수 numpy/scipy)
 pip install -e ".[e57]"          # pye57 — E57 읽기      (§6.1)
 pip install -e ".[pdal]"         # PDAL 대용량 타일링 — PDAL C++ 라이브러리 별도 필요 (§6.1)
 pip install -e ".[video]"        # OpenCV, pycolmap       (§6.2, COLMAP ≥ 4.0 바이너리 별도)
-pip install -e ".[viz]"          # Viser 뷰어             (§12)
+pip install -e ".[viz]"          # Viser 1.1.x 뷰어 (loopback) (§12)
+pip install -e ".[export]"       # zstandard — .spz v4 export (v3 gzip 은 extra 불필요)
 pip install -e ".[train]"        # torch + gsplat — 보통은 docker/Dockerfile.gpu 사용
 ```
 
@@ -71,12 +73,12 @@ minegs/
   train/remote/  bundle(RunInputBundle) · layout(volume 경로) · store(rclone / mount) · provider(RunPod seam) · worker(pod 쪽) · status(status.json · output manifest)
     profiles/  light.yaml · heavy.yaml (+ heavy-base · heavy-appearance · heavy-depth)
   eval/      protocol · compare(paths · runs) · register(Sim3 → ICP → diagnostics) · surface(render=gsplat depth · depth 역투영 → surface artifact) · geometry(양방향) · sections(A(s) + section artifact) · volume(∫A ds gap-safe, 설계대비, coverage) · change · render(PSNR/SSIM/LPIPS)
-  viz/       viewer(Viser) · overlay(규약 캘리브레이션 = 골든 게이트) · compare · export(.spz/.splat)
+  viz/       scene(바인딩·검증된 장면) · viser_adapter(Viser, 127.0.0.1) · overlay(파노라마 PanoConvention 추정 보조, 0C golden gate 아님) · export(.ply/.splat/.spz + export.json)
   cli/       ingest / dataset / train / eval / viz / sync
 docker/      Dockerfile.gpu · Dockerfile.cpu · entrypoint.sh
 configs/     dataset/{e57,video,video360}.yaml · eval/geometry_holdout.yaml · runner/{local,runpod}.yaml
 docs/        ARCHITECTURE.md(invariant) · ROADMAP.md(Phase·Gate·DoD)
-data/        (git 제외) <dataset_id>/{raw,dataset,runs,eval,export}
+data/        (git 제외) <dataset_id>/{raw,dataset,runs,eval,export/<export_id>}
 ```
 
 ## 실제 E57 검사 · 매핑 · 추출 (Phase 0B)
@@ -766,6 +768,32 @@ renderer** — 이고 전부 기록된다. T1–T30 이 거부를 고정한다.
 > Phase 3 G2 remains PENDING.
 
 
+## 시각화 · export (Phase 8)
+
+viewer 는 **표시 전용**이다. dataset 에 바인딩된 산출물만 그리고 (SUCCEEDED run·같은 dataset hash·
+`LOCAL_METRIC` final model, 검증된 surface·`SectionRecord`·chunk plan/set, 그 dataset 의 golden gate),
+아무것도 측정·판정하지 않는다. 서버는 127.0.0.1 에만 뜬다 (원격은 SSH port-forward; 검증하지 않음).
+
+```bash
+# 장면을 viser 없이 만들고 검증해 description 만 쓴다 (사람 검토 기록이 이 파일의 sha256 을 인용)
+minegs viz view data/x/dataset --run data/x/runs/run_a --golden-gate data/x/gg --describe scene.json
+# 보기 (pip install -e ".[viz]")
+minegs viz view data/x/dataset --run data/x/runs/run_a --tls data/x/raw/tls_global.ply \
+    --surface data/x/eval/surface --sections data/x/eval/sections.json
+# 거리 히트맵: 검증된 surface 와 TLS_GLOBAL TLS 사이, scale 은 매번 직접 준다 (기본값 없음)
+minegs viz view data/x/dataset --surface data/x/eval/surface --tls data/x/raw/tls_global.ply --heatmap-max-m 0.2
+
+# export: 형식은 필수 (기본값·"primary" 없음). export/<export_id>/export.json 이 provenance 를 담는다
+minegs viz export data/x/runs/run_a --dataset data/x/dataset --format ply --format splat --format spz
+minegs viz export data/x/runs/run_a --dataset data/x/dataset --format spz --spz-version 3   # legacy gzip
+minegs viz verify-export data/x/export/export_20261209_abcdef
+```
+
+`.ply` 는 canonical header + payload 바이트 복사 (무손실), `.splat` 은 antimatter15 32 B (SH 제거),
+`.spz` 는 native v4 (zstd) 또는 v3 (gzip) 이다. 축은 `LOCAL_METRIC` 그대로이고 `export.json` 이 선언한다.
+외부 도구 (SuperSplat 등) 호환은 **NOT VERIFIED** — H1 관찰 기록 ([docs/PHASE8_ACCEPTANCE.md](docs/PHASE8_ACCEPTANCE.md))
+전까지 그렇게 쓴다. ±2048 m 밖의 Gaussian 이 있으면 `.spz` 는 거부된다 (형식 한계, `.ply`·`.splat` 은 가능).
+
 ## 평가 주장 게이트 (§5)
 
 `minegs eval protocol <dataset>` 이 manifest 의 `split`/`initialization` 만 보고 주장 가능 범위를 판정한다.
@@ -795,7 +823,7 @@ renderer** — 이고 전부 기록된다. T1–T30 이 거부를 고정한다.
 | 5 장거리 갱도 · 청킹 | **implemented + structurally tested** — 중심선 chainage 기준 versioned chunk plan (core/support, `[lo,hi)` 소유권, atomic capture group, 전역 split 보존), 기존 run 경로 그대로의 chunk 학습 (같은 dataset·같은 `LOCAL_METRIC`), station 마다 소유 chunk 하나만 읽는 `ChunkRunSet` 합성 (coverage·누락 구간·holdout 평가·seam 일치도 수치, Gaussian 병합 없음). **real GPU chunked training: NOT PERFORMED**, **real long-tunnel mine dataset: NOT VALIDATED**, **optimal chunk size: NOT DETERMINED**, **G3: PENDING** ([계약](docs/PHASE5_CONTRACT.md)) |
 | 6 RunPod / reproducible compute | **implemented + structurally tested** — 같은 digest 이미지, dataset hash 의 파일만 network volume 에 (raw 거부), sidecar 는 digest 로, pod 안 재검증, LocalRunner 와 같은 학습 경로, exit-code 기반 `status.json`, manifest 로 검증한 pull, chunk·depth 호환, secret 미기록. **Live RunPod GPU execution: NOT PERFORMED**, **Local↔RunPod reproducibility: NOT VALIDATED**, **G3: PENDING** ([계약](docs/PHASE6_CONTRACT.md), [runbook](docs/PHASE6_ACCEPTANCE.md)) |
 | 7 Multi-epoch change | **contract frozen (C0), implementation NOT STARTED** — single manifest 는 change claim 불가. pair evaluator 계약은 [docs/PHASE7_CONTRACT.md](docs/PHASE7_CONTRACT.md); frame gate·유의성 규칙이 frozen 되기 전에는 `change_volume` 을 부여할 수 없다 |
-| 8 Viewer / Export / Web | **contract frozen (C0)** ([계약](docs/PHASE8_CONTRACT.md)) — 기존 Viser viewer·`.spz` writer·compare helper 는 test 아래 실행된 적 없음; legacy `.splat` writer 는 크기만 test; FastAPI 는 기록된 필요 없이 계획 없음 |
+| 8 Viewer / Export / Web | **implemented + structurally tested (G1)** — 표시 전용 scene builder (바인딩·frame·float32, 검증된 surface·section·chunk·히트맵 layer, `viz view --describe`), Viser 1.1.x adapter (127.0.0.1), 바인딩된 `.ply`·`.splat`·`.spz` export + `export.json`·`verify-export`. **external-tool compatibility: NOT VERIFIED**, **human review: NOT PERFORMED**, **real data: NOT USED**, **NOT VALIDATED**; FastAPI 계획 없음 ([계약](docs/PHASE8_CONTRACT.md), [acceptance](docs/PHASE8_ACCEPTANCE.md)) |
 
 이 저장소는 아직 실제 갱도 데이터에서 검증된 결과를 주장하지 않는다. 합성 데이터셋 계약과
 contract 강제만 CI 로 보장된다.

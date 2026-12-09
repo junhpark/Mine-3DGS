@@ -61,7 +61,7 @@ minegs/
                  volume/   (∫A(s)ds, 메시 체적, 설계 대비 여굴·미굴)
                  change/   (epoch 간 차분)
                  render/   (홀드아웃 그룹 PSNR·SSIM·LPIPS)
-    viz/         viewer(Viser), overlay(규약 검증), compare(히트맵·단면), export(.spz)
+    viz/         viewer(Viser, loopback) · overlay(파노라마 PanoConvention 추정 보조) · export(.ply/.splat/.spz)
     cli/         typer: ingest / dataset / train / eval / viz / sync
   docker/        Dockerfile.gpu (CUDA, PyTorch, gsplat, COLMAP ≥4.0)
                  Dockerfile.cpu (PDAL, pye57, ffmpeg, COLMAP CPU) — 선택
@@ -73,7 +73,7 @@ minegs/
       dataset/       ← 계약 (§3)
       runs/<run_id>/     ckpt, point_cloud/*.ply (LOCAL_METRIC), log, run.json
       eval/<eval_id>/    mesh, geometry.json, sections.json (SectionRecord), volume.json, eval.json
-      export/<id>/       .spz (.splat 은 legacy, 선택)
+      export/<export_id>/ export.json + <run_id>.{ply,splat,spz}
 ```
 
 ## 3. 좌표 프레임
@@ -386,10 +386,18 @@ chunk run 은 같은 dataset·같은 `LOCAL_METRIC`·같은 전역 split·같은
 
 ## 12. 시각화
 
-Viser(파이썬 API, WebGL) 를 연구용 UI 로. 프러스텀·초기 포인트·스플랫·TLS 토글·
-거리 히트맵·단면 슬라이더·chainage 스크러버. 규약 검증용 2D `overlay`.
-`export`: 연구 산출물 `.ply` → 배포 `.spz` (SuperSplat) → legacy `.splat` 선택.
-다중 사용자가 필요해지면 FastAPI 를 CLI 위에 얹는다.
+Viser(파이썬 API, WebGL) 를 연구용 **표시 전용** UI 로 쓴다 (Phase 8, [PHASE8_CONTRACT.md](PHASE8_CONTRACT.md)).
+`viz/scene.py` 가 dataset 에 **바인딩된** 산출물만 모아 하나의 `LOCAL_METRIC` 장면 (offset 0) 을 만들고 모든
+거부를 viser 없이 끝낸다 (`viz view --describe`). `viz/viser_adapter.py` 는 그것을 127.0.0.1 에서 그릴 뿐이다:
+카메라 프러스텀 (train/test/holdout-excluded 색)·init 점·run 별 splat layer·TLS (`TLS_GLOBAL` → `LOCAL_METRIC`
+float64 hop) 또는 golden-gate sample·중심선 polyline·holdout band·chainage 스크러버, 그리고 검증된 surface·
+`SectionRecord` ring (축에서 다시 배치)·chunk plan band·거리 히트맵 (검증된 surface ↔ `TLS_GLOBAL` TLS,
+보기 시점 재계산). 아무것도 측정·판정하지 않고, change 와 Gaussian 병합은 표시하지 않는다. 파노라마
+`PanoConvention` 추정 보조용 2D `overlay` 는 0C golden-gate 판정의 일부가 아니다.
+`export`: 바인딩된 run 하나의 final model → `.ply` (canonical header + payload 바이트 복사)·`.splat`·`.spz`
+(v4 native zstd, 선택 v3 gzip) + `export.json`. 축은 변환하지 않고 선언한다. 외부 도구 호환은 H1 관찰 전까지
+NOT VERIFIED. minegs 의 어떤 평가도 export 를 읽지 않는다.
+다중 사용자·원격 접근이 기록된 필요로 생기면 FastAPI 를 CLI 위에 얹는다 (그 전에는 계획 없음, loopback 만).
 
 ## 13. 단계 · 게이트
 
@@ -415,7 +423,8 @@ end-to-end MVP(v0.1) → **3** 영상·360 독립 재구성 → **4** Advanced G
   `normalize_world_space=true` 는 upstream equivalence 검증 전까지 거부. Phase/게이트 정의는
   ROADMAP.md 로 분리.
 * 2026-09 — 리포 `e57gs` → `minegs`. `ingest/common/` 은 기존 모듈 그대로.
-* 2026-09 — UI 는 웹(Viser → FastAPI). 3DGS 뷰어가 전부 WebGL, 데스크톱 패키징 비용 과다.
+* 2026-09 — UI 는 웹(Viser → FastAPI). 3DGS 뷰어가 전부 WebGL, 데스크톱 패키징 비용 과다. FastAPI 는
+  기록된 multi-user/remote 필요가 생길 때만 얹는다 (Phase 8 계약 §1; 그때까지 Viser 는 loopback 만).
 * 2026-09 — TLS 단독 경로 순환논증 → 영상 경로 Phase 2, 평가 프로토콜을 계약으로 승격.
 * 2026-09 — v2 반영: TLS_GLOBAL/LOCAL_METRIC 분리, capture_groups, chainage 구간
   홀드아웃, COLMAP ≥4.0 global mapper(GLOMAP 독립 저장소 2026-03 아카이브), 360 rig,

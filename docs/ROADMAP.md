@@ -31,7 +31,7 @@ Phase 는 Gate 를 통과해야 완료다. 코드가 머지되었다는 사실�
 | 5 | Long Tunnel & Chunking | **implemented and structurally tested** — 중심선 chainage 를 따라 dataset 하나를 versioned `ChunkPlanRecord` (core/support, `[lo,hi)` 소유권, atomic capture group, 전역 split 보존) 로 나누고, 각 chunk 를 기존 run 경로 그대로 같은 dataset·같은 `LOCAL_METRIC` 에서 학습한 뒤 (`train chunks`), station 마다 소유 chunk 하나의 section 만 읽어 `ChunkRunSet` 으로 합성한다 (`eval chunk-set`: coverage·누락 구간·holdout 평가·seam 일치도 수치). Gaussian 병합 없음. **real GPU chunked training: NOT PERFORMED**, **real long-tunnel mine dataset: NOT VALIDATED**, **optimal chunk size: NOT DETERMINED**, **G3: PENDING**. 계약: [docs/PHASE5_CONTRACT.md](PHASE5_CONTRACT.md) |
 | 6 | RunPod / Reproducible Compute | **implemented and structurally tested** — 같은 digest 의 GPU 이미지, dataset hash 가 덮는 바로 그 파일만 network volume 에 (content-addressed, raw 거부), sidecar (chunk plan·depth artifact) 는 digest 로, `inputs.json` 마지막 publish, pod 안에서 dataset hash·sidecar·GPU 를 다시 검증한 뒤 LocalRunner 와 같은 학습 경로 (`runner: runpod`), 성공은 pod lifecycle 이 아니라 worker 의 durable `status.json` (exit code) + output manifest, 로컬 pull 은 모든 파일을 manifest 로 검증한 뒤에만 publish, chunk·depth run 호환, secret 미기록. **Live RunPod GPU execution: NOT PERFORMED**, **Local↔RunPod reproducibility: NOT VALIDATED**, **G3: PENDING**. 계약: [docs/PHASE6_CONTRACT.md](PHASE6_CONTRACT.md), runbook: [docs/PHASE6_ACCEPTANCE.md](PHASE6_ACCEPTANCE.md) |
 | 7 | Multi-Epoch Change Detection | **contract frozen (C0), implementation NOT STARTED** — 계약: [docs/PHASE7_CONTRACT.md](PHASE7_CONTRACT.md). single manifest 는 change claim 불가. `change_volume` 은 pair evaluator 하나만 낼 수 있고, frame gate 와 유의성 규칙이 frozen 되기 전에는 부여할 수 없다 (그때까지 모든 pair 는 `geometry_diagnostic`) |
-| 8 | Viewer / Export / Web | **contract frozen (C0)** — 계약: [docs/PHASE8_CONTRACT.md](PHASE8_CONTRACT.md). 기존 Viser viewer·`.spz` writer·compare helper 는 test 아래 실행된 적 없음 (§0 의 implemented 아님); legacy `.splat` writer 는 크기만 test; FastAPI 는 기록된 필요 없이 계획 없음 |
+| 8 | Viewer / Export / Web | **implemented and structurally tested (G1)** — 표시 전용 viewer scene builder (바인딩·frame·float32·cap, 검증된 surface·`SectionRecord`·chunk plan/set·거리 히트맵 layer, `viz view --describe`), Viser 1.1.x adapter (127.0.0.1 만), 바인딩된 `.ply`·`.splat`·`.spz` (v4 native, 선택 v3) export + `export.json`, `viz verify-export`. **external-tool compatibility: NOT VERIFIED (H1 not performed)**, **human review (G2): NOT PERFORMED**, **real data: NOT USED**, **NOT VALIDATED**. mesh layer 없음 (mesh producer 없음), epoch before/after 없음 (Phase 7 미구현), FastAPI 계획 없음. 계약: [docs/PHASE8_CONTRACT.md](PHASE8_CONTRACT.md) |
 
 ## 2. Validation gate 체계
 
@@ -936,9 +936,11 @@ slab containment (AD-7); frame gate·유의성 규칙은 값이 없고 (PO 결�
 
 연구 결과를 분석·공유 가능한 인터페이스로 만든다.
 
-**현재 상태**: 계약 freeze (C0) — [docs/PHASE8_CONTRACT.md](PHASE8_CONTRACT.md). viewer 는 표시 전용이고
-dataset 에 **바인딩된** 산출물만 하나의 `LOCAL_METRIC` 장면 (offset 0, loopback 127.0.0.1) 에 그린다. export 는
-바인딩된 run 하나의 final model 을 `export/<export_id>/export.json` provenance 와 함께 내보낸다.
+**현재 상태**: implemented and structurally tested (G1) — [docs/PHASE8_CONTRACT.md](PHASE8_CONTRACT.md) §12.
+viewer 는 표시 전용이고 dataset 에 **바인딩된** 산출물만 하나의 `LOCAL_METRIC` 장면 (offset 0, loopback 127.0.0.1)
+에 그린다. export 는 바인딩된 run 하나의 final model 을 `export/<export_id>/export.json` provenance 와 함께
+내보낸다. external-tool compatibility NOT VERIFIED (H1 not performed), human review NOT PERFORMED, real data NOT
+USED, NOT VALIDATED. 사람 기록은 [docs/PHASE8_ACCEPTANCE.md](PHASE8_ACCEPTANCE.md) 에 PR 로만 남는다.
 
 **범위**: Viser 뷰어 개선, TLS/GS/surface 토글 (mesh 는 mesh artifact 가 생길 때까지 없음), 단면 슬라이더,
 chainage 스크러버, 히트맵 (검증된 surface 에서만), epoch 간 비교는 Phase 7 이후 (같은 dataset 의 run 은 별도
@@ -1123,3 +1125,15 @@ architecture 변경이 필요하면 구현 중 암묵적으로 바꾸지 말고 
 | gsplat trainer 미탐지 | `ContractError` | wheel 에 trainer 없음 | 해당 없음 (docker 로 해결) |
 | `raw/` push | `ContractError` | 원본은 로컬에만 (§1.4) | 해당 없음 (설계) |
 | `scale.basis` 없는 metric claim | claim 거부 | §4 | 해당 없음 (설계) |
+| viewer·export 에 SUCCEEDED 아님·다른 dataset·`LOCAL_METRIC` 아님·`run.json` 없음 run | `ContractError` (exit 2), viser 생성 전 | 바인딩 정의는 compare-runs 와 하나 (Phase 8 AD-3; `test_phase8_viewer.py::test_t1/t2/t3/t4`, `test_phase8_export.py::test_t1`) | 해당 없음 (설계) |
+| run 의 final model 이 아닌 PLY (`outputs` 밖·`point_cloud/` 밖·symlink·`backend_out/`·frame comment 없음·개수 불일치) | `ContractError`/`FrameError` (exit 2) | 끝난 run 의 그 model 만 바인딩된다 (Phase 8 §5.1; `test_t5`, `test_t6`, `test_t7`) | 해당 없음 (설계) |
+| 3DGS layout 밖의 PLY (property 누락·f_rest 수·비 float·ascii·big-endian·list·추가 element·알 수 없는 comment), non-finite 값, 영 quaternion | `ContractError` (exit 2), 아무것도 쓰지 않음 | base 는 `KeyError` (exit 1)·NaN byte (exit 0) 였다 (Phase 8 §5.4.1; `test_t8`, `test_t9`) | 해당 없음 (설계) |
+| 기대값이 아닌 frame label (init·`--tls`·golden-gate sample), hop 뒤 5000 m 를 넘는 layer | `FrameError` (exit 2), layer 이름 | 표시 좌표도 frame 계약 안에 있다 (Phase 8 AD-4/5; `test_t10`, `test_t11`, `test_t12`) | 해당 없음 (설계) |
+| 다른 dataset·다른 manifest·변조된 sample 의 golden-gate 디렉터리, `--tls` 와 동시 사용 | `ContractError` (exit 2) (실패한 gate 는 banner 와 함께 표시) | report 와 sample 이 이 dataset 에 묶인다 (Phase 8 §5.1; `test_t13`, `test_t14`) | 해당 없음 (설계) |
+| bare `SectionSeries`·다른 dataset 의 record·record 아닌 JSON 을 `--sections` 로, `--tls` digest 와 다른 `raw_cloud` section | `ContractError` (exit 2) | Gaussian 중심 dump 는 section 근거가 아니다 (Phase 8 AD-7; `test_phase8_layers.py::test_t19`, `test_t22`) | 해당 없음 (설계) |
+| 검증된 surface·`TLS_GLOBAL` TLS·scale 없는 히트맵, holdout 미선언의 기본 영역 | `ContractError` (exit 2) | 히트맵은 검증된 입력의 보기 시점 재계산일 뿐이다 (Phase 8 §5.3.2; `test_t24`) | 해당 없음 (설계) |
+| 다른 plan 의 chunk run·같은 chunk 두 번·sha 가 null/다른 chunk set | `ContractError` (exit 2) | chunk 는 layer·파일 별도, 병합 없음 (Phase 8 AD-6; `test_t25`, `test_phase8_export.py::test_t44`) | 해당 없음 (설계) |
+| export `--format` 없음·알 수 없음·중복, 대상 디렉터리 존재 | 사용 오류·`ContractError` (exit 2), 덮어쓰지 않음 | 기본 형식 없음, write-once (Phase 8 AD-10/12; `test_t32`, `test_t33`) | 해당 없음 (설계) |
+| `.spz` 에 ±2048 m 밖 Gaussian, reference reader 비율 한계를 넘는 cloud, 잘못된 header·TOC·stream·꼬리 바이트 | `ContractError` (exit 2), 아무것도 쓰지 않음 | reference writer 는 조용히 wrap 한다 (Phase 8 §5.4.4; `test_t37`, `test_t38`, `test_t39`) | PO 결정 (§13 #4) |
+| `.partial`·`export.json` 없는 디렉터리·sha/크기/decode 개수 불일치의 `verify-export` | `ContractError` (exit 2) | crash 가 남긴 것은 export 가 아니다 (Phase 8 §4.1; `test_t33`, `test_t34`) | 해당 없음 (설계) |
+| zstandard 없이 `.spz` v4, viser 없이 `viz view` (serve) | `MissingDependencyError` (exit 4), 데이터 거부가 먼저 | 실제 extra 만 이름 붙인다 (Phase 8 §5.6; `test_t29`, `test_t40`) | `minegs[export]`·`minegs[viz]` 설치 |
