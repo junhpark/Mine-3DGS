@@ -43,8 +43,10 @@ video = ["opencv-python-headless>=4.9", "pycolmap>=3.11"]
 train = ["torch>=2.2", "gsplat>=1.4"]
 # 11 surface extraction (TSDF / mesh) + LPIPS
 eval = ["open3d>=0.18", "scikit-image>=0.22", "lpips>=0.1.4"]
-# 12 visualisation
-viz = ["viser>=0.2.7"]
+# 12 visualisation — Phase 8 viewer (loopback). Signatures read from 1.1.1 (docs/PHASE8_CONTRACT.md §2 Q5)
+viz = ["viser>=1.1.1,<1.2"]
+# 12 export — .spz version 4 streams are zstd. Tested with 0.26.0; <1 matches viser's own bound
+export = ["zstandard>=0.26,<1"]
 # 8.2 RunPod runner
 runpod = ["runpod>=1.12,<1.13"]  # signatures read from 1.12.0 (docs/PHASE6_CONTRACT.md §2 Q1')
 dev = [
@@ -54,7 +56,7 @@ dev = [
   "mypy>=1.10",
   "types-PyYAML",
 ]
-all = ["minegs[e57,pdal,video,eval,viz,runpod,dev]"]
+all = ["minegs[e57,pdal,video,eval,viz,export,runpod,dev]"]
 
 [project.scripts]
 minegs = "minegs.cli.main:app"
@@ -92,6 +94,7 @@ testpaths = ["tests"]
 addopts = "-ra -q"
 markers = [
     "runpod_live: billable RunPod execution; also needs MINEGS_RUNPOD_LIVE=1 (docs/PHASE6_ACCEPTANCE.md)",
+    "viz: needs the real viser package; runs in the CI viz job with MINEGS_REQUIRE_VIZ=1 (docs/PHASE8_CONTRACT.md §5.6)",
 ]
 filterwarnings = ["error::DeprecationWarning:minegs.*"]
 

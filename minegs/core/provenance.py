@@ -30,7 +30,7 @@ class SourceAsset(BaseModel):
 
 
 class ProvenanceRecord(BaseModel):
-    """Attached to dataset manifest, run.json, eval.json, export.json."""
+    """Attached to the dataset manifest, run.json and export.json (an eval.json does not exist yet)."""
 
     model_config = ConfigDict(extra="forbid")
 

@@ -285,7 +285,8 @@ def run_golden_gate(
         "roundtrip_error_m": rt,
         "overlays": overlays,
         "tls_sample": TLS_SAMPLE_FILE,
-        "viser": f"minegs viz view {ds} --tls {out / TLS_SAMPLE_FILE}",
+        "tls_sample_sha256": sha256_file(out / TLS_SAMPLE_FILE),
+        "viser": f"minegs viz view {ds} --golden-gate {out}",
         "input_hashes": {
             "manifest.json": sha256_file(ds / "manifest.json"),
             BUILD_CONFIG_FILE: sha256_file(ds / BUILD_CONFIG_FILE),

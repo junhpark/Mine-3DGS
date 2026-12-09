@@ -355,6 +355,51 @@ UNREASONED_REASON = (
 )
 
 
+def collect_render_witnesses(
+    record, run_dir: Path, cfg_files: tuple[str, ...] = ("backend_out/cfg.yml",)
+) -> list[tuple[str, str, str]]:
+    """Every witness that a render-critical option was used: ``(option, source, why)``.
+
+    Never raises on what it finds; ``require_reproducible_render`` refuses on it, and the
+    Phase 8 export reads the ``antialiased`` witnesses from it (docs/PHASE8_CONTRACT.md §5.4.4).
+    Sources: the argv the runner executed, the trainer's ``cfg.yml`` files named in
+    ``cfg_files`` (relative to ``run_dir``), the profile's capability requests and its
+    ``backend_args``.
+    """
+    from minegs.train.backends.gsplat import _trainer_config, canonical_option
+
+    out: list[tuple[str, str, str]] = []
+    for token in record.command or []:
+        if token.startswith("-"):
+            opt = canonical_option(token)
+            if opt in RENDER_CRITICAL_OPTIONS:
+                out.append((opt, "argv", f"the run command carries {token}"))
+    for rel in cfg_files:
+        cfg = run_dir / rel
+        if cfg.is_file():
+            for key, raw in _trainer_config(cfg).items():
+                opt = canonical_option(key)
+                if opt in RENDER_CRITICAL_OPTIONS and str(raw).strip().lower() in (
+                    "true",
+                    "1",
+                    "yes",
+                ):
+                    out.append((opt, rel, f"the trainer's own cfg.yml records {key}: {raw}"))
+    requests = (record.profile or {}).get("requests") or {}
+    for cap, opt in (("pose_refinement", "pose_opt"), ("antialiasing", "antialiased")):
+        if requests.get(cap):
+            out.append((opt, "profile.requests", f"the profile requires {cap}"))
+    # backend_args is a clean namespace of gsplat options, so an unknown key there is a witness
+    # rather than assumed harmless. argv cannot be read this way — it is full of docker flags.
+    args = (record.profile or {}).get("backend_args") or {}
+    for key in args:
+        opt = canonical_option(key)
+        if opt in RENDER_NEUTRAL_BACKEND_ARGS or args[key] is False:
+            continue  # rendered as --no-<key>: explicitly off cannot change the render
+        out.append((opt, "profile.backend_args", f"the profile passes backend_args {key!r}"))
+    return out
+
+
 def require_reproducible_render(record, run_dir: Path) -> None:
     """Refuse a run configured in a way this renderer does not reproduce (§1B).
 
@@ -363,35 +408,12 @@ def require_reproducible_render(record, run_dir: Path) -> None:
     profile's capability requests. Agreement is not required — *any* of them naming a
     render-critical option is enough to refuse.
     """
-    from minegs.train.backends.gsplat import _trainer_config, canonical_option
-
     seen: dict[str, str] = {}
-    for token in record.command or []:
-        if token.startswith("-"):
-            opt = canonical_option(token)
-            if opt in RENDER_CRITICAL_OPTIONS:
-                seen[opt] = f"the run command carries {token}"
-    cfg = run_dir / "backend_out" / "cfg.yml"
-    if cfg.is_file():
-        for key, raw in _trainer_config(cfg).items():
-            opt = canonical_option(key)
-            if opt in RENDER_CRITICAL_OPTIONS and str(raw).strip().lower() in ("true", "1", "yes"):
-                seen.setdefault(opt, f"the trainer's own cfg.yml records {key}: {raw}")
-    requests = (record.profile or {}).get("requests") or {}
-    for cap, opt in (("pose_refinement", "pose_opt"), ("antialiasing", "antialiased")):
-        if requests.get(cap):
-            seen.setdefault(opt, f"the profile requires {cap}")
-    # The fourth witness, and the only one that can be read exhaustively: backend_args is a
-    # clean namespace of gsplat options, so an unknown key there is refused rather than
-    # assumed harmless. argv cannot be read this way — it is full of docker flags.
-    args = (record.profile or {}).get("backend_args") or {}
-    for key in args:
-        opt = canonical_option(key)
-        if opt in RENDER_NEUTRAL_BACKEND_ARGS or opt in seen:
-            continue
-        if args[key] is False:
-            continue  # rendered as --no-<key>: explicitly off cannot change the render
-        seen[opt] = f"the profile passes backend_args {key!r}"
+    for opt, source, why in collect_render_witnesses(record, run_dir):
+        if source == "argv":
+            seen[opt] = why
+        else:
+            seen.setdefault(opt, why)
     if seen:
         detail = "; ".join(
             f"{opt} ({why}): {RENDER_CRITICAL_OPTIONS.get(opt, UNREASONED_REASON)}"

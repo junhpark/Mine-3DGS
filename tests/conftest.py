@@ -9,6 +9,19 @@ from minegs.core.synthetic import SyntheticResult, SyntheticSpec, generate
 from e57_fakes import FakeHeader, FakeNode, install_fake_pye57
 
 
+def pytest_configure(config):
+    """``MINEGS_REQUIRE_VIZ=1`` (the CI viz job): viser must import, or collection fails (no skip)."""
+    import os
+
+    if os.environ.get("MINEGS_REQUIRE_VIZ") == "1":
+        try:
+            import viser  # noqa: F401
+        except ImportError as e:
+            raise pytest.UsageError(
+                "MINEGS_REQUIRE_VIZ=1 but viser is not importable; install minegs[viz]"
+            ) from e
+
+
 def pytest_collection_modifyitems(config, items):
     """A billable live test runs only when the marker is asked for by name (Phase 6 §7).
 

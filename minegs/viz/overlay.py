@@ -1,6 +1,7 @@
-"""2D overlay for convention validation (golden gate, §6.1/§13 0C): reproject scanner-frame
-points onto the panorama and draw them; a wrong ``PanoConvention`` is obvious at a glance,
-and the best of the 8 discrete candidates can be picked automatically by edge agreement."""
+"""2D overlay: a spherical-panorama PanoConvention estimation aid, not part of the 0C golden-gate
+structural_result (the gate itself uses ``dataset/reprojection``). Reproject scanner-frame points
+onto the panorama and draw them; a wrong ``PanoConvention`` is obvious at a glance, and the best
+of the 8 discrete candidates can be picked automatically by edge agreement."""
 
 from __future__ import annotations
 

@@ -1,7 +1,8 @@
 """Spherical <-> cartesian and panorama (equirectangular) projection with an explicit
 ``PanoConvention`` (az_sign, el_flip, az_offset). Vendors disagree on where azimuth 0 is and
-which way it turns; §6.1 makes the convention a calibrated, manifest-recorded quantity and
-the reprojection check (points -> panorama pixels) is the *golden gate* of Phase 0C.
+which way it turns; §6.1 makes the convention a calibrated, manifest-recorded quantity. The
+points -> panorama reprojection here serves ``viz.overlay``, a spherical-panorama
+PanoConvention estimation aid; not part of the 0C golden-gate structural_result.
 
 Scanner frame: right-handed, z up. Azimuth measured in the xy-plane from +x, elevation
 from the xy-plane towards +z. A pixel column u spans azimuth over [0, 2π), row v spans
@@ -92,7 +93,7 @@ def reproject_points_to_pano(
     conv: PanoConvention | None = None,
     max_range: float | None = None,
 ) -> tuple[np.ndarray, np.ndarray]:
-    """Golden-gate check helper: scanner-frame points -> (uv, range). Used by viz.overlay."""
+    """Scanner-frame points -> (uv, range) for ``viz.overlay`` (not the 0C golden gate)."""
     r, _, _ = cart_to_spherical(xyz_scanner)
     uv = dirs_to_equirect_uv(xyz_scanner, width, height, conv)
     if max_range is not None:

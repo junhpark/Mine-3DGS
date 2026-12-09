@@ -170,7 +170,9 @@ def _num(v: Any) -> float | int | None:
     return v if isinstance(v, (int, float)) else None
 
 
-def _check_run(rec, label: str, manifest: Manifest, dataset_hash: str) -> None:
+def check_run_binding(
+    rec, label: str, manifest: Manifest, dataset_hash: str
+) -> None:  # PHASE8 AD-3
     from minegs.eval.surface.render import require_metric_outputs
     from minegs.train.runner.base import RunStatus
 
@@ -367,7 +369,7 @@ def compare_runs(
     recs = {}
     for label, side in (("baseline", baseline), ("advanced", advanced)):
         rec = load_record(side.run_dir)
-        _check_run(rec, label, manifest, dataset_hash)
+        check_run_binding(rec, label, manifest, dataset_hash)
         recs[label] = rec
     if recs["baseline"].run_id == recs["advanced"].run_id:
         raise ContractError("the baseline and the advanced run are the same run")
