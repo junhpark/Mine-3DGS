@@ -45,8 +45,9 @@ train = ["torch>=2.2", "gsplat>=1.4"]
 eval = ["open3d>=0.18", "scikit-image>=0.22", "lpips>=0.1.4"]
 # 12 visualisation — Phase 8 viewer (loopback). Signatures read from 1.1.1 (docs/PHASE8_CONTRACT.md §2 Q5)
 viz = ["viser>=1.1.1,<1.2"]
-# 12 export — .spz version 4 streams are zstd. Tested with 0.26.0; <1 matches viser's own bound
-export = ["zstandard>=0.26,<1"]
+# 12 export — .spz version 4 streams are zstd. 0.26 needs Python >= 3.11, so 3.10 gets 0.25
+# (both run the Phase 8 export tests: 0.26.0 locally, 0.25.0 in the 3.10 CI job). <1 as viser's bound
+export = ["zstandard>=0.25,<1"]
 # 8.2 RunPod runner
 runpod = ["runpod>=1.12,<1.13"]  # signatures read from 1.12.0 (docs/PHASE6_CONTRACT.md §2 Q1')
 dev = [
