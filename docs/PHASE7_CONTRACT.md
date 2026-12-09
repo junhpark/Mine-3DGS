@@ -6,9 +6,9 @@
 (`docs/ROADMAP.md:952-970`).
 
 줄 번호는 모두 base 기준이다. `minegs/` 아래 코드는 패키지 기준 경로 (`eval/protocol.py:41`), 그 밖은 repo
-root 기준 (`tests/…`, `docs/…`, `README.md`). `docs/`·`README.md` 인용은 base 의 문서를 가리키므로
-`git show d0792f02:<path>` 로 확인한다. 이 계약을 담은 C0 commit 이 `README.md`·`docs/ARCHITECTURE.md`·
-`docs/ROADMAP.md` 의 문구를 먼저 고쳤으므로 (§8.4) branch HEAD 에서는 줄 번호와 문구가 다를 수 있다. "probe" 는
+root 기준 (`tests/…`, `docs/…`, `README.md`). `docs/`·`README.md`·`minegs/`·`tests/` 인용은 모두 base
+(d0792f02) 를 가리키므로 `git show d0792f02:<path>` 로 확인한다. branch HEAD 에서는 C0 commit 의 문서 수정 (§8.4)
+과 그 뒤 commit 의 코드·테스트 수정 때문에 줄 번호와 문구가 다를 수 있다. "probe" 는
 base 에서 repo 를 바꾸지 않고 repo 밖 임시 디렉터리에서 실행한 확인이다.
 
 ## 0. 시작 기록 (2026-12-08)
@@ -42,8 +42,10 @@ evaluator 하나이고, 단일 manifest 의 `judge()` 는 지금처럼 change �
 3. 선언된 안정 구간의 noise floor 에 대해 frozen 유의성 규칙 (§5.6) 으로 판정되었다.
 4. 두 epoch 의 계산 방법이 같고 실제로 실행되었다 (§5.8).
 
-ARCHITECTURE 는 change 를 "차분 체적 가설 검증" 으로 정의한다 (`docs/ARCHITECTURE.md:383`). 그래서 2 와 3
-의 gate 값이 없는 동안 (오늘) 모든 pair 는 `geometry_diagnostic` 이다.
+ARCHITECTURE 는 change 를 "차분 체적 가설 검증" 으로 정의한다 (`docs/ARCHITECTURE.md:383`). 3 의 유의성
+규칙은 Phase 7 에서 정하지 않고 `ChangeThresholds.significance` 는 null 로 예약되어 있으므로 (§4.2, §5.6) 유의성
+gate 는 Phase 7 동안 frozen 될 수 없다. 그래서 Phase 7 동안 모든 pair 는 `geometry_diagnostic` 이다. frame gate
+값만 주어져도 이것은 바뀌지 않는다.
 
 **non-goals.** 아래 항목은 별도 계약이나 ARCHITECTURE §14 결정 없이는 열지 않는다 (§13).
 
@@ -57,14 +59,27 @@ ARCHITECTURE 는 change 를 "차분 체적 가설 검증" 으로 정의한다 (`
 * 물리적 타당성·clutter 의 자동 판정.
 * 3 개 이상 epoch, 변화율 (rate).
 * `Manifest`·`DATASET_HASH_PATTERNS`·`SfmDatasetConfig`·`CaptureEpochConfig` 의 schema·validator 변경.
-* e2e CHANGE stage, e2e image-pin 결함 수정 (별도 PR, §5.8).
+* e2e CHANGE stage. e2e TRAIN 의 image-pin 결함 (`e2e/stages.py:430`) 수정은 pair evaluator 의 범위가 아니다
+  (§5.8).
 * Phase 8 시각화.
 * `NoGpuError` exit code 문서 불일치. ROADMAP 은 exit 4 로 적고 (`docs/ROADMAP.md:1003,1095`) 코드는 exit
   2 다 (`core/errors.py:41`, `cli/_common.py:53-55`). Phase 7 의 표에 이것을 옮겨 적지 않는다.
 
-ROADMAP 범위 줄 (`docs/ROADMAP.md:911-912`) 은 C4 에서 나눈다. surface 차분·image epoch·정합·chunk epoch 는
-NOT IMPLEMENTED 로 표시한다. 같은 줄의 "불확실성" 은 경험적 noise floor (`stable_range_empirical_v1`, §5.6) 만
-IMPLEMENTED 이고 전파 모델은 NOT IMPLEMENTED 로, "유의성 임계" 는 NOT DETERMINED (PO, §13 #2) 로 표시한다.
+ROADMAP 범위 줄 (`docs/ROADMAP.md:911-912`) 은 C4 에서 항목별로 나눈다. epoch pair 계약·동일 chainage 정렬·
+epoch 호환성 검사·단면 차분·체적 변화는 implemented and structurally tested (G1) 로 표시한다. "불확실성" 은 경험적
+noise floor (`stable_range_empirical_v1`, §5.6) 만 IMPLEMENTED 이고 전파 모델은 NOT IMPLEMENTED 로, "유의성 임계"
+는 NOT DETERMINED (PO, §13 #2; Phase 7 에서 claim 불가) 로 표시한다. surface 차분·image epoch·정합·chunk epoch 는
+NOT IMPLEMENTED 로 표시한다.
+
+pair-level 검증 항목 (`docs/ROADMAP.md:914-917`) 과 check (§6·§7) 의 대응:
+* 서로 다른 epoch ID → `epoch_ids_distinct` (label 검사), capture 구분의 필요조건은 `raw_assets_disjoint` (AD-3).
+* 호환 가능한 좌표 프레임 → `build_config_verified`·`source_admissible`·`frame_gate` (AD-4).
+* 호환 가능한 metric scale basis → `source_admissible` 의 scale 호환 표 (AD-5).
+* 공통 reference axis → `axis_common`·`axis_input_witness`·`grid_identical` (AD-6).
+* 겹치는 평가 chainage → `spec_ranges` (경계가 공통 격자 station 이고 축 안) + `slab_containment` (모든 range
+  station 의 slab 이 두 holdout 안) + `coverage_complete` (두 epoch 모두 선언 range 를 완전히 덮음).
+* 누수 없는 initialization/evaluation 구간 → `epoch_protocol`·`slab_containment`·`spec_ranges` (support 서로소)
+  (AD-7).
 
 ## 2. C0 reality audit (증거 표)
 
@@ -74,7 +89,7 @@ IMPLEMENTED 이고 전파 모델은 NOT IMPLEMENTED 로, "유의성 임계" 는 
 | Q | 실제 코드 경로 | 발견 | 결정 |
 |---|---|---|---|
 | Q1 epoch 표현 | `core/manifest.py:128-130,223`; `dataset/build_config.py:198-200,219,269`; `dataset/materialize.py:769-771`; `dataset/from_sfm.py:75-102`; `core/synthetic.py:265`; `cli/eval_cmd.py:586-587`; `eval/change/change.py:29,57` | `CaptureEpoch{id: str, date: str\|None}` 는 선택이고 validator 가 없다. probe: `CaptureEpoch(id='', date='not-a-date')` 와 `CaptureEpochConfig(id='', date='yesterday')` 가 둘 다 생성된다. epoch 를 설정하는 것은 TLS 빌더 (`dataset/materialize.py:769-771`) 와 합성 생성기 (`core/synthetic.py:265`, date 포함) 뿐이고, image-only config 에는 그 필드가 없다 (extra=forbid, `core/config.py:82`). `manifest.json` 안에 있으므로 dataset hash 안이다 (`train/runner/base.py:34`). `eval change` 의 epoch 는 CLI 문자열 (기본 ep1/ep2) 이고 ΔV 부호는 인자 순서를 따른다. TLS example config 와 build-config fixture 는 date 없이 `{"id": "ep1"}` 이다 (`dataset/build_config.py:269`, `tests/conftest.py:102`, `tests/test_e2e_gate.py:60`, `tests/test_phase3_gate.py:272`). session `synthetic` fixture (`tests/conftest.py:31-34`, `generate`) 의 epoch 에는 date 가 있다. `configs/dataset/*.yaml` 의 `capture_epoch` 는 읽는 코드가 없다: `configs/README.md:8-10` 이 이름 붙인 `E57IngestConfig`·`VideoIngestConfig` 는 minegs 에 없다 | epoch identity 는 manifest 의 `capture_epoch` 만 쓴다 (AD-3). schema·validator 는 바꾸지 않고 pair 단계에서 검증한다. date 없는 epoch 는 pair 에서 claim 할 수 없다 |
-| Q2 dataset identity | `core/manifest.py:215`; `train/runner/base.py:33-44`; `core/provenance.py:68-75`; `dataset/materialize.py:701-704,726,734,761-767,832-868` | `dataset_id` 는 운영자가 정한 문자열이다. `dataset_hash` = `sha256_tree(DATASET_HASH_PATTERNS)` 이고 소비자가 매번 다시 계산한다. `build_config.json` 은 hash 밖이고, 그 `config` 부분 (source_frame 선언 포함) 만 `provenance.config_hash` (`dataset/materialize.py:726`) 로 묶인다. `frames`·`stations`·`split`·`initialization`·`outputs` 등 나머지 키는 어디에도 묶이지 않는다 (probe: 빌드한 dataset 에서 `config_hash(build_config["config"]) == provenance.config_hash`). config_hash 를 재도출하는 코드는 없다 (`dataset/golden_gate.py:300` 은 보고만 한다). manifest provenance 에 `git_commit` (dirty 표시 포함, `core/provenance.py:97-117`)·`tool_versions` 와 source 의 절대 경로 (`dataset/staging_input.py:292`, `dataset/materialize.py:864,867`) 가 들어 있어, 같은 raw 라도 다른 commit·tool 버전·경로·config 로 다시 빌드하면 hash 가 바뀐다 (같은 commit·경로·config 로 다시 빌드하면 같다 — probe). 그러므로 hash 가 다르다는 것은 capture 가 다르다는 증거가 아니다 (hash 가 같으면 hash 안의 manifest 가 같으므로 `source_assets` digest 도 같다). `source_assets` 는 E57 sha, staging artifact, mapping input, scan·image 출력, camera convention, 공급 centerline 파일, config 파일을 담는다 (`:835-867`) | 각 side 는 (id, 다시 계산한 hash) 로 식별하고, hash 를 capture 증거로 쓰지 않는다. capture 구분의 필요조건으로 raw digest 가 서로소이기를 요구한다 (AD-3, 증명은 아니다). `build_config.json` 은 `config_hash(build_config["config"])` 를 재도출한 뒤 그 `config` 부분만 읽는다 (§5.2) |
+| Q2 dataset identity | `core/manifest.py:215`; `train/runner/base.py:33-44`; `core/provenance.py:68-75`; `dataset/materialize.py:701-704,726,734,761-767,832-868` | `dataset_id` 는 운영자가 정한 문자열이다. `dataset_hash` = `sha256_tree(DATASET_HASH_PATTERNS)` 이고 소비자가 매번 다시 계산한다. `build_config.json` 은 hash 밖이고, 그 `config` 부분 (source_frame 선언 포함) 만 `provenance.config_hash` (`dataset/materialize.py:726`) 로 묶인다. `frames`·`stations`·`split`·`initialization`·`outputs` 등 나머지 키는 어디에도 묶이지 않는다 (probe: 빌드한 dataset 에서 `config_hash(build_config["config"]) == provenance.config_hash`). config_hash 를 재도출하는 코드는 없다 (`dataset/golden_gate.py:300` 은 보고만 한다). manifest provenance 에 `git_commit` (dirty 표시 포함, `core/provenance.py:97-117`)·`tool_versions` 와 source 의 경로 문자열 (`dataset/staging_input.py:292`, `dataset/materialize.py:864,867`. staging artifact·config 파일은 호출자가 준 경로 그대로이고, 공급 centerline 만 config 디렉터리 기준 절대 경로다: `dataset/build_config.py:231-251`) 이 들어 있어, 같은 raw 라도 다른 commit·tool 버전·경로·config 로 다시 빌드하면 hash 가 바뀐다 (같은 commit·경로·config 로 다시 빌드하면 같다 — probe). 그러므로 hash 가 다르다는 것은 capture 가 다르다는 증거가 아니다 (hash 가 같으면 hash 안의 manifest 가 같으므로 `source_assets` digest 도 같다). `source_assets` 는 E57 sha, staging artifact, mapping input, scan·image 출력, camera convention, 공급 centerline 파일, config 파일을 담는다 (`:835-867`) | 각 side 는 (id, 다시 계산한 hash) 로 식별하고, hash 를 capture 증거로 쓰지 않는다. capture 구분의 필요조건으로 raw digest 가 서로소이기를 요구한다 (AD-3, 증명은 아니다). `build_config.json` 은 `config_hash(build_config["config"])` 를 재도출한 뒤 그 `config` 부분만 읽는다 (§5.2) |
 | Q3 frame / datum | `dataset/build_config.py:27-63`; `dataset/frames.py:5-10`; `docs/ARCHITECTURE.md:120-124`; `core/manifest.py:40-57`; `dataset/materialize.py:741`; `dataset/staging_input.py:290-297` | `TLS_GLOBAL` 은 선언이다 (`explicit_identity`/`explicit_transform` + 자유 note). manifest 는 자기 `T_tls_from_local` 만 담고, 두 dataset 의 `TLS_GLOBAL` 이 같은 datum 인지 말하는 필드·artifact 는 없다 (grep `crs\|epsg\|datum\|geodetic\|control_point\|georef` → `dataset/frames.py:7` docstring 뿐). E57 `coordinateMetadata` 는 inventory 와 e2e ledger·report (`e2e/stages.py:173,219`, `e2e/report.py:172`) 에만 있고 dataset (manifest·hash 대상) 에는 없다 (dataset 은 `inventory.json` 을 path+sha 로만 기록). "같은 survey 면 비교 가능" 은 같은 survey 에 한정된 진술이다 (`dataset/frames.py:9-10`) | label·identity 선언·같은 `T_tls_from_local`·note 는 증거가 아니다. 증거는 선언과, hash 에 묶인 측정이다 (AD-4) |
 | Q4 정합 primitive | `eval/register/sim3.py:11-37`; `eval/register/initial_alignment.py:53-56`; `eval/register/rigid_icp.py:24-68`; `eval/register/run.py:90-106`; `eval/register/models.py:45,89-101,104-137,229-273` | umeyama 는 `with_scale` 를 받는다. RANSAC 은 n > 4 에서만 돌아서, 점이 3–4 개면 나쁜 점 하나를 거르지도 표시하지도 못한다. ICP trim 은 기본이 꺼져 있다. 기록 계층은 SfM 전용이다 (`register_sfm` 은 `with_scale=True`, `RegistrationRecord` 의 source frame 은 `SFM_INTERNAL`). `QualityGate` 는 threshold `None` = diagnostic 이고, `{}`·부분 집합은 이름으로 거부하며, verdict 는 재도출한다. `min_correspondences` 는 맞춘 target 수가 아니라 `diagnostics.n_source` 와 비교된다 (`:268-270`) | Phase 7 은 B→A 를 fit·적용하지 않는다 (non-goal; deferred route 는 AD-4). gate 형태 (`None` 까지는 diagnostic, 이름 붙은 완전 집합, 재도출 verdict) 는 frame gate 에 다시 쓴다 |
 | Q5 scale basis | `core/manifest.py:33,133-135,153`; `dataset/materialize.py:772`; `dataset/from_sfm.py:216-219,426-429`; `eval/protocol.py:71-73` | `Scale.basis` 는 Literal 이고 `Registration.basis` 는 자유 `str` 이다. `factor` 의 뜻이 빌더마다 다르다 (TLS: 1.0, 재척도 없음; image-only: 이미 적용된 Sim(3) scale). judge 는 scale 이 있는지만 본다 | 명시적 호환 표를 두고 `tls_pose↔tls_pose` 만 허용한다 (AD-5) |
@@ -84,10 +99,10 @@ IMPLEMENTED 이고 전파 모델은 NOT IMPLEMENTED 로, "유의성 임계" 는 
 | Q9 dataset 하나의 누수 | `eval/protocol.py:108-144,194-210`; `dataset/materialize.py:743-759,802-808`; `eval/compare/paths.py:165-188`; `docs/ARCHITECTURE.md:202` | holdout 은 범위 끝 기준으로 init 제외 구간 안에 들어가야 하고 (`eval/protocol.py:118-121`), `points_excluded=true` 로 선언되어야 하며 (`:113-117`), scale 이 있고 (`:71-73`), 정합 support 와 서로소일 때만 (`:131-138`) `GEOMETRY_HOLDOUT`/`VOLUME_ACCURACY` 가 나온다 (`:139-141`). init PLY·points3D 에서 실제로 빠졌는지는 TLS 빌더가 빌드 시점에만 확인하고 (`dataset/materialize.py:802-808`; golden gate 보고서는 init PLY 만 다시 센다, `dataset/golden_gate.py:248-258`), judge 는 선언을 읽을 뿐이다 (manifest 가 hash 에 묶여 있어서 성립하는 신뢰). ARCHITECTURE §5 의 change 행은 "epoch 별 위 중 하나" 다. Phase 3 비교는 명시 range 가 없을 때 holdout 이 완전히 같기를 요구한다 (`eval/compare/paths.py:165-188`, `cli/eval_cmd.py:723-724`). library `compare_paths` 는 holdout 을 검사하지 않는다 (`eval/compare/paths.py:246-266`) | 각 epoch 의 `judge()` 를 그대로 쓰되 더 엄격하게 쓴다 (AD-7, ARCHITECTURE §14 기록). holdout 이 같기는 요구하지 않는다 |
 | Q10 불확실성 | grep (§0); probe; `docs/PHASE3_CONTRACT.md:474-478`; `docs/ROADMAP.md:672-685`; `docs/PHASE4_CONTRACT.md:326-327` | 코드가 없다. probe: `core/synthetic.py` 기본 spec, seed 0 대 1, 2.0 m/0.5 m/72 bin → 61 station, ΔA 평균 −0.000367 m², std 0.005438 m² (ddof=0; §5.6 의 ddof=1 로는 0.005483 m²), max \|ΔA\| 0.014066 m², ΔV −0.03884 m³ (0–120 m). 변화가 없는 쌍도 ΔV ≠ 0 이다. 프로젝트는 threshold 를 별도 데이터로 freeze 하기 전에는 만들지 않는다 | 경험적 noise floor 만 기록한다. 유의성 규칙의 형태와 값은 PO 가 정한다 (AD-9) |
 | Q11 chunk | `train/runner/base.py:233`; `chunks/compose.py:221-227`; `docs/PHASE5_CONTRACT.md:46` | stitched series 는 저장되지 않는 `SimpleNamespace` 이고, 단일 출처 claim 경로를 통과할 수 없다 | chunk epoch 는 `NotYetImplementedError` 로 거부한다 (AD-10) |
-| Q12 계산 provenance | `eval/compare/execution.py:44-57,96-116`; `train/runner/base.py:279-283,572-581`; `eval/compare/runs.py:229-258`; `e2e/stages.py:430,571`; `e2e/report.py:289`; `train/runner/local.py:222-224` | fingerprint 에 `dataset_hash` 가 들어 있어 두 epoch 는 결코 재현성 쌍이 될 수 없다. `real_gpu_evidence` 는 run 자신의 기록에서 나온다. renderer 실행 flag 는 e2e ledger·report 에만 있다. `compare_runs` 의 report 결속은 부분적이다: `dataset_hash`·`surface_id` 가 null 이면 통과한다. e2e TRAIN 의 `RunnerConfig` 에는 image 가 없어서, docker run 은 digest 없는 image 를 거부하고 native run 은 digest 를 기록하지 않는다 | fingerprint 의 방법 부분집합만 `run.json` 에서 비교하고, 실행 flag 는 양쪽 모두 요구한다: `real_gpu_training` 은 `real_gpu_evidence(run.json)` 로, `real_renderer_execution` 은 내용으로 결속한 e2e report (§4.4) 에서만 읽으며 없으면 false 다 (AD-10, §5.8). e2e 결함은 별도 PR 로 고친다 |
+| Q12 계산 provenance | `eval/compare/execution.py:44-57,96-116`; `train/runner/base.py:279-283,572-581`; `eval/compare/runs.py:229-258`; `e2e/stages.py:430,571`; `e2e/report.py:289`; `train/runner/local.py:222-224` | fingerprint 에 `dataset_hash` 가 들어 있어 두 epoch 는 결코 재현성 쌍이 될 수 없다. `real_gpu_evidence` 는 run 자신의 기록에서 나온다. renderer 실행 flag 는 e2e ledger·report 에만 있다. `compare_runs` 의 report 결속은 부분적이다: `dataset_hash`·`surface_id` 가 null 이면 통과한다. e2e TRAIN 의 `RunnerConfig` 에는 image 가 없어서, docker run 은 digest 없는 image 를 거부하고 native run 은 digest 를 기록하지 않는다 | fingerprint 의 방법 부분집합만 `run.json` 에서 비교하고, 실행 flag 는 양쪽 모두 요구한다: `real_gpu_training` 은 `real_gpu_evidence(run.json)` 로, `real_renderer_execution` 은 내용으로 결속한 e2e report (§4.4) 에서만 읽으며 없으면 false 다 (AD-10, §5.8). e2e TRAIN 의 image-pin 결함은 pair evaluator 안에서 고치지 않는다 (§5.8) |
 | Q13 protocol / CLI / test | `eval/protocol.py:47-61,178-191`; `tests/test_eval.py:29-41`; `tests/test_cli.py:31-40`; `cli/_common.py:33-55`; `core/errors.py:10-15,22-38`; `cli/eval_cmd.py:462-535,698-722`; `eval/compare/paths.py:246-262` | `Judgement` 은 manifest 하나 모양이고, 테스트가 judge 에 change 가 없음과 protocol 목록을 고정한다. exit 대응은 `ProtocolViolation`→3, `NotYetImplementedError`→4, 그 밖의 `MinegsError`→2 다. eval volume 은 "claim 미부여 = 3, 입력 불일치 = 2" 로 나눈다. Phase 3 `compare_paths` 의 pair 규칙은 CLI 에만 있어서 library 호출이 우회한다 | judge 는 바꾸지 않고 새 pair judgement 를 둔다. 규칙은 library 에 둔다 (AD-2). exit 분리는 그대로 따른다 (§6) |
 | Q14 합성 생성기 | `core/synthetic.py:45-62,119,265`; `core/synthetic_staging.py:56-77,97-104,117-127,207-208,247`; `tests/test_eval.py:144,179-195`; `tests/test_depth_render.py:92,111-126`; `tests/test_e2e_gate.py:106`; `tests/video_survey.py:17-22,224` | 두 생성기 모두 반경이 스칼라이고 `generate` 는 epoch 를 `ep1` 로 고정한다. staging 의 placeholder E57 digest 는 seed 마다 다르고, scan 은 f8 로 쓴다. 기존 known-change test 는 같은 표본을 휘므로 변화 밖의 ΔA 가 정확히 0 이다. Phase 2 gate 의 `StandInRenderer` 는 상수 깊이 (7 m) 라 벽 형상이 없다. `TunnelDepthRenderer` 는 주어진 cloud 를 z-buffer 한다 ("None of this is G2") | staging 경로에 known-change 를 넣는다 (§10) |
-| Q15 문서 vs 코드 | `docs/ROADMAP.md:690-691,698-700,922-923,1033`; `README.md:611-614,776`; `docs/ARCHITECTURE.md:193` | ROADMAP 은 `eval change` 가 "아무것도 대조하지 않" 는다고 쓰지만, record 끼리는 축 문자열을 본다. ROADMAP 과 README 는 축 거부를 무조건으로 적지만, 실제로는 문자열 비교이고 bare 입력이면 생략된다. ARCHITECTURE:193 "scale.basis 없이 평가 거부" 는 `eval change` 와 맞지 않는다. Phase 7 gate 줄은 합성 복원을 G2/G3 로 표시하지만 §2 정의상 G1 이다 (`docs/ROADMAP.md:42-47`) | §8·§12 C1/C4 에서 동작을 바꾸는 같은 PR 로 고친다 (불변식 11). 이 행의 문서 진술은 base 기준이다. C0 commit 이 그 문구를 base 동작에 맞게 먼저 고쳤다 (§8.4) |
+| Q15 문서 vs 코드 | `docs/ROADMAP.md:690-691,698-700,922-923,1033`; `README.md:611-614,776`; `docs/ARCHITECTURE.md:193` | ROADMAP 은 `eval change` 가 "아무것도 대조하지 않" 는다고 쓰지만, record 끼리는 축 문자열을 본다. ROADMAP 과 README 는 축 거부를 무조건으로 적지만, 실제로는 문자열 비교이고 bare 입력이면 생략된다. ARCHITECTURE:193 "scale.basis 없이 평가 거부" 는 `eval change` 와 맞지 않는다. Phase 7 gate 줄은 합성 복원을 G2/G3 로 표시하지만 pair evaluator 의 산술 복원은 §2 정의상 G1 이다 (`docs/ROADMAP.md:42-47`). 재구성 경로를 거친 복원은 실제 GPU 학습이 필요하므로 G2 다 (§10) | §8·§12 C1/C4 에서 동작을 바꾸는 같은 PR 로 고친다 (불변식 11). 이 행의 문서 진술은 base 기준이다. C0 commit 이 그 문구를 base 동작에 맞게 먼저 고쳤다 (§8.4) |
 
 ## 3. Architecture decisions
 
@@ -99,15 +114,17 @@ IMPLEMENTED 이고 전파 모델은 NOT IMPLEMENTED 로, "유의성 임계" 는 
   * 두 epoch 의 방법이 같다.
   * 양쪽의 실제 실행 flag 가 있고 true 다.
 
-  어느 gate 든 `None` 인 동안 (오늘) 모든 pair 는 `geometry_diagnostic` 이다. 유의성이 NOT_DETERMINED 인
+  유의성 gate 는 Phase 7 에서 frozen 될 수 없으므로 (아래 문단, §4.2) Phase 7 의 제품 경로는 `change_volume`
+  을 부여할 수 없고 모든 pair 는 `geometry_diagnostic` 이다. 부여 경로는 유의성 규칙의 형태를 정하는 계약 개정
+  (§13 #2) 과 frame gate 값의 PO freeze (§13 #1) 가 모두 있어야 열린다. 유의성이 NOT_DETERMINED 인
   상태로 claim 을 주는 것은 "가설 검증" 정의 (`docs/ARCHITECTURE.md:383`) 와 범위의 "불확실성, 유의성 임계"
   (`docs/ROADMAP.md:911-912`) 를 어기므로 하지 않는다.
 
   유의성 규칙은 Phase 7 전체에서 정해지지 않는다 (`ChangeThresholds.significance` 는 null 이어야 한다, §4.2·§5.6).
   그래서 이 계약 아래에서는 `change_volume` 을 담은 record 가 만들어질 수 없고, 그것을 열려면 계약을 개정한다
   (§5.6). granted 분기는 frozen `GateVerdict` 를 직접 넘긴 순수 `judge_change` 에서만 테스트하고,
-  `ChangeThresholds`·`check_change_record` 를 거치지 않는다 (§9). gate 둘만 빠진 것도 아니다. base 코드로는
-  실행 조건 (`real_execution`·`method_identity`) 도 함께 성립할 수 없다 (AD-10).
+  `ChangeThresholds`·`check_change_record` 를 거치지 않는다 (§9). gate 둘만 빠진 것도 아니다. base 코드의 CLI·
+  기본 trainer 경로로는 실행 조건 (`real_execution`·`method_identity`) 도 함께 성립할 수 없다 (AD-10).
 * **AD-2 동등한 pair evaluator 를 둔다.** ROADMAP 은 `judge_change(manifest_a, manifest_b)` "또는 동등한 pair
   evaluator" 를 허용한다 (`docs/ROADMAP.md:914`). manifest 에는 frame 증거가 없으므로 (Q3) manifest 만 받는
   `judge_change` 는 frame 을 판정할 수 없다. 그래서 evaluator 를 쓴다.
@@ -116,8 +133,14 @@ IMPLEMENTED 이고 전파 모델은 NOT IMPLEMENTED 로, "유의성 임계" 는 
   * 새 모듈 `minegs/eval/change/pair.py` 가 모든 규칙을 library 안에 담는다 (`compare_runs` 선례,
     `eval/compare/runs.py:351-584`). 반례는 CLI 에만 규칙이 있는 `compare_paths` 다
     (`cli/eval_cmd.py:698-722`, `eval/compare/paths.py:246-262`).
+  * 공개 이름: `load_epoch` (`EpochInput` → `EpochSide`, U 검사와 I/O), 순수 `judge_change` (입력은 두
+    `EpochSide`, spec, 측정 결과 (coverage·stability·`DatumCheck`), frame gate·유의성 gate `GateVerdict`; 출력
+    `ChangeJudgement`; I/O 없음), `check_change_record(record)` (§4.3), CLI `minegs eval change-pair` (§6). 정확한
+    서명은 C1 이 정해 §12.2 에 기록한다.
   * `eval/protocol.py:10-13` docstring·`:150-153` 주석은 Phase 7 이 만들지 않는 서명
-    `judge_change(manifest_a, manifest_b)` 를 적고 있다. 이 둘과 `docs/ARCHITECTURE.md:210` 은 C4 에서 고친다 (§12.1). 동등한 evaluator 결정은 C0 에서
+    `judge_change(manifest_a, manifest_b)` 를 적고 있고, `docs/ARCHITECTURE.md:210` 은 `judge_change(a, b)` 를 pair
+    evaluator 라고 적는다. C1 이 다른 입력의 순수 `judge_change` 를 들여오는 순간 이 문구는 틀리므로, 셋 다
+    `judge_change` 를 들여오는 C1 PR 에서 고친다 (불변식 11, §12.1). 동등한 evaluator 결정은 C0 에서
     ARCHITECTURE §14 에 남긴다.
 * **AD-3 epoch identity 는 hash 에 묶인 manifest 와 raw digest 에서 온다.** `capture_epoch` 은 이미 dataset
   hash 안에 있다 (`train/runner/base.py:33-44`). Phase 7 은 `CaptureEpoch` (`core/manifest.py:128-130`) 도
@@ -161,8 +184,10 @@ IMPLEMENTED 이고 전파 모델은 NOT IMPLEMENTED 로, "유의성 임계" 는 
 * **AD-9 불확실성은 기록된 증거에서 이름 붙은 추정기로만 만든다** (§5.6).
   * 추정기는 `stable_range_empirical_v1` 이고, raw ΔA 를 저장한다.
   * 정의할 수 없는 항은 이름으로 나열하고 0 으로 채우지 않는다.
-  * 유의성 gate 는 형태만 있고 값은 `None` 이다. 규칙의 형태는 PO 결정이고, 값은 claim 데이터가 아닌
-    pilot/calibration pair 에서 freeze 한다 (`docs/PHASE3_CONTRACT.md:474-478`).
+  * 유의성 gate 는 기록 형태 (`GateVerdict`, 재도출) 만 있다. 규칙의 형태와 값은 Phase 7 에서 정하지 않으며
+    (`ChangeThresholds.significance` 는 null 로 예약, §4.2), 정하려면 계약 개정이 필요하다 (규칙의 형태는 PO
+    결정, §13 #2). 값은 claim 데이터가 아닌 pilot/calibration pair 에서 freeze 한다
+    (`docs/PHASE3_CONTRACT.md:474-478`).
 * **AD-10 chunk epoch 는 거부하고, 계산 identity 는 `run.json` 에서 읽는다** (§5.7, §5.8).
   * chunk 에 묶인 run 은 `NotYetImplementedError` (exit 4) 다. phase 문구는 §5.7 대로 명시한다.
   * 방법이 같은지는 `compare_execution` fingerprint 에서 dataset 별 항목을 뺀 부분집합으로 판단한다
@@ -171,11 +196,19 @@ IMPLEMENTED 이고 전파 모델은 NOT IMPLEMENTED 로, "유의성 임계" 는 
   * 실제 실행 flag 가 양쪽 모두 true 여야 하고, flag 가 없으면 false 로 친다. `real_gpu_training` 은 `run.json`
     에서, `real_renderer_execution` 은 run.json 에 없으므로 내용으로 결속한 e2e report (§4.4) 에서만 읽는다
     (계산 identity 를 `run.json` 에서 읽는다는 규칙의 유일한 예외, §5.8).
-  * base 코드에는 digest 고정 run 이면서 `real_renderer_execution` 출처가 있는 경로가 없다. 그 flag 는 e2e 만
-    만들고 (`e2e/stages.py:571`), e2e TRAIN 은 image 없는 `RunnerConfig` 를 만든다 (`e2e/stages.py:430`,
-    `train/runner/base.py:75`): docker run 은 거부되고 (`train/runner/local.py:222-224`) native run 은 digest 를
-    기록하지 않는다 (`train/runner/base.py:279-283` → `eval/compare/execution.py:103-104`). 그래서 gate 가 frozen
-    되더라도 e2e image-pin 수정 (§5.8, §13 #4) 전에는 `real_execution`·`method_identity` 가 동시에 pass 할 수 없다.
+  * base 코드의 CLI (`minegs e2e run`, `cli/e2e_cmd.py:77`) 와 기본 trainer (`e2e/stages.py:469-480`) 경로에는
+    digest 고정 run 이면서 `real_renderer_execution` 출처가 있는 경로가 없다. 그 flag 는 e2e 만 만들고
+    (`e2e/stages.py:571`), e2e TRAIN 은 image 없는 `RunnerConfig` 를 만들어 기본 trainer 에 넘긴다
+    (`e2e/stages.py:430,432`, `train/runner/base.py:75`): docker run 은 거부되고 (`train/runner/local.py:222-224`)
+    native run 은 digest 를 기록하지 않는다 (`train/runner/base.py:279-283` → `eval/compare/execution.py:103-104`).
+    그래서 gate 가 frozen 되더라도 e2e image-pin 수정 (§5.8, §13 #4) 전에는 이 경로의 epoch 쌍은
+    `real_execution`·`method_identity` 가 동시에 pass 할 수 없다.
+  * library seam `Workflow.execute(trainer=…)` (`e2e/runner.py:328-338`, `e2e/stages.py:432`) 는 위 진술에서
+    제외한다. 주입한 trainer 는 넘겨받은 `RunnerConfig` 를 쓰지 않고 digest 고정 docker run 을 돌려줄 수 있고
+    (`train/runner/base.py:279-283` 는 그 digest 를 기록한다), renderer 를 대체하지 않으면 report 의
+    `real_renderer_execution` 은 trainer 와 무관하게 true 다 (`e2e/stages.py:571`). report 의
+    `training.real_gpu_execution` 은 주입 trainer 면 false 이지만 (`e2e/stages.py:453,483-497`) `real_gpu_training` 은
+    `run.json` 에서 읽으므로 (§5.8) 이 seam 을 막지 않는다. 주입 trainer 의 run 을 거부하는 규칙은 이 계약에 없다.
   * run 은 surface 를 거쳐서만 닿는다. run 에 닿지 못하는 epoch (`raw_cloud` section, surface 부재 등) 는 계산
     identity 가 없으므로 (`compute = null`, §5.4-6) run 에 의존하는 check 가 거부되고 claim 은 나오지 않는다.
 * **AD-11 pair 수치는 float64 로 계산한다.** 각 epoch 의 점은 그 epoch 의 `T_tls_from_local` 로 옮긴다. 조건화는
@@ -192,6 +225,8 @@ IMPLEMENTED 이고 전파 모델은 NOT IMPLEMENTED 로, "유의성 임계" 는 
 * TLS 빌더 pair 만 허용하고 선언 datum 을 identity check 한다 (AD-4, AD-5).
 * change 에서도 `raw_cloud` 는 diagnostic 이다 (AD-8).
 * chunk·image epoch 는 제외한다 (AD-10, non-goals).
+* 유의성 규칙이 계약으로 정해지기 전에는 `change_volume` 을 부여하지 않고, frame gate·유의성 규칙의 형태와 값은
+  PO 결정이며 값은 claim 이 아닌 calibration pair 에서만 freeze 한다 (AD-1, AD-9).
 
 ## 4. Records
 
@@ -236,8 +271,15 @@ thresholds: str | None = None                  ChangeThresholds 경로
 spec 안의 상대 경로 (`dataset_dir`·`sections`·`reference_sections`·`e2e_report`·`thresholds`) 는 spec 파일의
 디렉터리를 기준으로 해석한다 (`dataset/build_config.py:231-251` 선례). 그래서 결과가 cwd 에 따라 달라지지 않는다.
 record 의 `spec` 에는 해석된 절대 경로를 저장하고, `spec_sha256` 은 원래 spec 파일 바이트의 digest 다.
+`thresholds_sha256` 도 thresholds 파일 바이트의 digest 다. 둘 다 기록 전용이고, `check_change_record` 는 파일을
+다시 열지 않으므로 (§4.3) 이 둘을 재도출하지 않는다. 재도출의 입력은 record 에 들어 있는 `spec`·`thresholds`
+값이다.
 
-### 4.2 `ChangeThresholds` (입력, PO freeze 로만 생긴다, 저장소에 파일을 두지 않는다)
+### 4.2 `ChangeThresholds` (입력, 저장소에 파일을 두지 않는다)
+
+PO freeze 의 결과를 담는 입력 형식이다. 코드는 파일이 PO freeze 에서 왔는지 검증할 수 없다 (test 전용 threshold
+도 같은 형식이다, §10 G1b). freeze 사실은 `decision_ref` 가 가리키는 ARCHITECTURE §14 기록과 G2 절차
+(`PHASE7_ACCEPTANCE`) 가 증명한다.
 
 ```
 thresholds_id: str
@@ -256,7 +298,10 @@ calibration: {change_ids: list[str] (min 1), dataset_hashes: list[str], raw_asse
                                                # 값을 정한 pilot pair. epoch 의 raw_asset_sha256 (§4.3) 중
                                                # 하나라도 여기 있거나 dataset_hash ∈ dataset_hashes 이면
                                                # calibration_excluded = refused (P). 주 키는 raw digest 다:
-                                               # rebuild 는 hash 를 바꾸지만 (§5.1-8) E57 digest 는 그대로다
+                                               # 다른 config·commit 으로 rebuild 하면 hash 는 바뀌지만
+                                               # (§5.1-8, Q2) E57 digest 는 그대로다.
+                                               # thresholds 가 null 이면 calibration 목록이 없으므로
+                                               # calibration_excluded = undecidable (P)
 decision_ref: str                              # ARCHITECTURE §14 항목
 frozen_at: str
 ```
@@ -280,8 +325,9 @@ stations: list[StationDelta]
   chainage_m, area_a_m2|None, area_b_m2|None, delta_area_m2|None, valid_a, valid_b,
   empty_bins_a, empty_bins_b, role: Literal["change","stability","other"], range_id: str|None
   # §5.4-3 이 range 사이의 station 공유 (겹침·맞닿음) 를 금지하므로 station 마다 role 이 하나다.
-  # range_id 는 change station 의 range id 이고 그 밖은 null. stability ΔA 는 role == "stability" 인
-  # station 전부다
+  # range_id 는 change station 의 range id 이고 그 밖은 null. stability ΔA 는 role == "stability" 이고
+  # delta_area_m2 가 non-null 인 (두 epoch 모두 valid) station 의 값이다. stability coverage 가 불완전한
+  # --diagnostic record (§5.5) 에서 빠진 station 은 여기 stations 에만 남는다
 change_ranges: list[RangeResult]
   range_id, range_m, intent, expected_direction,
   coverage_a, coverage_b: CoverageReport       (eval/volume/coverage.py:111-156, 선언 range 기준)
@@ -294,7 +340,8 @@ change_ranges: list[RangeResult]
 stability: StabilityEvidence | None
   estimator: Literal["stable_range_empirical_v1"]
   ranges_m, coverage_a, coverage_b: list[CoverageReport]
-  n_stations: int, delta_area_m2: list[float]  (raw 값 — 나중에 freeze 될 규칙을 재도출하기 위해)
+  n_stations: int, delta_area_m2: list[float]  (raw 값 — 나중에 freeze 될 규칙을 재도출하기 위해. 위 정의의
+                                               station 만 담고 n_stations 는 그 수, mean·std·max 도 그 값으로)
   mean_m2: float|None, std_m2: float|None (ddof=1, n<2 이면 null), max_abs_m2: float|None
                                                (mean·max 는 n_stations = 0 이면 null)
   delta_volume_m3_per_range: list[float|None], delta_volume_per_m_m2: list[float|None]
@@ -329,15 +376,19 @@ claim: Literal["change_volume","geometry_diagnostic"]
 execution: {real_execution: bool, method_identity_equal: bool|None, method_differences: list[str],
             runner_equal: bool|None}    한쪽 compute 가 null 이면 (§5.4-6) real_execution=false,
                                         method_identity_equal·runner_equal=null (판정 불가), method_differences=[]
-maturity: str   상수 "Phase 7 G1 only; thresholds NOT FROZEN; significance NOT DETERMINED; G2/G3 PENDING;
-                NOT VALIDATED"
+maturity: str   record 에서 도출: "Phase 7 G1 only; frame thresholds {NOT SUPPLIED | SUPPLIED <thresholds_id>
+                (freeze not verifiable by code)}; significance NOT DETERMINED; change_volume NOT GRANTABLE in
+                Phase 7; G2/G3 PENDING; NOT VALIDATED". `check_change_record` 가 재도출해 대조한다
 notes: list[str]
 provenance: stamp(config={spec, thresholds},
                   parents=[dataset_id_a, run_id_a, surface_id_a, section_id_a,
                            dataset_id_b, run_id_b, surface_id_b, section_id_b])   (빈 값 제외)
 ```
 
-`GateVerdict{frozen: bool, passed: bool, reasons: list[str]}`. `frozen=False` 이면 check 는 `undecidable` 이다.
+`GateVerdict{frozen: bool, passed: bool, reasons: list[str]}`. `frozen=True` 는 "값이 있는 threshold 가 주어졌다"
+는 뜻일 뿐이다. 코드는 PO freeze 를 검증할 수 없다 (§4.2). `frozen=False` 이면 check 는 `undecidable` 이다.
+단 `frame_gate` 는 `datum_support_ranges_m` 이 비었거나 support 의 init 점이 0 인 epoch 가 있으면 (§5.2) frozen
+여부와 무관하게 `refused` 이고, 이 우선순위는 `check_change_record` 의 재도출에도 같다.
 
 `EpochSide` 는 `load_epoch` 가 검증한 사실의 저장 형태다:
 
@@ -357,8 +408,12 @@ reference_section_id|None; reference_point_sha256|None
 compute: {run_id, run_dir, runner, image|None, docker_digest|None, git_commit, status, backend, profile,
           expected_trainer_config_sha256, max_steps, depth_supervision_used: bool, chunk|None, chunk_id|None,
           remote_provider_execution|None, artifact_sync_verified_reported|None,
-          depth_manifest_id, renderer: {name, version}} | None
+          depth_manifest_id: str|None, renderer: {name, version}|None} | None
           # null ⇔ run 에 닿지 못함 (§5.4-6: raw_cloud section, surface 부재, surface 의 run_dir 없음)
+          # depth_manifest_id·renderer 는 run.json 이 아니라 surface.parameters 와 그 depth_dir 의 DepthManifest
+          # 에서 읽고, DepthManifest 가 있을 때만 채운다 (eval/surface/depth.py:291-293,391-393. surface 는 renderer
+          # 이름만 담는다). external_unverified surface 는 run 에 닿아도 둘 다 null 이다. 정보용이고 method
+          # identity 부분집합 (§5.8) 에 들지 않는다
 execution: {real_gpu_training: bool, real_renderer_execution: bool, e2e_report_sha256: str|None}
           # compute 가 null 이면 둘 다 false 이고 e2e report 는 읽지 않는다 (sha null, notes 에 기록)
 ```
@@ -374,8 +429,10 @@ execution: {real_gpu_training: bool, real_renderer_execution: bool, e2e_report_s
 * run 에 닿는 epoch (§5.4-6) 는 `run.json` 을 다시 읽어 `check_run`·fingerprint·`real_gpu_evidence` 를 재도출한다
   (`train/runner/base.py:572-581`).
 * e2e report 는 기록된 경로에서 다시 읽고 내용 결속 (§4.4) 을 다시 한 뒤 flag 를 읽는다. sha256 은 대조하지 않는다.
+* spec·thresholds 파일은 다시 열지 않는다 (sha256 기록만, §4.4).
 * 그 위에서, 저장된 증거와 저장된 threshold 에서 check·gate verdict·claim 을 다시 도출한다
-  (`eval/register/models.py:293-354` 선례).
+  (`eval/register/models.py:293-354` 선례). 그래서 저장된 threshold 를 고쳐도 다시 도출한 verdict 가 바뀌지 않으면
+  이 함수는 잡지 못한다.
 
 다시 열 수 없는 artifact 가 있거나 하나라도 어긋나면 `ContractError` 다.
 
@@ -458,7 +515,8 @@ execution: {real_gpu_training: bool, real_renderer_execution: bool, e2e_report_s
 * `manifest.source == "tls"`
 * `scale.basis == "tls_pose"`
 * `registration is None`
-* `T_tls_from_local` 의 회전이 I (translation-only, `dataset/frames.py:127-166`)
+* `T_tls_from_local` 의 회전이 I (translation-only). 판정은 빌더와 같은 `np.allclose(R, I, atol=1e-12)`
+  (`dataset/frames.py:149`) 를 그대로 쓴다. 새 허용치를 두지 않는다
 
 **scale 호환 표 (AD-5):**
 
@@ -507,11 +565,12 @@ config_hash 는 `config` 부분만 묶으므로 그 부분만 읽는다 (`frames
 
 **frame gate.** threshold 이름은 `datum_max_p90_m`·`datum_max_rmse_m`·`datum_min_points_per_epoch` (제안) 이고 값은
 `None` 이다.
-* `None` → check `frame_gate` = `undecidable` (P).
+* `None` → check `frame_gate` = `undecidable` (P). 단 아래 두 `refused` 경우가 먼저다 (§4.3 의 우선순위).
 * `{}`·부분·오타 집합 → `ContractError` (U).
 * `datum_support_ranges_m` 이 비어 있으면 threshold 와 무관하게 `frame_gate` = `refused` (P) 다. 그때
   `n_support_points_a`·`n_support_points_b` 는 0 이고 `b_to_a`·`a_to_b` 통계는 null 이다.
-* support 에 init 점이 0 인 epoch 는 `refused` (P). 그러면 한 방향 이상의 n 이 0 이고 그 통계는 null 이다.
+* support 에 init 점이 0 인 epoch 는 threshold 와 무관하게 `refused` (P). 그러면 한 방향 이상의 n 이 0 이고 그
+  통계는 null 이다.
 * verdict 는 저장된 통계와 저장된 threshold 에서 §4.2 의 판정식 (양방향 중 큰 p90·rmse, 두 epoch 중 적은 support
   점 수) 으로 다시 도출한다. 판정식은 이름과 함께 제안이다 (§13 #1).
 
@@ -572,8 +631,10 @@ commit 과 함께 `grid.validity_rule` 에 기록한다. threshold 로는 쓰지
    거부 (P). reconstruction·novel_view 로 초기화된 epoch 는 diagnostic change 만 낸다. ARCHITECTURE:202 보다
    엄격하므로 ARCHITECTURE §14 에 기록한다.
 2. slab containment (P). 모든 change·stability range 의 모든 station s 에서 [s − t/2, s + t/2] 가 epoch A 의
-   holdout range **하나** 안과 epoch B 의 holdout range **하나** 안에 들어가야 한다. t 는 record 의 `thickness_m`
-   이다. slab 은 station ±t/2 를 표본으로 쓴다 (`eval/sections/sections.py:104-106`). `judge()` 의 containment
+   holdout 구간 **하나** 안과 epoch B 의 holdout 구간 **하나** 안에 들어가야 한다. holdout 구간은 그 epoch 의
+   holdout range 를 겹치거나 맞닿은 것끼리 `merge_intervals` (`eval/volume/coverage.py:62-71`) 로 합친 것이다 (맞닿은
+   두 holdout range 의 합은 빈틈 없이 holdout 이다). 경계 비교는 `EPS_M` (`:54`) 여유로 한다. float 표현 여유이지
+   허용치가 아니다. t 는 record 의 `thickness_m` 이다. slab 은 station ±t/2 를 표본으로 쓴다 (`eval/sections/sections.py:104-106`). `judge()` 의 containment
    (`eval/protocol.py:118-121`) 는 범위 끝만 보므로, 경계 station 의 slab 이 학습 chainage 를 반쯤 읽는 구멍이
    있다. 이 규칙이 그 구멍을 닫는다. 이것은 도출된 경계이고 지어낸 여유가 아니다.
 3. change range 와 stability range 는 station 을 공유하지 않는다 (U, spec). change range 끼리도 같다. 두 range
@@ -687,7 +748,8 @@ check `significance_gate` 는 `undecidable` (P) 이며, `significance_verdict` �
 (`docs/PHASE3_CONTRACT.md:474-478`). calibration pair 에 이름이 오른 epoch 는 claim 데이터로 거부된다 (P).
 이름이 올랐는지는 raw digest 를 주 키로 정한다: epoch 의 `raw_asset_sha256` 중 하나라도
 `calibration.raw_asset_sha256` 에 있거나 `dataset_hash` 가 `calibration.dataset_hashes` 에 있으면 거부한다 (§4.2).
-dataset hash 만으로 정하면 calibration epoch 를 다시 빌드해 claim 데이터로 되돌릴 수 있다 (§5.1-8).
+dataset hash 만으로 정하면 calibration epoch 를 다시 빌드해 claim 데이터로 되돌릴 수 있다 (§5.1-8). threshold 가
+null 이면 calibration 목록이 없으므로 `calibration_excluded` 는 `undecidable` (P) 이다 (pass 가 아니다).
 
 **부여 분기의 시험 경로.** 순수 `judge_change` 는 frame gate 와 유의성 gate 를 `GateVerdict` 입력으로 받는다.
 제품 경로 (`load_epoch`→`judge_change`, `check_change_record`) 는 유의성에 항상
@@ -731,7 +793,8 @@ dataset hash 만으로 정하면 calibration epoch 를 다시 빌드해 claim �
 
 **계산 identity 는 `run.json` 에서 읽는다.** 읽는 run 은 §5.4-6 에서 `surface.parameters.run_dir` 로 닿은 run
 이다. `rederive_depth_source` 도 같은 경로로 `check_run` 을 부른다 (`eval/surface/depth.py:451-465`). run
-identity·fingerprint 는 report·workflow ledger 에서 읽지 않는다 (renderer 실행 flag 만 예외다, 아래). 한쪽이라도
+identity·fingerprint 는 report·workflow ledger 에서 읽지 않는다 (renderer 실행 flag 만 예외다, 아래). `compute` 의
+`depth_manifest_id`·`renderer` 는 판정에 쓰지 않는 정보용 필드이고 surface 의 DepthManifest 에서 읽는다 (§4.3). 한쪽이라도
 `compute` 가 null 이면 아래 조건을 판정할 run 이 없으므로 `method_identity`·`real_execution` 은 refused (P) 다
 (예외 class 는 §6).
 
@@ -749,24 +812,29 @@ identity·fingerprint 는 report·workflow ledger 에서 읽지 않는다 (rende
     `DepthManifest.renderer` 는 대체 renderer 도 shipped 이름을 쓴다: `tests/test_depth_render.py:111-126`).
     그래서 출처는 §4.4 처럼 내용으로 결속한 e2e report 하나이고, 없으면 false 다.
 
-**오늘 어떤 epoch 도 §5.8 을 통과할 수 없는 이유.**
+**오늘 CLI·기본 trainer 경로의 어떤 epoch 도 §5.8 을 통과할 수 없는 이유.**
 * `real_renderer_execution` 의 출처는 결속된 e2e report 뿐이므로 (위), e2e 밖 run 은 언제나 false 다
   (`real_execution` refused). base 의 다른 소비자도 이 flag 를 e2e report 에서만 읽는다
   (`eval/compare/runs.py:254`, `eval/compare/paths.py:137-138`).
 * e2e TRAIN 은 `RunnerConfig(runner=cfg.runner, native=cfg.native)` 만 만든다 (`e2e/stages.py:430`). image 가 없다
-  (`RunnerConfig.image` 기본값 `""`, `train/runner/base.py:75`).
+  (`RunnerConfig.image` 기본값 `""`, `train/runner/base.py:75`). 그것을 쓰는 것은 기본 trainer 다
+  (`e2e/stages.py:432,469-480`; CLI `minegs e2e run` 은 trainer 를 주입하지 않는다, `cli/e2e_cmd.py:77`).
 * docker run 은 digest 로 고정되지 않은 image 를 거부한다 (`train/runner/local.py:222-224`; RunPod 도 같다:
   `train/runner/runpod.py:159-165`).
 * local `--native` run 은 digest 를 기록하지 않는다 (`train/runner/base.py:279-283`; RunPod worker 는 image 안에서
-  돌아 기록한다: `train/remote/worker.py:116`). 그래서 실행되는 e2e run 은 local `--native` 뿐이고 `docker_digest`
-  가 null 이라 `method_identity` 가 refused 다 (`eval/compare/execution.py:103-104`).
+  돌아 기록한다: `train/remote/worker.py:116`). 그래서 기본 trainer 로 실행되는 e2e run 은 local `--native` 뿐이고
+  `docker_digest` 가 null 이라 `method_identity` 가 refused 다 (`eval/compare/execution.py:103-104`).
 
-따라서 §13 #4 의 e2e image-pin 수정은 e2e epoch 만이 아니라 모든 claim 의 전제다 (AD-10).
+따라서 §13 #4 의 e2e image-pin 수정은 e2e epoch 만이 아니라 CLI·기본 trainer 경로의 모든 claim 의 전제다.
+library seam `Workflow.execute(trainer=…)` 는 이 진술에서 제외한다 (AD-10).
 
-e2e 가 digest 고정 run 을 만들게 하는 수정은 pair evaluator 안에서 하지 않는다. 같은 branch 의 실데이터 gate
-준비 단계 (이 계약 commit 다음) 가 `E2EConfig.runner_config` 로 train stage 에 runner config (digest 고정 image)
-를 넘기게 한다. 그것이 들어간 뒤에도 e2e epoch 가 claim 할 수 있는지는 이 절의 나머지 조건 (method identity·
-실제 실행 flag) 이 정한다 (§13 #4).
+e2e 가 digest 고정 run 을 만들게 하는 수정은 pair evaluator 안에서 하지 않는다. base 의 `E2EConfig` 에는 TRAIN
+stage 로 image 나 runner config 를 넘길 필드가 없다 (training 필드는 `runner`·`native` 뿐, `e2e/runner.py:76,108-112`).
+같은 branch 의 후속 단계 (실데이터 gate 준비; §12 의 C1–C4 가 아니다) 가 `E2EConfig.runner_config` 를 더해 e2e
+TRAIN 이 digest 고정 image 로 학습할 수 있게 할 예정이다. 그 필드의 형태·검증·schema 처리와 이 절의 문구 갱신은
+그 단계가 같은 commit 에서 한다 (불변식 11). 그것이 들어가도 열리는 것은 e2e epoch 가 `method_identity` 의 digest
+조건과 `real_execution` 을 함께 만족할 가능성뿐이고, claim 은 여전히 이 절의 나머지 조건 (method identity·실제
+실행 flag), §5.2 frame gate 와 §5.6 유의성 gate (Phase 7 에서 frozen 불가, §4.2) 에 막힌다 (§13 #4).
 
 ## 6. CLI 와 exit code
 
@@ -783,8 +851,9 @@ minegs eval change-pair SPEC --out DIR [--diagnostic]
 * threshold 파일은 저장소에 두지 않는다.
 * e2e stage 는 없다.
 
-**판정 순서.** U 는 record 없이 즉시 `ContractError` 다. 그 뒤 E·P·N check 를 모두 계산한다. `--diagnostic` 이
-없으면 아래 순서에서 처음 거부된 check 의 class 로 예외를 내고, 메시지에 모든 refusal 을 나열한다.
+**판정 순서.** U check 는 아래 순서대로 돌고, 처음 실패한 U check 에서 record 없이 `ContractError` 다 (6 단계의
+E check 뒤에 있는 7–9 단계의 U 도 같다). U 가 모두 통과한 뒤 E·P·N check 를 모두 계산한다. `--diagnostic` 이
+없으면 아래 순서에서 처음 거부된 E·P·N check 의 class 로 예외를 내고, 메시지에 모든 refusal 을 나열한다.
 
 1. 출력 write-once (U)
 2. spec·threshold 파일 형식 (U)
@@ -821,7 +890,7 @@ check 는 나머지 check 에서 고른다. 그래서 run 에 닿지 못한 epoc
 
 | class | 예외 | exit | `--diagnostic` |
 |---|---|---|---|
-| — (모든 check pass) | — | 0 | claim `change_volume` |
+| — (모든 check pass) | — | 0 | claim `change_volume`. Phase 7 제품 경로에서는 도달할 수 없다 (`significance_gate` 는 늘 undecidable, §4.2·§5.6). 순수 `judge_change` 표 테스트에서만 존재한다 (§9) |
 | U identity·호환·결속·spec | `ContractError` | 2 | 면제 없음: exit 2, record 없음 |
 | E 증거 (claim evidence, coverage, 축 입력 증인) | `ContractError` | 2 | record 작성, `geometry_diagnostic`, exit 0. coverage 는 선언 change range 전체에서 차분된 segment 가 하나라도 있을 때만 (§5.5) |
 | P claim 미부여 | `ProtocolViolation` | 3 | record 작성, `geometry_diagnostic`, exit 0 |
@@ -848,8 +917,9 @@ exit 대응은 `run_guarded` 그대로다 (`cli/_common.py:33-55`). `ProtocolVio
 | `build_config.json` 없음 또는 `config_hash` 불일치. image-only (`from_sfm`)·`generate` dataset 은 여기서 (§6 3 단계) `epoch_declared`·`source_admissible` 보다 먼저 거부된다 | `ContractError` (2) | `build_config_verified` | §5.1-4, §5.2 |
 | label·identity 선언·같은 `T_tls_from_local`·note·선언문을 frame 증거로 사용 | 절대 받지 않음 | — | §5.2 |
 | frame gate threshold 없음 (오늘) | `ProtocolViolation` (3). diagnostic 은 "no frozen frame thresholds" | `frame_gate` = undecidable | §5.2 |
+| spec 파일 형식 위반 (모르는 키, 필수 필드 없음, `lo ≥ hi`, Literal 밖 값) | `ContractError` (2) | `spec_file` | §4.1, §6 2 단계 |
 | threshold 파일 `{}`·부분·오타·`significance` non-null | `ContractError` (2) | `thresholds_file` | §4.2 |
-| `datum_support_ranges_m` 이 비어 있음 (threshold 와 무관), support 에 init 점 0, frozen gate 불통과 | `ProtocolViolation` (3). `--diagnostic` 은 record 작성 (통계 null) | `frame_gate` | §5.2 |
+| `datum_support_ranges_m` 이 비어 있음, support 에 init 점 0 (둘 다 threshold 와 무관하게 refused, undecidable 보다 먼저), frozen gate 불통과 | `ProtocolViolation` (3). `--diagnostic` 은 record 작성 (통계 null) | `frame_gate` | §5.2 |
 | `reference_axis_sha256` 불일치, `check_section_record` 실패, `CenterlineRef.frame ≠ TLS_GLOBAL` | `ContractError` (2) | `axis_common` | §5.3 |
 | 공급 centerline 입력 digest 가 양쪽에 같게 있지 않음 (추출 축 포함) | `ContractError` (2). diagnostic 은 "axis not common" | `axis_input_witness` | §5.3 |
 | bare `SectionSeries` | `ContractError` (2) | `section_record` | §5.5 |
@@ -860,13 +930,14 @@ exit 대응은 `run_guarded` 그대로다 (`cli/_common.py:33-55`). `ProtocolVio
 | run 에 닿지 못함 (`raw_cloud` section, surface 부재, surface 의 `run_dir` 없음) | `compute = null`. `chunked`·`method_identity`·`real_execution` 은 refused (P) 로 남지만 예외 class 를 정하지 않는다 (닿은 쪽 run 에 chunk 가 있으면 `chunked` 는 N, §5.7). `section_evidence` (E) 로 `ContractError` (2). `--diagnostic` 은 record 작성 | `chunked`·`method_identity`·`real_execution` | §5.4-6, §6 |
 | chunk 에 묶인 run (`chunk` 또는 legacy `chunk_id`, run 에 닿은 경우) | `NotYetImplementedError` (4) | `chunked` | §5.7 |
 | 한 epoch 의 `judge()` 가 `GEOMETRY_HOLDOUT`·`VOLUME_ACCURACY` 를 주지 않음 | `ProtocolViolation` (3) | `epoch_protocol` | §5.4-1 |
-| slab [s − t/2, s + t/2] 가 어느 epoch 의 holdout 하나 안에 없음 | `ProtocolViolation` (3) | `slab_containment` | §5.4-2 |
+| slab [s − t/2, s + t/2] 가 어느 epoch 의 holdout 구간 (겹치거나 맞닿은 range 를 합친 것) 하나 안에 없음 (`EPS_M` 여유) | `ProtocolViolation` (3) | `slab_containment` | §5.4-2 |
 | `raw_cloud`·`external_unverified`, 재도출 불가 depth_source, surface 부재, 재절단 불일치, 두께 > 간격 | `ContractError` (2). `--diagnostic` 은 record 작성. `raw_cloud`·surface 부재는 run 도 없다 (`compute = null`, §5.4-6) | `section_evidence` | §5.5, §5.4-6 |
-| change·stability range 의 coverage 불완전 (격자 밖 경계 포함) | `ContractError` (2). `--diagnostic` 은 선언 change range 전체에서 차분된 segment 가 하나라도 있을 때만 record 작성 (range 별 아님, `cli/eval_cmd.py:522-530`). 하나도 없으면 `--diagnostic` 에서도 exit 2, record 없음 | `coverage_complete` | §5.5 |
+| change·stability range 의 coverage 불완전 (격자 위 경계 사이의 invalid·누락 station. 격자 밖 경계는 여기 닿지 않고 8 단계 `spec_ranges` (U) 에서만 거부된다) | `ContractError` (2). `--diagnostic` 은 선언 change range 전체에서 차분된 segment 가 하나라도 있을 때만 record 작성 (range 별 아님, `cli/eval_cmd.py:522-530`). 하나도 없으면 `--diagnostic` 에서도 exit 2, record 없음 | `coverage_complete` | §5.5 |
 | 한 change range 에 차분된 구간 없음 | 그 range 의 `delta_volume_m3 = null`, 0.0 아님 (다른 range 에 차분 span 이 있는 `--diagnostic` record) | — | §5.5 |
 | stability range 없음 | `ProtocolViolation` (3) | `stability_declared` | §5.6 |
 | 유의성 규칙 없음 (Phase 7 전체) | `ProtocolViolation` (3) | `significance_gate` = undecidable | §5.6 |
 | calibration 에 이름 있는 epoch (raw digest 가 `calibration.raw_asset_sha256` 과 겹침, 또는 `dataset_hash` ∈ `calibration.dataset_hashes`) | `ProtocolViolation` (3) | `calibration_excluded` | §4.2, §5.6 |
+| threshold 없음 (calibration 목록 없음) | `ProtocolViolation` (3) | `calibration_excluded` = undecidable | §4.2 |
 | 방법 불일치, `unknown`·`-dirty` code, null digest, runner 다름, depth supervision 한쪽만 | `ProtocolViolation` (3), 차이 키 나열 | `method_identity` | §5.8 |
 | 실제 실행 flag 없음·false (양쪽 중 하나라도) | `ProtocolViolation` (3) | `real_execution` | §5.8 |
 | 출력 파일이 이미 있음 | `ContractError` (2) | `output_write_once` | §6 |
@@ -937,6 +1008,15 @@ C0 commit 에서 먼저 한 것: `docs/ROADMAP.md` (축 거부 문구, "아무�
 
 ## 9. negative tests (planned)
 
+**판정 단언 규칙.** `significance_gate` 는 Phase 7 내내 undecidable 이고 `frame_gate` 도 threshold 없이는
+undecidable 이므로, exit 3 은 어느 P check 가 거부했는지 말하지 않는다 (대상 check 가 통과해도 exit 3 이다).
+그래서 아래에서 P check (exit 3) 를 겨냥한 테스트는 `--diagnostic` 으로 record 를 쓰고, `judgement.checks` 에서
+대상 check 가 `refused`·`undecidable` 중 기대한 status 이고 그 밖의 E·P check status 가 기준 fixture 와 같음을
+먼저 단언한다. exit code 단언은 그 다음이다. 14·15 단계의 E check (exit 2) 를 겨냥한 테스트도 같은 방식으로 대상
+check 를 확인한다. 그 앞의 E·P check (6·11–13 단계) 가 먼저 거부하면 exit code 가 대상 check 를 말하지 않기
+때문이다. `--diagnostic` 도 record 를 쓰지 않는 경우 (§5.5 의 차분 segment 없음) 는 예외 메시지의 refusal 목록
+(§6) 에서 대상 check 이름을 단언한다.
+
 **기존 고정, 그대로 green.**
 * `tests/test_eval.py:29-41`, `:44-49`, `:179-195`
 * `tests/test_cli.py:31-40`
@@ -952,7 +1032,11 @@ C0 commit 에서 먼저 한 것: `docs/ROADMAP.md` (축 거부 문구, "아무�
 * dataset 은 다르고 id 가 같음 → 거부.
 * 같은 dataset 디렉터리를 양쪽에 → 거부.
 * 같은 staging tree (같은 seed) 를 `ep1`/`ep2` 로 두 번 빌드 → raw digest 거부.
-* 한쪽 manifest 의 `source_assets` 에 이름 붙은 공유 입력만 남김 → 빈 비교 집합 거부, exit 2.
+* 한쪽 manifest 의 `source_assets` 에 이름 붙은 공유 입력만 남김 → 4 단계 `raw_assets_disjoint` 의 빈 비교 집합
+  거부, exit 2. `manifest.json` 은 dataset hash 안이므로 (`train/runner/base.py:33-44`) fixture 는 manifest 를 고친
+  뒤 그 epoch 의 section record 를 고친 dataset 에 대해 다시 자른다 (예: `raw_cloud`. surface record 는 그 surface·run
+  이 옛 hash 에 묶여 있다). 고치기 전에 자른 section 은 3 단계 `check_section_record` 의 `dataset_hash` 에서 먼저
+  거부된다 (`eval/sections/models.py:224-229`). 그 경우도 3 단계 거부로 고정한다.
 * 날짜 `2026-03-01`(A)/`2026-01-01`(B) → exit 2, 교환 없음.
 * 날짜 없음·`yesterday`·같은 날 (date-only)·naive/aware 혼합 → exit 3. `--diagnostic` 은 `order_basis="caller"`.
 * 같은 날 서로 다른 시각 (둘 다 aware) → 순서 통과.
@@ -1018,11 +1102,14 @@ C0 commit 에서 먼저 한 것: `docs/ROADMAP.md` (축 거부 문구, "아무�
 * change range 둘 — 하나는 차분 span 이 있고 하나는 없음 → `--diagnostic` record 에서 뒤 range 의
   `delta_volume_m3` = null (0.0 아님). 어느 change range 에도 차분 span 이 없으면 `--diagnostic` 에서도 exit 2,
   record 없음 (§5.5).
-* 같은 격자로 잘랐고 A 의 막장 너머 station 이 invalid (막장 전진) → `b_only_intervals_m` 보고, 적분 안 함.
+* 같은 격자로 잘랐고 change range 안에서 A 의 막장 너머 station 이 invalid (막장 전진) → coverage 불완전으로
+  exit 2. `--diagnostic` 은 `b_only_intervals_m` 을 보고하고 적분하지 않는다 (§5.5).
 * 한쪽 series 를 다른 `end_m` 으로 자름 (station 목록 다름) → exit 2 (격자, U).
 * radial Δr 는 양쪽 관측 bin 만 씀.
 * reference 두 쪽이 같은 `point_sha256` → `distinct_runs` exit 2 (CLI 에서 닿는다).
 * 굴착 (Δr > 0) 이 나중 epoch → 양수 ΔV.
+* `stability_ranges_m: []` → `stability_declared` refused (P, exit 3. 위 판정 단언 규칙대로 `--diagnostic` record
+  에서 확인).
 
 **계산.**
 * git_commit 다름, `-dirty`, `unknown`, digest None, profile 다름, runner local/runpod, depth supervision 한쪽만 →
@@ -1036,11 +1123,17 @@ C0 commit 에서 먼저 한 것: `docs/ROADMAP.md` (축 거부 문구, "아무�
 
 **record.**
 * 출력 파일 존재 → exit 2.
-* `claim` 을 `change_volume` 으로 고친 record, threshold 를 고친 record, 기록 뒤 dataset 재빌드 →
-  `check_change_record` 거부.
+* spec 에 모르는 키·필수 필드 없음·`lo ≥ hi`·`intent` 오타 → `spec_file` exit 2, `--diagnostic` 에서도 record 없음.
+* `claim` 을 `change_volume` 으로 고친 record, 다시 도출한 verdict 가 바뀌도록 저장된 threshold 를 고친 record
+  (verdict 를 바꾸지 않는 수정은 잡히지 않는다, §4.3), 기록 뒤 dataset 재빌드 → `check_change_record` 거부.
 * `judge_change` granted 분기: 순수 `judge_change` 에 test-only frozen `GateVerdict` (frame·유의성) 를 직접 넘기고
   모든 조건 true → 부여. `ChangeThresholds`·`check_change_record` 는 거치지 않는다 (`significance` 가 null 이어야
-  하므로 그 경로로는 부여될 수 없다, AD-1). 조건 하나씩 뒤집기 → 각각 거부 (check 당 테스트 하나).
+  하므로 그 경로로는 부여될 수 없다, AD-1). 조건 하나씩 뒤집기 → 각각 거부 (check 당 테스트 하나). 유의성 규칙은
+  만들지 않는다 (§5.6).
+* 제품 경로 회귀: test 전용 frame threshold 를 준 `--diagnostic` 실행의 record 에서 `significance.gate.frozen` 이
+  false 이고 `significance_gate` 가 undecidable 이다 (제품 경로는 유의성 gate 를 늘 `frozen=False` 로 만든다, §5.6).
+  그 record 의 `significance.gate` 를 `frozen=True, passed=True` 로 고친 사본 → `check_change_record` 거부 (재도출
+  불일치).
 * `check_change_record` 가 다시 여는 artifact (§4.3) 하나를 지우거나 고침 → 거부. e2e report 를 finalise 처럼
   다시 써도 (`generated_at`·stage 행·`created_at` 만 바뀜) 내용 결속이 같으면 통과.
 * calibration 에 raw digest 가 오른 epoch 를 다시 빌드 (새 hash, 같은 E57) → `calibration_excluded` refused.
@@ -1064,10 +1157,14 @@ C0 commit 에서 먼저 한 것: `docs/ROADMAP.md` (축 거부 문구, "아무�
 
 **gate 대응.** ROADMAP §2 (`docs/ROADMAP.md:42-47`) 를 따른다. Phase 7 gate 줄 (`docs/ROADMAP.md:922-923`) 의
 "G2/G3" 표시는 C4 에서 다시 붙인다.
-* **G1** (CI, 합성): §9 의 negative test 전부와 아래 G1a·G1b·G1c·표 테스트·회귀. G1 은 이 둘이 전부다.
+* **G1** (CI, 합성): §9 의 negative test 전부와 아래 G1a·G1b·G1c·표 테스트·회귀. G1 은 이것이 전부다. G1 의
+  known-change 복원은 pair evaluator 의 산술·결속 복원이다 (G1a: TLS scan 에서 자른 `raw_cloud` section 위 ΔV =
+  이산 truth). 재구성 (GS surface) 을 거친 known-change 복원은 G1 이 아니다 (G1c 는 stand-in trainer·대체 renderer
+  라 ΔV 를 단언하지 않는다). ROADMAP gate 줄의 "합성 known-change 데이터셋에서 ground truth 복원" 은 C4 에서 이
+  둘로 나눠 표시한다 (§12.1).
 * **G2** (사람, 실데이터): 실제 반복 TLS 측량에서 frozen gate 로 판정한 안정 구간의 안정성, 사전 등록한 intent
-  에 대한 ΔV 의 사람 타당성 검토, digest 고정 image, claim 과 다른 calibration pair. 구현 밖의 전제 둘은 §11 에
-  적는다.
+  에 대한 ΔV 의 사람 타당성 검토, digest 고정 image, claim 과 다른 calibration pair, 합성 또는 실제 known-change 의
+  재구성 경로 복원 (실제 GPU 학습이 필요하다, `docs/ROADMAP.md:44`). 구현 밖의 전제 둘은 §11 에 적는다.
 * **G3**: multi-epoch benchmark (`docs/ROADMAP.md:45`).
 
 G2·G3 는 PENDING / NOT VALIDATED 다. G1 을 구현했다고 validation 이 되지는 않는다 (불변식 12).
@@ -1085,7 +1182,10 @@ G2·G3 는 PENDING / NOT VALIDATED 다. G1 을 구현했다고 validation 이 �
   * 연속 truth. full circle 은 π((r+Δr)²−r²)(s_hi−s_lo), sector 는 ((θ_hi−θ_lo)/2)((r+Δr)²−r²)(s_hi−s_lo).
   * n-각형 이산 truth. bin 반경에 `polygon_area` (`eval/sections/sections.py:69-72`) 를 적용한 해석식이다. full
     circle 이면 (n/2π)·sin(2π/n) 배가 되고, n = 72 에서 0.998731 (probe) 이다 (`README.md:51-53`,
-    `tests/test_eval.py:144` 선례). sector 는 θ 경계가 bin 경계에 있을 때만 정확하다.
+    `tests/test_eval.py:144` 선례). sector 는 θ 경계가 bin 경계에 있을 때만 정확하다. θ 는 생성기와 절단이 같은
+    `Centerline.frame_at` 의 (y, z) 평면에서 잰다 (생성 `core/synthetic_staging.py:117-125` 는 그 벡터판
+    `frames_at` 를 쓴다, `core/centerline.py:77-102`; 절단 `eval/sections/sections.py:107-114`). 이 θ 원점이 bin
+    경계의 기준이다.
 * epoch id/date 는 기존 `DatasetBuildConfig.capture_epoch` 로 준다. seed 를 다르게 하면 placeholder E57 digest 가
   달라진다 (`:207-208`). 테스트는 두 tree 의 raw digest 가 서로소임을 먼저 단언한다. seed 와 무관한 staging
   출력이 있다면 규칙이 아니라 fixture 를 바꾼다.
@@ -1105,6 +1205,8 @@ G2·G3 는 PENDING / NOT VALIDATED 다. G1 을 구현했다고 validation 이 �
   `TLS_GLOBAL` 축 파일을 쓰고, holdout 은 change·stability range 를 slab 범위까지 덮으며, datum support 는 holdout
   밖에 둔다.
 * 단언:
+  0. ΔV 를 단언하기 전에 change·stability station 의 `empty_bins` 가 두 epoch 모두 0 임을 단언한다. 빈 bin 은
+     보간되므로 (`eval/sections/sections.py:124-128`) 이산 truth 가 정확하지 않다.
   1. range ΔV = 이산 truth. 허용치는 `SOURCE_OFFSET` 크기에서의 float64 분해능에서 테스트 안에서 유도하고 그
      유도를 적는다 (scan 은 f8: `:247`). `rel=0.1` 같은 숫자는 없다.
   2. stability ΔA = 0 (같은 허용치).
@@ -1165,7 +1267,8 @@ staging 쌍으로 따로 고정한다 (§9 epoch 첫 항목).
 ## 11. claim 경계와 성숙도
 
 **허용 (C4 뒤).** "epoch-pair evaluator implemented and structurally tested (G1)". 함께 적어야 하는 것:
-"thresholds NOT FROZEN; significance NOT DETERMINED; G2/G3 PENDING; NOT VALIDATED".
+"thresholds NOT FROZEN; significance NOT DETERMINED; change_volume NOT GRANTABLE in Phase 7; G2/G3 PENDING; NOT
+VALIDATED".
 
 **금지.**
 * change detected·significant change
@@ -1184,9 +1287,10 @@ staging 쌍으로 따로 고정한다 (§9 epoch 첫 항목).
 Phase 7 contract:                   FROZEN (이 문서)
 Phase 7 implementation:             NOT STARTED
 Epoch-pair evaluator:               NOT IMPLEMENTED
-change_volume claim:                NOT GRANTABLE (frame gate · significance gate NOT FROZEN; significance
-                                    rule needs a contract revision (AD-1); no digest-pinned run with a
-                                    renderer flag before the e2e image-pin (AD-10))
+change_volume claim:                NOT GRANTABLE in Phase 7 (significance rule shape undefined — contract
+                                    revision required (AD-1); frame gate values NOT FROZEN; no digest-pinned run with a
+                                    renderer flag on the CLI/default-trainer path before the e2e
+                                    image-pin (AD-10))
 Significance:                       NOT DETERMINED
 Surface differencing:               NOT IMPLEMENTED (non-goal)
 Image/360 epochs:                   NOT SUPPORTED (non-goal)
@@ -1211,12 +1315,15 @@ Phase 0C G2:                        DEFERRED / NOT VALIDATED
   * 그 위에서 안정 구간이 gate 를 통과했다.
   * 변화 구간 ΔV 의 사람 타당성 기록이 있다.
   * 두 epoch 모두 digest 고정 image 로 실제 GPU·renderer 를 실행했다.
+  * 합성 또는 실제 known-change 의 재구성 (GS surface) 경로 복원이 기록되어 있다 (G1 은 raw_cloud 산술 복원뿐이다,
+    §10).
 * G2 의 전제 (이 계약의 구현 밖). 둘 다 들어가기 전에는 위 조건을 만족할 수 없으므로 G2 를 실행할 수 없다:
   * (i) §13 #2 결정에 따른 계약 개정과 `ChangeThresholds.significance` 구현. Phase 7 에서는 `significance` 가
     null 이 아니면 `ContractError` 이고 (§4.2), 유의성 gate 는 frozen 될 수 없다 (AD-1).
   * (ii) e2e TRAIN 이 digest 고정 image 를 runner 에 넘기게 하는 e2e image-pin 수정 (`e2e/stages.py:430`; §5.8,
-    §13 #4). 그 전에는 `real_renderer_execution` 의 출처가 e2e report 뿐이고 e2e run 은 digest 를 기록하지 못하므로,
-    어떤 epoch 쌍도 `method_identity` 와 `real_execution` 을 동시에 통과할 수 없다 (§5.8, AD-10).
+    §13 #4). 그 전에는 `real_renderer_execution` 의 출처가 e2e report 뿐이고 CLI·기본 trainer 로 만든 e2e run 은
+    digest 를 기록하지 못하므로, 그 경로의 어떤 epoch 쌍도 `method_identity` 와 `real_execution` 을 동시에 통과할 수
+    없다 (§5.8, AD-10. library seam `Workflow.execute(trainer=…)` 는 제외).
 * G3 는 multi-epoch benchmark 다.
 
 ## 12. 구현 기록 (구현 단계에서 채운다)
@@ -1226,7 +1333,7 @@ Phase 0C G2:                        DEFERRED / NOT VALIDATED
 | checkpoint | 내용 | 같은 PR 의 문서 |
 |---|---|---|
 | C0 | 이 문서를 `docs/PHASE7_CONTRACT.md` 로 freeze. ARCHITECTURE §14 에 §3 의 결정들. ROADMAP Phase 7 에 계약 링크 | ARCHITECTURE §14, ROADMAP §Phase 7 |
-| C1 | `eval/change/pair.py` 의 모델 (`ChangePairSpec`·`ChangeThresholds`·`EpochSide`·`ChangeJudgement`·`ChangePairRecord`, 닫힌 Literal, claim validator), spec range 검증, 순수 `judge_change` 와 `check_change_record` 의 재도출 논리, fixture 표 테스트. `eval change` 강화 (§8.3) | §8.4 전부 |
+| C1 | `eval/change/pair.py` 의 모델 (`ChangePairSpec`·`ChangeThresholds`·`EpochSide`·`ChangeJudgement`·`ChangePairRecord`, 닫힌 Literal, claim validator), spec range 검증, 순수 `judge_change` 와 `check_change_record` 의 재도출 논리, fixture 표 테스트. `eval change` 강화 (§8.3) | §8.4 전부. `eval/protocol.py:10-13` docstring·`:150-153` 주석과 `docs/ARCHITECTURE.md:210` 의 `judge_change` 서명 문구 (AD-2. "two-epoch" 문구 `:157-159,182-186` 는 그대로) |
 | C2 | `load_epoch` (§5.1·§5.2·§5.8: epoch·날짜, dataset hash, `config_hash`, raw digest, `check_section_record`, `check_claim_evidence` (change ∪ stability), run 에 닿을 때만 `check_run`·계산 identity·e2e report 결속, 닿지 못하면 `compute = null` (§5.4-6)). 격자·축 검사. Δ kernel (`plan_integration`·`finite_runs`·`segmented_integral`, range 별 `CoverageReport`, null-not-zero, a_only/b_only). stability 증거. `DatumCheck` (float64 합성, 축 투영, 양방향 무클립 NN, 표본 하한). 진단 reference change·radial Δr. materialize 한 staging 합성 dataset 위의 거부 테스트 | ROADMAP §6 의 해당 새 행 |
 | C3 | `minegs eval change-pair` (write-once, exit 0/2/3/4), `StagingSpec.wall_changes`·`known_change`, G1a·G1b·G1c, CLI exit 테스트 | ROADMAP §6 행, README CLI 절 |
 | C4 | 문서 마감과 G2 runbook | 아래 |
@@ -1234,17 +1341,19 @@ Phase 0C G2:                        DEFERRED / NOT VALIDATED
 C4 의 문서 작업. C0 commit 이 같은 문서를 먼저 고쳐 줄이 밀렸으므로 대상은 이름으로 가리킨다 (괄호 안 줄 번호는
 base):
 * ROADMAP §1 상태표의 Phase 7 행 (base `docs/ROADMAP.md:33`): "implemented and structurally tested (G1);
-  thresholds NOT FROZEN; significance NOT DETERMINED; G2/G3 PENDING; NOT VALIDATED".
+  thresholds NOT FROZEN; significance NOT DETERMINED; change_volume NOT GRANTABLE in Phase 7; G2/G3 PENDING; NOT
+  VALIDATED".
 * ROADMAP §6 의 "single manifest 의 change claim" 행 (base `docs/ROADMAP.md:979`) 은 풀리지 않는다. single
   manifest 의 `judge()` 는 계속 change 를 만들지 않기 때문이다 (AD-2, §7 마지막 행). 그 행의 해제 시점 칸을
   "해당 없음 (설계) — `change_volume` 은 pair evaluator (`eval change-pair`) 만 부여한다 (AD-1, AD-2)" 로 바꾼다.
   pair evaluator 의 거부 행은 C2·C3 가 ROADMAP §6 에 새 행으로 넣는다 (위 표).
 * ROADMAP §Phase 7 의 범위 줄을 나누고 (§1, base `docs/ROADMAP.md:911-912`), "**Gate (G2/G3)**" 줄을 G1/G2/G3 로
-  다시 붙인다 (§10, base `docs/ROADMAP.md:922-923`).
-* ARCHITECTURE §5 표의 `change` 행과 그 아래 pair-level 문단 (base `docs/ARCHITECTURE.md:202,207-211`).
+  다시 붙인다 (§10, base `docs/ROADMAP.md:922-923`). "합성 known-change 복원" 은 G1 (raw_cloud 산술 복원, G1a) 과
+  G2 (재구성 경로 복원) 로 나눠 적는다.
+* ARCHITECTURE §5 표의 `change` 행과 그 아래 pair-level 문단 (base `docs/ARCHITECTURE.md:202,207-211`) 의 상태
+  문구. `:210` 의 `judge_change` 서명 문구는 C1 이 이미 고쳤다 (위 표).
 * README "단계 · 상태" 표의 7 행 (base `README.md:795`) 과 "평가 주장 게이트" 절의 change 항목 (base
   `README.md:773-776`).
-* `eval/protocol.py:10-13` docstring 과 `:150-153` 주석 (AD-2. "two-epoch" 문구 `:157-159,182-186` 는 그대로).
 * `docs/PHASE7_ACCEPTANCE.md`: 사전 등록, digest 고정 image, calibration pair 와 freeze 절차, 사람 타당성 기록 양식.
   G2 를 시작하기 전의 전제 둘 (§11: 유의성 규칙의 계약 개정과 구현, e2e image-pin 수정) 을 시작 조건으로 적는다.
 
@@ -1277,7 +1386,7 @@ base):
 | 1 | frame gate 의 통계 집합·판정식 (§4.2 의 제안) 과 값. 제안 이름 `datum_max_p90_m`·`datum_max_rmse_m`·`datum_min_points_per_epoch` 를 확정하거나 바꾸고, 값은 claim 이 아닌 pilot/commissioning pair 에서 freeze 하며 `calibration` 에 기록 | 값 `None`. 모든 실제 pair 는 `geometry_diagnostic` |
 | 2 | 유의성 규칙의 형태: station spread → range ΔV 불확실성 전파 (독립·상관), 결정 규칙과 k, 최소 안정 station 수·길이, 여러 range 의 `family_size` (다중 검정), 비검출이 결과인지 거부인지 | 규칙 없음. `significance_gate` undecidable, verdict null. 규칙이 정해지면 비검출은 거부가 아니라 결과로 둘 것을 제안 |
 | 3 | 엄격한 누수 규칙: epoch 마다 `VOLUME_ACCURACY` + 두 holdout 안의 slab containment. 실무상 holdout 을 change·stability 구간을 덮도록 설계해야 하는 결과를 받아들일지 | 엄격 (§5.4). ARCHITECTURE §14 에 기록 |
-| 4 | method identity 의 엄격도 (같은 고정 digest, clean 하고 같은 commit, 같은 runner, 실제 실행 flag) | 엄격. e2e image-pin (`e2e/stages.py:430`) 은 같은 branch 의 gate 준비 단계가 `E2EConfig.runner_config` 로 연다; 그 전에는 e2e 든 아니든 어떤 epoch 도 claim 불가: `real_renderer_execution` 의 유일한 출처가 e2e report 이고 e2e run 은 digest 를 기록하지 못한다 (§5.8, §11 G2 전제) |
+| 4 | method identity 의 엄격도 (같은 고정 digest, clean 하고 같은 commit, 같은 runner, 실제 실행 flag) | 엄격. e2e image-pin (`e2e/stages.py:430`) 은 같은 branch 의 후속 gate 준비 단계가 `E2EConfig.runner_config` 를 더해 풀 예정이다 (§5.8). 풀려도 유의성 gate (§5.6) 때문에 Phase 7 에서 claim 은 없다. 그 전에는 CLI·기본 trainer 경로에서 e2e 든 아니든 어떤 epoch 도 claim 불가: `real_renderer_execution` 의 유일한 출처가 e2e report 이고 그 경로의 e2e run 은 digest 를 기록하지 못한다 (§5.8, §11 G2 전제. library seam `Workflow.execute(trainer=…)` 는 제외, AD-10) |
 | 5 | 같은 shift 의 반복 측량: `capture_epoch.date` 에 ISO datetime 을 쓰는 것으로 충분한지 | ISO datetime 허용 (schema 변경 없음). date-only 동률은 claim 거부 |
 | 6 | 사전 등록 절차: spec digest 를 결과 전에 어디에, 누가 남기는가 (예: G2 log) | `spec_sha256` 기록. 시점은 코드가 증명할 수 없으므로 `PHASE7_ACCEPTANCE` 의 절차 |
 | 7 | 타당성 검토 절차와 `intent` 어휘 → 기대 부호 대응 | §4.1 의 제안 어휘. 보고 전용 |
