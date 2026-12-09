@@ -115,7 +115,12 @@ class RcloneStore(RemoteStore):
 
     def __init__(self, remote: str) -> None:
         if not _RCLONE_REMOTE.match(remote):
-            raise ContractError(f"sync.remote {remote!r} is not an rclone remote:path")
+            # The value is not echoed: a connection-string remote (``:s3,secret_access_key=…:``)
+            # carries its credentials inline, and this message reaches the terminal.
+            raise ContractError(
+                "sync.remote is not an rclone remote:path (letters, digits, _ . - before the "
+                "colon); the value is not shown"
+            )
         self.remote = remote.rstrip("/")
         exe = shutil.which("rclone")
         if not exe:

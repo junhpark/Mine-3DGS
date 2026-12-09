@@ -552,7 +552,7 @@ def test_the_docker_path_narrows_the_device_and_says_so_inside(
     monkeypatch.setattr(
         runner_local,
         "container_runtime_info",
-        lambda *a, **k: {"source": "container", "gsplat": "1.5.3"},
+        lambda *a, **k: {"source": "container", "gsplat": "1.5.3", "capability": "8.6"},
     )
     seen: list[list[str]] = []
     real_popen = runner_local.subprocess.Popen
@@ -651,7 +651,7 @@ def test_the_docker_path_runs_the_image_trainer_even_with_a_host_override(
 
     def runtime(image, device, trainer_path, *a, **k):
         asked.append(str(trainer_path))
-        return {"source": "container", "gsplat": "1.5.3"}
+        return {"source": "container", "gsplat": "1.5.3", "capability": "8.6"}
 
     monkeypatch.setattr(runner_local, "container_runtime_info", runtime)
     seen: list[list[str]] = []
@@ -683,12 +683,12 @@ def test_the_docker_path_runs_the_image_trainer_even_with_a_host_override(
     assert host not in json.dumps(rec["trainer"]) and host not in json.dumps(rec["command"])
 
 
-def _docker_run(synthetic, tmp_path, monkeypatch, reported, name):
+def _docker_run(synthetic, tmp_path, monkeypatch, reported, name, image=None):
     monkeypatch.setattr(runner_local, "docker_available", lambda: True)
     monkeypatch.setattr(
         runner_local,
         "container_runtime_info",
-        lambda *a, **k: {"source": "container", "gsplat": reported},
+        lambda *a, **k: {"source": "container", "gsplat": reported, "capability": "8.6"},
     )
     launched: list[list[str]] = []
     real_popen = runner_local.subprocess.Popen
@@ -702,7 +702,7 @@ def _docker_run(synthetic, tmp_path, monkeypatch, reported, name):
     monkeypatch.setattr(runner_local.subprocess, "Popen", spy)
     r = get_runner(
         "local",
-        RunnerConfig(runner="local", native=False, image="minegs:gpu@sha256:" + "a" * 64),
+        RunnerConfig(runner="local", native=False, image=image or "minegs:gpu@sha256:" + "a" * 64),
     )
     run_dir = tmp_path / "runs" / name
     cfg = RunConfig(
@@ -725,7 +725,67 @@ def test_a_docker_run_records_the_image_gsplat_not_the_hosts(
     r.submit(cfg)
     rec = json.loads((run_dir / "run.json").read_text())
     assert launched and rec["backend"]["version"] == "1.5.3"
-    assert rec["backend"]["version_source"] == "image"
+    # where it came from is the runtime's record; backend keeps the pod's exact keys
+    assert rec["runtime"]["source"] == "container" and rec["runtime"]["gsplat"] == "1.5.3"
+    assert rec["backend"] == {"name": "gsplat", "version": "1.5.3"}
+
+
+def test_a_docker_run_and_a_pod_run_of_one_experiment_pair(
+    synthetic, tmp_path, gpu, trainer, monkeypatch
+):
+    """Review C1: a key only the docker route wrote made Local<->RunPod never a pair.
+
+    The pod's record is what ``Runner.prepare`` writes inside the image (whose gsplat is the
+    pin); the docker run's record must fingerprint the same, keys and all.
+    """
+    from minegs.eval.compare.execution import fingerprint
+    from minegs.train.backends import gsplat as gsplat_backend
+    from minegs.train.runner.base import RunRecord
+
+    monkeypatch.setattr(gsplat_backend.GsplatBackend, "version", lambda self: "0.0-host")
+    r, cfg, run_dir, _launched = _docker_run(synthetic, tmp_path, monkeypatch, "1.5.3", "pair")
+    r.submit(cfg)
+    local = RunRecord.load(run_dir / "run.json")
+    pod = local.model_copy(deep=True)
+    pod.backend = {"name": "gsplat", "version": "1.5.3"}  # base.prepare on the pod
+    pod.runner = "runpod"
+    assert fingerprint(local) == fingerprint(pod)
+
+
+def test_an_image_that_does_not_report_its_capability_never_launches(
+    synthetic, tmp_path, gpu, trainer, monkeypatch
+):
+    """Review C-FAIL-1: not knowing the architecture is not passing it (the pod refuses too)."""
+    from minegs.core.errors import ContractError
+
+    r, cfg, _run_dir, launched = _docker_run(synthetic, tmp_path, monkeypatch, "1.5.3", "nocap")
+    monkeypatch.setattr(
+        runner_local,
+        "container_runtime_info",
+        lambda *a, **k: {"source": "container", "gsplat": "1.5.3", "capability": None},
+    )
+    with pytest.raises(ContractError, match="did not report its device's compute capability"):
+        r.submit(cfg)
+    assert launched == []
+
+
+def test_the_docker_route_refuses_the_placeholder_digest_before_asking_the_image(
+    synthetic, tmp_path, gpu, trainer, monkeypatch
+):
+    """Review C-TEST-2: the shipped all-zero digest is refused at the call site, not only in
+    ``require_pinned_image``: no probe container, no training container."""
+    from minegs.core.errors import ContractError
+
+    r, cfg, _run_dir, launched = _docker_run(
+        synthetic, tmp_path, monkeypatch, "1.5.3", "zero", image="minegs:gpu@sha256:" + "0" * 64
+    )
+    asked: list = []
+    monkeypatch.setattr(
+        runner_local, "container_runtime_info", lambda *a, **k: asked.append(a) or {}
+    )
+    with pytest.raises(ContractError, match="placeholder"):
+        r.submit(cfg)
+    assert launched == [] and asked == []
 
 
 def test_an_image_without_the_pinned_gsplat_never_launches(
@@ -773,7 +833,33 @@ def test_a_gpu_outside_the_image_architectures_never_launches(
     assert launched == []
 
 
-def test_the_probe_asks_the_image_for_its_device_capability():
-    from minegs.train.runner.base import _PROBE
+def test_the_probe_reports_the_capability_in_the_form_the_check_compares(
+    tmp_path, monkeypatch, capsys
+):
+    """Review C-TEST-3: run the probe itself against a stand-in torch and gsplat, so a wrong
+    capability format is found here rather than as a refusal of every real docker run."""
+    import hashlib
+    import types
 
-    assert "get_device_capability(0)" in _PROBE and "'capability'" in _PROBE
+    from minegs.train.runner.base import _PROBE, IMAGE_CUDA_ARCHS
+
+    cuda = types.SimpleNamespace(
+        is_available=lambda: True,
+        device_count=lambda: 1,
+        get_device_capability=lambda i: (8, 6),
+        get_device_name=lambda i: "stand-in GPU",
+    )
+    fake_torch = types.SimpleNamespace(
+        __version__="2.4.0", version=types.SimpleNamespace(cuda="12.4"), cuda=cuda
+    )
+    monkeypatch.setitem(sys.modules, "torch", fake_torch)
+    monkeypatch.setitem(sys.modules, "gsplat", types.SimpleNamespace(__version__="1.5.3"))
+    script = tmp_path / "simple_trainer.py"
+    script.write_text("# trainer\n")
+    monkeypatch.setattr(sys, "argv", ["-c", str(script)])
+    exec(compile(_PROBE, "<probe>", "exec"), {"__name__": "__main__"})
+    line = next(ln for ln in capsys.readouterr().out.splitlines() if ln.startswith("MINEGS_PROBE"))
+    info = json.loads(line[len("MINEGS_PROBE") :])
+    assert info["capability"] == "8.6" and info["capability"] in IMAGE_CUDA_ARCHS
+    assert info["gsplat"] == "1.5.3"
+    assert info["trainer_sha256"] == hashlib.sha256(script.read_bytes()).hexdigest()

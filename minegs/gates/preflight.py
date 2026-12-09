@@ -1,12 +1,16 @@
 """``minegs gate preflight``: what each real-data gate needs, checked on this machine first.
 
-Every check here only looks: it reads the environment, imports nothing heavy beyond version
-metadata, runs ``nvidia-smi -L`` / ``colmap -h`` / ``ffmpeg -version`` style probes, and never
-pulls an image, starts a container, calls a provider or writes outside the report it is asked
-for. A secret's *presence* may be reported; its value never is.
+Every check here only looks. It reads the environment and package metadata, imports torch to
+ask it about CUDA, and runs a few local probes with a timeout: ``nvidia-smi -L`` and
+``nvidia-smi --query-gpu=index,compute_cap``, the ``colmap`` banner, and ``rclone listremotes``
+(the local rclone config, no remote is contacted). ffmpeg and docker are looked up on PATH only.
+It never pulls an image, starts a container, calls a provider or writes anything but the report
+it is asked for. A secret's *presence* may be reported; its value never is, and neither is a
+``sync.remote`` that fails validation (a connection-string remote carries credentials inline).
 
 The gate list and what each needs come from docs/GATES.md (and the phase runbooks it points
-to). A check that cannot decide says so (``unknown``) rather than passing.
+to). A check that cannot decide says so (``unknown``) rather than passing, and ``unknown`` is
+not ready.
 """
 
 from __future__ import annotations
@@ -14,7 +18,9 @@ from __future__ import annotations
 import importlib.metadata
 import importlib.util
 import os
+import re
 import shutil
+import subprocess
 from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
@@ -23,6 +29,12 @@ from typing import Any
 from minegs.core.errors import ContractError
 
 OK, MISSING, UNKNOWN, INFO = "ok", "missing", "unknown", "info"
+
+#: A plain release number. Anything else (``rc``, ``dev``, ``post``, ``+local``) is not
+#: compared: a pre-release of the lower bound sorts *below* it, and guessing is not checking.
+_PLAIN_VERSION = re.compile(r"^(\d+)\.(\d+)(?:\.(\d+))?\Z")
+#: The probes are local commands; one that hangs is a machine problem, not a reason to hang.
+PROBE_TIMEOUT_S = 30
 
 
 @dataclass
@@ -47,50 +59,93 @@ class GateReport:
 # ---------------------------------------------------------------- individual checks
 
 
-def _module(mod: str, extra: str, purpose: str) -> Check:
-    if importlib.util.find_spec(mod) is None:
+def _findable(mod: str) -> bool:
+    """Whether ``mod`` can be found; a broken install (``find_spec`` raising) cannot."""
+    try:
+        return importlib.util.find_spec(mod) is not None
+    except (ImportError, ValueError):
+        return False
+
+
+def _plain(v: str) -> tuple[int, int, int] | None:
+    m = _PLAIN_VERSION.match(v or "")
+    if m is None:
+        return None
+    major, minor, patch = m.groups()
+    return int(major), int(minor), int(patch or 0)
+
+
+def _pinned_range(
+    dist: str,
+    extra: str,
+    purpose: str,
+    lo: tuple[int, int, int],
+    hi: tuple[int, int, int],
+    spec: str,
+) -> Check:
+    """``dist`` importable and inside the pyproject pin ``spec`` (``lo <= v < hi``)."""
+    name = f"python:{dist}"
+    if not _findable(dist):
         return Check(
-            f"python:{mod}",
-            MISSING,
-            f"{mod} is not importable ({purpose})",
-            f"pip install 'minegs[{extra}]'",
+            name, MISSING, f"{dist} is not importable ({purpose})", f"pip install 'minegs[{extra}]'"
         )
     try:
-        version = importlib.metadata.version(mod)
+        v = importlib.metadata.version(dist)
     except importlib.metadata.PackageNotFoundError:
-        version = "unknown version"
-    return Check(f"python:{mod}", OK, f"{mod} {version}")
+        return Check(
+            name,
+            UNKNOWN,
+            f"{dist} imports but its distribution version is not recorded",
+            f"pip install 'minegs[{extra}]'",
+        )
+    parts = _plain(v)
+    if parts is None:
+        return Check(
+            name,
+            UNKNOWN,
+            f"{dist} {v}: not a plain release number, so it is not compared with {spec}",
+            f"pip install '{dist}{spec}'",
+        )
+    if not lo <= parts < hi:
+        return Check(name, MISSING, f"{dist} {v}, pinned {spec}", f"pip install '{dist}{spec}'")
+    return Check(name, OK, f"{dist} {v}")
 
 
 def check_pye57() -> Check:
-    return _module("pye57", "e57", "reading E57 files")
+    name = "python:pye57"
+    if not _findable("pye57"):
+        return Check(
+            name,
+            MISSING,
+            "pye57 is not importable (reading E57 files)",
+            "pip install 'minegs[e57]'",
+        )
+    try:
+        version = importlib.metadata.version("pye57")
+    except importlib.metadata.PackageNotFoundError:
+        version = "unknown version"
+    return Check(name, OK, f"pye57 {version}")
 
 
 def check_viser() -> Check:
     """The Phase 8 viewer was written against viser 1.1.x (``minegs[viz]`` pins >=1.1.1,<1.2)."""
-    c = _module("viser", "viz", "the human review viewer")
-    if c.status != OK:
-        return c
-    try:
-        v = importlib.metadata.version("viser")
-    except importlib.metadata.PackageNotFoundError:
-        return Check("python:viser", UNKNOWN, "viser imports but its version is not recorded")
-    try:
-        parts = tuple(int(x) for x in v.split(".")[:3])
-    except ValueError:
-        return Check("python:viser", UNKNOWN, f"viser {v}: version not understood")
-    if not (1, 1, 1) <= parts < (1, 2, 0):
-        return Check(
-            "python:viser",
-            MISSING,
-            f"viser {v}; the viewer's signatures were read from 1.1.1 (>=1.1.1,<1.2)",
-            "pip install 'minegs[viz]'",
-        )
+    c = _pinned_range(
+        "viser", "viz", "the human review viewer", (1, 1, 1), (1, 2, 0), ">=1.1.1,<1.2"
+    )
+    if c.status == MISSING and "pinned" in c.detail:
+        c.detail += "; the viewer's signatures were read from 1.1.1"
     return c
 
 
 def check_zstandard() -> Check:
-    return _module("zstandard", "export", ".spz version 4 export (zstd streams)")
+    return _pinned_range(
+        "zstandard",
+        "export",
+        ".spz version 4 export (zstd streams)",
+        (0, 25, 0),
+        (1, 0, 0),
+        ">=0.25,<1",
+    )
 
 
 def check_nvidia() -> Check:
@@ -103,38 +158,90 @@ def check_nvidia() -> Check:
     )
 
 
-def check_torch_cuda(require_image_arch: bool) -> Check:
-    """Torch on *this* interpreter (the native trainer and the 1B renderer import it here)."""
-    if importlib.util.find_spec("torch") is None:
-        return Check(
-            "python:torch+cuda",
-            MISSING,
-            "torch is not importable here",
-            "install the CUDA torch the GPU image pins (docker/Dockerfile.gpu)",
-        )
-    import torch
+def check_single_device(runner_config: Any | None) -> Check:
+    """The local runner trains on exactly one GPU (``single_device_index``), on both routes."""
+    from minegs.train.runner.base import RunnerConfig, single_device_index
 
+    gpus = (runner_config or RunnerConfig()).gpus
+    try:
+        idx = single_device_index(gpus)
+    except ContractError as e:
+        return Check("config:gpus", MISSING, str(e), "write gpus: device=<n>")
+    return Check("config:gpus", OK, f"one device, index {idx}")
+
+
+def check_gpu_arch(runner_config: Any | None) -> Check:
+    """The device the docker route will use, against the architectures the image is built for.
+
+    Asked of the driver (``nvidia-smi --query-gpu=index,compute_cap``), so no host torch is
+    needed. A driver too old to report ``compute_cap`` leaves this ``unknown``: the docker route
+    refuses the same mismatch at training time, but this command does not guess.
+    """
+    from minegs.train.runner.base import RunnerConfig, single_device_index
+
+    rc = runner_config or RunnerConfig()
+    name = "gpu:architecture"
+    try:
+        idx = single_device_index(rc.gpus)
+    except ContractError:
+        return Check(name, UNKNOWN, "which device will train is not decided (see config:gpus)")
+    if shutil.which("nvidia-smi") is None:
+        return Check(name, UNKNOWN, "nvidia-smi is not on PATH", "run on a CUDA host")
+    try:
+        out = subprocess.run(
+            ["nvidia-smi", "--query-gpu=index,compute_cap", "--format=csv,noheader"],
+            capture_output=True,
+            text=True,
+            timeout=PROBE_TIMEOUT_S,
+            check=False,
+            stdin=subprocess.DEVNULL,
+        )
+    except (OSError, subprocess.SubprocessError) as e:
+        return Check(name, UNKNOWN, f"nvidia-smi could not be asked for compute_cap: {e}")
+    caps: dict[str, str] = {}
+    for line in out.stdout.splitlines() if out.returncode == 0 else []:
+        i, _, cap = (x.strip() for x in line.partition(","))
+        if i.isdigit() and re.fullmatch(r"\d+\.\d+", cap):
+            caps[i] = cap
+    if idx not in caps:
+        return Check(
+            name,
+            UNKNOWN,
+            f"nvidia-smi did not report the compute capability of device {idx} "
+            f"(exit {out.returncode})",
+            f"confirm by hand that device {idx} is one of {list(rc.cuda_archs)}",
+        )
+    if caps[idx] not in rc.cuda_archs:
+        return Check(
+            name,
+            MISSING,
+            f"device {idx} has compute capability {caps[idx]}, which the image is not built for "
+            f"({list(rc.cuda_archs)})",
+            "use a GPU the image is compiled for, or rebuild the image for it",
+        )
+    return Check(name, OK, f"device {idx}: compute capability {caps[idx]}")
+
+
+def check_torch_cuda() -> Check:
+    """Torch on *this* interpreter (the native trainer and the 1B renderer import it here)."""
+    name = "python:torch+cuda"
+    remedy = "install the CUDA torch the GPU image pins (docker/Dockerfile.gpu)"
+    if not _findable("torch"):
+        return Check(name, MISSING, "torch is not importable here", remedy)
+    try:
+        import torch
+    except (ImportError, OSError) as e:
+        return Check(name, MISSING, f"torch is installed but does not import: {e}", remedy)
     if not torch.cuda.is_available():
         return Check(
-            "python:torch+cuda",
+            name,
             MISSING,
             f"torch {torch.__version__} sees no CUDA device",
             "install a CUDA build of torch on a CUDA host",
         )
     n = torch.cuda.device_count()
     caps = [".".join(map(str, torch.cuda.get_device_capability(i))) for i in range(n)]
-    detail = f"torch {torch.__version__}, {n} device(s), capability {caps}"
-    if require_image_arch:
-        from minegs.train.runner.base import IMAGE_CUDA_ARCHS
-
-        if caps and caps[0] not in IMAGE_CUDA_ARCHS:
-            return Check(
-                "python:torch+cuda",
-                MISSING,
-                f"{detail}; device 0 is not one of the image's architectures {IMAGE_CUDA_ARCHS}",
-                "use a GPU the image is compiled for, or rebuild the image for it",
-            )
-    return Check("python:torch+cuda", OK, detail)
+    return Check(name, OK, f"torch {torch.__version__}, {n} device(s), capability {caps}")
 
 
 def check_gsplat_host() -> Check:
@@ -179,7 +286,10 @@ def check_native_trainer() -> Check:
         )
     from minegs.core.provenance import sha256_file
 
-    sha = sha256_file(p)
+    try:
+        sha = sha256_file(p)
+    except OSError as e:
+        return Check("trainer:simple_trainer.py", UNKNOWN, f"{path} cannot be read: {e}")
     if sha != UPSTREAM_TRAINER_SHA256:
         return Check(
             "trainer:simple_trainer.py",
@@ -243,37 +353,32 @@ def check_colmap() -> Check:
     return Check("colmap", OK, f"COLMAP {'.'.join(map(str, v))}")
 
 
-def check_ffmpeg() -> Check:
-    if shutil.which("ffmpeg") is None:
-        return Check("ffmpeg", MISSING, "ffmpeg is not on PATH", "install ffmpeg")
-    return Check("ffmpeg", OK, "ffmpeg is on PATH")
+def check_ffmpeg(video_only: bool = False) -> Check:
+    """ffmpeg extracts frames from video; a photo set does not need it (PHASE3_ACCEPTANCE)."""
+    if shutil.which("ffmpeg") is not None:
+        return Check("ffmpeg", OK, "ffmpeg is on PATH")
+    if video_only:
+        return Check(
+            "ffmpeg",
+            INFO,
+            "ffmpeg is not on PATH; needed only when frames are extracted from video",
+            "install ffmpeg before a video input",
+        )
+    return Check("ffmpeg", MISSING, "ffmpeg is not on PATH", "install ffmpeg")
 
 
 def check_runpod_sdk() -> Check:
-    if importlib.util.find_spec("runpod") is None:
-        return Check(
-            "python:runpod",
-            MISSING,
-            "the RunPod SDK is not importable",
-            "pip install 'minegs[runpod]'",
-        )
-    v = importlib.metadata.version("runpod")
-    major_minor = tuple(int(x) for x in v.split(".")[:2] if x.isdigit())
-    if major_minor != (1, 12):
-        return Check(
-            "python:runpod",
-            MISSING,
-            f"runpod {v}; the provider seam was written against 1.12",
-            "pip install 'runpod>=1.12,<1.13'",
-        )
-    return Check("python:runpod", OK, f"runpod {v}")
+    return _pinned_range(
+        "runpod", "runpod", "the RunPod provider seam", (1, 12, 0), (1, 13, 0), ">=1.12,<1.13"
+    )
 
 
 def check_runpod_key() -> Check:
+    """The same test ``require_api_key`` applies (blank is unset). The value is not shown."""
     from minegs.train.remote.secrets import API_KEY_ENV
 
-    if os.environ.get(API_KEY_ENV):
-        return Check("secret:" + API_KEY_ENV, OK, f"{API_KEY_ENV} is set (value not read)")
+    if (os.environ.get(API_KEY_ENV) or "").strip():
+        return Check("secret:" + API_KEY_ENV, OK, f"{API_KEY_ENV} is set (value not shown)")
     return Check(
         "secret:" + API_KEY_ENV,
         MISSING,
@@ -282,7 +387,55 @@ def check_runpod_key() -> Check:
     )
 
 
+def _rclone_remote(remote: str) -> Check:
+    """An ``rclone`` ``name:path`` the runner would accept, and a ``name`` rclone knows."""
+    from minegs.train.remote.store import _RCLONE_REMOTE
+
+    name = "config:sync.remote"
+    if not _RCLONE_REMOTE.match(remote):
+        return Check(
+            name,
+            MISSING,
+            "sync.remote is neither an absolute mount path nor an rclone remote:path "
+            "(value not shown)",
+            "give the volume's mount path, or a remote configured with `rclone config`",
+        )
+    label = remote.split(":", 1)[0] + ":"
+    exe = shutil.which("rclone")
+    if exe is None:
+        return Check(
+            name, MISSING, f"rclone remote {label}…; rclone is not on PATH", "install rclone"
+        )
+    try:
+        out = subprocess.run(
+            [exe, "listremotes", "--ask-password=false"],
+            capture_output=True,
+            text=True,
+            timeout=PROBE_TIMEOUT_S,
+            check=False,
+            stdin=subprocess.DEVNULL,
+        )
+    except (OSError, subprocess.SubprocessError) as e:
+        return Check(name, UNKNOWN, f"rclone listremotes could not run: {type(e).__name__}")
+    if out.returncode != 0:
+        return Check(
+            name,
+            UNKNOWN,
+            f"rclone listremotes failed (exit {out.returncode}); remote {label} not checked",
+            "an encrypted rclone config needs RCLONE_CONFIG_PASS in this shell",
+        )
+    if label not in {ln.strip() for ln in out.stdout.splitlines()}:
+        return Check(
+            name,
+            MISSING,
+            f"rclone has no remote {label} configured",
+            "configure it with `rclone config` (the volume's S3 endpoint)",
+        )
+    return Check(name, OK, f"rclone remote {label}… is configured (not contacted)")
+
+
 def check_runpod_config(runner_config: Any | None) -> list[Check]:
+    """What ``RunPodRunner`` refuses before any cost, reported item by item."""
     if runner_config is None or runner_config.runner != "runpod":
         return [
             Check(
@@ -292,8 +445,21 @@ def check_runpod_config(runner_config: Any | None) -> list[Check]:
                 "pass configs/runner/runpod.yaml filled in",
             )
         ]
-    out = []
-    if not runner_config.network_volume_id:
+    from minegs.train.remote.layout import safe_id, safe_mount
+    from minegs.train.runner.runpod import RunPodRunner
+
+    rc = runner_config
+    out: list[Check] = []
+
+    def item(name: str, test: Callable[[], Any], remedy: str, ok: str = "set") -> None:
+        try:
+            test()
+        except ContractError as e:
+            out.append(Check(name, MISSING, str(e), remedy))
+        else:
+            out.append(Check(name, OK, ok))
+
+    if not rc.network_volume_id:
         out.append(
             Check(
                 "config:network_volume_id",
@@ -303,30 +469,63 @@ def check_runpod_config(runner_config: Any | None) -> list[Check]:
             )
         )
     else:
-        out.append(Check("config:network_volume_id", OK, "set"))
-    remote = (runner_config.sync or {}).get("remote") or ""
-    if not remote or "VOLUME_ID" in remote:
+        item(
+            "config:network_volume_id",
+            lambda: safe_id(rc.network_volume_id, "network_volume_id"),
+            "use the volume id RunPod shows",
+        )
+    item(
+        "config:volume_mount", lambda: safe_mount(rc.volume_mount), "an absolute path other than /"
+    )
+
+    def one_gpu() -> None:
+        if rc.gpu_count != 1:
+            raise ContractError(f"gpu_count={rc.gpu_count}: a run trains on exactly one GPU")
+
+    def gpu_types() -> None:
+        if not rc.gpu_types:
+            raise ContractError("gpu_types is empty: name the RunPod GPU type(s) to request")
+
+    def archs() -> None:
+        if not rc.cuda_archs:
+            raise ContractError("cuda_archs is empty: the image's architectures are needed")
+
+    item("config:gpu_count", one_gpu, "gpu_count: 1", ok="1")
+    item("config:gpu_types", gpu_types, "list the GPU type(s)", ok=", ".join(rc.gpu_types or []))
+    item("config:cuda_archs", archs, "the image's TORCH_CUDA_ARCH_LIST")
+
+    remote = (rc.sync or {}).get("remote")
+    if not isinstance(remote, str) or not remote or "VOLUME_ID" in remote:
         out.append(
             Check(
                 "config:sync.remote",
                 MISSING,
-                f"sync.remote is {remote!r} (placeholder)",
+                "sync.remote is unset, not a string, or still the VOLUME_ID placeholder",
                 "set an rclone remote for the volume's S3 endpoint, or its mount path",
             )
         )
     elif remote.startswith("/"):
-        out.append(Check("config:sync.remote", OK, f"mounted path {remote}"))
-    else:
-        has = shutil.which("rclone") is not None
-        out.append(
-            Check(
-                "config:sync.remote",
-                OK if has else MISSING,
-                f"rclone remote {remote.split(':')[0]}:…" + ("" if has else "; rclone not on PATH"),
-                "" if has else "install rclone and configure the remote",
+        if Path(remote).is_dir():
+            out.append(Check("config:sync.remote", OK, f"mounted path {remote}"))
+        else:
+            out.append(
+                Check(
+                    "config:sync.remote",
+                    MISSING,
+                    f"mounted path {remote} is not an existing directory",
+                    "mount the network volume there",
+                )
             )
-        )
-    if runner_config.allowed_cuda_versions is None:
+    else:
+        out.append(_rclone_remote(remote))
+
+    # Backstop: the runner's own pre-cost checks, with the image (reported by image:pinned)
+    # set aside, so a refusal added to the runner later is not reported as ready here.
+    if all(c.status == OK for c in out):
+        probe = rc.model_copy(update={"image": "preflight@sha256:" + "a" * 64})
+        item("config:runpod", RunPodRunner(probe)._check_config, "see the message", ok="accepted")
+
+    if rc.allowed_cuda_versions is None:
         out.append(
             Check(
                 "config:allowed_cuda_versions",
@@ -338,17 +537,34 @@ def check_runpod_config(runner_config: Any | None) -> list[Check]:
     return out
 
 
-def check_disk(work_dir: Path) -> Check:
+def check_disk(work_dir: Path, min_free_gb: float | None, required: bool) -> Check:
+    """Free space where the gate's artifacts go.
+
+    How much is enough depends on the survey (PHASE2_E57_G2.md gives about 60 GB for a 17 GB
+    E57), so the number is the operator's (``--min-free-gb``), never extrapolated here. Where
+    the runbook lists disk as a requirement and no number is given, it stays ``unknown``.
+    """
     try:
         usage = shutil.disk_usage(work_dir if work_dir.exists() else work_dir.parent)
     except OSError as e:
         return Check("disk", UNKNOWN, f"cannot read free space at {work_dir}: {e}")
-    return Check(
-        "disk",
-        INFO,
-        f"{usage.free / 1e9:.0f} GB free at {work_dir} "
-        "(docs/PHASE2_E57_G2.md: about 60 GB for a 17 GB E57)",
-    )
+    free_gb = usage.free / 1e9
+    detail = f"{free_gb:.0f} GB free at {work_dir}"
+    if min_free_gb is not None:
+        if free_gb >= min_free_gb:
+            return Check("disk", OK, f"{detail} (>= {min_free_gb:g} GB asked)")
+        return Check(
+            "disk", MISSING, f"{detail}, {min_free_gb:g} GB asked", "free space or move --work-dir"
+        )
+    hint = "(docs/PHASE2_E57_G2.md: about 60 GB for a 17 GB E57)"
+    if required:
+        return Check(
+            "disk",
+            UNKNOWN,
+            f"{detail}; whether that is enough depends on the survey {hint}",
+            "pass --min-free-gb <what this survey needs>",
+        )
+    return Check("disk", INFO, f"{detail} {hint}")
 
 
 # ---------------------------------------------------------------- gates
@@ -361,21 +577,75 @@ class Gate:
     needs: Callable[[dict[str, Any]], list[Check]]
 
 
+def _local_docker(rc: Any | None) -> list[Check]:
+    return [
+        check_nvidia(),
+        check_docker(),
+        check_pinned_image(rc),
+        check_single_device(rc),
+        check_gpu_arch(rc),
+    ]
+
+
+def _local_native(rc: Any | None) -> list[Check]:
+    return [
+        check_nvidia(),
+        check_single_device(rc),
+        check_torch_cuda(),
+        check_gsplat_host(),
+        check_native_trainer(),
+    ]
+
+
+def _runpod(rc: Any | None) -> list[Check]:
+    return [
+        check_runpod_sdk(),
+        check_runpod_key(),
+        check_pinned_image(rc),
+        *check_runpod_config(rc),
+    ]
+
+
 def _gpu_training(ctx: dict[str, Any]) -> list[Check]:
-    """Training on the docker route (the only route that records an image digest) or native."""
+    """Training on the route the runner config names: local docker (the only local route that
+    records an image digest), local native, or RunPod (billable; gate 6's checks)."""
+    rc = ctx.get("runner_config")
+    if rc is not None and rc.runner == "runpod":
+        return _runpod(rc)
     if ctx.get("native"):
-        return [
-            check_nvidia(),
-            check_torch_cuda(False),
-            check_gsplat_host(),
-            check_native_trainer(),
-        ]
-    return [check_nvidia(), check_docker(), check_pinned_image(ctx.get("runner_config"))]
+        return _local_native(rc)
+    return _local_docker(rc)
+
+
+def _gpu_baseline(ctx: dict[str, Any]) -> list[Check]:
+    """0D.2 is the local docker baseline: item 1 is the image digest, which only the docker
+    route records (ROADMAP §Phase 0D; docs/GATES.md §5)."""
+    rc = ctx.get("runner_config")
+    route: list[Check] = []
+    if rc is not None and rc.runner == "runpod":
+        route.append(
+            Check(
+                "route",
+                MISSING,
+                "0D.2 is the local GPU baseline; a RunPod config does not run it",
+                "pass configs/runner/local.yaml",
+            )
+        )
+    elif ctx.get("native"):
+        route.append(
+            Check(
+                "route",
+                MISSING,
+                "a native run records no image digest, and 0D.2 item 1 needs image@sha256",
+                "drop --native / native: true and train through docker",
+            )
+        )
+    return route + _local_docker(rc)
 
 
 def _render(ctx: dict[str, Any]) -> list[Check]:
     """1B depth rendering imports gsplat on this host whatever route trained."""
-    return [check_torch_cuda(False), check_gsplat_host()]
+    return [check_torch_cuda(), check_gsplat_host()]
 
 
 def _dedupe(checks: list[Check]) -> list[Check]:
@@ -387,20 +657,24 @@ def _dedupe(checks: list[Check]) -> list[Check]:
     return out
 
 
+def _disk(ctx: dict[str, Any], required: bool) -> Check:
+    return check_disk(ctx["work_dir"], ctx.get("min_free_gb"), required)
+
+
 GATES: dict[str, Gate] = {
     g.key: g
     for g in (
         Gate(
             "0b",
             "Phase 0B real E57 ingest",
-            lambda ctx: [check_pye57(), check_disk(ctx["work_dir"])],
+            lambda ctx: [check_pye57(), _disk(ctx, required=False)],
         ),
         Gate(
             "0c",
             "Phase 0C golden gate (G2, human overlay + viewer review)",
             lambda ctx: [check_pye57(), check_viser()],
         ),
-        Gate("0d", "Phase 0D.2 GPU baseline", _gpu_training),
+        Gate("0d", "Phase 0D.2 GPU baseline (local docker)", _gpu_baseline),
         Gate(
             "1",
             "Phase 1 metric depth rendering (G2)",
@@ -413,13 +687,13 @@ GATES: dict[str, Gate] = {
                 check_pye57(),
                 *_gpu_training(ctx),
                 *_render(ctx),
-                check_disk(ctx["work_dir"]),
+                _disk(ctx, required=True),
             ],
         ),
         Gate(
             "3-acceptance",
             "Phase 3 manual acceptance (no GPU)",
-            lambda ctx: [check_colmap(), check_ffmpeg()],
+            lambda ctx: [check_colmap(), check_ffmpeg(video_only=True)],
         ),
         Gate(
             "3",
@@ -431,19 +705,20 @@ GATES: dict[str, Gate] = {
             "5", "Phase 5 chunked long tunnel (G3)", lambda ctx: _gpu_training(ctx) + _render(ctx)
         ),
         Gate(
+            "6",
+            "Phase 6 live RunPod + Local<->RunPod (G3; billable, PO approval)",
+            # the pod half, then the local docker half of the pair (same image digest)
+            lambda ctx: [
+                *_runpod(ctx.get("runner_config")),
+                check_nvidia(),
+                check_docker(),
+                check_gpu_arch(ctx.get("runner_config")),
+            ],
+        ),
+        Gate(
             "8",
             "Phase 8 H1 format observation / G2 viewer review (human; export needs no GPU)",
             lambda ctx: [check_viser(), check_zstandard()],
-        ),
-        Gate(
-            "6",
-            "Phase 6 live RunPod + Local<->RunPod (G3; billable, PO approval)",
-            lambda ctx: [
-                check_runpod_sdk(),
-                check_runpod_key(),
-                check_pinned_image(ctx.get("runner_config")),
-                *check_runpod_config(ctx.get("runner_config")),
-            ],
         ),
     )
 }
@@ -454,11 +729,19 @@ def preflight(
     runner_config: Any | None = None,
     native: bool = False,
     work_dir: str | Path = ".",
+    min_free_gb: float | None = None,
 ) -> list[GateReport]:
     unknown = [g for g in gates if g not in GATES]
     if unknown:
         raise ContractError(f"unknown gate(s) {unknown}; known: {list(GATES)}")
-    ctx = {"runner_config": runner_config, "native": native, "work_dir": Path(work_dir)}
+    if min_free_gb is not None and not min_free_gb > 0:
+        raise ContractError("--min-free-gb must be positive")
+    ctx = {
+        "runner_config": runner_config,
+        "native": native,
+        "work_dir": Path(work_dir),
+        "min_free_gb": min_free_gb,
+    }
     out = []
     for key in gates or list(GATES):
         g = GATES[key]

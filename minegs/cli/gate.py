@@ -23,6 +23,11 @@ def preflight(
     work_dir: Path = typer.Option(
         Path("."), "--work-dir", help="where the gate's artifacts will go"
     ),
+    min_free_gb: float | None = typer.Option(
+        None,
+        "--min-free-gb",
+        help="free space the gate's survey needs at --work-dir (yours; none is assumed)",
+    ),
     out: Path | None = typer.Option(None, "--out", help="also write the report as JSON"),
 ) -> None:
     """What each real-data gate needs, checked on this machine. Looks only: no pull, no run, no
@@ -33,9 +38,15 @@ def preflight(
     from minegs.train.runner.base import RunnerConfig
 
     def go() -> None:
+        if config is not None and not config.is_file():
+            raise ContractError(f"runner config {config} does not exist")
         rc = RunnerConfig.load(config) if config else None
         reports = run_preflight(
-            list(gate), rc, native=native or bool(rc and rc.native), work_dir=work_dir
+            list(gate),
+            rc,
+            native=native or bool(rc and rc.native),
+            work_dir=work_dir,
+            min_free_gb=min_free_gb,
         )
         for r in reports:
             mark = "[green]ready[/]" if r.ready else "[red]not ready[/]"

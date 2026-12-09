@@ -865,8 +865,9 @@ TRAIN 이 digest 고정 image 로 학습할 수 있게 할 예정이다. 그것�
   `_runner_config`). docker 경로의 image 검증은 runner 가 한다 (`require_pinned_image`: tag·형식 오류·0 placeholder
   digest 를 거부한다).
 * schema 처리: `SCHEMA_VERSION` 은 `"1.0"` 그대로다 (기본값이 있는 선택 필드). TRAIN fingerprint 입력에는 필드가
-  설정된 경우에만 `runner_config` (읽은 `RunnerConfig` 의 JSON) 가 들어간다. 그래서 필드 없이 기록된 workflow 의
-  fingerprint 는 바뀌지 않고, digest 를 다시 고정하면 다른 run 이 된다.
+  설정된 경우에만 `runner_config` 가 들어가고, 읽은 `RunnerConfig` 중 계산과 장비를 정하는 항목
+  (`TRAIN_IDENTITY_FIELDS`: `runner`·`native`·`image`·`gpus`·`gpu_types`·`gpu_count`) 만 담는다 (후속 review
+  수정). 그래서 필드 없이 기록된 workflow 의 fingerprint 는 바뀌지 않고, digest 를 다시 고정하면 다른 run 이 된다.
 * 이 문구 갱신은 그 commit 과 같은 commit 에 들어가지 못하고 후속 commit 에 들어갔다 (불변식 11 에서 벗어난 것을
   여기 적는다).
 * 상태: 구현과 구조 테스트뿐이다. digest 고정 image 는 아직 빌드·고정된 적이 없고 (shipped config 는 0

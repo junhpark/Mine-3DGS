@@ -64,7 +64,8 @@ def _runner_1_0_to_1_1(d: dict[str, Any]) -> dict[str, Any]:
 
 
 #: ``repo@sha256:<64 hex>`` — the only image reference a run that claims an image accepts.
-PINNED_IMAGE = re.compile(r"^[^@\s]+@sha256:[0-9a-f]{64}$")
+#: ``\Z``, not ``$``: ``$`` also matches before a trailing newline.
+PINNED_IMAGE = re.compile(r"^[^@\s]+@sha256:[0-9a-f]{64}\Z")
 #: The digest the shipped ``configs/runner/*.yaml`` carry until a real image is built and pushed.
 PLACEHOLDER_DIGEST = "sha256:" + "0" * 64
 

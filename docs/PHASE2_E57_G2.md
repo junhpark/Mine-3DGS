@@ -27,8 +27,9 @@ CUDA 환경에서 실행된 적이 없다.** 이 runbook 의 DEPTH stage 가 그
 
 `native: true` 로 학습하면 upstream trainer 경로를 `MINEGS_GSPLAT_TRAINER` 환경 변수로 준다 (없고
 `/opt/gsplat/examples/simple_trainer.py` 도 없으면 학습 전에 거부된다). docker 경로는 digest 로 고정한 이미지가
-필요하다 (`docs/GATES.md` §1; workflow config 의 `runner_config`). 먼저 `minegs gate preflight -g 2` 로 이
-머신에서 빠진 것을 확인한다.
+필요하다 (`docs/GATES.md` §1; workflow config 의 `runner_config`). 먼저
+`minegs gate preflight -g 2 --config <workflow 의 runner_config 와 같은 파일> --work-dir <작업 경로>
+--min-free-gb <이 survey 에 필요한 GB>` 로 이 머신에서 빠진 것을 확인한다 (native 경로면 `--native` 를 더한다).
 
 `torch.cuda.is_available()` 가 `False` 면 **여기서 멈춘다.** minegs 는 CPU 로 대신 돌리지 않고
 `ContractError` 로 거부한다 (fail closed). GPU 가 없는 장비에서는 Phase 2 G2 를 할 수 없다.

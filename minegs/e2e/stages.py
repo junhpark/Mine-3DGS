@@ -408,8 +408,24 @@ def _train_inputs(ctx: StageContext) -> dict[str, Any]:
     if cfg.runner_config:
         # The runner config decides which image trains: a re-pinned digest is a new run. Only
         # present when set, so a workflow recorded before this key existed is not invalidated.
-        inputs["runner_config"] = _runner_config(cfg).model_dump(mode="json")
+        # Only the fields that decide what is computed, and on what: a changed poll interval,
+        # volume, sync remote or placement filter does not make a finished (possibly paid)
+        # training stale.
+        rc = _runner_config(cfg).model_dump(mode="json")
+        inputs["runner_config"] = {k: rc[k] for k in TRAIN_IDENTITY_FIELDS}
     return inputs
+
+
+#: The runner settings that decide what trains and on what hardware: the route, the image (and
+#: so the trainer and library versions), and which / how many GPUs. Everything else in a
+#: ``RunnerConfig`` is transport, placement or bookkeeping.
+TRAIN_IDENTITY_FIELDS = ("runner", "native", "image", "gpus", "gpu_types", "gpu_count")
+
+#: The class each runner name submits through, for the stage ledger's ``call``.
+_RUNNER_CALLS = {
+    "local": "minegs.train.runner.local.LocalRunner.submit",
+    "runpod": "minegs.train.runner.runpod.RunPodRunner.submit",
+}
 
 
 def _runner_config(cfg: Any) -> Any:
@@ -473,7 +489,7 @@ def _train_run(ctx: StageContext) -> StageOutcome:
             **dataset_identity(dataset_dir),
         },
         command={
-            "call": "minegs.train.runner.local.LocalRunner.submit",
+            "call": _RUNNER_CALLS.get(runner_cfg.runner, f"runner {runner_cfg.runner!r}.submit"),
             "dataset_dir": str(dataset_dir),
             "profile": cfg.profile,
             "backend": cfg.backend,
@@ -491,7 +507,10 @@ def _default_trainer(run_cfg: Any, runner_cfg: Any) -> Path:
     from minegs.train.runner.base import RunStatus, load_record
 
     handle = get_runner(runner_cfg.runner, runner_cfg).submit(run_cfg)
-    status = handle.wait(poll_s=2.0)
+    # a remote run is asked about at the config's pace, not every two seconds (as `train run`)
+    status = handle.wait(
+        poll_s=float(runner_cfg.poll_interval_s) if runner_cfg.runner == "runpod" else 2.0
+    )
     if status is not RunStatus.SUCCEEDED:
         raise ContractError(
             load_record(handle.run_dir).failure_reason or f"run finished {status.value}"

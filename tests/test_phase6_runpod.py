@@ -144,6 +144,10 @@ def test_a_local_run_is_unchanged_by_phase_6(synthetic, tmp_path, monkeypatch):
         ("unpinned image", {"image": "ghcr.io/example/minegs:gpu"}, "pinned by digest"),
         ("short digest", {"image": "ghcr.io/example/minegs@sha256:abc"}, "pinned by digest"),
         ("not sha256", {"image": "ghcr.io/example/minegs@md5:" + "a" * 32}, "pinned by digest"),
+        # review C-TEST-2/C7: the shipped all-zero digest has the right shape; "$" matched
+        # before a trailing newline
+        ("placeholder", {"image": "ghcr.io/example/minegs@sha256:" + "0" * 64}, "placeholder"),
+        ("newline", {"image": "ghcr.io/example/minegs@sha256:" + "a" * 64 + "\n"}, "by digest"),
         ("no volume", {"network_volume_id": None}, "network_volume_id"),
         ("two GPUs", {"gpu_count": 2}, "exactly one GPU"),
         ("relative mount", {"volume_mount": "data"}, "volume_mount"),

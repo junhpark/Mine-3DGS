@@ -117,7 +117,14 @@ class LocalRunner(Runner):
         """The image's kernels are compiled for ``cuda_archs`` (Dockerfile TORCH_CUDA_ARCH_LIST);
         the RunPod worker already refuses another GPU, and so does the docker route now."""
         cap = (record.runtime or {}).get("capability")
-        if cap is not None and str(cap) not in self.config.cuda_archs:
+        if cap is None:
+            # Not knowing is not passing: the pod refuses the same way (remote/worker.py).
+            raise ContractError(
+                f"the GPU image {record.image} did not report its device's compute capability, so "
+                f"whether its kernels are built for that GPU ({self.config.cuda_archs}) cannot be "
+                "checked; refusing before anything is launched"
+            )
+        if str(cap) not in self.config.cuda_archs:
             raise ContractError(
                 f"the GPU the image sees has compute capability {cap}, which the image is not "
                 f"built for ({self.config.cuda_archs}); its kernels would fail or fall back"
@@ -142,7 +149,11 @@ class LocalRunner(Runner):
                 f"the GPU image {record.image} reports gsplat {in_image}, not the pinned "
                 f"{PINNED_GSPLAT}; rebuild docker/Dockerfile.gpu (its GSPLAT_VERSION) and re-pin"
             )
-        record.backend = {**(record.backend or {}), "version": in_image, "version_source": "image"}
+        # Only the value changes, never the keys: ``backend`` is part of the fingerprint that pairs
+        # a local docker run with a RunPod run (eval/compare/execution.py), and the pod's record
+        # carries exactly ``{name, version}``. Where the version came from is already in
+        # ``runtime`` (``source: "container"``, ``gsplat``).
+        record.backend = {**(record.backend or {}), "version": in_image}
 
     def _after_staging(self, dataset_dir: Path) -> None:
         """Called once staging has read everything it reads, before any trainer starts.
