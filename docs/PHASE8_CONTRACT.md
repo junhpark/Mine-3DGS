@@ -1154,8 +1154,22 @@ stable 정렬, SH bucket, rotation 정규화, `point_cloud/` anchor): 각각 해
 
 ### 12.5 검증
 
-(구현 단계에서 채운다: ruff, format, pytest 전체 (core 와 viz job), torch 테스트, CI CLI smoke, base 1009 collected
-대비 증감.)
+Phase 8 마지막 commit `7cfbae1` 기준 (2026-12-09). 이후 commit (실데이터 gate 준비) 의 수치는 이 표에 넣지 않는다.
+
+| 항목 | 결과 |
+|---|---|
+| `ruff check .` / `ruff format --check .` | 둘 다 통과 (로컬, CI core job 3 개) |
+| core `pytest -m "not viz"` (로컬, Python 3.11, torch 2.15.0 CUDA 빌드지만 CUDA 장치 없음) | 1108 passed, 1 skipped, 3 deselected. skip 1 건은 base 와 같은 live RunPod opt-in (`tests/test_phase6_live.py`) |
+| core job (CI, 3.10/3.11/3.12, CPU torch 2.15.0) | 세 버전 모두 green. 3.11 로그: 1108 passed, 1 skipped, 3 deselected |
+| viz job (CI, 3.11, viser 1.1.1, `MINEGS_REQUIRE_VIZ=1`, CPU torch) | `pytest -m viz`: 3 passed, 1109 deselected. 로컬도 3 passed (실제 viser, 127.0.0.1) |
+| torch 테스트 | core 전체가 torch 를 설치한 상태로 돈다 (로컬과 CI 모두). CUDA·gsplat 은 없으므로 실제 GPU 경로는 실행하지 않았다 |
+| CI CLI smoke | `phase 8 scene description smoke ok`, `phase 8 fail-closed smoke ok` (`viz view --describe`, `viz export --format ply --format splat`, `viz verify-export`, 없는 run·format 없는 export 의 거부) |
+| 테스트 수 | base 1009 collected → 1112 collected (+103: core 1109 + viz 3). 삭제한 테스트 없음 |
+| CI 이력 | `b171160`·`22bd4b8` 은 3.10 job 이 red (zstandard 0.26 이 Python ≥3.11 만 지원). `ebcdef6` 에서 extra 를 `>=0.25,<1` 로 넓혀 green, 그 뒤 commit 은 전부 green |
+
+실행하지 않은 것: H1 (외부 도구에서 `.splat`/`.spz` 를 여는 관찰), G2 (실데이터 장면의 사람 리뷰), Niantic SPZ
+reference 구현과의 교차 검증 (빌드·실행하지 않았다. 읽기만 했다). `docs/PHASE8_ACCEPTANCE.md` 의 H1/G2 표는
+비어 있다.
 
 ### 12.6 한계와 미룬 것
 
