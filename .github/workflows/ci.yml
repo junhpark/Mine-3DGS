@@ -8,6 +8,7 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 60  # a hang (e.g. a server that never signals readiness) fails, never stalls
     strategy:
       fail-fast: false  # report every Python, not just the first to fail
       matrix:

@@ -12,6 +12,7 @@ or promotes anything (AD-1); the wording rules are in ``viz/wording.py``.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -99,10 +100,16 @@ def _strings(obj: Any) -> list[str]:
 
 
 def fill(template: str, values: dict[str, str]) -> str:
-    """A label template with its input values filled in (only ``{key}`` for known keys)."""
-    for k, v in values.items():
-        template = template.replace("{" + k + "}", str(v))
-    return template
+    """A label template with its input values filled in, in one pass over the template only.
+
+    Only ``{key}`` for keys in ``values`` is replaced; a filled value is never scanned again, so
+    an input value that itself reads ``{profile}`` is shown as written.
+    """
+    return re.sub(
+        r"\{(\w+)\}",
+        lambda m: str(values[m.group(1)]) if m.group(1) in values else m.group(0),
+        template,
+    )
 
 
 @dataclass
@@ -226,10 +233,29 @@ def _require_path(path: str | Path, what: str, kind: str = "any") -> Path:
     return p
 
 
+def _frame_comments(path: Path, what: str) -> None:
+    """At most one frame label, and only minegs's own (``read_ply`` would take the last of any)."""
+    try:
+        with open(path, "rb") as f:
+            head = f.read(1 << 16)
+    except OSError as e:
+        raise ContractError(f"{what} {path} cannot be read ({e})") from e
+    end = head.find(b"end_header")
+    lines = head[: end if end >= 0 else len(head)].decode("ascii", "replace").splitlines()
+    frames = [ln.split() for ln in lines if ln.startswith("comment") and "frame=" in ln]
+    if len(frames) > 1:
+        raise ContractError(f"{what} {path} carries {len(frames)} frame labels; a file has one")
+    if frames and (len(frames[0]) != 3 or frames[0][1] != "minegs"):
+        raise ContractError(
+            f"{what} {path}: frame label {' '.join(frames[0][1:])!r} is not a minegs frame comment"
+        )
+
+
 def _read_ply(path: Path, what: str):
     """``read_ply`` with a malformed file refused (exit 2), never a traceback (exit 1)."""
     from minegs.core.pointcloud import read_ply
 
+    _frame_comments(Path(path), what)
     try:
         return read_ply(path)
     except ContractError:
@@ -876,8 +902,12 @@ def _section_layers(
             interp_pts.append(pts[missing])
         deviation.append(float(np.linalg.norm(np.asarray(sec.center, np.float64) - T.t)))
         tan = np.asarray(sec.tangent, np.float64)
-        cosang = abs(float(tan @ T.R[:, 0])) / max(float(np.linalg.norm(tan)), 1e-300)
-        turn.append(float(np.degrees(np.arccos(min(1.0, cosang)))))
+        norm = float(np.linalg.norm(tan))
+        if norm > 0 and np.isfinite(norm):  # a zero or non-finite tangent has no direction
+            cosang = float(np.clip(tan @ T.R[:, 0] / norm, -1.0, 1.0))
+            turn.append(float(np.degrees(np.arccos(cosang))))
+        else:
+            turn.append(float("nan"))
     name = f"sections/{rec.section_id}"
     segs = to_local(np.concatenate(rings)) if rings else np.zeros((0, 2, 3))
     source = [{"path": str(path), "sha256": sha256_file(path)}]
@@ -895,7 +925,10 @@ def _section_layers(
                       "derived polygon: per-bin median radius about the reference axis (star-shaped approximation)",
                       "identity-checked; areas as recorded, not re-derived"],
               notes=[f"stored centre vs recomputed: max {max(deviation) if deviation else 0.0:.3f} m, "
-                     f"stored tangent vs recomputed: max {max(turn) if turn else 0.0:.2f} deg "
+                     "stored tangent vs recomputed: "
+                     + (f"max {np.nanmax(turn):.2f} deg" if turn and not np.isnan(turn).all() else "undefined")
+                     + (", some stored tangents undefined (zero length)" if np.isnan(turn).any() else "")
+                     + " "
                      "(information only)"],
               values=values, name_template="sections/{section_id}")
     ]  # fmt: skip

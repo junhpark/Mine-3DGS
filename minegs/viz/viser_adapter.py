@@ -13,13 +13,15 @@ templates only here, for display.
 
 from __future__ import annotations
 
+import re
+import socket
 import time
 from dataclasses import dataclass, field
 from typing import Any
 
 import numpy as np
 
-from minegs.core.errors import MissingDependencyError
+from minegs.core.errors import ContractError, MissingDependencyError
 from minegs.viz.scene import HIGHLIGHT_COLOUR, Scene, fill
 
 HOST = "127.0.0.1"
@@ -29,6 +31,45 @@ MARKER_RADIUS = 0.15
 SEGMENT_THICKNESS = 3.0  # screen pixels; the 1.1.x equivalent of the base viewer's line_width=3
 HIGHLIGHT_THICKNESS = 6.0
 VISER_RANGE = ((1, 1, 1), (1, 2, 0))  # >=1.1.1,<1.2: the signatures the adapter was written against
+PORT_WALK = 1000  # viser's own retry walk (viser/infra/_infra.py), done here so it cannot hang
+
+
+def node(layer_name: str) -> str:
+    """One flat scene path per layer. viser nests ``/a/b`` under ``/a`` (children inherit the
+    parent's pose and visibility), so a layer named ``sections/x/interpolated`` must not become a
+    child of ``sections/x``: each layer is its own top-level node."""
+    return "/layer:" + layer_name.replace("/", ":")
+
+
+def code(value: Any) -> str:
+    """An input value shown as written: a markdown code span (viser renders raw HTML otherwise)."""
+    text = str(value).replace("\n", " ")
+    ticks = max((len(m) for m in re.findall(r"`+", text)), default=0) + 1
+    fence = "`" * ticks
+    return f"{fence} {text} {fence}"
+
+
+def bindable_port(port: int) -> int:
+    """The first port from ``port`` that binds on 127.0.0.1, or a refusal.
+
+    viser walks to the next port on OSError but dies (and never signals readiness) on a port past
+    65535 or after 1000 failures, which hangs the CLI. Walking here first means viser is handed a
+    port that bound a moment ago, and an unusable request is refused (exit 2) instead.
+    """
+    if port == 0:
+        return 0
+    for p in range(port, min(port + PORT_WALK, 65536)):
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+            sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            try:
+                sock.bind((HOST, p))
+            except OSError:
+                continue
+        return p
+    raise ContractError(
+        f"no port from {port} to {min(port + PORT_WALK, 65536) - 1} can be bound on {HOST} "
+        "(taken, or privileged for this user)"
+    )
 
 
 @dataclass
@@ -71,7 +112,7 @@ def _segment_colours(arr: dict[str, np.ndarray]) -> np.ndarray:
 def _info_markdown(scene: Scene) -> str:
     d = scene.description
     lines = [
-        f"**dataset** `{d.dataset['dataset_id']}` · hash `{d.dataset['dataset_hash'][:12]}`",
+        f"**dataset** {code(d.dataset['dataset_id'])} · hash {code(d.dataset['dataset_hash'][:12])}",
         f"display frame `{d.display['frame']}`, offset {d.display['offset']}; {d.display['up']}",
         f"splat covariance precision: {d.display['splat_covariance_precision']}",
         "",
@@ -83,7 +124,7 @@ def _info_markdown(scene: Scene) -> str:
         lines += ["", f"golden-gate sample digest: {d.golden_gate.get('sample_digest')}"]
     gg = d.verbatim.get("golden_gate")
     if gg:
-        lines += ["", "**golden gate (as recorded by its report.json)**", f"`{gg}`"]
+        lines += ["", "**golden gate (as recorded by its report.json)**", code(gg)]
     return "\n".join(lines)
 
 
@@ -101,9 +142,13 @@ def _legend_markdown(scene: Scene) -> str:
 
 
 def _layer_markdown(layer) -> str:
-    lines = [f"**{layer.name}** — {layer.shown} of {layer.total} shown ({layer.selection})"]
-    lines += [f"- {text}" for text in layer.shown_labels()]
-    lines += [f"- note: {fill(n, layer.values)}" for n in layer.notes]
+    shown = {k: code(v) for k, v in layer.values.items()}
+    lines = [
+        f"**{fill(layer.name_template, shown)}** — {layer.shown} of {layer.total} shown "
+        f"({layer.selection})"
+    ]
+    lines += [f"- {fill(t, shown)}" for t in layer.labels]
+    lines += [f"- note: {fill(n, shown)}" for n in layer.notes]
     return "\n".join(lines)
 
 
@@ -112,7 +157,7 @@ def _scrub_markdown(info: dict[str, Any]) -> str:
     for sec in info["sections"]:
         area = "none" if sec["area_m2"] is None else f"{sec['area_m2']:.3f} m²"
         lines.append(
-            f"- {sec['layer']} @ {sec['chainage_m']:.2f} m: valid={sec['valid']}, "
+            f"- {code(sec['layer'])} @ {sec['chainage_m']:.2f} m: valid={sec['valid']}, "
             f"empty_bins={sec['empty_bins']}, area={area} ({sec['note']})"
         )
     return "\n".join(lines)
@@ -121,7 +166,7 @@ def _scrub_markdown(info: dict[str, Any]) -> str:
 def serve(scene: Scene, port: int = 8080, *, block: bool = False) -> ServedScene:
     """Serve ``scene`` on ``127.0.0.1:port``. With ``block`` it waits until Ctrl-C, then stops."""
     viser = _import_viser()
-    server = viser.ViserServer(host=HOST, port=port)
+    server = viser.ViserServer(host=HOST, port=bindable_port(port))
     server.scene.set_up_direction("+z")
     handles: dict[str, Any] = {}
     gui: dict[str, Any] = {}
@@ -132,7 +177,7 @@ def serve(scene: Scene, port: int = 8080, *, block: bool = False) -> ServedScene
         own: list[Any] = []
         if layer.kind == "points":
             h = server.scene.add_point_cloud(
-                f"/{layer.name}",
+                node(layer.name),
                 points=a["points"],
                 colors=a["colours"],
                 point_size=POINT_SIZE,
@@ -142,7 +187,7 @@ def serve(scene: Scene, port: int = 8080, *, block: bool = False) -> ServedScene
             own.append(h)
         elif layer.kind == "splats":
             h = server.scene.add_gaussian_splats(
-                f"/{layer.name}",
+                node(layer.name),
                 centers=a["centers"],
                 covariances=a["covariances"],
                 rgbs=a["rgbs"],
@@ -154,7 +199,7 @@ def serve(scene: Scene, port: int = 8080, *, block: bool = False) -> ServedScene
             h = None  # nothing to draw (e.g. a band outside the centreline); still listed
             if len(a["segments"]):
                 h = server.scene.add_line_segments(
-                    f"/{layer.name}",
+                    node(layer.name),
                     points=a["segments"],
                     colors=_segment_colours(a),
                     thickness=SEGMENT_THICKNESS,
@@ -165,7 +210,7 @@ def serve(scene: Scene, port: int = 8080, *, block: bool = False) -> ServedScene
         elif layer.kind == "markers":
             for i, p in enumerate(a["points"]):
                 h = server.scene.add_icosphere(
-                    f"/{layer.name}/{i}",
+                    f"{node(layer.name)}/{i}",
                     radius=MARKER_RADIUS,
                     color=tuple(int(c) for c in a["colours"][i]),
                     position=tuple(float(x) for x in p),
@@ -176,7 +221,7 @@ def serve(scene: Scene, port: int = 8080, *, block: bool = False) -> ServedScene
         elif layer.kind == "frustums":
             for i, name in enumerate(layer.meta["names"]):
                 h = server.scene.add_camera_frustum(
-                    f"/{layer.name}/{i:05d}",
+                    f"{node(layer.name)}/{i:05d}",
                     fov=float(a["fov"][i]),
                     aspect=float(a["aspect"][i]),
                     scale=FRUSTUM_SCALE,
@@ -237,7 +282,7 @@ def serve(scene: Scene, port: int = 8080, *, block: bool = False) -> ServedScene
             slider = server.gui.add_slider("s (m)", sc.s_start, sc.s_end, sc.step, sc.s_start)
             first = sc.at(sc.s_start)
             marker = server.scene.add_icosphere(
-                "/scrubber", radius=MARKER_RADIUS, color=(255, 255, 255),
+                "/scrubber_marker", radius=MARKER_RADIUS, color=(255, 255, 255),
                 position=tuple(float(x) for x in first["position"]),
             )  # fmt: skip
             text = server.gui.add_markdown(_scrub_markdown(first))
@@ -259,8 +304,8 @@ def serve(scene: Scene, port: int = 8080, *, block: bool = False) -> ServedScene
                         np.array(HIGHLIGHT_COLOUR, np.uint8), (*ring.shape[:2], 3)
                     ).copy()
                     if h is None:
-                        h = server.scene.add_line_segments(
-                            f"/scrubber/{sec['layer']}",
+                        h = server.scene.add_line_segments(  # its own root: never under the marker
+                            "/scrubber_ring:" + sec["layer"].replace("/", ":"),
                             points=ring,
                             colors=colours,
                             thickness=HIGHLIGHT_THICKNESS,

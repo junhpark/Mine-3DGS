@@ -1007,20 +1007,18 @@ C4 (hostile review 와 문서):
 * **antialiased witness collector.** `eval/surface/render.py` 에 `collect_render_witnesses(record, run_dir,
   cfg_files)` 를 두고 `(option, source, why)` 목록을 돌려준다 (예외 없음). `require_reproducible_render` 는 그
   위에서 이전과 같은 dict 를 만들어 같은 문구로 거부한다 (argv 는 덮어쓰기, 나머지는 setdefault — 이전 순서
-  그대로). export 는 `cfg_files=("backend_out/cfg.yml", "trainer/cfg.yml")` 로 부르고 `antialiased` 만 고르며,
-  `run.json trainer_config.antialiased` 가 있으면 그 값도 witness 로 남긴다 (false 도 기록, flag 는 true 하나라도
-  있을 때만).
-* **export.json 의 `roundtrip`.** `.ply` 는 `payload_equal`, `.spz` 는 `streams_equal` (다시 읽은 uncompressed
-  stream 이 encode 한 stream 과 바이트로 같음) 과 위치 오차 ≤ 0.5/4096 m 를 기록한다. `.splat` 은 위치 오차 (0) 를
-  기록한다. loss 이름은 사람이 읽는 문구 ("alpha at byte 0 or 255 (saturated)" 등) 로 적는다.
+  그대로). export 는 cfg.yml 두 곳을 직접 읽고 (아래 "antialiased witness"), argv·profile witness 만 이
+  collector (`cfg_files=()`) 에서 가져온다. flag 는 witness 하나라도 true 일 때만 켠다.
+* **loss 이름.** 사람이 읽는 문구 ("alpha at byte 0 or 255 (saturated)" 등) 로 적는다. `roundtrip` 은 아래
+  "`roundtrip` 기록".
 * **export 의 거부 순서.** 형식 인자 → 경로 존재 → dataset·run 바인딩 → chunk set → (spz) 범위 → (spz v4)
   zstandard. 데이터 거부 (2) 가 의존성 없음 (4) 보다 먼저다 (viewer 와 같은 원칙).
-* **`.partial` 정리.** `MinegsError` (처리된 거부) 에서만 `.partial` 을 지운다. 그 밖의 예외는 crash 로 보고
-  `.partial` 을 남긴다 (`verify-export` 가 거부). `verify-export` 는 `export.json` 에 없는 파일이 디렉터리에 있어도
+* **`.partial` 정리.** `MinegsError` (처리된 거부) 와 파일을 만들지 못한 `OSError` (거부로 바꿈) 에서 `.partial`
+  을 지운다. 그 밖의 예외는 crash 로 보고 `.partial` 을 남긴다 (`verify-export` 가 거부). `verify-export` 는 `export.json` 에 없는 파일이 디렉터리에 있어도
   거부한다.
 * **section ring.** 빈 bin 은 bin 중심각에 대한 주기적 선형 보간 (`np.interp(period=2π)`) 으로 그린다. 저장된
-  `center` 와 다시 계산한 위치의 차이 (m) 를 layer note 로만 보인다 (각도 편차는 적지 않는다).
-* **scrubber 의 section 정보.** 가장 가까운 station 은 `argmin |Δs|` 이다 (동률이면 앞의 것 = 작은 chainage).
+  `center`·`tangent` 와 다시 계산한 값의 차이 (m, 부호 있는 각도 deg; 길이 0 인 tangent 는 "undefined") 를 layer
+  note 로만 보인다.
 * **CLI.** `viz view --describe` 는 부모 디렉터리를 만든다. `viz export` 의 `--format` 은 typer 필수 옵션이라
   없으면 typer 사용 오류 (exit 2) 다. 중복 형식도 거부한다.
 * **golden-gate T15.** 기존 `tests/test_golden_gate.py` 를 고치지 않고 `tests/test_phase8_viewer.py::test_t15_*`
@@ -1041,8 +1039,15 @@ C4 (hostile review 와 문서):
   (interpolated bin·unobserved station·beyond scale·scrubber 강조) 를 GUI markdown 으로 보인다. interpolated bin
   색 (160,0,255) 과 beyond-scale 색 (255,0,255) 은 다르다.
 * **scrubber.** 가장 가까운 station 은 `(|Δs|, chainage)` 사전순 최소로 고른다 (record 의 station 순서와 무관하게
-  동률은 작은 chainage). 그 station 의 ring 을 굵은 흰 선 (`/scrubber/<section layer>`) 으로 강조하고, invalid 이면
-  강조를 숨긴다.
+  동률은 작은 chainage). 그 station 의 ring 을 굵은 흰 선으로 강조하고 (marker 와 별도 root
+  `/scrubber_ring:<layer>` — viser 는 `/a/b` 를 `/a` 의 자식으로 그리므로 marker 아래에 두면 위치가 어긋난다),
+  invalid 이면 강조를 숨긴다.
+* **scene 경로.** 각 layer 는 `/layer:<name, '/'→':'>` 하나의 최상위 node 다. section 의 interpolated·unobserved
+  하위 layer 가 부모 node 의 자식이 되어 부모 checkbox 로 함께 숨는 일이 없다.
+* **화면의 입력 값.** GUI markdown 에 채우는 입력 값 (id·profile·경로·이유) 은 code span 으로 감싼다 (viser 는
+  markdown 의 raw HTML 을 그대로 그린다). template 채우기는 한 번에 한 번만 한다 (채운 값을 다시 훑지 않는다).
+* **frame label 하나.** viewer 가 읽는 PLY (`--tls`·init·golden-gate sample) 는 frame comment 가 둘 이상이거나
+  `comment minegs frame=` 이 아니면 거부한다 (`read_ply` 는 마지막 것을 택한다).
 * **입력 파싱 거부.** `VersionedModel.load` 가 JSON/YAML 파싱 오류를 `ContractError` 로 바꾼다 (run.json·chunk
   plan/set·export.json 모두). `--tls`·`--sections`·`--chunk-plan`·`--chunk-set` 은 파일, `--run`·`--golden-gate` 는
   디렉터리여야 한다. 깨진 PLY·centreline·golden-gate report 는 2 로 거부한다.
@@ -1062,8 +1067,10 @@ C4 (hostile review 와 문서):
   decode 오차를 모두 기록하고, `.splat` 은 `position_and_scale_exact` 와 alpha·rgb·rotation 오차를 기록한다.
 * **antialiased witness.** cfg.yml 두 곳은 값이 true 든 false 든 `{source, value, recorded}` 로 남긴다. argv 와
   profile 은 "켜짐" 만 증언할 수 있으므로 켜져 있을 때만 남는다.
-* **포트.** serve 경로는 viser import 전에 `--port` 가 0–65535 인지 확인한다 (범위 밖이면 viser 의 server
-  thread 가 죽고 CLI 가 멈췄다). viser 가 1.1.x 가 아니면 `MissingDependencyError` (4) 다.
+* **포트.** serve 경로는 viser import 전에 `--port` 가 0–65535 인지 확인하고, viser 대신 먼저 127.0.0.1 에서
+  `--port` 부터 최대 1000 개를 bind 해 보아 처음 되는 port 를 viser 에 넘긴다 (viser 의 walk 는 65535 를 넘거나
+  1000 번 실패하면 server thread 가 죽고 CLI 가 멈췄다). 되는 port 가 없으면 거부 (2). viser 가 1.1.x 가 아니면
+  `MissingDependencyError` (4) 다. CI 의 core job 도 `timeout-minutes: 60` 이다.
 * **CI viz job.** `pytest -m viz` 를 tree 전체에 돌리고 (core extra·CPU torch 설치), `timeout-minutes: 20` 이다.
 
 ### 12.3 negative test 대응 (§8)
@@ -1094,8 +1101,8 @@ hostile review 회귀 테스트 (§12.4) 는 각 파일 끝의 `test_review_*` �
 한 번, bounded (Workflow `phase8-hostile-review`). 네 관점 (binding·frame·float32 / export·형식 / adapter·CI·의존성 /
 layer·문구) 이 각자 AD-1–16·§5·§7 을 코드와 테스트로 추적했고, 관점마다 별도 검증자가 모든 finding 을 probe 로
 반박하려 했다. **51 건 중 49 건 확인, 2 건 반박** (verify-export `--help` 가 guard 대상 아님 → 이미 대상;
-golden-gate 문제 목록이 banner 에 없음 → §5.3.4 에 따라 `verbatim` 이 맞음). 확인된 49 건은 모두 고쳤고 각각
-회귀 테스트가 있다 (`test_review_*`). 그중 blocking 이던 것:
+golden-gate 문제 목록이 banner 에 없음 → §5.3.4 에 따라 `verbatim` 이 맞음). 확인된 49 건은 모두 고쳤고, 회귀
+테스트는 `test_review_*` 다 (두 곳은 수정분 재검증이 빈틈을 찾아 그 뒤에 테스트를 더했다, 아래). 그중 blocking 이던 것:
 
 | finding | 결함 | 수정 |
 |---|---|---|
@@ -1115,8 +1122,20 @@ viser 의 exit 1, T30 이 모든 layer·callback 을 보지 않음, serve 성공
 guard 가 legend key 등을 보지 않음, interpolated layer cap, tangent 편차, `inf` heatmap scale, checkbox 가 하위
 layer 까지 토글, cfg false witness 누락, 중복 frame comment, viz job 범위, serve 경로 거부 테스트 한 행뿐.
 
-수정이 실제로 잡히는지 확인하려고 핵심 수정을 하나씩 되돌려 보았다 (bin 중심 θ 의 +0.5, float64 sigmoid, stable
-정렬, SH bucket, rotation 정규화, `point_cloud/` anchor): 각각 해당 회귀 테스트가 실패한다.
+수정이 실제로 잡히는지 확인하려고 핵심 수정 여섯 개를 하나씩 되돌려 보았다 (bin 중심 θ 의 +0.5, float64 sigmoid,
+stable 정렬, SH bucket, rotation 정규화, `point_cloud/` anchor): 각각 해당 회귀 테스트가 실패한다. 나머지 수정은
+되돌려 보지 않았다.
+
+**수정분 재검증** (Workflow `phase8-fix-reverify`, 두 관점 + 관점마다 반박 검증자): 16 건 확인, 모두 고쳤다
+(`test_reverify_*`). blocking 하나: 새로 넣은 ring 강조가 scrubber marker 의 viser 자식 node 여서 marker 위치만큼
+밀려 (약 2 배 좌표) 그려졌다 → 별도 root, 실제 viser 로 위치를 단언하는 `viz` 테스트. should_fix: port walk 가
+65535 를 넘으면 CLI 가 멈춤 (→ 먼저 bind 해 보는 walk), `--tls`·init·golden-gate sample 의 두 번째 frame comment
+(→ 하나의 minegs label 만), GUI markdown 의 입력 값이 raw HTML 로 그려짐 (→ code span). nit: checkbox 회귀
+테스트가 실패할 수 없었음·하위 layer 가 부모 node 아래에 있음 (→ 평평한 scene 경로와 그 테스트), port·version
+테스트가 되돌리면 멈춤 (→ adapter 시계 대체, core job timeout), surface·golden-gate 의 float32 전체 검사 테스트 없음
+(→ golden-gate 테스트 추가; surface 는 digest 를 다시 봉인해야 해서 테스트하지 않음), tangent 편차가 0–90 으로
+접힘, OS 가 만들 수 없는 `run_id` 의 exit 1·`.partial` (→ 제어 문자·길이 거부, `OSError` 를 거부로), template 을
+두 번 채움, §12.2 의 서로 어긋난 문장 (→ 이 절을 정리).
 
 ### 12.5 검증
 

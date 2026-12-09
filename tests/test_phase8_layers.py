@@ -624,3 +624,45 @@ def test_review_chunk_rows_without_a_test_before(chunked, tmp_path):
     scene = build_scene(ds, runs=[r0], chunk_plan=sc.plan_path)
     band = scene.layer(f"chunks/{c0.chunk_id}/core")
     assert band.sources == [{"path": str(sc.plan_path), "sha256": sha256_file(sc.plan_path)}]
+
+
+def test_reverify_tangent_deviation_is_signed_and_zero_is_undefined(
+    synthetic, raw_sections, tmp_path
+):
+    """fix-correctness-07: a reversed tangent is 180 deg, a zero tangent has no direction."""
+    tls, sec = raw_sections
+    for name, edit, want in (
+        ("rev", lambda t: [-x for x in t], "max 180.00 deg"),
+        ("zero", lambda t: [0.0, 0.0, 0.0], "undefined"),
+    ):
+        raw = json.loads(sec.read_text())
+        for s in raw["series"]["sections"]:
+            s["tangent"] = edit(s["tangent"])
+        p = tmp_path / f"{name}.json"
+        p.write_text(json.dumps(raw))
+        scene = build_scene(synthetic.dataset_dir, tls=tls, sections=[p])
+        note = scene.layer(f"sections/{raw['section_id']}").notes[0]
+        assert want in note, note
+
+
+@pytest.mark.viz
+def test_reverify_the_ring_highlight_is_drawn_where_the_ring_is(synthetic, raw_sections):
+    """new-regressions-01 (real viser): the highlight is not a child of the scrubber marker, so
+    no ancestor shifts its points; its points are the selected station's ring."""
+    from minegs.viz.viser_adapter import serve
+
+    tls, sec = raw_sections
+    scene = build_scene(synthetic.dataset_dir, tls=tls, sections=[sec], max_points=500)
+    served = serve(scene, port=0)
+    try:
+        st = json.loads(sec.read_text())["series"]["sections"]
+        s = float(next(x["chainage_m"] for x in st if x["valid"]))
+        served.gui["slider"].value = s
+        sid = json.loads(sec.read_text())["section_id"]
+        h = served.handles[f"scrubber/sections/{sid}"]
+        assert np.array_equal(h.points, scene.scrubber.at(s)["sections"][0]["ring"])
+        assert not h.name.startswith(served.handles["scrubber"].name + "/")
+        positioned = [x.name for x in served.handles.values() if x is not None]
+        assert not any(h.name.startswith(n + "/") for n in positioned if n != h.name)
+    finally:
+        served.stop()

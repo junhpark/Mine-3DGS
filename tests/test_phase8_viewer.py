@@ -891,6 +891,7 @@ def test_review_checkboxes_toggle_only_their_own_layer(ds, monkeypatch, tmp_path
 def test_review_an_out_of_range_port_is_refused_before_viser(ds, monkeypatch):
     """adapter-ci-deps-3: viser's server thread would die and the CLI hang."""
     rec = install_recording_viser(monkeypatch)
+    _no_wait(monkeypatch)
     for port in ("70000", "-5"):
         refused(view(ds, f"--port={port}"), 2, "not a TCP port")
     assert rec.servers == []
@@ -902,6 +903,7 @@ def test_review_an_incompatible_viser_is_a_missing_dependency(ds, monkeypatch):
     import sys
 
     sys.modules["viser"].__version__ = "0.2.7"
+    _no_wait(monkeypatch)
     refused(view(ds), 4, "viser>=1.1.1,<1.2")
     assert rec.servers == []
 
@@ -955,3 +957,113 @@ def test_review_t27_caps_golden_gate_samples_too(dataset_small, golden_gate_smal
     scene = build_scene(dataset_small.dataset_dir, golden_gate=gg, max_points=40)
     L = scene.layer("golden_gate_sample")
     assert L.shown == 40 < L.total and f"showing 40 of {L.total} (uniform, seed 0)" in L.labels
+
+
+def _no_wait(monkeypatch) -> None:
+    """A regression must fail, not block in wait(): the adapter's clock raises Ctrl-C at once."""
+    import minegs.viz.viser_adapter as adapter
+
+    def interrupt(_):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(adapter, "time", SimpleNamespace(sleep=interrupt))
+
+
+# ---------------------------------------------------------------- re-verification regressions
+
+
+def test_reverify_a_port_walk_past_65535_is_refused_not_a_hang(ds, monkeypatch):
+    """fix-correctness-02 / new-regressions-03: viser would die on 65536 and the CLI block."""
+    import socket
+
+    rec = install_recording_viser(monkeypatch)
+    _no_wait(monkeypatch)
+    with socket.socket() as held:
+        held.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 0)
+        held.bind(("127.0.0.1", 65535))
+        held.listen()
+        refused(view(ds, "--no-init", "--port", "65535"), 2, "no port from 65535")
+    assert rec.servers == []
+    from minegs.viz.viser_adapter import bindable_port
+
+    with socket.socket() as held:
+        held.bind(("127.0.0.1", 0))
+        held.listen()
+        taken = held.getsockname()[1]
+        if taken < 65535:
+            assert bindable_port(taken) > taken  # the walk moves on, as viser's would
+
+
+def test_reverify_tls_and_init_carry_one_minegs_frame_label(ds, synthetic, tmp_path):
+    """fix-correctness-03: read_ply keeps the last frame= comment of any tool; the viewer does not."""
+    p = tmp_path / "t.ply"
+    write_ply(
+        PointCloud(synthetic.tls_points_global.xyz[:50], frame="LOCAL_METRIC"), p, xyz_dtype="f8"
+    )
+    lines, payload = _header_and_payload(p)
+    lines.insert(
+        lines.index("comment minegs frame=LOCAL_METRIC") + 1, "comment minegs frame=TLS_GLOBAL"
+    )
+    _rewrite(p, lines, payload)
+    refused(view(ds, "--tls", p, "--describe", tmp_path / "o.json"), 2, "2 frame labels")
+    q = tmp_path / "other.ply"
+    write_ply(
+        PointCloud(synthetic.tls_points_global.xyz[:50], frame="TLS_GLOBAL"), q, xyz_dtype="f8"
+    )
+    lines, payload = _header_and_payload(q)
+    lines[lines.index("comment minegs frame=TLS_GLOBAL")] = "comment othertool frame=TLS_GLOBAL"
+    _rewrite(q, lines, payload)
+    refused(
+        view(ds, "--tls", q, "--describe", tmp_path / "o.json"), 2, "not a minegs frame comment"
+    )
+
+
+def test_reverify_gui_markdown_shows_input_values_as_written(ds, tmp_path, monkeypatch):
+    """new-regressions-02 / -04: input values sit in code spans (viser renders raw HTML) and are
+    filled in one pass (a run named "{profile}" is shown as "{profile}")."""
+    write_gaussian_run(ds, tmp_path / "r", run_id="{profile}", profile={"name": "<b>x</b>*y*"})
+    scene = build_scene(ds, runs=[tmp_path / "r"])
+    layer = scene.layer("runs/{profile}")
+    assert layer.shown_labels()[:2] == ["{profile}", "profile <b>x</b>*y*"]
+    rec = install_recording_viser(monkeypatch)
+    from minegs.viz.viser_adapter import serve
+
+    serve(scene, port=0)
+    md = " ".join(
+        str(a) for _, m, args, kw in rec.calls if m == "add_markdown" for a in [*args, *kw.values()]
+    )
+    assert "profile ` <b>x</b>*y* `" in md and "- <b>" not in md
+
+
+def test_reverify_layers_are_flat_scene_nodes(ds, tmp_path, monkeypatch, synthetic):
+    """new-regressions-05 / fix-correctness-04: no layer node is a viser child of another, so a
+    parent's checkbox cannot hide a sub-layer whose own box stays checked."""
+    from minegs.viz.viser_adapter import node
+
+    scene = build_scene(ds)
+    names = [node(L.name) for L in scene.layers] + [
+        node("sections/x"),
+        node("sections/x/interpolated"),
+    ]
+    assert not any(b.startswith(a + "/") for a in names for b in names if a != b)
+    assert node("sections/x/interpolated") == "/layer:sections:x:interpolated"
+
+
+def test_reverify_t12_style_far_golden_gate_sample_under_a_small_cap(
+    dataset_small, golden_gate_small, tmp_path
+):
+    """fix-correctness-06: the whole sample is checked before the cap, as TLS is."""
+    from minegs.dataset.golden_gate import REPORT_FILE, TLS_SAMPLE_FILE
+
+    _, gg = golden_gate_small
+    d = tmp_path / "gg"
+    shutil.copytree(gg, d)
+    rep = json.loads((d / REPORT_FILE).read_text())
+    del rep["tls_sample_sha256"]
+    (d / REPORT_FILE).write_text(json.dumps(rep))
+    pc = read_ply(d / TLS_SAMPLE_FILE)
+    pc.xyz[-1] = [8000.0, 0.0, 0.0]
+    pc.check_float32_safe = lambda: None
+    write_ply(pc, d / TLS_SAMPLE_FILE)
+    refused(view(dataset_small.dataset_dir, "--golden-gate", d, "--max-points", "10",
+                 "--describe", tmp_path / "o.json"), 2, "layer golden_gate_sample")  # fmt: skip

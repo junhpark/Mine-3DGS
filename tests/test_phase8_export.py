@@ -866,3 +866,23 @@ def test_review_every_cfg_witness_is_recorded_with_its_value(ds, tmp_path):
     assert rec.run.antialiased_witnesses == [
         {"source": "trainer/cfg.yml", "value": False, "recorded": "false"}
     ]
+
+
+@pytest.mark.parametrize("run_id", ["a\x00b", "r" * 300])
+def test_reverify_a_run_id_the_os_cannot_name_is_refused_and_leaves_nothing(ds, tmp_path, run_id):
+    """fix-correctness-08 / new-regressions-06: exit 2, no .partial left behind."""
+    write_gaussian_run(ds, tmp_path / "r", run_id=run_id, n=20)
+    refused(
+        cli(
+            "export",
+            tmp_path / "r",
+            "--dataset",
+            ds,
+            "--format",
+            "ply",
+            "--out-root",
+            tmp_path / "e",
+        ),
+        2,
+    )
+    assert not (tmp_path / "e").exists() or not any((tmp_path / "e").iterdir())

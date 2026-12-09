@@ -351,6 +351,8 @@ def export_run(
         or rec.run_id in (".", "..")
         or Path(rec.run_id).name != rec.run_id
         or "\\" in rec.run_id
+        or any(ord(ch) < 32 or ord(ch) == 127 for ch in rec.run_id)
+        or len(f"{rec.run_id}.splat".encode()) > 255
     ):
         raise ContractError(
             f"run_id {rec.run_id!r} is not a single file-name component; it names the export files"
@@ -448,6 +450,9 @@ def export_run(
     except MinegsError:
         shutil.rmtree(partial, ignore_errors=True)
         raise
+    except OSError as e:  # a file the OS will not create is a refusal, not a crash
+        shutil.rmtree(partial, ignore_errors=True)
+        raise ContractError(f"cannot write the export into {partial}: {e}") from e
     partial.rename(final)
     return final, record
 
