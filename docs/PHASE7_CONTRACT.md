@@ -851,10 +851,27 @@ stage 로 image 나 runner config 를 넘길 필드가 없다 (training 필드�
 `depth_supervision` 이고 그중 TRAIN 의 `RunnerConfig` 에 들어가는 것은 `runner`·`native` 뿐이다,
 `e2e/runner.py:76,108-114`, `e2e/stages.py:430`).
 같은 branch 의 후속 단계 (실데이터 gate 준비; §12 의 C1–C4 가 아니다) 가 `E2EConfig.runner_config` 를 더해 e2e
-TRAIN 이 digest 고정 image 로 학습할 수 있게 할 예정이다. 그 필드의 형태·검증·schema 처리와 이 절의 문구 갱신은
-그 단계가 같은 commit 에서 한다 (불변식 11). 그것이 들어가도 열리는 것은 e2e epoch 가 `method_identity` 의 digest
-조건과 `real_execution` 을 함께 만족할 가능성뿐이고, claim 은 여전히 이 절의 나머지 조건 (method identity·실제
-실행 flag), §5.2 frame gate 와 §5.6 유의성 gate (Phase 7 에서 frozen 불가, §4.2) 에 막힌다 (§13 #4).
+TRAIN 이 digest 고정 image 로 학습할 수 있게 할 예정이다. 그것이 들어가도 열리는 것은 e2e epoch 가
+`method_identity` 의 digest 조건과 `real_execution` 을 함께 만족할 가능성뿐이고, claim 은 여전히 이 절의 나머지
+조건 (method identity·실제 실행 flag), §5.2 frame gate 와 §5.6 유의성 gate (Phase 7 에서 frozen 불가, §4.2) 에
+막힌다 (§13 #4).
+
+**갱신 (2026-12-09, 실데이터 gate 준비 commit `c305629`).** 위 필드가 들어갔다. 이 절의 다른 인용은 base
+(`d0792f02`) 그대로다.
+* 형태: `E2EConfig.runner_config: str | None = None`. runner config 파일 (`configs/runner/local.yaml` 형식) 의
+  경로이고 `PATH_FIELDS` 에 들어 있어 e2e config 파일 기준 상대 경로로 풀린다 (`e2e/runner.py`).
+* 검증: TRAIN stage 가 `RunnerConfig.load` 로 읽고, 파일의 `runner`·`native` 가 e2e config 의 값과 다르면
+  `ContractError` 다. 비어 있으면 base 와 같은 `RunnerConfig(runner, native)` 를 쓴다 (`e2e/stages.py`
+  `_runner_config`). docker 경로의 image 검증은 runner 가 한다 (`require_pinned_image`: tag·형식 오류·0 placeholder
+  digest 를 거부한다).
+* schema 처리: `SCHEMA_VERSION` 은 `"1.0"` 그대로다 (기본값이 있는 선택 필드). TRAIN fingerprint 입력에는 필드가
+  설정된 경우에만 `runner_config` (읽은 `RunnerConfig` 의 JSON) 가 들어간다. 그래서 필드 없이 기록된 workflow 의
+  fingerprint 는 바뀌지 않고, digest 를 다시 고정하면 다른 run 이 된다.
+* 이 문구 갱신은 그 commit 과 같은 commit 에 들어가지 못하고 후속 commit 에 들어갔다 (불변식 11 에서 벗어난 것을
+  여기 적는다).
+* 상태: 구현과 구조 테스트뿐이다. digest 고정 image 는 아직 빌드·고정된 적이 없고 (shipped config 는 0
+  placeholder digest), 이 경로로 실제 GPU 학습을 한 기록은 없다. G2 전제 (ii) 는 코드로는 풀렸지만 실행으로
+  확인되지 않았고, 전제 (i) (유의성 계약 개정) 는 그대로 남아 있어 Phase 7 에서 claim 은 여전히 없다.
 
 ## 6. CLI 와 exit code
 
@@ -1374,6 +1391,8 @@ Phase 0C G2:                        DEFERRED / NOT VALIDATED
     §13 #4). 그 전에는 `real_renderer_execution` 의 출처가 e2e report 뿐이고 CLI·기본 trainer 로 만든 e2e run 은
     digest 를 기록하지 못하므로, 그 경로의 어떤 epoch 쌍도 `method_identity` 와 `real_execution` 을 동시에 통과할 수
     없다 (§5.8, AD-10. library seam `Workflow.execute(trainer=…)` 는 제외).
+    갱신 (2026-12-09): 실데이터 gate 준비 commit `c305629` 가 `E2EConfig.runner_config` 를 더했다 (§5.8 갱신).
+    (ii) 는 코드로 풀렸지만 digest 고정 image 로 실제 학습한 기록이 없어 실행으로는 확인되지 않았다. (i) 은 그대로다.
 * G3 는 multi-epoch benchmark 다.
 
 ## 12. 구현 기록 (구현 단계에서 채운다)
@@ -1436,7 +1455,7 @@ base):
 | 1 | frame gate 의 통계 집합·판정식 (§4.2 의 제안) 과 값. 제안 이름 `datum_max_p90_m`·`datum_max_rmse_m`·`datum_min_points_per_epoch` 를 확정하거나 바꾸고, 값은 claim 이 아닌 pilot/commissioning pair 에서 freeze 하며 `calibration` 에 기록 | 값 `None`. 모든 실제 pair 는 `geometry_diagnostic` |
 | 2 | 유의성 규칙의 형태: station spread → range ΔV 불확실성 전파 (독립·상관), 결정 규칙과 k, 최소 안정 station 수·길이, 여러 range 의 `family_size` (다중 검정), 비검출이 결과인지 거부인지 | 규칙 없음. `significance_gate` undecidable, verdict null. 규칙이 정해지면 비검출은 거부가 아니라 결과로 둘 것을 제안 |
 | 3 | 엄격한 누수 규칙: epoch 마다 `VOLUME_ACCURACY` + 두 holdout 안의 slab containment. 실무상 holdout 을 change·stability 구간을 덮도록 설계해야 하는 결과를 받아들일지 | 엄격 (§5.4). ARCHITECTURE §14 에 기록 |
-| 4 | method identity 의 엄격도 (같은 고정 digest, clean 하고 같은 commit, 같은 runner, 실제 실행 flag) | 엄격. e2e image-pin (`e2e/stages.py:430`) 은 같은 branch 의 후속 gate 준비 단계가 `E2EConfig.runner_config` 를 더해 풀 예정이다 (§5.8). 풀려도 유의성 gate (§5.6) 때문에 Phase 7 에서 claim 은 없다. 그 전에는 CLI·기본 trainer 경로에서 e2e 든 아니든 어떤 epoch 도 claim 불가: `real_renderer_execution` 의 유일한 출처가 e2e report 이고 그 경로의 e2e run 은 digest 를 기록하지 못한다 (§5.8, §11 G2 전제. library seam `Workflow.execute(trainer=…)` 는 제외, AD-10) |
+| 4 | method identity 의 엄격도 (같은 고정 digest, clean 하고 같은 commit, 같은 runner, 실제 실행 flag) | 엄격. e2e image-pin (`e2e/stages.py:430`) 은 같은 branch 의 후속 gate 준비 단계가 `E2EConfig.runner_config` 를 더해 풀 예정이다 (§5.8). 갱신 (2026-12-09): `c305629` 가 그 필드를 더했다 (구현·구조 테스트뿐, 실제 digest 고정 학습 기록 없음, §5.8 갱신). 풀려도 유의성 gate (§5.6) 때문에 Phase 7 에서 claim 은 없다. 그 전에는 CLI·기본 trainer 경로에서 e2e 든 아니든 어떤 epoch 도 claim 불가: `real_renderer_execution` 의 유일한 출처가 e2e report 이고 그 경로의 e2e run 은 digest 를 기록하지 못한다 (§5.8, §11 G2 전제. library seam `Workflow.execute(trainer=…)` 는 제외, AD-10) |
 | 5 | 같은 shift 의 반복 측량: `capture_epoch.date` 에 ISO datetime 을 쓰는 것으로 충분한지 | ISO datetime 허용 (schema 변경 없음). date-only 동률은 claim 거부 |
 | 6 | 사전 등록 절차: spec digest 를 결과 전에 어디에, 누가 남기는가 (예: G2 log) | `spec_sha256` 기록. 시점은 코드가 증명할 수 없으므로 `PHASE7_ACCEPTANCE` 의 절차 |
 | 7 | 타당성 검토 절차와 `intent` 어휘 → 기대 부호 대응 | §4.1 의 제안 어휘. 보고 전용 |

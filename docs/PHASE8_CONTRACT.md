@@ -989,6 +989,21 @@ C4 (hostile review 와 문서):
 * §11 문구.
 * §12.2–12.6.
 
+실제 commit (branch `claude/underground-3dgs-project-lfy3au`, base `d0792f0` = PR #18 merge). Phase 7 C0 보정
+commit 이 사이에 끼어 있지만 Phase 8 코드는 바꾸지 않는다.
+
+| commit | checkpoint | 내용 | CI |
+|---|---|---|---|
+| `ac38f7f` | C0 | 이 문서 freeze | — (문서만) |
+| `b171160` | C1–C3 (C3b 포함) | scene builder·binding·wording guard, viser adapter·CI viz job, `.ply`/`.splat`/`.spz` export·ExportRecord·verify-export | 3.10 red (zstandard 0.26 은 Python ≥3.11), 나머지 green |
+| `22bd4b8` | C4 (문서) | ROADMAP §6 행, ARCHITECTURE, README 사용법, `PHASE8_ACCEPTANCE.md` 틀 | 3.10 red (같은 원인) |
+| `ebcdef6` | C3a 보정 | `export` extra 를 `zstandard>=0.25,<1` 로 (0.25.0 은 3.10 지원) | 전부 green |
+| `6df733a` | C4 (review) | hostile review 확인 49건 수정과 §12.2–12.4·12.6 | 전부 green |
+| `7cfbae1` | C4 (재검증) | 수정의 재검증에서 나온 16건 수정 | §12.5 |
+
+C3b 는 우선순위 순서 전부 (surface → sections → chunk plan/set → heatmap) 가 C1–C3 commit 에 들어갔다. 따로
+NOT IMPLEMENTED 로 적을 항목은 없다.
+
 ### 12.2 구현하며 정한 것
 
 계약이 비어 있던 곳, 또는 계약 문구보다 좁게 구현한 곳이다. 모두 fail-closed 방향이다.
