@@ -795,7 +795,7 @@ renderer** — 이고 전부 기록된다. T1–T30 이 거부를 고정한다.
 | 5 장거리 갱도 · 청킹 | **implemented + structurally tested** — 중심선 chainage 기준 versioned chunk plan (core/support, `[lo,hi)` 소유권, atomic capture group, 전역 split 보존), 기존 run 경로 그대로의 chunk 학습 (같은 dataset·같은 `LOCAL_METRIC`), station 마다 소유 chunk 하나만 읽는 `ChunkRunSet` 합성 (coverage·누락 구간·holdout 평가·seam 일치도 수치, Gaussian 병합 없음). **real GPU chunked training: NOT PERFORMED**, **real long-tunnel mine dataset: NOT VALIDATED**, **optimal chunk size: NOT DETERMINED**, **G3: PENDING** ([계약](docs/PHASE5_CONTRACT.md)) |
 | 6 RunPod / reproducible compute | **implemented + structurally tested** — 같은 digest 이미지, dataset hash 의 파일만 network volume 에 (raw 거부), sidecar 는 digest 로, pod 안 재검증, LocalRunner 와 같은 학습 경로, exit-code 기반 `status.json`, manifest 로 검증한 pull, chunk·depth 호환, secret 미기록. **Live RunPod GPU execution: NOT PERFORMED**, **Local↔RunPod reproducibility: NOT VALIDATED**, **G3: PENDING** ([계약](docs/PHASE6_CONTRACT.md), [runbook](docs/PHASE6_ACCEPTANCE.md)) |
 | 7 Multi-epoch change | **contract frozen (C0), implementation NOT STARTED** — single manifest 는 change claim 불가. pair evaluator 계약은 [docs/PHASE7_CONTRACT.md](docs/PHASE7_CONTRACT.md); frame gate·유의성 규칙이 frozen 되기 전에는 `change_volume` 을 부여할 수 없다 |
-| 8 Viewer / Export / Web | 부분 — Viser·export 구현, FastAPI 미착수 |
+| 8 Viewer / Export / Web | **contract frozen (C0)** ([계약](docs/PHASE8_CONTRACT.md)) — 기존 Viser viewer·`.spz` writer·compare helper 는 test 아래 실행된 적 없음; legacy `.splat` writer 는 크기만 test; FastAPI 는 기록된 필요 없이 계획 없음 |
 
 이 저장소는 아직 실제 갱도 데이터에서 검증된 결과를 주장하지 않는다. 합성 데이터셋 계약과
 contract 강제만 CI 로 보장된다.

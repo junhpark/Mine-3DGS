@@ -31,7 +31,7 @@ Phase 는 Gate 를 통과해야 완료다. 코드가 머지되었다는 사실�
 | 5 | Long Tunnel & Chunking | **implemented and structurally tested** — 중심선 chainage 를 따라 dataset 하나를 versioned `ChunkPlanRecord` (core/support, `[lo,hi)` 소유권, atomic capture group, 전역 split 보존) 로 나누고, 각 chunk 를 기존 run 경로 그대로 같은 dataset·같은 `LOCAL_METRIC` 에서 학습한 뒤 (`train chunks`), station 마다 소유 chunk 하나의 section 만 읽어 `ChunkRunSet` 으로 합성한다 (`eval chunk-set`: coverage·누락 구간·holdout 평가·seam 일치도 수치). Gaussian 병합 없음. **real GPU chunked training: NOT PERFORMED**, **real long-tunnel mine dataset: NOT VALIDATED**, **optimal chunk size: NOT DETERMINED**, **G3: PENDING**. 계약: [docs/PHASE5_CONTRACT.md](PHASE5_CONTRACT.md) |
 | 6 | RunPod / Reproducible Compute | **implemented and structurally tested** — 같은 digest 의 GPU 이미지, dataset hash 가 덮는 바로 그 파일만 network volume 에 (content-addressed, raw 거부), sidecar (chunk plan·depth artifact) 는 digest 로, `inputs.json` 마지막 publish, pod 안에서 dataset hash·sidecar·GPU 를 다시 검증한 뒤 LocalRunner 와 같은 학습 경로 (`runner: runpod`), 성공은 pod lifecycle 이 아니라 worker 의 durable `status.json` (exit code) + output manifest, 로컬 pull 은 모든 파일을 manifest 로 검증한 뒤에만 publish, chunk·depth run 호환, secret 미기록. **Live RunPod GPU execution: NOT PERFORMED**, **Local↔RunPod reproducibility: NOT VALIDATED**, **G3: PENDING**. 계약: [docs/PHASE6_CONTRACT.md](PHASE6_CONTRACT.md), runbook: [docs/PHASE6_ACCEPTANCE.md](PHASE6_ACCEPTANCE.md) |
 | 7 | Multi-Epoch Change Detection | **contract frozen (C0), implementation NOT STARTED** — 계약: [docs/PHASE7_CONTRACT.md](PHASE7_CONTRACT.md). single manifest 는 change claim 불가. `change_volume` 은 pair evaluator 하나만 낼 수 있고, frame gate 와 유의성 규칙이 frozen 되기 전에는 부여할 수 없다 (그때까지 모든 pair 는 `geometry_diagnostic`) |
-| 8 | Viewer / Export / Web | 부분 implemented (Viser·export), FastAPI 미착수 |
+| 8 | Viewer / Export / Web | **contract frozen (C0)** — 계약: [docs/PHASE8_CONTRACT.md](PHASE8_CONTRACT.md). 기존 Viser viewer·`.spz` writer·compare helper 는 test 아래 실행된 적 없음 (§0 의 implemented 아님); legacy `.splat` writer 는 크기만 test; FastAPI 는 기록된 필요 없이 계획 없음 |
 
 ## 2. Validation gate 체계
 
@@ -936,13 +936,22 @@ slab containment (AD-7); frame gate·유의성 규칙은 값이 없고 (PO 결�
 
 연구 결과를 분석·공유 가능한 인터페이스로 만든다.
 
-**범위**: Viser 뷰어 개선, TLS/GS/mesh 토글, 단면 슬라이더, chainage 스크러버, 히트맵,
-before/after 비교, `.spz` export, SuperSplat 호환, (선택) FastAPI.
+**현재 상태**: 계약 freeze (C0) — [docs/PHASE8_CONTRACT.md](PHASE8_CONTRACT.md). viewer 는 표시 전용이고
+dataset 에 **바인딩된** 산출물만 하나의 `LOCAL_METRIC` 장면 (offset 0, loopback 127.0.0.1) 에 그린다. export 는
+바인딩된 run 하나의 final model 을 `export/<export_id>/export.json` provenance 와 함께 내보낸다.
+
+**범위**: Viser 뷰어 개선, TLS/GS/surface 토글 (mesh 는 mesh artifact 가 생길 때까지 없음), 단면 슬라이더,
+chainage 스크러버, 히트맵 (검증된 surface 에서만), epoch 간 비교는 Phase 7 이후 (같은 dataset 의 run 은 별도
+layer), `.ply`·`.splat`·`.spz` (v4 native) export + export.json, 외부 도구 호환은 H1 관찰 기록,
+(선택) FastAPI.
 
 FastAPI 는 실제 multi-user/remote 요구가 생길 때만 추가한다.
 
 **Gate**: 연구자가 CLI 결과를 시각적으로 검토하고 export 할 수 있을 것.
-Web application 자체를 core research gate 로 삼지 않는다.
+Web application 자체를 core research gate 로 삼지 않는다. 계약 §9 가 이것을 셋으로 나눈다:
+**G1** (CI, 합성, 구조) 은 "implemented + structurally tested" 만 준다. **H1** (사람, 실데이터 불필요) 은
+외부 viewer 가 export 파일을 여는지 관찰해 `docs/PHASE8_ACCEPTANCE.md` 에 기록한다. **G2** (사람, 실데이터) 는
+§2 의 G2 정의를 따른다.
 
 ## 4. PR 크기 및 개발 방식
 

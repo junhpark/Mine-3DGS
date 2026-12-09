@@ -465,4 +465,12 @@ end-to-end MVP(v0.1) → **3** 영상·360 독립 재구성 → **4** Advanced G
   fit 하지 않는다. `raw_cloud` 는 change 에서도 diagnostic 이다. chunk·image/360 epoch 는 제외한다. frame
   gate·유의성 규칙의 형태와 값은 PO 결정이고 그 전에는 모든 pair 가 `geometry_diagnostic` 이다.
   근거: [docs/PHASE7_CONTRACT.md](PHASE7_CONTRACT.md).
+* 2026-12 — Phase 8 계약 (C0, 구현 전): viewer 는 **표시 전용**이고 display frame 은 dataset 의
+  `LOCAL_METRIC` (offset 0) 이다. 모든 배열은 float64 에서 해석해 `check_float32_safe` 를 통과한 뒤에만
+  cast 하고, point cloud 는 float32 로 보낸다. server 는 loopback (127.0.0.1) 만이고 `--host` 는 없다.
+  run 의 "바인딩" 정의는 compare-runs 와 하나 (`check_run_binding`) 이고, 검증은 viser import 전에 끝난다.
+  export 는 `.ply` (canonical header + payload 바이트 복사)·`.splat`·`.spz` (v4 native zstd, 선택 v3 gzip) 이고
+  "primary" 형식은 없으며, 축은 변환하지 않고 `export.json` 이 선언한다. golden-gate report 에 additive key
+  `tls_sample_sha256` 을 더한다 (Phase 0C artifact, 기존 key 불변). 호출자 없는 compare helper 는 지운다.
+  Gaussian 은 병합하지 않는다 (chunk 는 layer·파일 별도). 근거: [docs/PHASE8_CONTRACT.md](PHASE8_CONTRACT.md).
 * 보류 — GLUEMAP: 갱도 조건에 특화되나 의존성 무거움. Phase 2 이후 experimental 백엔드.
