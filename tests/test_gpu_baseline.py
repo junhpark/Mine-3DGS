@@ -550,7 +550,9 @@ def test_the_docker_path_narrows_the_device_and_says_so_inside(
     """--gpus decides what the container can see; CUDA_VISIBLE_DEVICES is what gsplat reads."""
     monkeypatch.setattr(runner_local, "docker_available", lambda: True)
     monkeypatch.setattr(
-        runner_local, "container_runtime_info", lambda *a, **k: {"source": "container"}
+        runner_local,
+        "container_runtime_info",
+        lambda *a, **k: {"source": "container", "gsplat": "1.5.3"},
     )
     seen: list[list[str]] = []
     real_popen = runner_local.subprocess.Popen
@@ -649,7 +651,7 @@ def test_the_docker_path_runs_the_image_trainer_even_with_a_host_override(
 
     def runtime(image, device, trainer_path, *a, **k):
         asked.append(str(trainer_path))
-        return {"source": "container"}
+        return {"source": "container", "gsplat": "1.5.3"}
 
     monkeypatch.setattr(runner_local, "container_runtime_info", runtime)
     seen: list[list[str]] = []
@@ -679,3 +681,99 @@ def test_the_docker_path_runs_the_image_trainer_even_with_a_host_override(
     assert asked == [TRAINER_IMAGE_PATH]
     rec = json.loads((Path(h.run_dir) / "run.json").read_text())
     assert host not in json.dumps(rec["trainer"]) and host not in json.dumps(rec["command"])
+
+
+def _docker_run(synthetic, tmp_path, monkeypatch, reported, name):
+    monkeypatch.setattr(runner_local, "docker_available", lambda: True)
+    monkeypatch.setattr(
+        runner_local,
+        "container_runtime_info",
+        lambda *a, **k: {"source": "container", "gsplat": reported},
+    )
+    launched: list[list[str]] = []
+    real_popen = runner_local.subprocess.Popen
+
+    def spy(argv, **kw):
+        if argv and argv[0] == "docker":
+            launched.append(list(argv))
+            return real_popen([sys.executable, "-c", ""], **kw)
+        return real_popen(argv, **kw)
+
+    monkeypatch.setattr(runner_local.subprocess, "Popen", spy)
+    r = get_runner(
+        "local",
+        RunnerConfig(runner="local", native=False, image="minegs:gpu@sha256:" + "a" * 64),
+    )
+    run_dir = tmp_path / "runs" / name
+    cfg = RunConfig(
+        dataset_dir=str(synthetic.dataset_dir),
+        profile="light",
+        run_dir=str(run_dir),
+        overrides={"max_steps": 10, "max_images": 4},
+    )
+    return r, cfg, run_dir, launched
+
+
+def test_a_docker_run_records_the_image_gsplat_not_the_hosts(
+    synthetic, tmp_path, gpu, trainer, monkeypatch
+):
+    """Gate prep: the host may have no gsplat at all; the image is what trained."""
+    from minegs.train.backends import gsplat as gsplat_backend
+
+    monkeypatch.setattr(gsplat_backend.GsplatBackend, "version", lambda self: "0.0-host")
+    r, cfg, run_dir, launched = _docker_run(synthetic, tmp_path, monkeypatch, "1.5.3", "img")
+    r.submit(cfg)
+    rec = json.loads((run_dir / "run.json").read_text())
+    assert launched and rec["backend"]["version"] == "1.5.3"
+    assert rec["backend"]["version_source"] == "image"
+
+
+def test_an_image_without_the_pinned_gsplat_never_launches(
+    synthetic, tmp_path, gpu, trainer, monkeypatch
+):
+    from minegs.core.errors import ContractError
+
+    r, cfg, _run_dir, launched = _docker_run(synthetic, tmp_path, monkeypatch, "1.4.0", "old")
+    with pytest.raises(ContractError, match=r"reports gsplat 1\.4\.0"):
+        r.submit(cfg)
+    assert launched == []
+
+
+@pytest.mark.parametrize(
+    "image, match",
+    [
+        ("ghcr.io/x/minegs:gpu", "not pinned by digest"),
+        ("ghcr.io/x/minegs:gpu@sha256:abc", "not pinned by digest"),
+        ("ghcr.io/x/minegs:gpu@sha256:" + "0" * 64, "placeholder"),
+    ],
+)
+def test_the_shipped_placeholder_digest_is_not_an_image(image, match):
+    from minegs.core.errors import ContractError
+    from minegs.train.runner.base import require_pinned_image
+
+    with pytest.raises(ContractError, match=match):
+        require_pinned_image(image)
+    assert require_pinned_image("r/m@sha256:" + "ab" * 32) == "sha256:" + "ab" * 32
+
+
+def test_a_gpu_outside_the_image_architectures_never_launches(
+    synthetic, tmp_path, gpu, trainer, monkeypatch
+):
+    """Gate prep: the docker route refuses what the RunPod worker refuses."""
+    from minegs.core.errors import ContractError
+
+    r, cfg, _run_dir, launched = _docker_run(synthetic, tmp_path, monkeypatch, "1.5.3", "arch")
+    monkeypatch.setattr(
+        runner_local,
+        "container_runtime_info",
+        lambda *a, **k: {"source": "container", "gsplat": "1.5.3", "capability": "12.0"},
+    )
+    with pytest.raises(ContractError, match=r"compute capability 12\.0"):
+        r.submit(cfg)
+    assert launched == []
+
+
+def test_the_probe_asks_the_image_for_its_device_capability():
+    from minegs.train.runner.base import _PROBE
+
+    assert "get_device_capability(0)" in _PROBE and "'capability'" in _PROBE

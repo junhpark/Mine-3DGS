@@ -63,6 +63,33 @@ def _runner_1_0_to_1_1(d: dict[str, Any]) -> dict[str, Any]:
     return d
 
 
+#: ``repo@sha256:<64 hex>`` — the only image reference a run that claims an image accepts.
+PINNED_IMAGE = re.compile(r"^[^@\s]+@sha256:[0-9a-f]{64}$")
+#: The digest the shipped ``configs/runner/*.yaml`` carry until a real image is built and pushed.
+PLACEHOLDER_DIGEST = "sha256:" + "0" * 64
+
+
+def require_pinned_image(image: str) -> str:
+    """The image's digest, or a refusal: a tag, a malformed digest, or the shipped placeholder.
+
+    The all-zero digest has the right shape and would reach ``docker pull`` (or a paid pod)
+    before failing; it is refused here, where the reason is still legible.
+    """
+    if not PINNED_IMAGE.match(image or ""):
+        raise ContractError(
+            f"runner image {image!r} is not pinned by digest (repo@sha256:<64 hex>). A local "
+            "docker run and a RunPod run are the same computation only on the same image digest"
+        )
+    digest = image.split("@", 1)[1]
+    if digest == PLACEHOLDER_DIGEST:
+        raise ContractError(
+            f"runner image {image!r} still carries the all-zero placeholder digest from the "
+            "shipped config. Build and push docker/Dockerfile.gpu, then pin the digest the "
+            "registry reports (docs/GATES.md §1)"
+        )
+    return digest
+
+
 #: The CUDA architectures ``docker/Dockerfile.gpu`` compiles for (``TORCH_CUDA_ARCH_LIST``); a
 #: test keeps the two equal. A GPU outside this list cannot run the image's kernels.
 IMAGE_CUDA_ARCHS = ("7.5", "8.0", "8.6", "8.9", "9.0")
@@ -588,6 +615,8 @@ _PROBE = (
     "'torch_cuda':torch.version.cuda,'torch_cuda_available':torch.cuda.is_available(),"
     "'device_count':torch.cuda.device_count()};"
     "d['gpu_model']=torch.cuda.get_device_name(0) if torch.cuda.is_available() else None;"
+    "d['capability']=('%d.%d'%torch.cuda.get_device_capability(0)) if torch.cuda.is_available() "
+    "else None;"
     "\ntry:\n import gsplat; d['gsplat']=gsplat.__version__\nexcept Exception as e:"
     " d['gsplat']=None\n"
     "import hashlib\ntry:\n d['trainer_sha256']=hashlib.sha256(open(sys.argv[1],'rb').read())"

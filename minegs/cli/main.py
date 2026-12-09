@@ -3,7 +3,7 @@ from __future__ import annotations
 import typer
 
 import minegs
-from minegs.cli import dataset, e2e_cmd, eval_cmd, ingest, sync, train, viz
+from minegs.cli import dataset, e2e_cmd, eval_cmd, gate, ingest, sync, train, viz
 
 app = typer.Typer(
     name="minegs",
@@ -30,6 +30,9 @@ app.add_typer(
 )
 app.add_typer(viz.app, name="viz", help="viewer / overlay / export")
 app.add_typer(sync.app, name="sync", help="rclone push (dataset only) / pull (runs)")
+app.add_typer(
+    gate.app, name="gate", help="real-data gate preparation: preflight (looks only, runs nothing)"
+)
 
 
 def _version(value: bool) -> None:

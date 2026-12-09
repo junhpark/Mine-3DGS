@@ -51,11 +51,17 @@ def validate(
     from minegs.core.manifest import Manifest
 
     def go() -> None:
+        from minegs.core.provenance import sha256_tree
+        from minegs.train.runner.base import DATASET_HASH_PATTERNS
+
         m = Manifest.load_dataset(dataset_dir)
         issues = m.consistency_issues()
         console.print(
             f"[green]layout + schema OK[/]  dataset_id={m.dataset_id} schema={m.schema_version} groups={len(m.capture_groups)} images={len(m.all_images())}"
         )
+        # The identity every run records (run.json dataset_hash) and every runbook compares
+        # against: the same function and patterns as Runner.prepare, not a second definition.
+        console.print(f"dataset_hash={sha256_tree(dataset_dir, DATASET_HASH_PATTERNS)}")
         for i in issues:
             console.print(f"  [yellow]issue:[/] {i}")
         if issues and strict:

@@ -21,9 +21,14 @@ CUDA 환경에서 실행된 적이 없다.** 이 runbook 의 DEPTH stage 가 그
 | OS | Linux 또는 Windows | — |
 | GPU | CUDA GPU 1장 (baseline 은 GPU 1장에 고정된다) | `nvidia-smi` |
 | Python | 3.10 / 3.11 / 3.12 | `python -V` |
-| minegs | 이 저장소 | `pip install -e ".[e57,gs]"` |
+| minegs | 이 저장소 | CUDA 빌드 torch 를 먼저 설치한 뒤 `pip install -e ".[e57,train]"` (`train` 은 `gsplat==1.5.3`) |
 | E57 reader | `pye57` | `python -c "import pye57"` |
 | backend | `gsplat` + `torch` (CUDA 빌드) | `python -c "import torch, gsplat; print(torch.cuda.is_available())"` |
+
+`native: true` 로 학습하면 upstream trainer 경로를 `MINEGS_GSPLAT_TRAINER` 환경 변수로 준다 (없고
+`/opt/gsplat/examples/simple_trainer.py` 도 없으면 학습 전에 거부된다). docker 경로는 digest 로 고정한 이미지가
+필요하다 (`docs/GATES.md` §1; workflow config 의 `runner_config`). 먼저 `minegs gate preflight -g 2` 로 이
+머신에서 빠진 것을 확인한다.
 
 `torch.cuda.is_available()` 가 `False` 면 **여기서 멈춘다.** minegs 는 CPU 로 대신 돌리지 않고
 `ContractError` 로 거부한다 (fail closed). GPU 가 없는 장비에서는 Phase 2 G2 를 할 수 없다.
@@ -112,6 +117,7 @@ profile: light                        # light | ... (profile 이름)
 backend: gsplat
 runner: local
 native: false
+runner_config: configs/runner/local.yaml   # digest 고정 이미지 (docs/GATES.md §1). 이 config 파일 기준 상대 경로 또는 절대 경로
 
 # --- depth / surface
 min_alpha: null                       # null = 렌더러 기본값(0.5)
@@ -290,7 +296,7 @@ G2 기록으로 남길 것:
 7. 육안 검토용 이미지 (§10)
 8. `nvidia-smi` 출력, `pip freeze`
 
-report 상단의 세 줄을 확인한다:
+report 상단의 두 줄을 확인한다:
 
 ```
 real GPU training executed: True

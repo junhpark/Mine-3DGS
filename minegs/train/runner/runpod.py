@@ -17,7 +17,6 @@ from __future__ import annotations
 import hashlib
 import json
 import os
-import re
 import shutil
 import tempfile
 from datetime import datetime, timezone
@@ -67,12 +66,14 @@ from minegs.train.remote.status import (
 )
 from minegs.train.remote.store import RemoteStore, store_for
 from minegs.train.runner.base import (
+    PINNED_IMAGE,
     RunConfig,
     RunHandle,
     Runner,
     RunRecord,
     RunStatus,
     load_record,
+    require_pinned_image,
 )
 from minegs.train.supervision.depth import RECORD_FILE
 
@@ -142,12 +143,8 @@ def _sha(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-#: ``repo@sha256:<64 hex>`` — the only image reference a RunPod run accepts.
-_PINNED_IMAGE = re.compile(r"^[^@\s]+@sha256:[0-9a-f]{64}$")
-
-
 def _image_digest(image: str) -> str | None:
-    return image.split("@", 1)[1] if _PINNED_IMAGE.match(image or "") else None
+    return image.split("@", 1)[1] if PINNED_IMAGE.match(image or "") else None
 
 
 class RunPodRunner(Runner):
@@ -158,11 +155,7 @@ class RunPodRunner(Runner):
     # ---------------------------------------------------------------- checks before cost
     def _check_config(self) -> None:
         cfg = self.config
-        if not cfg.image_digest() or not _PINNED_IMAGE.match(cfg.image):
-            raise ContractError(
-                f"runner image {cfg.image!r} is not pinned by digest (repo@sha256:...). A RunPod "
-                "run and a local run are the same computation only on the same image digest"
-            )
+        require_pinned_image(cfg.image)
         if not cfg.network_volume_id:
             raise ContractError(
                 "runner network_volume_id is not set: the network volume holds the dataset, the "

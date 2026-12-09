@@ -1,0 +1,115 @@
+# 실데이터 gate 준비 — 공통 선행 조건과 runbook 색인
+
+이 문서는 아직 통과하지 않은 **실데이터·GPU gate** 를 실행하기 전에 저장소 쪽에서 갖춰야 할 것과, 각 gate 의
+runbook 을 한 곳에 모은다. gate 를 **실행한 기록이 아니다.** 어느 gate 도 이 문서로 통과하지 않는다.
+
+* 용어는 ROADMAP §0 을 따른다: implemented ≠ validated. gate 결과는 사람이 PR 로 남기는 기록으로만 status 를
+  바꾼다 (§9).
+* **비용.** 실제 RunPod pod 를 만들어 과금되는 실행은 Product Owner 의 별도 명시적 승인 없이는 하지 않는다.
+  pytest·CI 는 과금 호출을 하지 않는다 (`runpod_live` marker + `MINEGS_RUNPOD_LIVE=1` 이중 opt-in).
+* **비밀값.** `RUNPOD_API_KEY`·rclone 비밀번호·S3 secret·registry token·SSH key 는 어디에도 기록하지 않는다.
+  기록에는 변수 **이름**만 쓴다. `minegs gate preflight` 도 존재 여부만 보고한다.
+
+## 0. 먼저: `minegs gate preflight`
+
+```bash
+minegs gate preflight                          # 모든 gate
+minegs gate preflight -g 0d -g 1 --config configs/runner/local.yaml --out preflight.json
+minegs gate preflight -g 6 --config configs/runner/runpod.yaml
+```
+
+이 명령은 **보기만 한다**: image pull·container 실행·provider 호출·파일 쓰기 (`--out` 제외) 를 하지 않는다.
+gate 마다 이 머신에서 갖춰진 것 (`ok`)·없는 것 (`missing`, remedy 와 함께)·판정할 수 없는 것 (`unknown`)·참고
+(`info`) 를 출력하고, 하나라도 `missing`/`unknown` 이면 exit 2 다. **`ready` 는 "실행할 준비가 됐다" 는 뜻이지
+gate 를 통과했다는 뜻이 아니다.**
+
+## 1. GPU 이미지: build · push · digest 고정 (공통 차단 1)
+
+GPU 이미지는 아직 한 번도 빌드·고정된 적이 없다. 두 runner config 의 `image:` 는 0 으로 채운 placeholder
+digest 다 (`configs/runner/local.yaml`, `configs/runner/runpod.yaml`).
+
+```bash
+docker build -f docker/Dockerfile.gpu --build-arg MINEGS_GIT_SHA="$(git rev-parse HEAD)" \
+  -t <registry>/minegs:gpu .
+docker push <registry>/minegs:gpu             # 출력된 sha256 digest 를 적는다
+```
+
+두 config 의 `image:` 를 **같은** `<registry>/minegs:gpu@sha256:<digest>` 로 바꾼다.
+
+* placeholder digest (`sha256:000…0`) 와 tag 만 있는 참조는 docker 경로·RunPod 경로 모두 **학습 전에 거부**된다
+  (`require_pinned_image`, exit 2).
+* `MINEGS_GIT_SHA` 없이 빌드한 이미지는 code 가 `unknown` 이라 Local↔RunPod 재현성 쌍이 되지 않는다.
+* CI 는 Dockerfile 을 lint 만 하고 빌드하지 않는다.
+
+## 2. gsplat 1.5.3 (공통 차단 2)
+
+depth render (Phase 1B) 와 승격 판정은 run 에 기록된 `backend.version` 을 고정값 `1.5.3` 과 비교한다.
+
+* **docker 경로**: run.json 의 `backend.version` 은 container 안 probe 가 보고한 gsplat 버전이다
+  (`version_source: "image"`). container 가 gsplat 을 보고하지 않거나 고정값과 다르면 학습 전에 거부한다.
+* **native 경로와 depth render**: host 에 gsplat 이 정확히 1.5.3 이어야 한다. `pip install -e ".[train]"` 은
+  `gsplat==1.5.3` 을 요구한다 (CUDA 빌드 torch 를 먼저 설치한다).
+
+## 3. depth render 는 로컬 CUDA 에서 (공통 차단 3)
+
+RunPod 는 **학습만** 대신한다. `minegs eval render-depth` 와 그 뒤 단계는 이 머신의 CUDA·torch·gsplat 1.5.3 이
+필요하다 (원격 render 경로는 없다).
+
+## 4. e2e 학습 stage 의 이미지 (공통 차단 4)
+
+`minegs e2e run` 의 config 에 `runner_config: configs/runner/local.yaml` 을 주면 TRAIN stage 가 그 runner config
+(고정된 이미지 포함) 로 학습한다. 경로는 config 파일 기준으로 해석되고 workflow fingerprint 에 들어간다. 주지
+않으면 이전처럼 `RunnerConfig(runner, native)` 기본값이다 (docker 경로는 이미지가 없어 거부된다).
+
+## 5. native 학습: `MINEGS_GSPLAT_TRAINER` (공통 차단 5)
+
+`native: true` 는 upstream `simple_trainer.py` 를 host 에서 실행한다. 경로는 환경 변수
+`MINEGS_GSPLAT_TRAINER` 또는 `/opt/gsplat/examples/simple_trainer.py` 다. 둘 다 없으면 학습 전에 거부된다.
+native run 은 image digest 를 기록하지 않으므로 digest 를 요구하는 비교 (0D.2 1 번 항목, Local↔RunPod 쌍) 에는
+쓸 수 없다.
+
+## 6. GPU architecture · CUDA (공통 차단 6)
+
+이미지는 compute capability 7.5/8.0/8.6/8.9/9.0 용으로 빌드된다 (`docker/Dockerfile.gpu`). docker 경로는 container
+probe 가 보고한 capability 가 그 목록에 없으면 학습 전에 거부한다 (pod 쪽 검사와 같은 목록). probe 가
+capability 를 보고하지 않으면 이 검사는 건너뛴다 (그 run 의 runtime 기록에 capability 가 비어 있다). RunPod config 의
+`allowed_cuda_versions: null` 은 RunPod 가 어느 host CUDA 버전에든 pod 를 둘 수 있다는 뜻이다. 이미지는 CUDA
+12.4 이다 — 그 영향은 관찰되지 않았고 (NOT VERIFIED), live acceptance 전에 PO 가 값을 정할 수 있다.
+
+## 7. gate 표
+
+순서는 의존 관계다: 앞 gate 의 산출물이 뒤 gate 의 입력이다. "합격 기준 미정" 칸의 숫자는 **PO 가 pilot
+데이터로 정해 freeze** 해야 하고, 그 전에는 실행해도 PASS 가 될 수 없다 (이 저장소는 그 값을 정하지 않는다).
+
+| gate | preflight | 필요한 것 (데이터·사람) | GPU / 비용 | runbook | 합격 기준 미정 |
+|---|---|---|---|---|---|
+| 0B real E57 | `0b` | 실제 E57, 사람의 scan 수·pose·배치·이미지·SOURCE frame 확인 | 불필요 / 없음 | ROADMAP §Phase 0B (명령 3 개) | — |
+| 0C G2 (DEFERRED, PO) | `0c` | 0B 를 거친 E57, RGB scan, 떨어진 station ≥ 3, SOURCE→TLS_GLOBAL 선언, 사람의 overlay·viewer 검토 | 불필요 / 없음 | ROADMAP §Phase 0C, `docs/PHASE2_E57_G2.md` §5 `--through dataset`, `minegs viz view DS --golden-gate GG` | — |
+| 0D.2 GPU baseline | `0d` | 작은 dataset (합성 허용), 2·10 번 항목은 사람 판단 | CUDA 1 장, docker, §1 / 로컬 없음 | ROADMAP §Phase 0D (10 항목), `docs/PHASE6_ACCEPTANCE.md` §0.1·§1 | — |
+| 1 G2 | `1` | 성공한 GPU run (pinhole, pose_opt·antialiased 없음), 실제 TLS holdout, 사람 리뷰 | CUDA + host gsplat 1.5.3 / 로컬 없음 | `docs/PHASE2_E57_G2.md` (DEPTH stage 가 renderer 첫 실행) | 최소 coverage, 최대 section 간격 |
+| 2 real E57 G2 | `2` | 실제 갱도 E57, build config, centerline CSV, `TLS_GLOBAL` reference, holdout, 디스크 ~60 GB (17 GB E57), 사람의 `human_visual_review_status` | CUDA 1 장 / 로컬 없음 | `docs/PHASE2_E57_G2.md` | 최소 coverage, 최대 section 간격 |
+| 3 manual acceptance | `3-acceptance` | 실사진 20–100 장, ffmpeg, COLMAP ≥ 4.0, A3–A5 는 두 frame 의 target CSV | 불필요 / 없음 | `docs/PHASE3_ACCEPTANCE.md` | registration 임계값 |
+| 3 G2 | `3` | 실제 영상/360, 실제 COLMAP, TLS reference, 같은 갱도의 TLS-assisted 실행 | 필요 / 로컬 없음 | (3C 계획만) | registration 임계값 |
+| 4 G3 | `4` | TLS holdout 실데이터, depth supervision artifact | light·heavy 4 종 × 30k step / 로컬 없음 (RunPod 이면 과금) | — | "개선" 의 정의 |
+| 5 G3 | `5` | 실제 장대 갱도, 사용자 chunk 크기 | chunk 마다 run / RunPod 이면 chunk 마다 과금 | — (e2e 가 chunk 미지원, 수동 체인) | seam 합격 기준, chunk 크기 |
+| 6 live + G3 | `6` | §1 이미지, network volume, rclone remote, `RUNPOD_API_KEY` | pod GPU + 로컬 GPU / **과금, PO 승인 필요** | `docs/PHASE6_ACCEPTANCE.md` | Local↔RunPod tolerance |
+| 8 H1 / G2 | `8` | export 파일 (H1, 실데이터 불필요) / 실데이터 장면 (G2) | 불필요 / 없음 | `docs/PHASE8_ACCEPTANCE.md` | H1 도구 목록·reviewer (PO) |
+
+## 8. gate 를 돌린 뒤 생기는 일
+
+* 실데이터에서 나온 수정은 별도 closeout PR 로 들어간다 (ROADMAP Phase 0C 의 closeout 선례). gate 실행은 결과
+  기록 외에 후속 PR 을 만든다고 보고 계획한다.
+* 수치 기준 (위 표의 마지막 칸) 은 결과를 본 **뒤에** 정하지 않는다. pilot 데이터로 정하고 freeze 한 다음
+  claim 이 걸린 실행을 한다.
+
+## 9. 기록 template
+
+사람이 확인한 결과는 아래 표를 해당 runbook (또는 이 파일 끝) 에 PR 로 더한다. minegs 는 이 표를 쓰거나 읽지
+않는다. 각 줄은 자신이 본 artifact 를 digest 로 인용한다.
+
+| date | gate | reviewer | commit (`git rev-parse HEAD`) | image digest (해당 시) | dataset_id / dataset_hash | 본 artifact (경로 + sha256) | 결과 (pass / fail / blocked) | 사람 판단 항목과 메모 |
+|---|---|---|---|---|---|---|---|---|
+
+* `blocked` 는 실행하지 못한 이유 (`preflight` 의 missing 항목) 와 함께 쓴다.
+* 0C·Phase 2 의 사람 status (`human_visual_review_status` 등) 는 각 runbook 이 정한 artifact 필드에서만 사람이
+  바꾼다. 이 표는 그 변경을 대신하지 않는다.

@@ -250,8 +250,8 @@ def require_pinned_backend(record) -> None:
     pinned 1.5.3 renderer is self-consistent at every other check — the manifest's backend
     matches the run's, the renderer's version matches the pin — and still reaches a claim on
     weights produced by a version whose parameterisation nobody here has compared. This is not
-    hypothetical: the ``train`` extra is ``gsplat>=1.4``, so a native install can train on 1.4
-    and record it faithfully.
+    hypothetical: the ``train`` extra was ``gsplat>=1.4`` before it was pinned, and an install
+    outside the extra can still train on 1.4 and record it faithfully.
     """
     backend = record.backend or {}
     name, version = backend.get("name"), backend.get("version")

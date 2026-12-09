@@ -342,8 +342,11 @@ verifier 가 재현·반박했다. **20 건 중 14 건 확인 (major 4 · minor 
 * volume 의 claim 된 dataset 사본이 상했으면 submitter 는 그것을 모른 채 pod 를 만들고, pod 의 재-hash 가
   거부한다 — 거짓 성공은 없지만 pod 할당 비용이 든다. submitter 쪽 preflight (원격 hash 확인) 는 live
   acceptance 에서 필요가 확인되면 추가한다.
-* docker local run 의 `backend.version` 은 host 의 패키지에서 읽는다 (image 안이 아니다). 재현성 비교는
-  image digest 를 따로 보므로 쌍 판정은 영향받지 않지만, 그 필드 자체는 host 사실이다.
+* (정정, 실데이터 gate 준비 단계) 이전 문구는 "docker local run 의 `backend.version` 은 host 의 패키지에서
+  읽고 쌍 판정은 영향받지 않는다" 였다. 쌍 판정은 영향을 받았다: host 에 gsplat 이 없으면 "1.5.3 (pinned,
+  not installed here)" 가 기록되어 그 run 은 depth render (`require_pinned_backend`) 에서 거부되고 Local↔RunPod
+  쌍이 되지 않았다. 지금 docker 경로는 container probe 가 보고한 gsplat 버전을 `backend.version` 으로 기록하고
+  (`version_source: "image"`), 보고가 없거나 고정값과 다르면 학습 전에 거부한다 (`docs/GATES.md` §2).
 * worker 가 쓰는 status 는 volume 위 파일이다. volume 자체가 없어지면 증거도 없다 (그때 run 은 FAILED/UNKNOWN).
 * resume, multi-GPU, 자동 retry, pod 재사용, 비용 합계는 범위 밖.
 

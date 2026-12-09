@@ -45,6 +45,9 @@ Phase 는 Gate 를 통과해야 완료다. 코드가 머지되었다는 사실�
 | **G3 Benchmark / Release** | 큰 milestone | 장거리 갱도, heavy profile, RunPod 재현성, multi-epoch benchmark, runtime/memory | 개발 중 반복 금지 |
 
 G0/G1 은 GitHub Actions 가 돌린다. G2/G3 는 실데이터·GPU 가 있는 환경에서 사람이 돌리고 결과를 기록한다.
+실행 전 공통 선행 조건 (digest 고정 이미지, gsplat 1.5.3, e2e `runner_config`, GPU architecture) 과 gate 별
+runbook 색인·기록 template 은 [GATES.md](GATES.md) 에 있고, `minegs gate preflight` 가 이 머신에서 빠진 것을
+보기만 하는 방식으로 보고한다 (통과 판정이 아니다).
 
 ## 3. Phase 정의
 
@@ -553,8 +556,8 @@ scientific validation remain pending.**
 * **training backend 버전도 같은 pin 에 묶는다** (`require_pinned_backend`): manifest 의
   `backend` 가 run 의 것과 일치하는 것만으로는 부족하다. 둘 다 gsplat 1.4 를 가리키고 renderer
   만 pin 된 1.5.3 이면 나머지 검사는 전부 통과하면서, 이 renderer 가 대응해 쓰이지 않은
-  parameterisation 의 weights 로 claim 에 도달한다. `train` extra 가 `gsplat>=1.4` 이므로
-  native 설치에서 실제로 나올 수 있는 조합이다. render-depth 진입 시 한 번, promotion 에서 다시
+  parameterisation 의 weights 로 claim 에 도달한다. `train` extra 가 (pin 전에는) `gsplat>=1.4` 였고
+  extra 밖의 native 설치에서는 지금도 나올 수 있는 조합이다. render-depth 진입 시 한 번, promotion 에서 다시
   검사한다.
 * **checkpoint 내부 step**: `check_checkpoint_blob` 이 blob 의 `step` 을 run.json 의
   `checkpoint_step` 과 대조한다. 둘은 upstream 에서 같은 분기가 쓰므로, 불일치는 그 경로의

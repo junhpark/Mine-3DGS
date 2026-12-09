@@ -441,7 +441,7 @@ minegs eval geometry data/<id>/runs/<run_id>/surface/depth_v001 data/<id>/datase
   (`"not installed"` 포함) 승격하지 않는다. manifest 의 `backend` 도 run 의 것과 대조한다.
 * **training backend 버전도 같은 pin 에 묶는다**: manifest 와 run 이 서로 일치하는 것만으로는
   부족하다 — 둘 다 gsplat 1.4 이고 renderer 만 1.5.3 이면 나머지 검사를 전부 통과한다.
-  `train` extra 가 `gsplat>=1.4` 라 실제로 가능한 조합이므로, render 진입과 promotion 양쪽에서
+  `train` extra 밖의 설치 (또는 pin 전의 `gsplat>=1.4` extra) 에서 실제로 가능한 조합이므로, render 진입과 promotion 양쪽에서
   `run.backend["version"] == PINNED_GSPLAT` 을 확인한다.
 * **checkpoint 내부 `step`** 도 run.json 의 `checkpoint_step` 과 대조한다.
 * **fail closed**: run != succeeded · dataset id/hash 불일치 · checkpoint 없음/경로 깨짐 ·
@@ -804,6 +804,20 @@ minegs viz verify-export data/x/export/export_20261209_abcdef
   `minegs eval change` 는 두 단면 시계열의 산술 차이이며 `geometry_diagnostic` 으로 표시된다. epoch 호환성
   (프레임·scale basis·reference axis·누수 구간)을 검증하는 pair evaluator 는 Phase 7 이다 — 계약
   [docs/PHASE7_CONTRACT.md](docs/PHASE7_CONTRACT.md) 은 frozen, 구현은 시작 전.
+
+## 실데이터 gate 준비
+
+아직 어느 실데이터·GPU gate 도 통과하지 않았다. 실행 전에 저장소 쪽에서 갖출 것 (digest 로 고정한 GPU 이미지,
+gsplat 1.5.3, e2e 의 `runner_config`, native 의 `MINEGS_GSPLAT_TRAINER`, GPU architecture) 과 gate 별 runbook 은
+[docs/GATES.md](docs/GATES.md) 에 있다. 이 머신에서 빠진 것은 보기만 하는 명령으로 확인한다:
+
+```bash
+minegs gate preflight -g 0d -g 1 --config configs/runner/local.yaml   # pull·실행·provider 호출 없음
+minegs dataset validate data/x/dataset                                # dataset_hash= 를 출력한다
+```
+
+`ready` 는 실행할 준비가 됐다는 뜻이지 gate 를 통과했다는 뜻이 아니다. RunPod live 실행은 과금되므로 PO 의 별도
+승인 없이 하지 않는다.
 
 ## 단계 · 상태 (§13)
 

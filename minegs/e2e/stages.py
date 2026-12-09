@@ -397,7 +397,7 @@ def _train_inputs(ctx: StageContext) -> dict[str, Any]:
         # The supervision's bytes are part of what is trained: a changed artifact is a
         # different run, never a reusable one (Phase 4 AD-1).
         sup = sha256_tree(Path(cfg.depth_supervision))
-    return {
+    inputs = {
         **dataset_identity(dataset_dir),
         "profile": cfg.profile,
         "backend": cfg.backend,
@@ -405,11 +405,30 @@ def _train_inputs(ctx: StageContext) -> dict[str, Any]:
         "native": cfg.native,
         "depth_supervision_sha256": sup,
     }
+    if cfg.runner_config:
+        # The runner config decides which image trains: a re-pinned digest is a new run. Only
+        # present when set, so a workflow recorded before this key existed is not invalidated.
+        inputs["runner_config"] = _runner_config(cfg).model_dump(mode="json")
+    return inputs
+
+
+def _runner_config(cfg: Any) -> Any:
+    """The train stage's runner config: the file the workflow names, or the default."""
+    from minegs.train.runner.base import RunnerConfig
+
+    if not cfg.runner_config:
+        return RunnerConfig(runner=cfg.runner, native=cfg.native)
+    rc = RunnerConfig.load(cfg.runner_config)
+    if (rc.runner, rc.native) != (cfg.runner, cfg.native):
+        raise ContractError(
+            f"{cfg.runner_config} says runner={rc.runner} native={rc.native}, but the workflow "
+            f"config says runner={cfg.runner} native={cfg.native}; set them to agree"
+        )
+    return rc
 
 
 def _train_run(ctx: StageContext) -> StageOutcome:
     from minegs.eval.surface.depth import check_run
-    from minegs.train.runner.base import RunnerConfig
     from minegs.train.runner.local import RunConfig
 
     cfg = ctx.config
@@ -427,7 +446,7 @@ def _train_run(ctx: StageContext) -> StageOutcome:
     base = Path(cfg.runs_dir) if cfg.runs_dir else ctx.work_dir / "artifacts" / "runs"
     base.mkdir(parents=True, exist_ok=True)
     run_cfg.run_dir = str(base / make_id("run"))
-    runner_cfg = RunnerConfig(runner=cfg.runner, native=cfg.native)
+    runner_cfg = _runner_config(cfg)
 
     trainer = ctx.trainer or _default_trainer
     run_dir = Path(trainer(run_cfg, runner_cfg))
