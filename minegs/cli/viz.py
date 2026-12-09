@@ -52,6 +52,10 @@ def view(
 
         if describe is not None and describe.exists():
             raise ContractError(f"{describe} already exists; the description is written once")
+        if describe is not None and any(p.exists() and not p.is_dir() for p in describe.parents):
+            raise ContractError(f"--describe {describe}: a parent path is not a directory")
+        if describe is None and not 0 <= port <= 65535:
+            raise ContractError(f"--port {port} is not a TCP port (0-65535)")
         scene = build_scene(
             dataset_dir,
             runs=run,
@@ -67,7 +71,10 @@ def view(
             max_points=max_points,
         )
         if describe is not None:
-            describe.parent.mkdir(parents=True, exist_ok=True)
+            try:
+                describe.parent.mkdir(parents=True, exist_ok=True)
+            except OSError as e:
+                raise ContractError(f"cannot create {describe.parent}: {e}") from e
             scene.description.save(describe)
             console.print(f"wrote {describe}")
             return
@@ -134,7 +141,7 @@ def export(
         )
         console.print(f"export {rec.export_id}: {out}")
         for f in rec.files:
-            console.print(f"  {f['path']}  sha256 {f['sha256']}  {f['size_bytes']} bytes")
+            console.print(f"  {f.path}  sha256 {f.sha256}  {f.size_bytes} bytes")
 
     run_guarded(go)
 

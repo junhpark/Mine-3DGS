@@ -35,8 +35,9 @@ ROLE_COLOURS = {
     "holdout_excluded": (255, 170, 0),
     "other": (160, 160, 160),
 }
-INTERPOLATED_COLOUR = (255, 0, 255)
+INTERPOLATED_COLOUR = (160, 0, 255)
 BEYOND_COLOUR = (255, 0, 255)
+HIGHLIGHT_COLOUR = (255, 255, 255)
 SECTION_COLOUR = (0, 220, 220)
 UNOBSERVED_COLOUR = (120, 120, 120)
 
@@ -57,15 +58,33 @@ class SceneDescription(VersionedModel):
     not_loaded: list[str] = Field(default_factory=list)
     provenance: ProvenanceRecord
 
+    #: Fields whose strings are copied from inputs (ids, hashes, paths, values filled into a
+    #: label template). Everything else in the description is minegs's own text and is guarded.
+    INPUT_FIELDS: ClassVar[frozenset[str]] = frozenset({"verbatim", "dataset", "provenance"})
+    LAYER_INPUT_KEYS: ClassVar[frozenset[str]] = frozenset(
+        {"name", "values", "sources", "bindings"}
+    )
+
     def minegs_strings(self) -> list[str]:
-        """Every string minegs authored here (the wording guard's input; ``verbatim`` excluded)."""
-        out = list(self.banners)
-        out += [str(k) for k in self.legend] + _strings(self.legend)
-        for layer in self.layers:
-            out.append(layer["name"])
-            out += list(layer.get("labels", [])) + list(layer.get("notes", []))
-        out += list(self.not_loaded)
-        out += _strings(self.display) + _strings(self.centerline)
+        """Every string (keys and values) minegs authored here: the wording guard's input.
+
+        Input-derived strings are kept apart and not checked (§5.3.4): ``verbatim``, ``dataset``,
+        ``provenance``, and each layer's filled ``name``, ``values``, ``sources``, ``bindings``.
+        Layer names and labels are checked as templates (``runs/{run_id}``), before any input
+        value is filled in, so a run or profile named "after-fix" is shown, not refused.
+        """
+        out: list[str] = []
+        for key, value in self.model_dump(mode="json").items():
+            if key in self.INPUT_FIELDS:
+                continue
+            if key == "layers":
+                for layer in value:
+                    out += _strings(
+                        {k: v for k, v in layer.items() if k not in self.LAYER_INPUT_KEYS}
+                    )
+                continue
+            out.append(key)
+            out += _strings(value)
         return out
 
 
@@ -73,10 +92,17 @@ def _strings(obj: Any) -> list[str]:
     if isinstance(obj, str):
         return [obj]
     if isinstance(obj, dict):
-        return [s for v in obj.values() for s in _strings(v)]
+        return [str(k) for k in obj] + [s for v in obj.values() for s in _strings(v)]
     if isinstance(obj, (list, tuple)):
         return [s for v in obj for s in _strings(v)]
     return []
+
+
+def fill(template: str, values: dict[str, str]) -> str:
+    """A label template with its input values filled in (only ``{key}`` for known keys)."""
+    for k, v in values.items():
+        template = template.replace("{" + k + "}", str(v))
+    return template
 
 
 @dataclass
@@ -91,13 +117,24 @@ class Layer:
     bindings: dict[str, Any] = field(default_factory=dict)
     frame_in: str = "LOCAL_METRIC"
     transform: str = "identity"
-    labels: list[str] = field(default_factory=list)
+    labels: list[str] = field(default_factory=list)  # templates: "{key}" filled from values
     notes: list[str] = field(default_factory=list)
     meta: dict[str, Any] = field(default_factory=dict)
+    values: dict[str, str] = field(default_factory=dict)  # input-derived, never guarded
+    name_template: str = ""  # the layer name before values are filled in
+
+    def __post_init__(self) -> None:
+        if not self.name_template:
+            self.name_template = self.name
+
+    def shown_labels(self) -> list[str]:
+        return [fill(t, self.values) for t in self.labels]
 
     def describe(self) -> dict[str, Any]:
         return {
             "name": self.name,
+            "name_template": self.name_template,
+            "values": self.values,
             "kind": self.kind,
             "sources": self.sources,
             "bindings": self.bindings,
@@ -120,9 +157,14 @@ class Scrubber:
     s_end: float
     step: float
     holdout_ranges: list[tuple[float, float]]
-    sections: list[dict[str, Any]]  # {name, chainage (array), valid, empty_bins, area_m2}
+    sections: list[dict[str, Any]]  # {name, chainage, valid, empty_bins, area_m2, rings}
 
     def at(self, s: float) -> dict[str, Any]:
+        """Marker position and, per loaded SectionRecord, the nearest station as recorded.
+
+        Nearest is ``min(|chainage - s|)``; a tie goes to the smaller chainage whatever order the
+        record lists its stations in. ``ring`` is that station's drawn ring (None if invalid).
+        """
         s = float(np.clip(s, self.s_start, self.s_end))
         info: dict[str, Any] = {
             "s": s,
@@ -134,7 +176,7 @@ class Scrubber:
             ch = rec["chainage"]
             if not len(ch):
                 continue
-            i = int(np.argmin(np.abs(ch - s)))  # ties: argmin returns the first = smaller chainage
+            i = int(np.lexsort((ch, np.abs(ch - s)))[0])  # by |Δs|, then smaller chainage
             info["sections"].append(
                 {
                     "layer": rec["name"],
@@ -142,6 +184,7 @@ class Scrubber:
                     "valid": bool(rec["valid"][i]),
                     "empty_bins": int(rec["empty_bins"][i]),
                     "area_m2": rec["area_m2"][i],
+                    "ring": rec["rings"][i],
                     "note": "as recorded, not re-derived",
                 }
             )
@@ -172,11 +215,27 @@ def _f32(arr: np.ndarray, layer: str) -> np.ndarray:
     return a.astype(np.float32)
 
 
-def _require_path(path: str | Path, what: str) -> Path:
+def _require_path(path: str | Path, what: str, kind: str = "any") -> Path:
     p = Path(path)
     if not p.exists():
         raise ContractError(f"{what} {p} does not exist")
+    if kind == "file" and not p.is_file():
+        raise ContractError(f"{what} {p} is not a file")
+    if kind == "dir" and not p.is_dir():
+        raise ContractError(f"{what} {p} is not a directory")
     return p
+
+
+def _read_ply(path: Path, what: str):
+    """``read_ply`` with a malformed file refused (exit 2), never a traceback (exit 1)."""
+    from minegs.core.pointcloud import read_ply
+
+    try:
+        return read_ply(path)
+    except ContractError:
+        raise
+    except (ValueError, KeyError, IndexError, TypeError, OSError, UnicodeDecodeError) as e:
+        raise ContractError(f"{what} {path} is not a readable PLY ({type(e).__name__}: {e})") from e
 
 
 def _expect_frame(label: str, expected: str, what: str, hint: str = "") -> None:
@@ -240,8 +299,14 @@ def load_bound_run(run_dir: str | Path, manifest, dataset_hash: str):
             f"run {rec.run_id}: final_model {rec.final_model} is not among its outputs"
         )
     model = run_dir / rec.final_model
-    root = (run_dir / "point_cloud").resolve()
-    if model.is_symlink() or not model.resolve().is_relative_to(root):
+    # Anchor on the run itself: a point_cloud/ that is a symlink would carry the anchor along
+    # with the model it points to, so the directory may not be a link either.
+    root = run_dir.resolve() / "point_cloud"
+    if (
+        (run_dir / "point_cloud").is_symlink()
+        or model.is_symlink()
+        or not model.resolve().is_relative_to(root)
+    ):
         raise ContractError(
             f"run {rec.run_id}: final_model {rec.final_model} is not a file under point_cloud/"
         )
@@ -275,23 +340,25 @@ def build_scene(
     no_init: bool = False,
     max_points: int = 1_000_000,
 ) -> Scene:
+    import math
+
     from minegs.core.centerline import Centerline
     from minegs.core.manifest import Manifest
-    from minegs.core.pointcloud import read_ply
     from minegs.ingest.common import colmap_io
     from minegs.train.runner.base import DATASET_HASH_PATTERNS
 
     if max_points < 1:
         raise ContractError("--max-points must be at least 1")
-    ds = _require_path(dataset_dir, "dataset")
-    for p, what in [(tls, "--tls"), (golden_gate, "--golden-gate"), (surface, "--surface"),
-                    (chunk_plan, "--chunk-plan"), (chunk_set, "--chunk-set")]:  # fmt: skip
+    ds = _require_path(dataset_dir, "dataset", "dir")
+    for p, what, kind in [(tls, "--tls", "file"), (golden_gate, "--golden-gate", "dir"),
+                          (surface, "--surface", "any"), (chunk_plan, "--chunk-plan", "file"),
+                          (chunk_set, "--chunk-set", "file")]:  # fmt: skip
         if p is not None:
-            _require_path(p, what)
+            _require_path(p, what, kind)
     for p in [*runs]:
-        _require_path(p, "--run")
+        _require_path(p, "--run", "dir")
     for p in [*sections]:
-        _require_path(p, "--sections")
+        _require_path(p, "--sections", "file")
     if tls is not None and golden_gate is not None:
         raise ContractError("--tls and --golden-gate both name a TLS layer; give one")
     if chunk_set is not None and chunk_plan is None:
@@ -299,8 +366,8 @@ def build_scene(
     if heatmap_all_chainage and heatmap_max_m is None:
         raise ContractError("--heatmap-all-chainage needs --heatmap-max-m")
     if heatmap_max_m is not None:
-        if not heatmap_max_m > 0:
-            raise ContractError("--heatmap-max-m must be positive")
+        if not (math.isfinite(heatmap_max_m) and heatmap_max_m > 0):
+            raise ContractError("--heatmap-max-m must be a finite positive number of metres")
         if surface is None or tls is None:
             raise ContractError(
                 "the distance heatmap needs a verified --surface and a TLS_GLOBAL --tls (never "
@@ -313,7 +380,7 @@ def build_scene(
     layers: list[Layer] = []
     banners = [wording.DISPLAY_ONLY]
     not_loaded: list[str] = []
-    verbatim: dict[str, Any] = {"dataset_dir": str(ds.resolve())}
+    verbatim: dict[str, Any] = {"dataset_dir": str(ds.resolve()), "paths": {}}
     parents = [manifest.dataset_id]
 
     # ---- centreline (TLS_GLOBAL axis for sections; LOCAL_METRIC copy for display)
@@ -331,12 +398,20 @@ def build_scene(
                 f"the manifest declares centerline {manifest.centerline.file}, but {cl_path} does "
                 "not exist (the viewer reads it where the evaluators do: inside the dataset)"
             )
-        cl = Centerline.from_csv(cl_path, manifest.centerline.frame, manifest.centerline.source)
+        try:
+            cl = Centerline.from_csv(cl_path, manifest.centerline.frame, manifest.centerline.source)
+        except ContractError:
+            raise
+        except (ValueError, KeyError, IndexError, TypeError, UnicodeDecodeError) as e:
+            raise ContractError(
+                f"centerline {cl_path} is not readable ({type(e).__name__}: {e})"
+            ) from e
         if manifest.centerline.frame == "TLS_GLOBAL":
             axis_tls, cl_local = cl, cl.transformed(T_local_from_tls, "LOCAL_METRIC")
         else:
             axis_tls, cl_local = cl.transformed(manifest.T_tls_from_local, "TLS_GLOBAL"), cl
-        centerline_desc.update(file=manifest.centerline.file, frame=manifest.centerline.frame)
+        centerline_desc.update(frame=manifest.centerline.frame)
+        verbatim["paths"]["centerline"] = manifest.centerline.file
         layers.append(
             Layer(
                 "centerline", "segments",
@@ -412,9 +487,10 @@ def build_scene(
         not_loaded.append("init points not loaded (--no-init)")
     else:
         init_path = ds / manifest.initialization.file
-        init = read_ply(init_path)
+        init = _read_ply(init_path, "init points")
         _expect_frame(init.frame, "LOCAL_METRIC", f"init points {manifest.initialization.file}",
                       "; pass --no-init to view without them")  # fmt: skip
+        check_float32_safe(init.xyz, "layer init")  # the whole layer, not the capped subset
         idx, sel = _cap(len(init), max_points)
         shown = init if idx is None else init.select(idx)
         colours = shown.rgb if shown.rgb is not None else np.full((len(shown), 3), 180, np.uint8)
@@ -435,8 +511,15 @@ def build_scene(
         parents.append(plan.plan_id)
     seen_chunks: dict[str, str] = {}
     run_records = []
+    seen_runs: dict[str, Path] = {}
     for run_dir in runs:
         rec, gs = load_bound_run(run_dir, manifest, dataset_hash)
+        if rec.run_id in seen_runs:
+            raise ContractError(
+                f"run {rec.run_id} is given twice ({seen_runs[rec.run_id]}, {run_dir}); one run "
+                "is one layer"
+            )
+        seen_runs[rec.run_id] = Path(run_dir)
         run_records.append((Path(run_dir), rec))
         parents.append(rec.run_id)
         chunk = rec.chunk or None
@@ -460,15 +543,16 @@ def build_scene(
             seen_chunks[cid] = rec.run_id
         if chunk is not None:
             chunk_runs += 1
+        name = f"runs/{rec.run_id}"
+        check_float32_safe(gs.xyz, f"layer {name}")  # the whole model, not the capped subset
         idx, sel = _cap(len(gs), max_points)
         take = slice(None) if idx is None else idx
-        name = f"runs/{rec.run_id}"
-        labels = [rec.run_id, f"profile {(rec.profile or {}).get('name')}", SPLAT_LABEL]
+        values = {"run_id": rec.run_id, "profile": str((rec.profile or {}).get("name"))}
+        labels = ["{run_id}", "profile {profile}", SPLAT_LABEL]
         if chunk is not None:
-            labels.append(
-                f"chunk {chunk.get('chunk_id')} of plan {chunk.get('plan_id')}, core "
-                f"{chunk.get('core_range_m')} m, support {chunk.get('support_range_m')} m"
-            )
+            values.update(chunk_id=str(chunk.get("chunk_id")), plan_id=str(chunk.get("plan_id")),
+                          core=str(chunk.get("core_range_m")), support=str(chunk.get("support_range_m")))  # fmt: skip
+            labels.append("chunk {chunk_id} of plan {plan_id}, core {core} m, support {support} m")
         rgb = np.clip(0.5 + SH_C0 * gs.f_dc[take].astype(np.float64), 0.0, 1.0)
         from minegs.viz.gaussians import covariances
 
@@ -482,7 +566,8 @@ def build_scene(
                   sources=[{"path": str(Path(run_dir) / rec.final_model), "sha256": gs.file_sha256}],
                   bindings={"run_id": rec.run_id, "dataset_hash": rec.dataset_hash,
                             **({"chunk_id": chunk.get("chunk_id"), "plan_id": chunk.get("plan_id")} if chunk else {})},
-                  labels=labels + _k_of_n(len(gs) if idx is None else len(idx), len(gs), sel))
+                  labels=labels + _k_of_n(len(gs) if idx is None else len(idx), len(gs), sel),
+                  values=values, name_template="runs/{run_id}")
         )  # fmt: skip
     if len(runs) > 1 and chunk_runs < len(runs):
         banners.append(wording.SAME_DATASET_RUNS)
@@ -503,9 +588,12 @@ def build_scene(
                 layers.append(
                     Layer(lname, "segments", {"segments": _f32(band, lname), "colour": np.array(colour, np.uint8)},
                           1, 1,
+                          sources=[{"path": str(chunk_plan), "sha256": sha256_file(chunk_plan)}],
                           bindings={"plan_id": plan.plan_id, "chunk_id": c.chunk_id},
-                          labels=[f"chunk {c.chunk_id} {part} [{lo}, {hi}) m"
-                                  + ("" if loaded else ", no run loaded")])
+                          labels=["chunk {chunk_id} " + f"{part} [{lo}, {hi}) m"
+                                  + ("" if loaded else ", no run loaded")],
+                          values={"chunk_id": c.chunk_id},
+                          name_template="chunks/{chunk_id}/" + part)
                 )  # fmt: skip
     if chunk_set is not None:
         _check_chunk_set(chunk_set, manifest, dataset_hash, plan, run_records)
@@ -515,7 +603,7 @@ def build_scene(
     gg_desc = None
     tls_digest = None
     if tls is not None:
-        cloud = read_ply(tls)
+        cloud = _read_ply(Path(tls), "--tls")
         _expect_frame(cloud.frame, "TLS_GLOBAL", f"--tls {tls}",
                       "; a LOCAL_METRIC sample is shown with --golden-gate, which binds it to this dataset"
                       if cloud.frame == "LOCAL_METRIC" else "")  # fmt: skip
@@ -551,6 +639,7 @@ def build_scene(
         pc = check_surface(srec, spoints, manifest.dataset_id, dataset_hash)
         why = rederive_depth_source(srec, ds)
         surface_pts_local = pc.xyz
+        check_float32_safe(pc.xyz, "layer surface")  # the whole layer, not the capped subset
         idx, sel = _cap(len(pc), max_points)
         surf_shown = pc.xyz if idx is None else pc.xyz[idx]
         parents.append(srec.surface_id)
@@ -560,15 +649,18 @@ def build_scene(
                   len(pc), len(surf_shown), sel,
                   sources=[{"path": str(spoints), "sha256": sha256_file(spoints)}],
                   bindings={"surface_id": srec.surface_id},
-                  labels=["surface points (verified artifact)", "depth_source re-derived: minegs_render" if why is None else f"depth_source not re-derived: {why}", *_k_of_n(len(surf_shown), len(pc), sel)])
+                  labels=["surface points (verified artifact)", "depth_source re-derived: minegs_render" if why is None else "depth_source not re-derived: {reason}", *_k_of_n(len(surf_shown), len(pc), sel)],
+                  values={"surface_id": srec.surface_id, **({} if why is None else {"reason": str(why)})},
+                  name_template="surfaces/{surface_id}")
         )  # fmt: skip
 
     # ---- sections
     section_index: list[dict[str, Any]] = []
     for path in sections:
         layer_list, idx_entry = _section_layers(
-            Path(path), ds, manifest, dataset_hash, axis_tls, T_local_from_tls, tls_digest
-        )
+            Path(path), ds, manifest, dataset_hash, axis_tls, T_local_from_tls, tls_digest,
+            max_points,
+        )  # fmt: skip
         layers.extend(layer_list)
         section_index.append(idx_entry)
         parents.append(idx_entry["section_id"])
@@ -577,8 +669,9 @@ def build_scene(
     if heatmap_max_m is not None:
         layers.extend(
             _heatmap_layers(
-                surface_pts_local, Path(tls), manifest, axis_tls, holdout, heatmap_max_m,
+                surface_pts_local, Path(str(tls)), manifest, axis_tls, holdout, heatmap_max_m,
                 heatmap_all_chainage, max_points,
+                [x for L in layers if L.name == "tls" or L.name.startswith("surfaces/") for x in L.sources],
             )
         )  # fmt: skip
 
@@ -597,7 +690,16 @@ def build_scene(
             "splat_covariance_precision": "float16 (viser 1.1.x, fixed)",
         },
         banners=banners,
-        legend={"camera_roles": counts, "colours": {k: list(v) for k, v in ROLE_COLOURS.items()}},
+        legend={
+            "camera_roles": counts,
+            "colours": {k: list(v) for k, v in ROLE_COLOURS.items()},
+            "layer_colours": {
+                "interpolated section bin": list(INTERPOLATED_COLOUR),
+                "unobserved section station": list(UNOBSERVED_COLOUR),
+                "heatmap beyond scale": list(BEYOND_COLOUR),
+                "nearest section ring (scrubber)": list(HIGHLIGHT_COLOUR),
+            },
+        },
         layers=[layer.describe() for layer in layers],
         golden_gate=gg_desc,
         verbatim=verbatim,
@@ -617,7 +719,6 @@ def build_scene(
 def _golden_gate_layer(gg: Path, ds: Path, manifest, max_points: int):
     import json
 
-    from minegs.core.pointcloud import read_ply
     from minegs.dataset.golden_gate import REPORT_FILE, TLS_SAMPLE_FILE
 
     report_path, sample = gg / REPORT_FILE, gg / TLS_SAMPLE_FILE
@@ -625,18 +726,28 @@ def _golden_gate_layer(gg: Path, ds: Path, manifest, max_points: int):
         raise ContractError(f"{gg}: no {REPORT_FILE}; run `minegs dataset golden-gate` first")
     if not sample.is_file():
         raise ContractError(f"{gg}: no {TLS_SAMPLE_FILE}")
-    report = json.loads(report_path.read_text())
+    try:
+        report = json.loads(report_path.read_text())
+    except (json.JSONDecodeError, UnicodeDecodeError) as e:
+        raise ContractError(f"{report_path} is not readable JSON ({e})") from e
+    if not isinstance(report, dict):
+        raise ContractError(f"{report_path}: expected a JSON object")
+    if not isinstance(report.get("input_hashes"), dict):
+        raise ContractError(f"{report_path}: input_hashes is missing or not an object")
+    if not isinstance(report.get("tls_sample_sha256"), (str, type(None))):
+        raise ContractError(f"{report_path}: tls_sample_sha256 is not a string")
     if report.get("dataset_id") != manifest.dataset_id:
         raise ContractError(
             f"{gg} is the golden gate of dataset {report.get('dataset_id')}, not {manifest.dataset_id}"
         )
-    want = (report.get("input_hashes") or {}).get("manifest.json")
+    want = report["input_hashes"].get("manifest.json")
     if want != sha256_file(ds / "manifest.json"):
         raise ContractError(
             f"{gg} was run on a different manifest.json (the dataset changed since its golden gate)"
         )
-    cloud = read_ply(sample)
+    cloud = _read_ply(sample, "golden-gate sample")
     _expect_frame(cloud.frame, "LOCAL_METRIC", f"golden-gate sample {sample}")
+    check_float32_safe(cloud.xyz, "layer golden_gate_sample")
     digest = sha256_file(sample)
     recorded = report.get("tls_sample_sha256")
     if recorded is not None and recorded != digest:
@@ -703,7 +814,9 @@ def _check_chunk_set(path, manifest, dataset_hash, plan, run_records) -> None:
 # ---------------------------------------------------------------- sections
 
 
-def _section_layers(path, ds, manifest, dataset_hash, axis_tls, T_local_from_tls, tls_digest):
+def _section_layers(
+    path, ds, manifest, dataset_hash, axis_tls, T_local_from_tls, tls_digest, max_points
+):
     from minegs.eval.sections.models import check_section_record, load_section_input
 
     try:
@@ -724,13 +837,30 @@ def _section_layers(path, ds, manifest, dataset_hash, axis_tls, T_local_from_tls
             f"section {rec.section_id} was cut from a raw cloud ({str(rec.source.point_sha256)[:12]}) "
             "that is not the --tls file in this scene; a raw cloud may be a Gaussian centre dump"
         )
+    # check_section_record checks identity only; what is drawn must at least agree with itself
+    for sec in rec.series.sections:
+        empty = sum(v is None for v in sec.radii_m)
+        if sec.valid and empty == len(sec.radii_m):
+            raise ContractError(
+                f"section {rec.section_id} station {sec.chainage_m}: valid with no observed bin"
+            )
+        if sec.valid and empty != sec.empty_bins:
+            raise ContractError(
+                f"section {rec.section_id} station {sec.chainage_m}: {empty} empty radii but "
+                f"empty_bins {sec.empty_bins}"
+            )
     n = rec.series.angle_bins
-    theta = (np.arange(n) + 0.5) / n * 2 * np.pi
-    rings, interp_pts, unobserved, deviation = [], [], [], []
+    theta = (np.arange(n) + 0.5) / n * 2 * np.pi  # bin centres (eval/sections/sections.py)
+    rings, station_rings, interp_pts, unobserved, deviation, turn = [], [], [], [], [], []
+
+    def to_local(p):
+        return np.asarray(p, np.float64) @ T_local_from_tls.R.T + T_local_from_tls.t
+
     for sec in rec.series.sections:
         T = axis_tls.frame_at(float(sec.chainage_m))
         if not sec.valid:
             unobserved.append(T.t)
+            station_rings.append(None)
             continue
         r = np.array([v if v is not None else np.nan for v in sec.radii_m], np.float64)
         missing = np.isnan(r)
@@ -741,39 +871,52 @@ def _section_layers(path, ds, manifest, dataset_hash, axis_tls, T_local_from_tls
         pts = local @ T.R.T + T.t  # TLS_GLOBAL, float64
         ring = np.vstack([pts, pts[:1]])
         rings.append(_polyline_segments(ring))
+        station_rings.append(_f32(_polyline_segments(to_local(ring)), "sections"))
         if missing.any():
             interp_pts.append(pts[missing])
-        deviation.append(float(np.linalg.norm(np.asarray(sec.center) - T.t)))
-    to_local = lambda p: p @ T_local_from_tls.R.T + T_local_from_tls.t  # noqa: E731
+        deviation.append(float(np.linalg.norm(np.asarray(sec.center, np.float64) - T.t)))
+        tan = np.asarray(sec.tangent, np.float64)
+        cosang = abs(float(tan @ T.R[:, 0])) / max(float(np.linalg.norm(tan)), 1e-300)
+        turn.append(float(np.degrees(np.arccos(min(1.0, cosang)))))
     name = f"sections/{rec.section_id}"
     segs = to_local(np.concatenate(rings)) if rings else np.zeros((0, 2, 3))
+    source = [{"path": str(path), "sha256": sha256_file(path)}]
+    values = {"section_id": rec.section_id}
     out = [
         Layer(name, "segments",
               {"segments": _f32(segs, name), "colour": np.array(SECTION_COLOUR, np.uint8)},
               len(rec.series.sections), len(rings),
-              sources=[{"path": str(path)}],
+              sources=source,
               bindings={"section_id": rec.section_id, "source_kind": rec.source.kind},
               frame_in="TLS_GLOBAL", transform="T_local_from_tls",
-              labels=[rec.section_id, f"source {rec.source.kind}",
+              labels=["{section_id}", f"source {rec.source.kind}",
                       f"interval {rec.series.interval_m} m, thickness {rec.series.thickness_m} m, "
                       f"{rec.series.angle_bins} bins",
                       "derived polygon: per-bin median radius about the reference axis (star-shaped approximation)",
                       "identity-checked; areas as recorded, not re-derived"],
-              notes=[f"stored centre vs recomputed: max {max(deviation) if deviation else 0.0:.3f} m (information only)"])
+              notes=[f"stored centre vs recomputed: max {max(deviation) if deviation else 0.0:.3f} m, "
+                     f"stored tangent vs recomputed: max {max(turn) if turn else 0.0:.2f} deg "
+                     "(information only)"],
+              values=values, name_template="sections/{section_id}")
     ]  # fmt: skip
     if interp_pts:
         p = to_local(np.concatenate(interp_pts))
+        idx, sel = _cap(len(p), max_points)
+        q = p if idx is None else p[idx]
         out.append(
             Layer(f"{name}/interpolated", "points",
-                  {"points": _f32(p, name), "colours": np.full((len(p), 3), INTERPOLATED_COLOUR, np.uint8)},
-                  len(p), len(p), labels=["interpolated bin"])
+                  {"points": _f32(q, name), "colours": np.full((len(q), 3), INTERPOLATED_COLOUR, np.uint8)},
+                  len(p), len(q), sel, sources=source,
+                  labels=["interpolated bin", *_k_of_n(len(q), len(p), sel)],
+                  values=values, name_template="sections/{section_id}/interpolated")
         )  # fmt: skip
     if unobserved:
         p = to_local(np.array(unobserved))
         out.append(
             Layer(f"{name}/unobserved", "markers",
                   {"points": _f32(p, name), "colours": np.full((len(p), 3), UNOBSERVED_COLOUR, np.uint8)},
-                  len(p), len(p), labels=["unobserved station (no valid section)"])
+                  len(p), len(p), sources=source, labels=["unobserved station (no valid section)"],
+                  values=values, name_template="sections/{section_id}/unobserved")
         )  # fmt: skip
     entry = {
         "name": name,
@@ -782,6 +925,7 @@ def _section_layers(path, ds, manifest, dataset_hash, axis_tls, T_local_from_tls
         "valid": [s.valid for s in rec.series.sections],
         "empty_bins": [s.empty_bins for s in rec.series.sections],
         "area_m2": [s.area_m2 for s in rec.series.sections],
+        "rings": station_rings,
     }
     return out, entry
 
@@ -790,15 +934,22 @@ def _section_layers(path, ds, manifest, dataset_hash, axis_tls, T_local_from_tls
 
 
 def _heatmap_layers(
-    surface_local, tls_path, manifest, axis_tls, holdout, max_m, all_chainage, max_points
+    surface_local,
+    tls_path,
+    manifest,
+    axis_tls,
+    holdout,
+    max_m,
+    all_chainage,
+    max_points,
+    sources,
 ):
-    from minegs.core.pointcloud import read_ply
     from minegs.eval.geometry.metrics import nn_distances
     from minegs.viz.overlay import colormap_turbo_like
 
     T_tls_from_local = manifest.T_tls_from_local
     surf_tls = surface_local @ T_tls_from_local.R.T + T_tls_from_local.t
-    tls_pts = read_ply(tls_path).xyz
+    tls_pts = _read_ply(tls_path, "--tls").xyz
     labels_extra: list[str] = []
     if not all_chainage:
         if not holdout:
@@ -846,7 +997,8 @@ def _heatmap_layers(
         local = q @ T_local_from_tls.R.T + T_local_from_tls.t
         out.append(
             Layer(name, "points", {"points": _f32(local, name), "colours": colours},
-                  len(query), len(q), sel, frame_in="TLS_GLOBAL", transform="T_local_from_tls",
+                  len(query), len(q), sel, sources=sources, frame_in="TLS_GLOBAL", transform="T_local_from_tls",
+                  meta={"distances_m": d, "reference_count": len(ref)},
                   labels=[what, f"colour scale 0..{max_m} m; beyond scale: {int(beyond.sum())} point(s)", "view-time recomputation from verified inputs; not the GeometryReport; no claim", *labels_extra, *_k_of_n(len(q), len(query), sel)])
         )  # fmt: skip
     return out

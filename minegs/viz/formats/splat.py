@@ -20,12 +20,26 @@ RECORD = np.dtype([("pos", "<f4", 3), ("scale", "<f4", 3), ("rgba", "u1", 4), ("
 assert RECORD.itemsize == 32
 
 
+def sort_order(gs) -> np.ndarray:
+    """Record order: ``sigmoid(opacity) * prod(exp(scale))`` descending, ties in file order."""
+    return np.argsort(-(_alpha(gs) * np.prod(_scale(gs), axis=1)), kind="stable")
+
+
+def _scale(gs) -> np.ndarray:
+    return np.exp(gs.log_scale.astype(np.float32))
+
+
+def _alpha(gs) -> np.ndarray:
+    # float64 sigmoid cast to float32, exactly as the base writer computed it: with no ties the
+    # bytes are the base writer's (a float32 sigmoid moves some alpha bytes and the order).
+    return (1.0 / (1.0 + np.exp(-gs.opacity.astype(np.float64)))).astype(np.float32)
+
+
 def encode(gs) -> tuple[bytes, dict]:
     """Bytes for a ``GaussianSet`` and what the format lost."""
-    scale = np.exp(gs.log_scale.astype(np.float32))
-    alpha = 1.0 / (1.0 + np.exp(-gs.opacity.astype(np.float32)))
-    key = alpha * np.prod(scale, axis=1)
-    order = np.argsort(-key, kind="stable")
+    scale = _scale(gs)
+    alpha = _alpha(gs)
+    order = sort_order(gs)
     rgb_raw = (0.5 + SH_C0 * gs.f_dc) * 255.0
     q = gs.rot_wxyz.astype(np.float32)
     q = q / np.linalg.norm(q, axis=1, keepdims=True)
@@ -52,4 +66,4 @@ def read(path: str | Path) -> np.ndarray:
     return np.frombuffer(data, RECORD)
 
 
-__all__ = ["RECORD", "SH_C0", "encode", "read"]
+__all__ = ["RECORD", "SH_C0", "encode", "read", "sort_order"]

@@ -346,11 +346,13 @@ def test_t25_chunk_runs_are_separate_layers_bound_to_a_verified_plan(chunked, tm
         2,
         "not a chunk run",
     )
+    (tmp_path / "x.json").write_text("{}")  # an existing file: the plan rule must refuse it
     refused(
         view(
             ds, "--run", r0, "--chunk-set", tmp_path / "x.json", "--describe", tmp_path / "o.json"
         ),
         2,
+        "needs --chunk-plan",
     )
 
     sha0, sha1 = sha256_file(r0 / FINAL), sha256_file(r1 / FINAL)
@@ -385,3 +387,240 @@ def test_t25_chunk_runs_are_separate_layers_bound_to_a_verified_plan(chunked, tm
     parents = scene.description.provenance.parent_ids
     assert sc.plan.plan_id in parents and "cs_p8" in parents
     assert wording.violations(scene.description.minegs_strings()) == []
+
+
+# ---------------------------------------------------------------- hostile-review regressions (§12.4)
+
+
+def _axis(ds):
+    from minegs.core.centerline import Centerline
+
+    m = Manifest.load_dataset(ds)
+    return m, Centerline.from_csv(ds / m.centerline.file, m.centerline.frame, m.centerline.source)
+
+
+def test_review_rings_follow_the_contract_formula_and_interpolate_the_emptied_bins(
+    synthetic, raw_sections, tmp_path
+):
+    """layers-wording-4: vertex k = T.apply([0, r cos θ_k, r sin θ_k]), θ_k = (k + 0.5)·2π/n,
+    then T_local_from_tls (float64), cast to float32; the interpolated points are exactly the
+    emptied bins of the edited station."""
+    ds = synthetic.dataset_dir
+    tls, sec = raw_sections
+    raw = json.loads(sec.read_text())
+    st = raw["series"]["sections"]
+    j = next(i for i, s in enumerate(st) if s["valid"] and all(r is not None for r in s["radii_m"]))
+    for k in (10, 11, 12):
+        st[j]["radii_m"][k] = None
+    st[j]["empty_bins"] = 3
+    for i, s in enumerate(st):  # keep the fixture to one interpolated station
+        if i != j and s["valid"] and s["empty_bins"]:
+            s["valid"], s["area_m2"] = False, None
+    edited = tmp_path / "e.json"
+    edited.write_text(json.dumps(raw))
+    scene = build_scene(ds, tls=tls, sections=[edited])
+    m, axis = _axis(ds)
+    n = raw["series"]["angle_bins"]
+    theta = (np.arange(n) + 0.5) / n * 2 * np.pi
+    want = []
+    for s in st:
+        if not s["valid"]:
+            continue
+        r = np.array([v if v is not None else np.nan for v in s["radii_m"]])
+        miss = np.isnan(r)
+        if miss.any():
+            r = np.interp(theta, theta[~miss], r[~miss], period=2 * np.pi)
+        T = axis.frame_at(float(s["chainage_m"]))
+        pts = np.stack([np.zeros(n), r * np.cos(theta), r * np.sin(theta)], 1) @ T.R.T + T.t
+        ring = np.vstack([pts, pts[:1]])
+        want.append(np.stack([ring[:-1], ring[1:]], 1))
+    TL = m.T_local_from_tls
+    want = (np.concatenate(want) @ TL.R.T + TL.t).astype(np.float32)
+    sid = raw["section_id"]
+    assert np.array_equal(scene.layer(f"sections/{sid}").arrays["segments"], want)
+    T = axis.frame_at(float(st[j]["chainage_m"]))
+    r = np.array([v if v is not None else np.nan for v in st[j]["radii_m"]])
+    miss = np.isnan(r)
+    r = np.interp(theta, theta[~miss], r[~miss], period=2 * np.pi)
+    pts = np.stack([np.zeros(n), r * np.cos(theta), r * np.sin(theta)], 1) @ T.R.T + T.t
+    interp = ((pts[[10, 11, 12]]) @ TL.R.T + TL.t).astype(np.float32)
+    assert np.array_equal(scene.layer(f"sections/{sid}/interpolated").arrays["points"], interp)
+
+
+def test_review_section_stations_must_agree_with_themselves(synthetic, raw_sections, tmp_path):
+    """layers-wording-3: a valid station with no observed bin, or a wrong empty_bins count."""
+    ds = synthetic.dataset_dir
+    tls, sec = raw_sections
+    for name, edit in (
+        (
+            "allnone",
+            lambda s: s.update(radii_m=[None] * len(s["radii_m"]), empty_bins=len(s["radii_m"])),
+        ),
+        ("count", lambda s: s.update(empty_bins=s["empty_bins"] + 2)),
+    ):
+        raw = json.loads(sec.read_text())
+        edit(next(s for s in raw["series"]["sections"] if s["valid"]))
+        p = tmp_path / f"{name}.json"
+        p.write_text(json.dumps(raw))
+        refused(view(ds, "--tls", tls, "--sections", p, "--describe", tmp_path / "o.json"), 2)
+
+
+def test_review_section_sources_carry_a_digest(synthetic, raw_sections):
+    """layers-wording-8 / binding-frames-12: a cited description pins which record was drawn."""
+    tls, sec = raw_sections
+    scene = build_scene(synthetic.dataset_dir, tls=tls, sections=[sec])
+    sid = json.loads(sec.read_text())["section_id"]
+    assert scene.layer(f"sections/{sid}").sources == [
+        {"path": str(sec), "sha256": sha256_file(sec)}
+    ]
+    assert (
+        "stored tangent vs recomputed" in scene.layer(f"sections/{sid}").notes[0]
+    )  # layers-wording-11
+
+
+def test_review_scrubber_ties_go_to_the_smaller_chainage_whatever_the_order(
+    synthetic, raw_sections, tmp_path
+):
+    """layers-wording-9: reversed station order passes the grid check; the tie rule still holds."""
+    ds = synthetic.dataset_dir
+    tls, sec = raw_sections
+    raw = json.loads(sec.read_text())
+    raw["series"]["sections"] = raw["series"]["sections"][::-1]
+    rev = tmp_path / "rev.json"
+    rev.write_text(json.dumps(raw))
+    ch = sorted(s["chainage_m"] for s in raw["series"]["sections"])
+    mid = 0.5 * (ch[3] + ch[4])
+    for path in (sec, rev):
+        info = build_scene(ds, tls=tls, sections=[path]).scrubber.at(mid)
+        assert info["sections"][0]["chainage_m"] == ch[3]
+        assert info["sections"][0]["ring"] is None or info["sections"][0]["ring"].shape[1:] == (
+            2,
+            3,
+        )
+
+
+def test_review_the_scrubber_highlights_the_nearest_ring(synthetic, raw_sections, monkeypatch):
+    """layers-wording-9 / adapter-ci-deps-5: the slider emphasises the selected station's ring."""
+    from phase8_scene import install_recording_viser
+
+    tls, sec = raw_sections
+    scene = build_scene(synthetic.dataset_dir, tls=tls, sections=[sec], max_points=500)
+    install_recording_viser(monkeypatch)
+    from minegs.viz.viser_adapter import serve
+
+    served = serve(scene, port=8140)
+    sid = json.loads(sec.read_text())["section_id"]
+    s = float(
+        next(
+            x["chainage_m"] for x in json.loads(sec.read_text())["series"]["sections"] if x["valid"]
+        )
+    )
+    served.gui["slider"].value = s
+    served.gui["slider"].fire()
+    h = served.handles[f"scrubber/sections/{sid}"]
+    want = scene.scrubber.at(s)["sections"][0]["ring"]
+    assert h.visible is True and np.array_equal(h.points, want)
+
+
+def test_review_heatmap_directions_reference_and_beyond_count(surfaces, staging_small, tmp_path):
+    """layers-wording-5: each layer queries its own side against the complete other side."""
+    from minegs.eval.geometry.metrics import nn_distances
+    from minegs.eval.surface.models import load_surface
+
+    ds = surfaces.dataset_dir
+    tls = tls_global_of(staging_small, tmp_path / "tls.ply")
+    scene = build_scene(ds, surface=surfaces.full, tls=tls, heatmap_max_m=0.05, max_points=10**7)
+    m, axis = _axis(ds)
+    lo, hi = m.split.geometry_holdout.chainage_ranges_m[0]
+    TT, TL = m.T_tls_from_local, m.T_local_from_tls
+
+    def region(p):
+        s, _ = axis.project(p)
+        return p[(s >= lo) & (s <= hi)]
+
+    _, spath = load_surface(surfaces.full)
+    surf = region(read_ply(spath).xyz @ TT.R.T + TT.t)
+    ref_tls = region(read_ply(tls).xyz)
+    for name, query, ref in (
+        ("heatmap/surface_to_tls", surf, ref_tls),
+        ("heatmap/tls_to_surface", ref_tls, surf),
+    ):
+        L = scene.layer(name)
+        assert np.array_equal(L.arrays["points"], (query @ TL.R.T + TL.t).astype(np.float32))
+        assert L.meta["reference_count"] == len(ref)
+        d = nn_distances(query, ref, max_dist=0.05)
+        assert f"beyond scale: {int((~np.isfinite(d)).sum())} point(s)" in " ".join(L.labels)
+    refused(view(ds, "--surface", surfaces.full, "--tls", tls, "--heatmap-max-m", "inf",
+                 "--describe", tmp_path / "o.json"), 2, "finite positive")  # fmt: skip
+
+
+def test_review_t27_caps_surface_heatmap_and_interpolated_layers(
+    surfaces, staging_small, synthetic, raw_sections, tmp_path
+):
+    """layers-wording-10: every point layer takes the cap and says k of N."""
+    tls = tls_global_of(staging_small, tmp_path / "tls.ply")
+    scene = build_scene(
+        surfaces.dataset_dir, surface=surfaces.full, tls=tls, heatmap_max_m=0.5, max_points=30
+    )
+    for L in scene.layers:
+        if L.kind == "points" and L.total > 30:
+            assert L.shown == 30 and f"showing 30 of {L.total} (uniform, seed 0)" in L.labels, (
+                L.name
+            )
+    rtls, sec = raw_sections
+    raw = json.loads(sec.read_text())
+    for s in raw["series"]["sections"]:
+        if s["valid"]:
+            for k in range(0, len(s["radii_m"]), 2):
+                if s["radii_m"][k] is not None and sum(r is not None for r in s["radii_m"]) > 3:
+                    s["radii_m"][k] = None
+            s["empty_bins"] = sum(r is None for r in s["radii_m"])
+    p = tmp_path / "holes.json"
+    p.write_text(json.dumps(raw))
+    sc = build_scene(synthetic.dataset_dir, tls=rtls, sections=[p], max_points=30)
+    L = sc.layer(f"sections/{raw['section_id']}/interpolated")
+    assert L.total > 30 and L.shown == 30 and L.selection == "uniform, seed 0"
+
+
+def test_review_chunk_rows_without_a_test_before(chunked, tmp_path):
+    """layers-wording-6: a set of another plan, a chunk_id not in the plan, a tampered plan."""
+    sc, ds = chunked, chunked.dataset_dir
+    c0, c1 = sc.plan.chunks[0], sc.plan.chunks[1]
+    r0 = _chunk_run(sc, tmp_path, c0)
+    sha0 = sha256_file(r0 / FINAL)
+    other = _set(
+        sc,
+        tmp_path,
+        {c0.chunk_id: ("run_" + c0.chunk_id, sha0)},
+        plan_id="cplan_other",
+        plan_digest="e" * 64,
+    )
+    refused(
+        view(
+            ds,
+            "--run",
+            r0,
+            "--chunk-plan",
+            sc.plan_path,
+            "--chunk-set",
+            other,
+            "--describe",
+            tmp_path / "o.json",
+        ),
+        2,
+        "is for plan",
+    )
+    stray = _chunk_run(sc, tmp_path, c1, run_id="stray", chunk_id="K999")
+    refused(
+        view(ds, "--run", stray, "--chunk-plan", sc.plan_path, "--describe", tmp_path / "o.json"),
+        2,
+        "not in plan",
+    )
+    plan = json.loads(sc.plan_path.read_text())
+    plan["chunks"][0]["core_range_m"][1] += 1.0
+    forged = tmp_path / "forged_plan.json"
+    forged.write_text(json.dumps(plan))
+    refused(view(ds, "--run", r0, "--chunk-plan", forged, "--describe", tmp_path / "o.json"), 2)
+    scene = build_scene(ds, runs=[r0], chunk_plan=sc.plan_path)
+    band = scene.layer(f"chunks/{c0.chunk_id}/core")
+    assert band.sources == [{"path": str(sc.plan_path), "sha256": sha256_file(sc.plan_path)}]

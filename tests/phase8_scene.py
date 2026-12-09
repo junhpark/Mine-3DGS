@@ -156,7 +156,7 @@ def install_recording_viser(monkeypatch) -> SimpleNamespace:
 
     mod = types.ModuleType("viser")
     mod.ViserServer = ViserServer
-    mod.__version__ = "recording-stand-in"
+    mod.__version__ = "1.1.1"  # the stand-in presents as the pinned version
     monkeypatch.setitem(sys.modules, "viser", mod)
     return rec
 

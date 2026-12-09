@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import gzip
 import struct
+import zlib
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -274,7 +275,11 @@ def _read_v4(data: bytes, where: str) -> tuple[list[bytes], tuple]:
                 f"{where}: stream {STREAMS[i]} declares {usize} bytes; {n} Gaussians need {want[i]}"
             )
         try:
-            raw = dctx.decompress(data[off : off + csize], max_output_size=usize)
+            # one frame per stream, ending exactly at its TOC size (ZSTD_decompress semantics):
+            # trailing garbage or a second frame inside compressedSize is refused, not ignored
+            raw = dctx.decompress(
+                data[off : off + csize], max_output_size=usize, allow_extra_data=False
+            )
         except zstandard.ZstdError as e:
             raise ContractError(f"{where}: stream {STREAMS[i]} is not a zstd frame ({e})") from e
         if len(raw) != usize:
@@ -289,7 +294,7 @@ def _read_v4(data: bytes, where: str) -> tuple[list[bytes], tuple]:
 def _read_v3(data: bytes, where: str) -> tuple[list[bytes], tuple]:
     try:
         raw = gzip.decompress(data)
-    except (OSError, EOFError) as e:
+    except (OSError, EOFError, zlib.error) as e:
         raise ContractError(f"{where}: not a readable gzip stream ({e})") from e
     if len(raw) < _V3.size:
         raise ContractError(f"{where}: shorter than the 16-byte legacy SPZ header")

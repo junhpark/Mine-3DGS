@@ -222,7 +222,7 @@ def test_t34_ply_is_a_canonical_header_and_the_source_payload(ds, run, tmp_path)
         "element vertex 300",
     ]
     assert read_ply(f).frame == "UNKNOWN"
-    assert rec.files[0]["encoding"]["payload_sha256"] == rec.run["source_payload_sha256"]
+    assert rec.files[0].encoding["payload_sha256"] == rec.run.source_payload_sha256
     assert cli("verify-export", out).exit_code == 0
 
     flipped = tmp_path / "flipped"
@@ -268,10 +268,10 @@ def test_t35_splat_from_the_layout_definition(ds, tmp_path):
     assert list(s[0]["rgba"][3:]) == [int(255 / (1 + np.exp(np.float32(-2.0))))]
     assert list(first["rot"]) == [255, 128, 128, 128]  # (1,0,0,0)*128+128 clipped
     assert list(s[3]["rot"]) == [128, 128, 128, 0]  # (0,0,0,-1)*128+128
-    assert rec.files[0]["encoding"]["sort_kind"] == "stable"
-    names = [loss["name"] for loss in rec.files[0]["losses"]]
+    assert rec.files[0].encoding["sort_kind"] == "stable"
+    names = [loss["name"] for loss in rec.files[0].losses]
     assert "f_rest dropped" in names and "colour clipped to 0..255" in names
-    clipped = next(x for x in rec.files[0]["losses"] if x["name"] == "colour clipped to 0..255")
+    clipped = next(x for x in rec.files[0].losses if x["name"] == "colour clipped to 0..255")
     assert clipped["count"] == 2
 
 
@@ -289,7 +289,7 @@ def test_t36_header_and_toc_for_one_degree0_gaussian(ds, tmp_path):
     d, rec = _v4_streams(ds, tmp_path, [one_gaussian()])
     assert d["head"] == bytes.fromhex("4E475350 04000000 01000000 00 0C 00 05 20000000") + bytes(12)
     assert [u for _, u in d["toc"]] == [9, 1, 3, 3, 4]
-    assert rec.files[0]["sh_degree_written"] == 0 and rec.files[0]["encoding"]["zstd_level"] == 3
+    assert rec.files[0].sh_degree_written == 0 and rec.files[0].encoding["zstd_level"] == 3
 
 
 def test_t36_position_bytes(ds, tmp_path):
@@ -315,7 +315,7 @@ def test_t36_scale_alpha_colour_bytes(ds, tmp_path):
     assert d["streams"][3][:3] == bytes([1, 0, 255])
     assert d["streams"][1] == bytes([128, 255, 0])
     assert d["streams"][2][:3] == bytes([128, 255, 0])
-    losses = {x["name"]: x["count"] for x in rec.files[0]["losses"]}
+    losses = {x["name"]: x["count"] for x in rec.files[0].losses}
     assert losses["log-scale byte clamped"] == 2 and losses["colour byte clamped"] == 2
 
 
@@ -349,12 +349,16 @@ def test_t36_sh_streams_degree3_order_and_clamp(ds, tmp_path):
     (sh[k*3 + c]). q = round(x*128)+128, then (q + b/2)/b*b with b = 8 for k < 3, 16 after,
     clamped. x = 0 -> 128 -> 128. x = 2 -> 384 -> 255 (clamp). x = -2 -> -128 -> 0.
     x = 0.1 -> 13 + 128 = 141: b=8 -> (145)/8 = 18 -> 144; b=16 -> (149)/16 = 9 -> 144.
-    Here f_rest[c*15 + k] = 0.1 if (k, c) == (1, 2) or (5, 0); 2 at (0, 0); -2 at (14, 1)."""
+    Here f_rest[c*15 + k] = 0.1 if (k, c) == (1, 2) or (5, 0); 2 at (0, 0); -2 at (14, 1).
+    x = 0.05 separates the buckets: round(6.4) = 6 -> 134; b=8 -> (138)/8 = 17 -> 136, b=16 ->
+    (142)/16 = 8 -> 128. It sits at (2, 1) (degree 1, b=8 -> 136) and (7, 2) (b=16 -> 128)."""
     f_rest = [0.0] * 45
     f_rest[2 * 15 + 1] = 0.1
     f_rest[0 * 15 + 5] = 0.1
     f_rest[0 * 15 + 0] = 2.0
     f_rest[1 * 15 + 14] = -2.0
+    f_rest[1 * 15 + 2] = 0.05
+    f_rest[2 * 15 + 7] = 0.05
     d, rec = _v4_streams(ds, tmp_path, [one_gaussian(f_rest=f_rest)])
     assert d["ns"] == 6 and d["deg"] == 3 and [u for _, u in d["toc"]][5] == 45
     sh = np.frombuffer(d["streams"][5], np.uint8)
@@ -363,8 +367,10 @@ def test_t36_sh_streams_degree3_order_and_clamp(ds, tmp_path):
     want[5 * 3 + 0] = 144
     want[0 * 3 + 0] = 255
     want[14 * 3 + 1] = 0
+    want[2 * 3 + 1] = 136  # degree-1 bucket (8)
+    want[7 * 3 + 2] = 128  # higher-band bucket (16)
     assert np.array_equal(sh, want)
-    assert {x["name"]: x["count"] for x in rec.files[0]["losses"]}["SH byte clamped"] == 2
+    assert {x["name"]: x["count"] for x in rec.files[0].losses}["SH byte clamped"] == 2
 
 
 def test_l1_decoded_attributes_are_within_the_format_quantum(ds, run, tmp_path):
@@ -527,7 +533,7 @@ def test_t41_spz_version_3_is_gzip_with_the_same_streams(ds, run, tmp_path, monk
     assert cli("verify-export", v3).exit_code == 0
     rec = json.loads((v3 / "export.json").read_text())
     assert rec["files"][0]["encoding"]["container"] == "gzip"
-    assert "zstandard" not in rec["provenance"]["tool_versions"] or True
+    assert "zstandard" not in rec["provenance"]["tool_versions"]
 
     raw = gzip.decompress(f.read_bytes())
     p = tmp_path / "bad.spz"
@@ -549,7 +555,7 @@ def test_t42_the_antialiased_flag_follows_its_witnesses(ds, tmp_path):
     write_gaussian_run(ds, tmp_path / "aa", run_id="aa", n=20, trainer_config={"antialiased": True})
     out, rec = export_run(tmp_path / "aa", ds, ["spz"], out_root=tmp_path / "e")
     assert decode_v4(out / "aa.spz")["flags"] & spz.FLAG_ANTIALIASED
-    assert rec.run["antialiased_witnesses"] == [
+    assert rec.run.antialiased_witnesses == [
         {"source": "run.json trainer_config.antialiased", "value": True}
     ]
     assert any("NOT VERIFIED" in n for n in rec.notes)
@@ -559,11 +565,11 @@ def test_t42_the_antialiased_flag_follows_its_witnesses(ds, tmp_path):
     (tmp_path / "cfg" / "trainer" / "cfg.yml").write_text("antialiased: true\n")
     out, rec = export_run(tmp_path / "cfg", ds, ["spz"], out_root=tmp_path / "e")
     assert decode_v4(out / "cfg.spz")["flags"] & spz.FLAG_ANTIALIASED
-    assert [w["source"] for w in rec.run["antialiased_witnesses"]] == ["trainer/cfg.yml"]
+    assert [w["source"] for w in rec.run.antialiased_witnesses] == ["trainer/cfg.yml"]
 
     write_gaussian_run(ds, tmp_path / "plain", run_id="plain", n=20)
     out, rec = export_run(tmp_path / "plain", ds, ["spz"], out_root=tmp_path / "e")
-    assert decode_v4(out / "plain.spz")["flags"] == 0 and rec.run["antialiased_witnesses"] == []
+    assert decode_v4(out / "plain.spz")["flags"] == 0 and rec.run.antialiased_witnesses == []
 
 
 def test_t43_the_record_names_only_what_was_read_and_claims_nothing(ds, tmp_path):
@@ -636,9 +642,227 @@ def test_t44_a_chunk_run_is_exported_with_its_binding(ds, tmp_path):
     _out, r = export_run(tmp_path / "c00", ds, ["ply"], out_root=tmp_path / "e", chunk_set=cs)
     assert r.chunk_set == {"chunk_set_id": "cs_test", "plan_id": "plan_test", "plan_digest": "d" * 64,
                            "entry_model_sha256": sha}  # fmt: skip
-    assert r.run["chunk"]["chunk_id"] == "c00"
+    assert r.run.chunk["chunk_id"] == "c00"
     assert export_mod.CHUNK_NOTE in r.notes
     assert r.provenance.parent_ids == [r.dataset["dataset_id"], "run_c00", "cs_test", "plan_test"]
     # without --chunk-set the chunk binding and the note are still recorded
     _, r2 = export_run(tmp_path / "c00", ds, ["ply"], out_root=tmp_path / "e")
     assert r2.chunk_set is None and export_mod.CHUNK_NOTE in r2.notes
+
+
+# ---------------------------------------------------------------- hostile-review regressions (§12.4)
+
+
+def _base_splat(gs) -> bytes:
+    """The base writer's formula (git d0792f0 viz/export.py:17-45), frozen here for comparison."""
+    scale = np.exp(gs.log_scale).astype(np.float32)
+    alpha = (1 / (1 + np.exp(-gs.opacity.astype(np.float64)))).astype(np.float32)
+    rot = gs.rot_wxyz / np.linalg.norm(gs.rot_wxyz, axis=1, keepdims=True)
+    rgb = np.clip((0.5 + SH_C0 * gs.f_dc) * 255, 0, 255).astype(np.uint8)
+    out = bytearray()
+    for i in np.argsort(-(alpha * np.prod(scale, axis=1)), kind="stable"):
+        out += struct.pack("<3f", *gs.xyz.astype(np.float32)[i])
+        out += struct.pack("<3f", *scale[i])
+        out += struct.pack("<4B", *rgb[i], int(np.clip(alpha[i] * 255, 0, 255)))
+        out += struct.pack("<4B", *np.clip(rot[i] * 128 + 128, 0, 255).astype(np.uint8))
+    return bytes(out)
+
+
+def test_review_splat_bytes_equal_the_base_writer_without_ties(ds, tmp_path):
+    """export-formats-01: alpha is a float64 sigmoid cast to float32, as base computed it.
+    opacity 1.5404447: float32 sigmoid*255 = 210.0 (byte 210), float64 = 209.99998 (byte 209)."""
+    from minegs.viz.formats import splat
+    from minegs.viz.gaussians import load_gaussians
+
+    pc = gaussian_cloud(400, seed=6, center=init_centre(ds))
+    pc.extra["opacity"][17] = np.float32(1.5404447)
+    write_gaussian_run(ds, tmp_path / "r", cloud=pc)
+    gs = load_gaussians(tmp_path / "r" / FINAL)
+    key = (1 / (1 + np.exp(-gs.opacity.astype(np.float64)))).astype(np.float32) * np.prod(
+        np.exp(gs.log_scale), axis=1
+    )
+    assert len(np.unique(key)) == len(key)  # no ties: base and stable order coincide
+    data, _ = splat.encode(gs)
+    assert data == _base_splat(gs)
+    rec = np.frombuffer(data, SPLAT)
+    i = int(np.argmax(np.all(rec["pos"] == gs.xyz.astype(np.float32)[17], axis=1)))
+    assert rec["rgba"][i, 3] == 209
+
+
+def test_review_splat_order_is_stable_over_many_ties(ds, tmp_path):
+    """export-formats-08: 40 Gaussians in four equal-key groups; numpy's default sort is not stable
+    above 16 elements, so only kind="stable" keeps file order inside each group."""
+    keys = [0.0, 1.0, 2.0, 3.0]
+    pcs = [one_gaussian((float(i), 0.0, 0.0), opacity=keys[i % 4]) for i in range(40)]
+    out, _ = export_one(ds, tmp_path, cloud_of(pcs), ["splat"])
+    s = np.frombuffer((out / "g.splat").read_bytes(), SPLAT)
+    xs = [int(x) for x in s["pos"][:, 0]]
+    want = [i for k in (3, 2, 1, 0) for i in range(40) if i % 4 == k]
+    assert xs == want
+
+
+def test_review_corrupt_legacy_deflate_is_refused_not_a_traceback(ds, run, tmp_path):
+    """export-formats-02: zlib.error is neither OSError nor EOFError."""
+    out, _ = export_run(run, ds, ["spz"], spz_version=3, out_root=tmp_path / "e")
+    f = out / "run_x.spz"
+    b = bytearray(f.read_bytes())
+    b[10] = 0xFF
+    f.write_bytes(bytes(b))
+    with pytest.raises(ContractError, match="gzip"):
+        spz.read(f)
+    j = json.loads((out / "export.json").read_text())
+    j["files"][0]["sha256"], j["files"][0]["size_bytes"] = sha256_file(f), f.stat().st_size
+    (out / "export.json").write_text(json.dumps(j))
+    refused(cli("verify-export", out), 2, "gzip")
+
+
+def test_review_bytes_after_a_zstd_frame_inside_a_stream_are_refused(ds, tmp_path):
+    """export-formats-03: one frame per stream, ending exactly at its TOC size."""
+    good = _valid_v4(ds, tmp_path)
+    _, _, _, _, _, _, ns, tbo = struct.unpack_from("<IIIBBBBI", good)
+    last = tbo + 16 * (ns - 1)
+    csize, _usize = struct.unpack_from("<QQ", good, last)
+    for extra in (b"\x00\x01\x02\x03", zstandard.ZstdCompressor().compress(b"")):
+        b = bytearray(good + extra)
+        struct.pack_into("<Q", b, last, csize + len(extra))
+        p = tmp_path / "x.spz"
+        p.write_bytes(bytes(b))
+        with pytest.raises(ContractError, match="not a zstd frame"):
+            spz.read(p)
+
+
+def test_review_malformed_records_exit_2(ds, run, tmp_path):
+    """export-formats-04 / binding-frames-06: parse errors and missing keys are refusals."""
+    out, _ = export_run(run, ds, ["ply"], out_root=tmp_path / "e")
+    for name, edit in (
+        ("notjson", lambda t: "{not json"),
+        ("nosize", lambda t: t.replace('"size_bytes"', '"size_bytes_gone"', 1)),
+        ("nopayload", lambda t: t.replace('"source_payload_sha256"', '"x_payload"', 1)),
+    ):
+        d = tmp_path / name / out.name
+        shutil.copytree(out, d)
+        (d / "export.json").write_text(edit((out / "export.json").read_text()))
+        refused(cli("verify-export", d), 2)
+    bad = tmp_path / "cs.json"
+    bad.write_text("{broken")
+    refused(cli("export", run, "--dataset", ds, "--format", "ply", "--chunk-set", bad,
+                "--out-root", tmp_path / "e2"), 2)  # fmt: skip
+    broken = tmp_path / "brokenrun"
+    shutil.copytree(run, broken)
+    (broken / "run.json").write_text("{not json")
+    refused(
+        cli("export", broken, "--dataset", ds, "--format", "ply", "--out-root", tmp_path / "e3"), 2
+    )
+
+
+def test_review_output_conflicts_exit_2(ds, run, tmp_path):
+    """export-formats-05 / binding-frames-11."""
+    f = tmp_path / "afile"
+    f.write_text("x")
+    refused(
+        cli("export", run, "--dataset", ds, "--format", "ply", "--out-root", f),
+        2,
+        "not a directory",
+    )
+    refused(
+        runner.invoke(app, ["viz", "view", str(ds), "--describe", str(f / "x.json")]),
+        2,
+        "not a directory",
+    )
+
+
+def test_review_a_run_id_is_one_file_name(ds, tmp_path):
+    """export-formats-06: a run_id with path separators would write outside the export."""
+    write_gaussian_run(ds, tmp_path / "r", run_id="../../escaped", n=20)
+    refused(cli("export", tmp_path / "r", "--dataset", ds, "--format", "ply",
+                "--out-root", tmp_path / "eF" / "x"), 2, "single file-name")  # fmt: skip
+    assert not list(tmp_path.rglob("escaped.ply"))
+
+
+@pytest.mark.parametrize("w", [1e-24, 1e20])
+def test_review_quaternions_whose_float32_norm_fails_are_refused(ds, tmp_path, w):
+    """export-formats-07: finite, nonzero, but the float32 norm under/overflows."""
+    pc = gaussian_cloud(20, center=init_centre(ds))
+    pc.extra["rot_0"][3], pc.extra["rot_1"][3] = np.float32(w), 0.0
+    pc.extra["rot_2"][3] = pc.extra["rot_3"][3] = 0.0
+    write_gaussian_run(ds, tmp_path / "r", cloud=pc)
+    for fmt in ("splat", "spz"):
+        refused(cli("export", tmp_path / "r", "--dataset", ds, "--format", fmt,
+                    "--out-root", tmp_path / "e"), 2, "first index 3")  # fmt: skip
+
+
+def test_review_l1_every_attribute_decodes_within_its_quantum(ds, tmp_path):
+    """export-formats-10: non-unit quaternions (scaled by 0.3 and 7), scales, alpha, colour, SH.
+
+    Quanta (§5.4.4): position 0.5/4096 m; log scale 0.5/16 inside [-10, 5.9375]; alpha 0.5/255
+    (probability); colour 0.5/38.25 (dc) unclamped; SH (b/2 + 0.5)/128 with b = 8 (k < 3) or 16;
+    rotation: each small component 0.5*sqrt(1/2)/511, the largest derived from the others."""
+    from minegs.viz.gaussians import load_gaussians
+
+    pc = gaussian_cloud(300, center=init_centre(ds), seed=3)
+    for i in range(4):
+        pc.extra[f"rot_{i}"] = (
+            pc.extra[f"rot_{i}"] * np.where(np.arange(300) % 2, 0.3, 7.0)
+        ).astype("f4")
+    write_gaussian_run(ds, tmp_path / "r", cloud=pc)
+    out, rec = export_run(tmp_path / "r", ds, ["spz"], out_root=tmp_path / "e")
+    d = decode_v4(out / "run_p8.spz")
+    gs = load_gaussians(tmp_path / "r" / FINAL)
+    n = len(gs)
+    # rotation: smallest-three inverse written here from spz_spec §6
+    r = np.frombuffer(d["streams"][4], np.uint8).reshape(n, 4).astype(np.uint64)
+    comp = (
+        r[:, 0]
+        | (r[:, 1] << np.uint64(8))
+        | (r[:, 2] << np.uint64(16))
+        | (r[:, 3] << np.uint64(24))
+    )
+    largest = (comp >> np.uint64(30)).astype(int)
+    q = np.zeros((n, 4))
+    for row in range(n):
+        c, rest = int(comp[row]), 0.0
+        for i in (3, 2, 1, 0):
+            if i == largest[row]:
+                continue
+            mag, neg = c & 511, (c >> 9) & 1
+            v = np.sqrt(0.5) * mag / 511
+            q[row, i] = -v if neg else v
+            rest += v * v
+            c >>= 10
+        q[row, largest[row]] = np.sqrt(max(0.0, 1 - rest))
+    w, x, y, z = gs.rot_wxyz.astype(np.float64).T
+    src = np.stack([x, y, z, w], 1)
+    src /= np.linalg.norm(src, axis=1, keepdims=True)
+    q *= np.where(np.sum(q * src, axis=1, keepdims=True) < 0, -1, 1)
+    small = 0.5 * np.sqrt(0.5) / 511 + 1e-6
+    for row in range(n):
+        others = [i for i in range(4) if i != largest[row]]
+        assert np.abs(q[row, others] - src[row, others]).max() <= small
+    assert np.abs(q - src).max() <= 4 * small  # the derived largest stays within a few steps
+    s = np.frombuffer(d["streams"][3], np.uint8).reshape(n, 3) / 16.0 - 10.0
+    inside = (gs.log_scale >= -10) & (gs.log_scale <= 5.9375)
+    assert np.abs(s - gs.log_scale)[inside].max() <= 0.5 / 16 + 1e-6
+    sh = (np.frombuffer(d["streams"][5], np.uint8).reshape(n, 15, 3).astype(float) - 128) / 128
+    src_sh = gs.sh_coefficient_major().astype(np.float64)
+    ok = np.abs(src_sh) < 1.0
+    err = np.abs(sh - src_sh)
+    assert err[:, :3][ok[:, :3]].max() <= (4 + 0.5) / 128 + 1e-6
+    assert err[:, 3:][ok[:, 3:]].max() <= (8 + 0.5) / 128 + 1e-6
+    rt = rec.files[0].roundtrip
+    assert rt["position_within_quantum"] is True and rt["streams_equal"] is True
+    assert set(rt["per_attribute_max_abs_error"]) >= {
+        "position_m", "alpha", "colour_dc_unclamped", "log_scale_unclamped", "rotation_xyzw", "sh_unclamped"
+    }  # fmt: skip
+    assert rt["per_attribute_max_abs_error"]["rotation_xyzw"] <= 4 * small
+
+
+def test_review_every_cfg_witness_is_recorded_with_its_value(ds, tmp_path):
+    """export-formats-14: a cfg.yml saying false is recorded, not dropped."""
+    write_gaussian_run(ds, tmp_path / "off", run_id="off", n=20)
+    (tmp_path / "off" / "trainer").mkdir()
+    (tmp_path / "off" / "trainer" / "cfg.yml").write_text("antialiased: false\n")
+    out, rec = export_run(tmp_path / "off", ds, ["spz"], out_root=tmp_path / "e")
+    assert decode_v4(out / "off.spz")["flags"] == 0
+    assert rec.run.antialiased_witnesses == [
+        {"source": "trainer/cfg.yml", "value": False, "recorded": "false"}
+    ]

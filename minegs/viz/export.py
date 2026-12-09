@@ -17,10 +17,10 @@ from __future__ import annotations
 import shutil
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, ClassVar
+from typing import Any, ClassVar, Literal
 
 import numpy as np
-from pydantic import Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from minegs.core.config import VersionedModel
 from minegs.core.errors import ContractError, MinegsError
@@ -43,6 +43,48 @@ CHUNK_NOTE = (
 )
 
 
+class _Strict(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class ExportRun(_Strict):
+    """The run an export was read from, as it was at export time (§4.1 ``run``)."""
+
+    run_id: str
+    run_dir: str
+    run_record_sha256: str
+    status: str
+    profile: str | None
+    runner: str
+    real_gpu_training: bool
+    chunk: dict[str, Any] | None
+    final_model: str
+    source_sha256: str
+    source_size_bytes: int
+    source_payload_sha256: str
+    gaussian_count_file: int
+    gaussian_count_run_json: int | None
+    sh_degree: int
+    property_names: list[str]
+    antialiased_witnesses: list[dict[str, Any]]
+
+
+class ExportFile(_Strict):
+    """One written file (§4.1 ``files[]``)."""
+
+    path: str
+    format: Literal["ply", "splat", "spz"]
+    sha256: str
+    size_bytes: int
+    gaussian_count: int
+    format_version: str | int
+    sh_degree_written: int
+    flags: int | None = None
+    encoding: dict[str, Any]
+    losses: list[dict[str, Any]]
+    roundtrip: dict[str, Any]
+
+
 class ExportRecord(VersionedModel):
     """``export/<export_id>/export.json`` (schema 1.0). Write-once."""
 
@@ -52,14 +94,14 @@ class ExportRecord(VersionedModel):
     created_at: str
     purpose: str = wording.EXPORT_PURPOSE
     dataset: dict[str, str]
-    run: dict[str, Any]
+    run: ExportRun
     chunk_set: dict[str, Any] | None = None
     frame: str = "LOCAL_METRIC"
     unit: str = "m"
     transforms_applied: list[str] = Field(default_factory=list)
     T_tls_from_local: list[list[float]]
     axes: dict[str, Any]
-    files: list[dict[str, Any]]
+    files: list[ExportFile]
     compatibility: dict[str, str]
     notes: list[str] = Field(default_factory=list)
     claims: list[str] = Field(default_factory=list)
@@ -67,16 +109,27 @@ class ExportRecord(VersionedModel):
 
 
 def _antialias_witnesses(rec, run_dir: Path) -> list[dict[str, Any]]:
-    from minegs.eval.surface.render import collect_render_witnesses
+    """Every place that says whether the run trained antialiased, with what it says (§5.4.4).
 
-    found = collect_render_witnesses(
-        rec, run_dir, cfg_files=("backend_out/cfg.yml", "trainer/cfg.yml")
-    )
-    out = [
-        {"source": src, "value": True, "why": why}
-        for opt, src, why in found
-        if opt == "antialiased"
-    ]
+    The trainer's ``cfg.yml`` copies (``backend_out/`` and ``trainer/``) and ``run.json``'s
+    ``trainer_config`` are recorded with their value, true or false. argv and the profile only
+    ever witness "on" (``collect_render_witnesses``), so those appear only when they do.
+    """
+    from minegs.eval.surface.render import collect_render_witnesses
+    from minegs.train.backends.gsplat import _trainer_config, canonical_option
+
+    out: list[dict[str, Any]] = []
+    for rel in ("backend_out/cfg.yml", "trainer/cfg.yml"):
+        cfg = run_dir / rel
+        if not cfg.is_file():
+            continue
+        for key, raw in _trainer_config(cfg).items():
+            if canonical_option(key) == "antialiased":
+                value = str(raw).strip().lower() in ("true", "1", "yes")
+                out.append({"source": rel, "value": value, "recorded": str(raw)})
+    for opt, src, why in collect_render_witnesses(rec, run_dir, cfg_files=()):
+        if opt == "antialiased":
+            out.append({"source": src, "value": True, "why": why})
     tc = (rec.trainer_config or {}).get("antialiased")
     if tc is not None:
         out.append({"source": "run.json trainer_config.antialiased", "value": bool(tc)})
@@ -150,7 +203,7 @@ def _write_ply(gs, path: Path) -> dict:
                      "payload_sha256": sha},
         "losses": [],
         "roundtrip": {"decoder": "minegs.viz.formats.ply3dgs", "count_equal": True,
-                      "payload_equal": True, "within_format_quantum": True},
+                      "payload_equal": True},
     }  # fmt: skip
 
 
@@ -162,11 +215,20 @@ def _write_splat(gs, path: Path) -> dict:
     back = splat.read(path)
     if len(back) != len(gs):
         raise ContractError(f"{path}: decoded {len(back)} splats, wrote {len(gs)}")
-    scale = np.exp(gs.log_scale.astype(np.float32))
-    order = np.argsort(
-        -(1.0 / (1.0 + np.exp(-gs.opacity.astype(np.float32))) * np.prod(scale, 1)), kind="stable"
-    )
-    pos_err = _max_err(back["pos"], gs.xyz.astype(np.float32)[order])
+    order = splat.sort_order(gs)
+    pos = gs.xyz.astype(np.float32)[order]
+    alpha = (1.0 / (1.0 + np.exp(-gs.opacity.astype(np.float64))))[order]
+    rgb = (0.5 + splat.SH_C0 * gs.f_dc.astype(np.float64))[order]
+    unclipped = ((rgb >= 0) & (rgb <= 1)).all(axis=1)
+    q = gs.rot_wxyz.astype(np.float64)[order]
+    q /= np.linalg.norm(q, axis=1, keepdims=True)
+    errs = {
+        "position_m": _max_err(back["pos"], pos),
+        "scale": _max_err(back["scale"], np.exp(gs.log_scale.astype(np.float32))[order]),
+        "alpha": _max_err(back["rgba"][:, 3] / 255.0, alpha),
+        "rgb_unclipped": _max_err(back["rgba"][unclipped, :3] / 255.0, rgb[unclipped]),
+        "rotation": _max_err((back["rot"].astype(np.float64) - 128) / 128, q),
+    }
     return {
         "format_version": "antimatter15 32-byte",
         "gaussian_count": len(back),
@@ -177,8 +239,8 @@ def _write_splat(gs, path: Path) -> dict:
                    {"name": "colour clipped to 0..255", "count": losses["colour_clipped"], "note": "truncation, not rounding"},
                    {"name": "alpha and rotation quantised to 8 bits", "count": None, "note": "1/255 and 1/128 steps"}],
         "roundtrip": {"decoder": "minegs.viz.formats.splat", "count_equal": True,
-                      "per_attribute_max_abs_error": {"position_m": pos_err},
-                      "within_format_quantum": pos_err == 0.0},
+                      "per_attribute_max_abs_error": errs,
+                      "position_and_scale_exact": errs["position_m"] == 0.0 and errs["scale"] == 0.0},
     }  # fmt: skip
 
 
@@ -207,12 +269,29 @@ def _write_spz(gs, path: Path, version: int, antialiased: bool) -> dict:
         )
     q = 0.5 / (1 << spz.FRACTIONAL_BITS)  # x*4096 is exact in float32; the decode is exact
     pos_err = _max_err(back.positions, cloud.positions)
+    src_q = np.asarray(cloud.rotations_xyzw, np.float64)
+    src_q /= np.linalg.norm(src_q, axis=1, keepdims=True)
+    sign = np.where(np.sum(src_q * back.rotations_xyzw, axis=1, keepdims=True) < 0, -1.0, 1.0)
+    col_raw = np.asarray(cloud.dc, np.float64) * 38.25 + 127.5
+    col_in = (col_raw > -0.5) & (col_raw < 255.5)
+    sc_raw = (np.asarray(cloud.log_scales, np.float64) + 10.0) * 16.0
+    sc_in = (sc_raw > -0.5) & (sc_raw < 255.5)
     errs = {
         "position_m": pos_err,
-        "log_scale": _max_err(
-            np.clip(back.log_scales, -10, 5.9375), np.clip(cloud.log_scales, -10, 5.9375)
+        "alpha": _max_err(
+            1.0 / (1.0 + np.exp(-back.logit_alphas)),
+            1.0 / (1.0 + np.exp(-np.asarray(cloud.logit_alphas, np.float64))),
         ),
+        "colour_dc_unclamped": _max_err(back.dc[col_in], np.asarray(cloud.dc, np.float64)[col_in]),
+        "log_scale_unclamped": _max_err(
+            back.log_scales[sc_in], np.asarray(cloud.log_scales, np.float64)[sc_in]
+        ),
+        "rotation_xyzw": _max_err(back.rotations_xyzw * sign, src_q),
     }
+    if cloud.sh is not None:
+        sh_src = np.asarray(cloud.sh, np.float64)
+        sh_in = np.abs(sh_src) < 1.0  # outside [-1, 1) the byte clamps
+        errs["sh_unclamped"] = _max_err(back.sh[sh_in], sh_src[sh_in])
     flags = info.flags
     return {
         "format_version": version,
@@ -228,7 +307,7 @@ def _write_spz(gs, path: Path, version: int, antialiased: bool) -> dict:
             "note": "position 1/4096 m, log scale 1/16, alpha 1/255, colour 1/38.25, rotation smallest-three 9 bit, SH 1/16 or 1/8"}],
         "roundtrip": {"decoder": "minegs.viz.formats.spz", "count_equal": True,
                       "streams_equal": True, "per_attribute_max_abs_error": errs,
-                      "within_format_quantum": bool(pos_err <= q)},
+                      "position_within_quantum": bool(pos_err <= q)},
     }  # fmt: skip
 
 
@@ -267,6 +346,15 @@ def export_run(
     manifest = Manifest.load_dataset(ds, strict_layout=False)
     dataset_hash = sha256_tree(ds, DATASET_HASH_PATTERNS)
     rec, gs = load_bound_run(run_dir, manifest, dataset_hash)
+    if (
+        not rec.run_id
+        or rec.run_id in (".", "..")
+        or Path(rec.run_id).name != rec.run_id
+        or "\\" in rec.run_id
+    ):
+        raise ContractError(
+            f"run_id {rec.run_id!r} is not a single file-name component; it names the export files"
+        )
     cs = (
         _check_chunk_set(Path(chunk_set), rec, run_dir, manifest, dataset_hash)
         if chunk_set
@@ -291,11 +379,16 @@ def export_run(
             tools["zstandard"] = spz.require_zstandard().__version__
 
     root = Path(out_root) if out_root is not None else ds.resolve().parent / "export"
+    if root.exists() and not root.is_dir():
+        raise ContractError(f"export root {root} exists and is not a directory")
     export_id = make_id("export")
     final, partial = root / export_id, root / f"{export_id}{PARTIAL}"
     if final.exists() or partial.exists():
         raise ContractError(f"{final} already exists; an export is written once")
-    partial.mkdir(parents=True)
+    try:
+        partial.mkdir(parents=True)
+    except OSError as e:
+        raise ContractError(f"cannot create {partial}: {e}") from e
     try:
         files = []
         for fmt in formats:
@@ -375,27 +468,25 @@ def verify_export(export_dir: str | Path) -> ExportRecord:
     if rec.export_id != d.name:
         raise ContractError(f"{d}: export.json names {rec.export_id}")
     for f in rec.files:
-        p = d / f["path"]
-        if Path(f["path"]).name != f["path"] or not p.is_file():
-            raise ContractError(f"{d}: listed file {f['path']} is missing")
-        if p.stat().st_size != f["size_bytes"] or sha256_file(p) != f["sha256"]:
+        p = d / f.path
+        if Path(f.path).name != f.path or not p.is_file():
+            raise ContractError(f"{d}: listed file {f.path} is missing")
+        if p.stat().st_size != f.size_bytes or sha256_file(p) != f.sha256:
             raise ContractError(f"{p}: size or sha256 differs from export.json")
-        if f["format"] == "ply":
+        if f.format == "ply":
             sha, n, _ = ply3dgs.payload_sha256(p)
-            if sha != rec.run["source_payload_sha256"]:
+            if sha != rec.run.source_payload_sha256:
                 raise ContractError(f"{p}: payload is not the source payload")
-        elif f["format"] == "splat":
+        elif f.format == "splat":
             n = len(splat.read(p))
-        elif f["format"] == "spz":
+        else:
             _, info, _ = spz.read(p)
             n = info.num_points
-        else:
-            raise ContractError(f"{p}: unknown format {f['format']!r}")
-        if n != f["gaussian_count"] or n != rec.run["gaussian_count_file"]:
+        if n != f.gaussian_count or n != rec.run.gaussian_count_file:
             raise ContractError(
-                f"{p}: decodes to {n} Gaussians, export.json says {f['gaussian_count']}"
+                f"{p}: decodes to {n} Gaussians, export.json says {f.gaussian_count}"
             )
-    listed = {f["path"] for f in rec.files} | {EXPORT_FILE}
+    listed = {f.path for f in rec.files} | {EXPORT_FILE}
     extra = sorted(p.name for p in d.iterdir() if p.name not in listed)
     if extra:
         raise ContractError(f"{d}: files not listed in export.json: {extra}")

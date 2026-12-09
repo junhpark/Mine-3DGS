@@ -991,15 +991,132 @@ C4 (hostile review 와 문서):
 
 ### 12.2 구현하며 정한 것
 
-(구현 단계에서 채운다.)
+계약이 비어 있던 곳, 또는 계약 문구보다 좁게 구현한 곳이다. 모두 fail-closed 방향이다.
+
+* **파일 배치.** `viz/scene.py` (`build_scene`·`load_bound_run`·`SceneDescription`), `viz/gaussians.py`
+  (`load_gaussians`·`covariances`), `viz/wording.py`, `viz/viser_adapter.py` (`serve`·`wait`·`ServedScene`),
+  `viz/export.py` (`ExportRecord`·`export_run`·`verify_export`), `viz/formats/{ply3dgs,splat,spz}.py`.
+  `viz/viewer.py`·`viz/compare.py` 는 지웠다. stash 의 `viz/spz.py` (gzip v3 WIP) 는 `viz/formats/spz.py` 로
+  다시 썼다 (v4 + v3, fractionalBits 12 고정, 범위 밖은 거부).
+* **frame 판정 문구.** `_expect_frame` 은 기대값과 다르면 먼저 `require_metric_frame` 을 부르고, 그것이 내는
+  `FrameError` (SFM_INTERNAL·UNKNOWN 등 비 metric) 의 문구 뒤에 힌트 (`--no-init`, `--golden-gate`) 를 붙여 다시
+  올린다. metric 이지만 다른 label 은 "is labelled X, not Y" 로 거부한다.
+* **`check_run_binding`.** 이름만 공개로 바꿨고 (줄 수 불변, compare-runs 호출 그대로) 동작·메시지는 같다.
+* **zstd level.** `ZstdCompressor()` 기본값을 "기록" 하는 대신 `ZstdCompressor(level=3)` 으로 명시해 넘긴다
+  (0.26.0 의 기본값과 같음). 기록한 값이 실제로 쓴 값이 되게 하려는 것이다.
+* **antialiased witness collector.** `eval/surface/render.py` 에 `collect_render_witnesses(record, run_dir,
+  cfg_files)` 를 두고 `(option, source, why)` 목록을 돌려준다 (예외 없음). `require_reproducible_render` 는 그
+  위에서 이전과 같은 dict 를 만들어 같은 문구로 거부한다 (argv 는 덮어쓰기, 나머지는 setdefault — 이전 순서
+  그대로). export 는 `cfg_files=("backend_out/cfg.yml", "trainer/cfg.yml")` 로 부르고 `antialiased` 만 고르며,
+  `run.json trainer_config.antialiased` 가 있으면 그 값도 witness 로 남긴다 (false 도 기록, flag 는 true 하나라도
+  있을 때만).
+* **export.json 의 `roundtrip`.** `.ply` 는 `payload_equal`, `.spz` 는 `streams_equal` (다시 읽은 uncompressed
+  stream 이 encode 한 stream 과 바이트로 같음) 과 위치 오차 ≤ 0.5/4096 m 를 기록한다. `.splat` 은 위치 오차 (0) 를
+  기록한다. loss 이름은 사람이 읽는 문구 ("alpha at byte 0 or 255 (saturated)" 등) 로 적는다.
+* **export 의 거부 순서.** 형식 인자 → 경로 존재 → dataset·run 바인딩 → chunk set → (spz) 범위 → (spz v4)
+  zstandard. 데이터 거부 (2) 가 의존성 없음 (4) 보다 먼저다 (viewer 와 같은 원칙).
+* **`.partial` 정리.** `MinegsError` (처리된 거부) 에서만 `.partial` 을 지운다. 그 밖의 예외는 crash 로 보고
+  `.partial` 을 남긴다 (`verify-export` 가 거부). `verify-export` 는 `export.json` 에 없는 파일이 디렉터리에 있어도
+  거부한다.
+* **section ring.** 빈 bin 은 bin 중심각에 대한 주기적 선형 보간 (`np.interp(period=2π)`) 으로 그린다. 저장된
+  `center` 와 다시 계산한 위치의 차이 (m) 를 layer note 로만 보인다 (각도 편차는 적지 않는다).
+* **scrubber 의 section 정보.** 가장 가까운 station 은 `argmin |Δs|` 이다 (동률이면 앞의 것 = 작은 chainage).
+* **CLI.** `viz view --describe` 는 부모 디렉터리를 만든다. `viz export` 의 `--format` 은 typer 필수 옵션이라
+  없으면 typer 사용 오류 (exit 2) 다. 중복 형식도 거부한다.
+* **golden-gate T15.** 기존 `tests/test_golden_gate.py` 를 고치지 않고 `tests/test_phase8_viewer.py::test_t15_*`
+  로 새 key 와 명령 문자열을 단언한다 (같은 session fixture).
+* **기존 테스트 갱신.** `tests/test_train_ingest_viz.py::test_splat_export` 는 지운 `write_splat` 대신
+  `load_gaussians` + `formats.splat.encode` 로 같은 단언 (32·N 바이트) 을 한다.
+* **`export` extra 하한.** 계약 AD-13·§5.6 은 `zstandard>=0.26,<1` 이었다. 0.26.0 은 Python ≥ 3.11 만 지원해
+  CI 의 3.10 job 이 설치 단계에서 실패했다 (`b171160`). `zstandard>=0.25,<1` 로 바꿨다: 3.10 은 0.25.0 을 받고,
+  Phase 8 export 테스트는 0.26.0 (로컬 3.11) 과 0.25.0 (로컬 `--target` 설치, 그리고 CI 3.10) 둘 다에서 통과한다.
+  level 은 두 버전 모두 명시적으로 3 을 넘긴다.
+* **장면의 입력 값과 문구 guard (hostile review 뒤).** layer 이름과 label 은 **template** 으로 저장한다
+  (`runs/{run_id}`, `profile {profile}`, `depth_source not re-derived: {reason}` 등). 채울 값은 layer 의 `values`
+  에, centreline 파일 이름은 `verbatim.paths` 에 둔다. guard 는 `SceneDescription` 전체를 key 와 값까지 훑되
+  `verbatim`·`dataset`·`provenance` 와 각 layer 의 `name`·`values`·`sources`·`bindings` 만 뺀다. 그래서 run·profile·
+  파일 이름에 guard 단어가 있어도 장면은 그려지고 (exit 0), minegs 가 쓴 문구만 검사된다. §4.2 의 layer 항목에
+  `name_template`·`values` 두 key 가 더해졌다. adapter 는 화면에 그릴 때만 template 을 채운다.
+* **화면에 보이는 것.** adapter 는 각 layer 의 label·note (채운 것), camera 역할 범례 (개수·색), 색 범례
+  (interpolated bin·unobserved station·beyond scale·scrubber 강조) 를 GUI markdown 으로 보인다. interpolated bin
+  색 (160,0,255) 과 beyond-scale 색 (255,0,255) 은 다르다.
+* **scrubber.** 가장 가까운 station 은 `(|Δs|, chainage)` 사전순 최소로 고른다 (record 의 station 순서와 무관하게
+  동률은 작은 chainage). 그 station 의 ring 을 굵은 흰 선 (`/scrubber/<section layer>`) 으로 강조하고, invalid 이면
+  강조를 숨긴다.
+* **입력 파싱 거부.** `VersionedModel.load` 가 JSON/YAML 파싱 오류를 `ContractError` 로 바꾼다 (run.json·chunk
+  plan/set·export.json 모두). `--tls`·`--sections`·`--chunk-plan`·`--chunk-set` 은 파일, `--run`·`--golden-gate` 는
+  디렉터리여야 한다. 깨진 PLY·centreline·golden-gate report 는 2 로 거부한다.
+* **float32 검사 범위.** init·splat 중심·golden-gate sample·surface 도 TLS 처럼 cap **전에** 전체 배열을
+  `check_float32_safe` 로 검사한다 (거부가 `--max-points` 에 달려 있지 않게).
+* **같은 run 두 번.** plan 모드가 아니어도 같은 `run_id` 를 두 번 주면 거부한다 (한 run = 한 layer).
+* **section 자기 일관성.** valid 인데 관측 bin 이 하나도 없거나, `None` radius 수가 `empty_bins` 와 다르면
+  그리기 전에 거부한다. 저장된 tangent 와 다시 계산한 축 방향의 각도 차 (deg) 도 정보로 적는다.
+* **export 강화.** `export.json` 의 `files[]`·`run` 은 typed model (`extra="forbid"`) 이다. `run_id` 는 하나의
+  파일 이름이어야 한다 (`/`·`\`·`..` 거부). `--out-root` 가 파일이면 거부한다. `.splat` alpha 는 base 와 같은
+  float64 sigmoid → float32 이다 (동률이 없으면 base 와 바이트가 같다). v4 reader 는 stream 안의 zstd frame 뒤
+  여분 바이트·두 번째 frame 을 거부하고 (`allow_extra_data=False`), v3 reader 는 손상된 deflate (`zlib.error`) 를
+  거부한다. float32 제곱 norm 이 0 이나 inf 가 되는 quaternion 은 load 시점에 거부한다. 같은 header 안의 두 번째
+  `comment minegs frame=` 줄·두 번째 `format` 줄도 거부한다.
+* **`roundtrip` 기록.** `within_format_quantum` 이라는 이름 대신 실제로 확인한 것만 적는다: `.spz` 는
+  `streams_equal` 과 `position_within_quantum` (≤ 0.5/4096 m) 에 더해 위치·alpha·colour·log scale·rotation·SH 의
+  decode 오차를 모두 기록하고, `.splat` 은 `position_and_scale_exact` 와 alpha·rgb·rotation 오차를 기록한다.
+* **antialiased witness.** cfg.yml 두 곳은 값이 true 든 false 든 `{source, value, recorded}` 로 남긴다. argv 와
+  profile 은 "켜짐" 만 증언할 수 있으므로 켜져 있을 때만 남는다.
+* **포트.** serve 경로는 viser import 전에 `--port` 가 0–65535 인지 확인한다 (범위 밖이면 viser 의 server
+  thread 가 죽고 CLI 가 멈췄다). viser 가 1.1.x 가 아니면 `MissingDependencyError` (4) 다.
+* **CI viz job.** `pytest -m viz` 를 tree 전체에 돌리고 (core extra·CPU torch 설치), `timeout-minutes: 20` 이다.
 
 ### 12.3 negative test 대응 (§8)
 
-(구현 단계에서 채운다.)
+| § 8 | 테스트 |
+|---|---|
+| T1 | `test_phase8_viewer.py::test_t1_*`, `test_phase8_export.py::test_t1_*` |
+| T2–T7 | `test_phase8_viewer.py::test_t2_*` … `test_t7_*` |
+| T8 | `test_phase8_viewer.py::test_t8_*` (thin·f_rest 7·uchar·ascii·big-endian·list·element·comment) |
+| T9 | `test_phase8_viewer.py::test_t9_*`, `test_phase8_export.py::test_t9_*` (세 형식, export 디렉터리 없음) |
+| T10–T14 | `test_phase8_viewer.py::test_t10_*` … `test_t14_*` |
+| T15 | `test_phase8_viewer.py::test_t15_*` |
+| T16–T18 | `test_phase8_viewer.py::test_t16_*` … `test_t18_*` (T18 picker 는 recording stand-in) |
+| T19–T25 | `test_phase8_layers.py::test_t19_*` … `test_t25_*` |
+| T26–T29 | `test_phase8_viewer.py::test_t26_*` … `test_t29_*` |
+| T30–T31 | `test_phase8_viewer.py::test_t30_*`, `test_t31_*` (`@pytest.mark.viz`, CI `viz` job) |
+| T32–T44 | `test_phase8_export.py::test_t32_*` … `test_t44_*` (T36 은 다섯 테스트, L1 은 `test_l1_*`) |
+| T45 | 기존 compare-runs 테스트 (`tests/test_phase4_compare.py`) 가 바뀌지 않고 통과 |
+
+추가: `test_the_run_layer_is_one_splat_layer_per_run_never_concatenated`,
+`test_refusals_on_the_serve_path_never_construct_a_server`, `test_a_describe_file_is_written_once_and_never_over`,
+`test_the_old_cli_spellings_are_usage_errors`.
+
+hostile review 회귀 테스트 (§12.4) 는 각 파일 끝의 `test_review_*` 이고, docstring 이 finding id 를 적는다.
 
 ### 12.4 hostile review
 
-(구현 단계에서 채운다. 한 번, bounded.)
+한 번, bounded (Workflow `phase8-hostile-review`). 네 관점 (binding·frame·float32 / export·형식 / adapter·CI·의존성 /
+layer·문구) 이 각자 AD-1–16·§5·§7 을 코드와 테스트로 추적했고, 관점마다 별도 검증자가 모든 finding 을 probe 로
+반박하려 했다. **51 건 중 49 건 확인, 2 건 반박** (verify-export `--help` 가 guard 대상 아님 → 이미 대상;
+golden-gate 문제 목록이 banner 에 없음 → §5.3.4 에 따라 `verbatim` 이 맞음). 확인된 49 건은 모두 고쳤고 각각
+회귀 테스트가 있다 (`test_review_*`). 그중 blocking 이던 것:
+
+| finding | 결함 | 수정 |
+|---|---|---|
+| export-formats-01 | `.splat` alpha 를 float32 sigmoid 로 계산해 동률 없는 입력에서도 base 와 바이트·순서가 달랐다 | float64 sigmoid → float32 (base 와 같음), base 공식과 바이트 비교 테스트 |
+| export-formats-02 | 손상된 v3 deflate 가 `zlib.error` 로 exit 1 | `zlib.error` 도 `ContractError` |
+| binding-frames-01 | `point_cloud/` 자체가 symlink 이면 바깥 model 이 바인딩되었다 | run 디렉터리에 anchor, 디렉터리 symlink 거부 |
+| binding-frames-02 / layers-wording-1 | run·profile·파일 이름의 guard 단어가 exit 1 을 냈다 | template + `values`/`verbatim` 분리 (§12.2) |
+| layers-wording-2 / adapter-ci-deps-1 | 화면에 label·note·범례가 하나도 보이지 않았다 (describe JSON 에만 있음) | GUI markdown 으로 표시, 색 범례 |
+| adapter-ci-deps-2 | camera picker 가 다른 camera 의 이미지를 이전 이름으로 보였다 | label 갱신, "(none)" 이면 숨김 |
+
+should_fix 이던 것: v4 stream 안 여분 바이트 수용, 파싱 오류·누락 key 의 exit 1 (export.json·run.json·chunk set·
+golden-gate report·PLY·centreline), 파일인 `--out-root`/`--describe` 부모, `run_id` 경로 탈출, float32 norm 이
+깨지는 quaternion, cap 에 달린 float32 거부, 같은 run 두 번, golden-gate sample label 테스트 없음, section 자기
+불일치의 exit 1, ring 공식·heatmap 방향·chunk 행을 잡지 못하던 테스트, stable 정렬·SH bucket·rotation 을 잡지
+못하던 테스트, `within_format_quantum` 과장, scrubber 동률·강조 없음, 범위 밖 `--port` 로 CLI 멈춤, 호환되지 않는
+viser 의 exit 1, T30 이 모든 layer·callback 을 보지 않음, serve 성공 경로 테스트 없음. nit: 동어반복 assert,
+guard 가 legend key 등을 보지 않음, interpolated layer cap, tangent 편차, `inf` heatmap scale, checkbox 가 하위
+layer 까지 토글, cfg false witness 누락, 중복 frame comment, viz job 범위, serve 경로 거부 테스트 한 행뿐.
+
+수정이 실제로 잡히는지 확인하려고 핵심 수정을 하나씩 되돌려 보았다 (bin 중심 θ 의 +0.5, float64 sigmoid, stable
+정렬, SH bucket, rotation 정규화, `point_cloud/` anchor): 각각 해당 회귀 테스트가 실패한다.
 
 ### 12.5 검증
 
@@ -1008,7 +1125,16 @@ C4 (hostile review 와 문서):
 
 ### 12.6 한계와 미룬 것
 
-(구현 단계에서 채운다.)
+* **external-tool compatibility: NOT VERIFIED.** reference SPZ library 의 build·실행은 이 환경에서 하지 않았다
+  (읽기만). 바이트 conformance 는 손으로 유도한 golden bytes (L2) 와 독립 decoder (L1) 뿐이다. H1 은 사람 기록
+  (`docs/PHASE8_ACCEPTANCE.md`) 전까지 수행되지 않은 것이다.
+* **G2 (실데이터 사람 검토): NOT PERFORMED**, real data NOT USED. 합성 walk-through 도 하지 않았다.
+* **viewer 의 실제 브라우저 렌더링은 시험하지 않았다.** CI `viz` job 은 127.0.0.1 server 가 뜨고 handle 이 생기는
+  것까지만 본다. 화면에 무엇이 보이는지는 G2/H1 의 사람 관찰이다.
+* splat covariance 는 viser 1.1.x 가 float16 으로 pack 한다 (display 전용, §13 #5).
+* 축 변환 (RUB/RDF) 없음 (§13 #1). 외부 도구에서 갱도가 옆으로 누워 보일 수 있다.
+* mesh layer 없음 (mesh producer 없음). epoch before/after 없음 (Phase 7 미구현). FastAPI 계획 없음.
+* chunk set 단위 export 는 미룸 (§13 #12). ±2048 m 밖 Gaussian 의 `.spz` 는 거부 (§13 #4).
 
 ## 13. PO 결정이 필요한 항목
 

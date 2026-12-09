@@ -1137,3 +1137,5 @@ architecture 변경이 필요하면 구현 중 암묵적으로 바꾸지 말고 
 | `.spz` 에 ±2048 m 밖 Gaussian, reference reader 비율 한계를 넘는 cloud, 잘못된 header·TOC·stream·꼬리 바이트 | `ContractError` (exit 2), 아무것도 쓰지 않음 | reference writer 는 조용히 wrap 한다 (Phase 8 §5.4.4; `test_t37`, `test_t38`, `test_t39`) | PO 결정 (§13 #4) |
 | `.partial`·`export.json` 없는 디렉터리·sha/크기/decode 개수 불일치의 `verify-export` | `ContractError` (exit 2) | crash 가 남긴 것은 export 가 아니다 (Phase 8 §4.1; `test_t33`, `test_t34`) | 해당 없음 (설계) |
 | zstandard 없이 `.spz` v4, viser 없이 `viz view` (serve) | `MissingDependencyError` (exit 4), 데이터 거부가 먼저 | 실제 extra 만 이름 붙인다 (Phase 8 §5.6; `test_t29`, `test_t40`) | `minegs[export]`·`minegs[viz]` 설치 |
+| 같은 `run_id` 두 번, 범위 밖 `--port`, 파일인 `--out-root`·`--describe` 부모, 경로 성분이 여럿인 `run_id`, 깨진 run.json·export.json·golden-gate report·PLY | `ContractError` (exit 2) | 거부는 traceback (exit 1) 이 아니다 (Phase 8 §12.2, §12.4; `test_review_*`) | 해당 없음 (설계) |
+| 설치된 viser 가 1.1.x 아님 | `MissingDependencyError` (exit 4) | adapter 의 signature 는 1.1.1 에서 읽었다 (Phase 8 §12.2) | `minegs[viz]` 설치 |

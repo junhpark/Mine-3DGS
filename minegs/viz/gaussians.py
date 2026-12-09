@@ -86,16 +86,22 @@ def load_gaussians(path: str | Path) -> GaussianSet:
     lines = data[:end].decode("ascii", "replace").split("\n")[1:]
     fmt, n_vertex, frame = None, None, "UNKNOWN"
     names: list[str] = []
-    elements = 0
+    elements = formats = frames = 0
     for line in lines:
         tok = line.split()
         if not tok:
             continue
         kind = tok[0]
         if kind == "format":
+            formats += 1
+            if formats > 1:
+                raise _refuse(path, "more than one 'format' line")
             fmt = " ".join(tok[1:])
         elif kind == "comment":
             if len(tok) == 3 and tok[1] == "minegs" and tok[2].startswith("frame="):
+                frames += 1
+                if frames > 1:
+                    raise _refuse(path, "more than one 'comment minegs frame=' line")
                 frame = tok[2].split("=", 1)[1]
             else:
                 raise _refuse(path, f"unexpected comment {line.strip()!r}")
@@ -168,6 +174,17 @@ def load_gaussians(path: str | Path) -> GaussianSet:
     if zero.any():
         raise _refuse(
             path, f"{int(zero.sum())} zero quaternion(s), first index {int(np.argmax(zero))}"
+        )
+    # Every writer normalises in float32 (the formats' own arithmetic): a quaternion whose float32
+    # squared norm underflows to 0 or overflows to inf would become NaN/inf rotation bytes.
+    with np.errstate(over="ignore", under="ignore"):
+        sq = np.sum(gs.rot_wxyz * gs.rot_wxyz, axis=1, dtype=np.float32)
+    bad_norm = (sq == 0) | ~np.isfinite(sq)
+    if bad_norm.any():
+        raise _refuse(
+            path,
+            f"{int(bad_norm.sum())} quaternion(s) whose float32 norm under- or overflows, first "
+            f"index {int(np.argmax(bad_norm))}",
         )
     return gs
 

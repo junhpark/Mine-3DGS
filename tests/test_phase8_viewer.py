@@ -11,6 +11,7 @@ import json
 import re
 import shutil
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -617,13 +618,33 @@ def test_t30_a_real_loopback_server_reports_its_actual_port(ds, run):
     s.listen()
     taken = s.getsockname()[1]
     try:
-        served = serve(build_scene(ds, runs=[run], max_points=2000), port=taken)
+        served_scene = build_scene(ds, runs=[run], max_points=2000)
+        served = serve(served_scene, port=taken)
         try:
             port = served.server.get_port()
             assert port != taken and served.url == f"http://127.0.0.1:{port}"
             assert served.server.get_host() == "127.0.0.1"
-            scene_layers = [n for n in served.handles if "/" not in n or n.startswith("runs/")]
-            assert {"init", "runs/run_p8", "centerline"} <= set(scene_layers)
+            for L in served_scene.layers:  # every layer drew what it says it shows
+                if L.kind in ("frustums", "markers"):
+                    assert len(served.members[L.name]) == L.shown, L.name
+                elif L.kind == "segments" and not len(L.arrays["segments"]):
+                    assert served.members[L.name] == [], L.name
+                else:
+                    assert served.handles[L.name] is not None, L.name
+            # the callbacks run against real viser 1.1.1 (synchronously on assignment)
+            name = served_scene.layer("cameras").meta["names"][1]
+            served.gui["picker"].value = name
+            assert served.handles[f"cameras/{name}"].image is not None
+            assert served.gui["image"].label == name
+            served.gui["picker"].value = "(none)"
+            assert served.gui["image"].visible is False
+            served.gui["slider"].value = 30.0
+            assert np.allclose(
+                served.handles["scrubber"].position, served_scene.scrubber.at(30.0)["position"]
+            )
+            box = served.gui["layer:init"]
+            box.value = False
+            assert all(h.visible is False for h in served.members["init"])
         finally:
             served.stop()
     finally:
@@ -669,3 +690,268 @@ def test_t31_the_viser_signatures_the_adapter_relies_on():
         "add_markdown",
     ):
         assert callable(getattr(GuiApi, m))
+
+
+# ---------------------------------------------------------------- hostile-review regressions (§12.4)
+
+
+def test_review_a_symlinked_point_cloud_directory_is_refused(ds, tmp_path):
+    """binding-frames-01: the anchor is the run itself, not where point_cloud/ points."""
+    write_gaussian_run(ds, tmp_path / "r")
+    shutil.move(tmp_path / "r" / "point_cloud", tmp_path / "elsewhere")
+    (tmp_path / "r" / "point_cloud").symlink_to(tmp_path / "elsewhere")
+    refused(
+        view(ds, "--run", tmp_path / "r", "--describe", tmp_path / "o.json"), 2, "under point_cloud"
+    )
+    res = runner.invoke(app, ["viz", "export", str(tmp_path / "r"), "--dataset", str(ds), "--format",
+                              "ply", "--out-root", str(tmp_path / "e")])  # fmt: skip
+    refused(res, 2, "under point_cloud")
+
+
+def test_review_input_values_with_guard_words_are_shown_not_refused(ds, tmp_path):
+    """binding-frames-02 / layers-wording-1: ids, profile names and paths are input, not wording."""
+    write_gaussian_run(ds, tmp_path / "r", run_id="run-after-merge", profile={"name": "after-fix"})
+    copy = copy_dataset(ds, tmp_path / "ds")
+    shutil.move(copy / "centerline.csv", copy / "centerline-before.csv")
+    edit_manifest(copy, lambda m: m["centerline"].update(file="centerline-before.csv"))
+    write_gaussian_run(copy, tmp_path / "r2", run_id="validated-change", profile={"name": "x"})
+    d = describe(ds, tmp_path, "--run", tmp_path / "r")
+    layer = next(L for L in d["layers"] if L["name"] == "runs/run-after-merge")
+    assert layer["name_template"] == "runs/{run_id}" and layer["values"]["profile"] == "after-fix"
+    assert "profile {profile}" in layer["labels"]
+    d2 = describe(copy, tmp_path, "--run", tmp_path / "r2")
+    assert d2["verbatim"]["paths"]["centerline"] == "centerline-before.csv"
+    from minegs.viz.scene import SceneDescription
+
+    assert wording.violations(SceneDescription.model_validate(d2).minegs_strings()) == []
+
+
+def test_review_the_guard_walks_keys_and_every_minegs_field(ds):
+    """layers-wording-7: legend keys, golden_gate, kind/selection/frame_in are minegs text."""
+    from minegs.viz.scene import SceneDescription
+
+    scene = build_scene(ds)
+    d = scene.description.model_dump(mode="json")
+    d["legend"]["camera_roles"]["before"] = 1
+    d["layers"][0]["selection"] = "merged"
+    d["golden_gate"] = {"sample_digest": "validated"}
+    bad = wording.violations(SceneDescription.model_validate(d).minegs_strings())
+    assert {"before", "merged", "validated"} <= set(bad)
+
+
+def test_review_float32_refusal_does_not_depend_on_the_display_cap(ds, tmp_path):
+    """binding-frames-03: a far Gaussian or init point is refused even when the cap hides it."""
+    pc = gaussian_cloud(200, center=init_centre(ds))
+    pc.xyz[150] = [6000.0, 0.0, 0.0]
+    pc.check_float32_safe = lambda: None  # write_ply itself refuses this; write it anyway
+    write_gaussian_run(ds, tmp_path / "r", cloud=pc)
+    refused(view(ds, "--run", tmp_path / "r", "--max-points", "10", "--describe", tmp_path / "o.json"),
+            2, "layer runs/run_p8")  # fmt: skip
+    copy = copy_dataset(ds, tmp_path / "ds")
+    init = read_ply(copy / "init_points.ply")
+    init.xyz[-1] = [7000.0, 0.0, 0.0]
+    init.check_float32_safe = lambda: None
+    write_ply(init, copy / "init_points.ply")
+    refused(view(copy, "--max-points", "10", "--describe", tmp_path / "o.json"), 2, "layer init")
+
+
+def test_review_malformed_golden_gate_reports_exit_2(dataset_small, golden_gate_small, tmp_path):
+    """binding-frames-04 / -09."""
+    from minegs.dataset.golden_gate import REPORT_FILE, TLS_SAMPLE_FILE
+
+    ds = dataset_small.dataset_dir
+    _, gg = golden_gate_small
+    good = json.loads((gg / REPORT_FILE).read_text())
+    cases = {
+        "notjson": "{oops",
+        "list": "[]",
+        "hashes": json.dumps({**good, "input_hashes": ["x"]}),
+        "digest": json.dumps({**good, "tls_sample_sha256": 12345}),
+    }
+    for name, text in cases.items():
+        d = tmp_path / name
+        shutil.copytree(gg, d)
+        (d / REPORT_FILE).write_text(text)
+        refused(view(ds, "--golden-gate", d, "--describe", tmp_path / "o.json"), 2)
+    # an older report (no digest) with a relabelled sample: only the frame check stands
+    for label in ("TLS_GLOBAL", "UNKNOWN"):
+        d = tmp_path / f"relabel_{label}"
+        shutil.copytree(gg, d)
+        rep = dict(good)
+        del rep["tls_sample_sha256"]
+        (d / REPORT_FILE).write_text(json.dumps(rep))
+        pc = read_ply(d / TLS_SAMPLE_FILE)
+        pc.frame = label
+        write_ply(pc, d / TLS_SAMPLE_FILE)
+        refused(
+            view(ds, "--golden-gate", d, "--describe", tmp_path / "o.json"), 2, "golden-gate sample"
+        )
+
+
+def test_review_malformed_inputs_exit_2(ds, synthetic, tmp_path):
+    """binding-frames-05: a truncated PLY, a directory as --tls, an unreadable centreline."""
+    p = tmp_path / "tls.ply"
+    write_ply(
+        PointCloud(synthetic.tls_points_global.xyz[:100], frame="TLS_GLOBAL"), p, xyz_dtype="f8"
+    )
+    p.write_bytes(p.read_bytes()[:-50])
+    refused(view(ds, "--tls", p, "--describe", tmp_path / "o.json"), 2, "not a readable PLY")
+    refused(view(ds, "--tls", tmp_path, "--describe", tmp_path / "o.json"), 2, "not a file")
+    copy = copy_dataset(ds, tmp_path / "ds")
+    (copy / "centerline.csv").write_text("foo,bar,baz\n1,2\n")
+    refused(view(copy, "--describe", tmp_path / "o.json"), 2)
+    init = copy_dataset(ds, tmp_path / "ds2")
+    (init / "init_points.ply").write_bytes((init / "init_points.ply").read_bytes()[:-100])
+    refused(view(init, "--describe", tmp_path / "o.json"), 2, "not a readable PLY")
+    broken = tmp_path / "brokenrun"
+    write_gaussian_run(ds, broken)
+    (broken / "run.json").write_text("{not json")
+    refused(view(ds, "--run", broken, "--describe", tmp_path / "o.json"), 2)
+
+
+def test_review_one_frame_comment_and_one_format_line(ds, tmp_path):
+    """binding-frames-07 / export-formats-13: a second label cannot overrule the first."""
+    for name, insert in (
+        ("frames", "comment minegs frame=TLS_GLOBAL"),
+        ("formats", "format ascii 1.0"),
+    ):
+        write_gaussian_run(ds, tmp_path / name, n=20)
+        p = tmp_path / name / FINAL
+        lines, payload = _header_and_payload(p)
+        lines.insert(1, insert)
+        _rewrite(p, lines, payload)
+        refused(
+            view(ds, "--run", tmp_path / name, "--describe", tmp_path / "o.json"),
+            2,
+            "more than one",
+        )
+
+
+def test_review_the_same_run_twice_is_refused(ds, run, tmp_path):
+    """binding-frames-08: one run is one layer."""
+    refused(
+        view(ds, "--run", run, "--run", run, "--describe", tmp_path / "o.json"), 2, "given twice"
+    )
+    other = tmp_path / "other"
+    write_gaussian_run(ds, other, seed=5)  # same run_id "run_p8", different directory
+    refused(
+        view(ds, "--run", run, "--run", other, "--describe", tmp_path / "o.json"), 2, "given twice"
+    )
+
+
+def test_review_the_gui_shows_labels_notes_and_the_legend(ds, run, monkeypatch):
+    """layers-wording-2 / adapter-ci-deps-1: what --describe records is on screen too."""
+    scene = build_scene(ds, runs=[run], max_points=50)
+    rec = install_recording_viser(monkeypatch)
+    from minegs.viz.viser_adapter import serve
+
+    serve(scene, port=8130)
+    shown = " ".join(
+        str(a) for _, m, args, kw in rec.calls if m == "add_markdown" for a in [*args, *kw.values()]
+    )
+    for text in ("Gaussian splats, not a surface", "showing 50 of", "uniform, seed 0", "train:",
+                 "holdout (not trained)", "camera roles", "interpolated section bin", "run_p8"):  # fmt: skip
+        assert text in shown, text
+
+
+def test_review_the_picker_relabels_and_hides_the_image(ds, monkeypatch):
+    """adapter-ci-deps-2: the panel never shows one camera's pixels under another's name."""
+    scene = build_scene(ds)
+    install_recording_viser(monkeypatch)
+    from minegs.viz.viser_adapter import serve
+
+    served = serve(scene, port=8131)
+    pick = served.gui["picker"]
+    a, b = scene.layer("cameras").meta["names"][:2]
+    pick.value = a
+    pick.fire()
+    pick.value = b
+    pick.fire()
+    assert served.gui["image"].label == b and served.gui["image"].visible is True
+    pick.value = "(none)"
+    pick.fire()
+    assert served.gui["image"].visible is False
+    assert all(served.handles[f"cameras/{n}"].image is None for n in (a, b))
+
+
+def test_review_checkboxes_toggle_only_their_own_layer(ds, monkeypatch, tmp_path, synthetic):
+    """adapter-ci-deps-9: a parent name prefix does not capture child layers."""
+    scene = build_scene(ds)
+    install_recording_viser(monkeypatch)
+    from minegs.viz.viser_adapter import serve
+
+    served = serve(scene, port=8132)
+    box = served.gui["layer:cameras"]
+    box.value = False
+    box.fire()
+    assert all(h.visible is False for h in served.members["cameras"])
+    assert all(h.visible is True for h in served.members["init"])
+
+
+def test_review_an_out_of_range_port_is_refused_before_viser(ds, monkeypatch):
+    """adapter-ci-deps-3: viser's server thread would die and the CLI hang."""
+    rec = install_recording_viser(monkeypatch)
+    for port in ("70000", "-5"):
+        refused(view(ds, f"--port={port}"), 2, "not a TCP port")
+    assert rec.servers == []
+
+
+def test_review_an_incompatible_viser_is_a_missing_dependency(ds, monkeypatch):
+    """adapter-ci-deps-4: viser 0.2.x lacks the API; that is the extra's problem (exit 4)."""
+    rec = install_recording_viser(monkeypatch)
+    import sys
+
+    sys.modules["viser"].__version__ = "0.2.7"
+    refused(view(ds), 4, "viser>=1.1.1,<1.2")
+    assert rec.servers == []
+
+
+def test_review_the_serve_path_prints_the_url_and_stops_on_ctrl_c(ds, monkeypatch):
+    """adapter-ci-deps-8: the successful CLI serve path, end to end with the stand-in."""
+    rec = install_recording_viser(monkeypatch)
+    import minegs.viz.viser_adapter as adapter
+
+    def interrupt(_):
+        raise KeyboardInterrupt
+
+    # only the adapter's own clock: other code (subprocess waits) keeps the real time.sleep
+    monkeypatch.setattr(adapter, "time", SimpleNamespace(sleep=interrupt))
+    res = view(ds, "--port", "8133")
+    assert res.exit_code == 0, res.output
+    assert "http://127.0.0.1:8133" in res.output
+    assert [s.stopped for s in rec.servers] == [True]
+
+
+@pytest.mark.parametrize("case", ["frame", "far", "foreign_gg", "describe_exists"])
+def test_review_serve_path_refusals_never_construct_a_server(
+    ds, synthetic, tmp_path, monkeypatch, case, golden_gate_small
+):
+    """adapter-ci-deps-12: AD-2 ordering on several §7 rows, not one."""
+    rec = install_recording_viser(monkeypatch)
+    if case == "frame":
+        p = tmp_path / "t.ply"
+        write_ply(
+            PointCloud(synthetic.tls_points_global.xyz[:50], frame="UNKNOWN"), p, xyz_dtype="f8"
+        )
+        args = ["--tls", p]
+    elif case == "far":
+        utm = synthetic.tls_points_global.xyz[:50].copy()
+        utm[0] += [9000.0, 0, 0]
+        p = tmp_path / "t.ply"
+        write_ply(PointCloud(utm, frame="TLS_GLOBAL"), p, xyz_dtype="f8")
+        args = ["--tls", p]
+    elif case == "foreign_gg":
+        args = ["--golden-gate", golden_gate_small[1]]
+    else:
+        (tmp_path / "d.json").write_text("{}")
+        args = ["--describe", tmp_path / "d.json"]
+    refused(view(ds, *args), 2)
+    assert rec.servers == []
+
+
+def test_review_t27_caps_golden_gate_samples_too(dataset_small, golden_gate_small, tmp_path):
+    """layers-wording-10 (part): the cap and its label reach the golden-gate sample layer."""
+    _, gg = golden_gate_small
+    scene = build_scene(dataset_small.dataset_dir, golden_gate=gg, max_points=40)
+    L = scene.layer("golden_gate_sample")
+    assert L.shown == 40 < L.total and f"showing 40 of {L.total} (uniform, seed 0)" in L.labels

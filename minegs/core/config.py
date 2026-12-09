@@ -101,7 +101,10 @@ class VersionedModel(BaseModel):
     @classmethod
     def load(cls: type[T], path: str | Path) -> T:
         path = Path(path)
-        raw = load_structured(path)
+        try:
+            raw = load_structured(path)
+        except (json.JSONDecodeError, yaml.YAMLError, UnicodeDecodeError) as e:
+            raise ContractError(f"{path}: not readable as {cls.__name__} ({e})") from e
         if not isinstance(raw, dict):
             raise ContractError(f"{path}: expected a mapping at top level")
         try:

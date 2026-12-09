@@ -372,20 +372,23 @@ jobs:
     # relies on (docs/PHASE8_CONTRACT.md §5.6). MINEGS_REQUIRE_VIZ=1 makes a missing viser a
     # collection failure, not a skip.
     runs-on: ubuntu-latest
+    # a port-bind failure must fail the job visibly, never hang it (PHASE8 §12.1 C2)
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
           cache: pip
-      - name: Install (core + dev + viz)
+      - name: Install (core + dev + e57 + export + viz, CPU torch so every test module collects)
         run: |
           python -m pip install --upgrade pip
-          pip install -e ".[dev,viz]"
-      - name: Viewer tests (real viser, loopback)
+          pip install -e ".[dev,e57,export,viz]"
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - name: Viewer tests (real viser, loopback) — every viz-marked test in the tree
         env:
           MINEGS_REQUIRE_VIZ: "1"
-        run: pytest -m viz tests/test_phase8_viewer.py
+        run: pytest -m viz
 
   dockerfiles:
     # Lint both images explicitly (their names are Dockerfile.cpu / Dockerfile.gpu, which the
