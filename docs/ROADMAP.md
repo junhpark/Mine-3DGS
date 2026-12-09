@@ -30,7 +30,7 @@ Phase 는 Gate 를 통과해야 완료다. 코드가 머지되었다는 사실�
 | 4 | Advanced GS / Heavy Profile | **implemented and structurally tested** — metric depth supervision artifact (`DepthSupervisionRecord`, init 과 분리, holdout leakage 재도출 검증), upstream `simple_trainer.py` 를 그대로 실행하는 MineGS trainer adapter (depth 항·MCMC metric 보정), 실행 가능한 heavy profile 과 ablation 셋, 요청↔실제 trainer config 대조, baseline↔advanced 비교 경로. **real GPU heavy training: NOT PERFORMED**, **baseline vs heavy 실측 비교: NOT PERFORMED**, **G3: PENDING**, 실측 과학적 검증: **NOT VALIDATED**. 계약: [docs/PHASE4_CONTRACT.md](PHASE4_CONTRACT.md) |
 | 5 | Long Tunnel & Chunking | **implemented and structurally tested** — 중심선 chainage 를 따라 dataset 하나를 versioned `ChunkPlanRecord` (core/support, `[lo,hi)` 소유권, atomic capture group, 전역 split 보존) 로 나누고, 각 chunk 를 기존 run 경로 그대로 같은 dataset·같은 `LOCAL_METRIC` 에서 학습한 뒤 (`train chunks`), station 마다 소유 chunk 하나의 section 만 읽어 `ChunkRunSet` 으로 합성한다 (`eval chunk-set`: coverage·누락 구간·holdout 평가·seam 일치도 수치). Gaussian 병합 없음. **real GPU chunked training: NOT PERFORMED**, **real long-tunnel mine dataset: NOT VALIDATED**, **optimal chunk size: NOT DETERMINED**, **G3: PENDING**. 계약: [docs/PHASE5_CONTRACT.md](PHASE5_CONTRACT.md) |
 | 6 | RunPod / Reproducible Compute | **implemented and structurally tested** — 같은 digest 의 GPU 이미지, dataset hash 가 덮는 바로 그 파일만 network volume 에 (content-addressed, raw 거부), sidecar (chunk plan·depth artifact) 는 digest 로, `inputs.json` 마지막 publish, pod 안에서 dataset hash·sidecar·GPU 를 다시 검증한 뒤 LocalRunner 와 같은 학습 경로 (`runner: runpod`), 성공은 pod lifecycle 이 아니라 worker 의 durable `status.json` (exit code) + output manifest, 로컬 pull 은 모든 파일을 manifest 로 검증한 뒤에만 publish, chunk·depth run 호환, secret 미기록. **Live RunPod GPU execution: NOT PERFORMED**, **Local↔RunPod reproducibility: NOT VALIDATED**, **G3: PENDING**. 계약: [docs/PHASE6_CONTRACT.md](PHASE6_CONTRACT.md), runbook: [docs/PHASE6_ACCEPTANCE.md](PHASE6_ACCEPTANCE.md) |
-| 7 | Multi-Epoch Change Detection | 미구현 — single manifest 는 change claim 불가 |
+| 7 | Multi-Epoch Change Detection | **contract frozen (C0), implementation NOT STARTED** — 계약: [docs/PHASE7_CONTRACT.md](PHASE7_CONTRACT.md). single manifest 는 change claim 불가. `change_volume` 은 pair evaluator 하나만 낼 수 있고, frame gate 와 유의성 규칙이 frozen 되기 전에는 부여할 수 없다 (그때까지 모든 pair 는 `geometry_diagnostic`) |
 | 8 | Viewer / Export / Web | 부분 implemented (Viser·export), FastAPI 미착수 |
 
 ## 2. Validation gate 체계
@@ -696,8 +696,9 @@ manifest 의 `judge()` 만 통과하면 `volume_accuracy` 를 부여했고, 그 
   사라진 record 도 하지 못한다 (그 경우 claim 자체가 거부된다). 재현 대조도 서명은 아니다:
   surface 점군 자체를 바꾸고 record 를 그에 맞춰 다시 만들면 전부 일관된다 —
   `DepthManifest` 와 같은 경계이고, 사고를 막는 경계이지 서명이 아니다. `eval change` 는
-  dataset 을 받지 않으므로 아무것도 대조하지 않고, 그래서 결과가 영구히
-  `geometry_diagnostic` 이다.
+  dataset 을 받지 않으므로 dataset identity·frame·scale·누수를 대조하지 않는다 (두 입력이 모두
+  `SectionRecord` 이면 `reference_axis` 문자열과 `interval_m` 만 보고, 한쪽이라도 bare series 이면 축
+  검사도 없다 — [Phase 7 계약](PHASE7_CONTRACT.md) §8.1). 그래서 결과가 영구히 `geometry_diagnostic` 이다.
 
 구조적 검증만이다 (`tests/test_section_volume.py`). 실제 갱도에서 단면·체적이 정확하다는 주장은
 하지 않는다.
@@ -919,6 +920,15 @@ pair evaluator) 를 도입한다. 검증 항목 — 서로 다른 epoch ID, 호�
 **현재 상태**: single manifest 의 `judge()` 는 `Protocol.CHANGE` 도 `Claim.CHANGE_VOLUME` 도
 절대 생성하지 않는다. `diff_sections` 는 산술 결과이며 `geometry_diagnostic` 으로만 표시된다.
 
+**계약 (C0 freeze, 2026-12)**: [docs/PHASE7_CONTRACT.md](PHASE7_CONTRACT.md). 구현은 시작하지 않았다.
+요지 — pair evaluator (`eval change-pair`, AD-2) 하나만 `change_volume` 을 낼 수 있다; TLS 빌더 epoch 쌍만
+(`tls_pose`↔`tls_pose`, AD-5); epoch 는 hash 에 묶인 `capture_epoch` + raw digest 서로소로 구분 (AD-3);
+frame 은 선언된 공통 datum + `init_points.ply` 측정 identity check, fit 없음 (AD-4); 공통 축은
+`reference_axis_sha256` + 같은 공급 centerline 입력 (AD-6); epoch 마다 `GEOMETRY_HOLDOUT`·`VOLUME_ACCURACY` +
+slab containment (AD-7); frame gate·유의성 규칙은 값이 없고 (PO 결정, 계약 §13) 그 전까지 모든 pair 는
+`geometry_diagnostic`. surface 차분·image/360 epoch·chunk epoch·B→A 정합은 이 계약에서 제외 (별도 계약).
+합성 known-change 복원은 §2 정의상 G1 이다 (계약 §10); 아래 gate 줄의 재표기는 구현 C4 에서 한다.
+
 **Gate (G2/G3)**: 합성 known-change 데이터셋에서 ground truth 복원, 실제 반복 계측에서
 변화 없는 구간의 안정성 확인, 변화 구간에서 물리적으로 타당한 ΔV.
 
@@ -1030,7 +1040,7 @@ architecture 변경이 필요하면 구현 중 암묵적으로 바꾸지 말고 
 | `--thickness-m` > `--interval-m` 로 자른 section 의 claim | `ContractError` (exit 2) | 겹친 슬랩은 자기 형상이 없는 station 을 이웃의 점으로 채운다 | 해당 없음 (설계) |
 | `surface.json` 의 `depth_source` 만 고친 surface 의 claim | `ContractError` (exit 2) | 승격 판정은 읽는 것이 아니라 다시 유도하는 것이다 | 해당 없음 (설계) |
 | `depth_source` 재유도 불가 surface 로 `eval geometry` claim | `ContractError` (exit 2) | 같은 결함이므로 같은 게이트 (Phase 1A 경로) | 해당 없음 (설계) |
-| 서로 다른 reference axis 의 두 시계열 차분 | `ContractError` (exit 2) | 다른 polyline 위의 chainage 를 빼면 좌표계 차이가 나온다 | 해당 없음 (설계) |
+| 서로 다른 reference axis 의 두 시계열 차분 (두 입력이 모두 `SectionRecord` 일 때, 축 문자열 비교. bare series 가 섞이면 검사하지 않는다 — Phase 7 계약 §8.1) | `ContractError` (exit 2) | 다른 polyline 위의 chainage 를 빼면 좌표계 차이가 나온다 | 해당 없음 (설계) |
 | 시계열에서 아예 빠진 station | gap 으로 처리 (적분 경계) | 이웃이 붙어 사다리꼴이 구멍을 가로지른다 | 해당 없음 (설계) |
 | claim 경로에서 source surface 부재 | `ContractError` (exit 2) | 검증할 수 없는 증거 위의 주장은 주장이 아니다 (`--diagnostic` 은 동작) | 해당 없음 (설계) |
 | station 격자가 지금의 축에서 재유도되지 않는 section artifact | `ContractError` (exit 2) | 그 시계열은 이 축을 따라 잘린 것이 아니다 | 해당 없음 (설계) |

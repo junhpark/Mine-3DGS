@@ -190,7 +190,8 @@ dataset/
 * 렌더 평가(PSNR 등)는 그룹 단위 분할. **형상 홀드아웃은 chainage 구간 단위.**
   TLS 스캔은 인접 스테이션과 겹치므로 스테이션 단위로는 형상 누수를 못 막는다.
 * schema_version 은 첫날부터. `core/manifest.py` 에 migration 함수를 둔다.
-* `scale.basis` 없이 평가 모듈은 실행을 거부한다.
+* `scale.basis` 없이 평가 모듈은 실행을 거부한다. (예외: dataset 을 받지 않는 진단용 `eval change` —
+  결과는 영구히 `geometry_diagnostic`; claim 경로인 Phase 7 pair evaluator 는 양쪽 `tls_pose` 를 확인한다.)
 
 ## 5. 평가 프로토콜
 
@@ -455,4 +456,13 @@ end-to-end MVP(v0.1) → **3** 영상·360 독립 재구성 → **4** Advanced G
   않으므로 성공은 worker 가 volume 에 쓰는 status 와 output manifest 로만 판정하고 로컬에서 다시
   검증한다. 같은 실험인지는 fingerprint (dataset hash · code SHA · image digest · profile · trainer 요청 ·
   sidecar) 로 먼저 정하고, 허용범위는 live G3 에서 정한다. 근거: [docs/PHASE6_CONTRACT.md](PHASE6_CONTRACT.md).
+* 2026-12 — Phase 7 계약 (C0, 구현 전): change 는 **pair evaluator 하나** (`eval change-pair`) 만 낼 수
+  있고 단일 manifest `judge()` 는 바뀌지 않는다 (`judge_change(manifest_a, manifest_b)` 와 동등한 evaluator —
+  manifest 에는 frame 증거가 없어서 manifest 만으로는 판정할 수 없다). 누수는 §5 의 "epoch 별 위 중 하나" 보다
+  엄격하게: epoch 마다 `GEOMETRY_HOLDOUT` 과 `VOLUME_ACCURACY` 를 모두 요구하고, 모든 station 의 slab
+  [s − t/2, s + t/2] 가 두 epoch 각각의 holdout 하나 안에 있어야 한다. pair 는 TLS 빌더 epoch
+  (`tls_pose`↔`tls_pose`) 만이고, 공통 datum 은 선언 + `init_points.ply` 측정 identity check 이며 아무것도
+  fit 하지 않는다. `raw_cloud` 는 change 에서도 diagnostic 이다. chunk·image/360 epoch 는 제외한다. frame
+  gate·유의성 규칙의 형태와 값은 PO 결정이고 그 전에는 모든 pair 가 `geometry_diagnostic` 이다.
+  근거: [docs/PHASE7_CONTRACT.md](PHASE7_CONTRACT.md).
 * 보류 — GLUEMAP: 갱도 조건에 특화되나 의존성 무거움. Phase 2 이후 experimental 백엔드.

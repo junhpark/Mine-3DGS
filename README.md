@@ -610,8 +610,9 @@ area     10  10   -  10  10      →  V = 10 + 10 = 20 m³   (40 이 아니다)
   `DepthManifest` 와 같은 경계 — 사고를 막는 경계이지 서명이 아니다.
 * `minegs eval change` 는 dataset 을 인자로 받지 않으므로 대부분을 대조하지 않는다. 그래서
   결과는 영구히 `geometry_diagnostic` 이다 (pair protocol 은 Phase 7). 다만 dataset 없이도
-  대조 가능한 하나 — 두 시계열의 `reference_axis` — 는 검사하고, 다르면 거부한다. 서로 다른
-  polyline 위의 chainage 를 빼는 것은 변화가 아니라 좌표계 차이다.
+  대조 가능한 하나 — 두 시계열의 `reference_axis` 문자열 — 는 두 입력이 모두 `SectionRecord` 일 때
+  검사하고, 다르면 거부한다 (한쪽이라도 bare series 이면 이 검사도 없다). 서로 다른 polyline 위의
+  chainage 를 빼는 것은 변화가 아니라 좌표계 차이다.
 * `--start-m`/`--end-m` 없이 자른 격자는 축 시작점부터 `interval_m` 간격이다. holdout 경계가
   그 격자에 떨어지지 않으면 coverage 는 완전해질 수 없고, 거부 메시지가 재단(re-section)을
   안내한다.
@@ -773,7 +774,8 @@ renderer** — 이고 전부 기록된다. T1–T30 이 거부를 고정한다.
 - **`change_volume` 은 단일 manifest 에서 절대 나오지 않는다.** 아키텍처상 change 는 *두 epoch* 의 같은 구간
   비교이므로, `capture_epoch` 가 있어도 `judge()` 는 `Protocol.CHANGE` 도 `Claim.CHANGE_VOLUME` 도 부여하지 않는다.
   `minegs eval change` 는 두 단면 시계열의 산술 차이이며 `geometry_diagnostic` 으로 표시된다. epoch 호환성
-  (프레임·scale basis·reference axis·누수 구간)을 검증하는 pair protocol `judge_change(a, b)` 는 Phase 7 이다.
+  (프레임·scale basis·reference axis·누수 구간)을 검증하는 pair evaluator 는 Phase 7 이다 — 계약
+  [docs/PHASE7_CONTRACT.md](docs/PHASE7_CONTRACT.md) 은 frozen, 구현은 시작 전.
 
 ## 단계 · 상태 (§13)
 
@@ -792,7 +794,7 @@ renderer** — 이고 전부 기록된다. T1–T30 이 거부를 고정한다.
 | 4 Advanced GS / heavy | **implemented + structurally tested** — metric depth supervision artifact (init 과 분리, holdout leakage 재도출), upstream trainer 를 그대로 실행하는 MineGS adapter, 실행 가능한 heavy profile·ablation, 요청↔실제 config 대조, baseline↔advanced 비교. **real GPU heavy training: NOT PERFORMED**, **G3: PENDING**, 실측 과학적 검증: **NOT VALIDATED** ([계약](docs/PHASE4_CONTRACT.md)) |
 | 5 장거리 갱도 · 청킹 | **implemented + structurally tested** — 중심선 chainage 기준 versioned chunk plan (core/support, `[lo,hi)` 소유권, atomic capture group, 전역 split 보존), 기존 run 경로 그대로의 chunk 학습 (같은 dataset·같은 `LOCAL_METRIC`), station 마다 소유 chunk 하나만 읽는 `ChunkRunSet` 합성 (coverage·누락 구간·holdout 평가·seam 일치도 수치, Gaussian 병합 없음). **real GPU chunked training: NOT PERFORMED**, **real long-tunnel mine dataset: NOT VALIDATED**, **optimal chunk size: NOT DETERMINED**, **G3: PENDING** ([계약](docs/PHASE5_CONTRACT.md)) |
 | 6 RunPod / reproducible compute | **implemented + structurally tested** — 같은 digest 이미지, dataset hash 의 파일만 network volume 에 (raw 거부), sidecar 는 digest 로, pod 안 재검증, LocalRunner 와 같은 학습 경로, exit-code 기반 `status.json`, manifest 로 검증한 pull, chunk·depth 호환, secret 미기록. **Live RunPod GPU execution: NOT PERFORMED**, **Local↔RunPod reproducibility: NOT VALIDATED**, **G3: PENDING** ([계약](docs/PHASE6_CONTRACT.md), [runbook](docs/PHASE6_ACCEPTANCE.md)) |
-| 7 Multi-epoch change | **미구현** — single manifest 는 change claim 불가 |
+| 7 Multi-epoch change | **contract frozen (C0), implementation NOT STARTED** — single manifest 는 change claim 불가. pair evaluator 계약은 [docs/PHASE7_CONTRACT.md](docs/PHASE7_CONTRACT.md); frame gate·유의성 규칙이 frozen 되기 전에는 `change_volume` 을 부여할 수 없다 |
 | 8 Viewer / Export / Web | 부분 — Viser·export 구현, FastAPI 미착수 |
 
 이 저장소는 아직 실제 갱도 데이터에서 검증된 결과를 주장하지 않는다. 합성 데이터셋 계약과
