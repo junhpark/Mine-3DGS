@@ -142,3 +142,18 @@ Phase 7 (multi-epoch change) 의 G2/G3 는 이 표에 없다. 계약은 frozen �
 * `blocked` 는 실행하지 못한 이유 (`preflight` 의 missing 항목) 와 함께 쓴다.
 * 0C·Phase 2 의 사람 status (`human_visual_review_status` 등) 는 각 runbook 이 정한 artifact 필드에서만 사람이
   바꾼다. 이 표는 그 변경을 대신하지 않는다.
+
+## 10. 이 준비 단계의 기록 (2026-12-09)
+
+gate 를 실행한 기록이 아니라, 이 문서와 `minegs gate preflight` 를 만든 단계의 기록이다.
+
+| commit | 내용 |
+|---|---|
+| `c305629` | preflight, 고정 이미지 거부 (`require_pinned_image`), docker 경로의 container gsplat 기록·architecture 검사, `E2EConfig.runner_config`, `dataset validate` 의 `dataset_hash=`, `train` extra 의 `gsplat==1.5.3`, 이 문서 |
+| `3d2dd05` | `docs/PHASE7_CONTRACT.md` §5.8·§11·§13 #4 에 `runner_config` 반영 (그 commit 과 같은 commit 에 들어가지 못했다) |
+| `f9a4e18` | hostile review (3 개 관점, 31 건 중 30 건 확인) 수정. blocking 1 건: docker 경로가 `backend` 에 key 를 더해 Local↔RunPod 쌍이 성립할 수 없었다 |
+| `02b675d` | 수정의 재검증 (29/30 닫힘, 새 5 건) 수정: 모르는 runner 이름, gate 6 의 로컬 장치, mount 경로 출력, runner config 오류 메시지의 입력값, 정규식의 `$` |
+| (다음 commit) | 두 번째 재검증 (5/5 닫힘, 새 nit 2 건) 수정: console 의 emoji shortcode, 제어 문자 YAML 오류의 위치 |
+
+검증: 각 수정은 되돌리면 실패하는 테스트로 확인했다 (mutation). `02b675d` 기준 core 전체 1172 passed,
+1 skipped (live RunPod opt-in), viz 3 passed. 실제 GPU·이미지·RunPod pod·실데이터는 쓰지 않았다.

@@ -588,3 +588,26 @@ def test_a_runner_config_error_never_prints_what_it_holds(tmp_path, body):
     res = CliRunner().invoke(app, ["gate", "preflight", "-g", "6", "--config", str(cfg)])
     assert res.exit_code == 2, res.output
     assert secret not in _flat(res.output) and secret not in str(res.exception or "")
+
+
+def test_the_console_prints_check_names_as_text(tmp_path):
+    """Round-2 check R2-1: rich read "config:runner:" as the ":runner:" emoji shortcode."""
+    from minegs.cli.main import app
+    from typer.testing import CliRunner
+
+    cfg = tmp_path / "typo.yaml"
+    cfg.write_text(f"schema_version: '1.1'\nrunner: rundpod\nimage: {IMAGE}\n")
+    res = CliRunner().invoke(app, ["gate", "preflight", "-g", "0d", "--config", str(cfg)])
+    assert res.exit_code == 2 and "config:runner:" in _flat(res.output), res.output
+
+
+def test_a_yaml_control_character_is_located_not_quoted(tmp_path):
+    """Round-2 check R2-2: a ReaderError has a position but no mark; the content stays out."""
+    from minegs.train.runner.base import RunnerConfig
+
+    cfg = tmp_path / "ctrl.yaml"
+    cfg.write_text("schema_version: '1.1'\nrunner: local\nimage: Zq9\x07SECRET\n")
+    with pytest.raises(ContractError) as e:
+        RunnerConfig.load(cfg)
+    assert "character" in str(e.value) and "unknown position" not in str(e.value)
+    assert "SECRET" not in str(e.value)

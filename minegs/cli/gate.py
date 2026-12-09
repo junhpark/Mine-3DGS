@@ -50,7 +50,8 @@ def preflight(
         )
         for r in reports:
             mark = "[green]ready[/]" if r.ready else "[red]not ready[/]"
-            console.print(f"[bold]{r.gate}[/] {escape(r.title)}: {mark}")
+            # emoji=False: names like "config:runner:" are text, not ":runner:" shortcodes
+            console.print(f"[bold]{r.gate}[/] {escape(r.title)}: {mark}", emoji=False)
             for c in r.checks:
                 colour = {"ok": "green", "missing": "red", "unknown": "yellow"}.get(
                     c.status, "cyan"
@@ -58,7 +59,7 @@ def preflight(
                 line = f"  [{colour}]{c.status:<7}[/] {escape(c.name)}: {escape(c.detail)}"
                 if c.remedy and c.status != "ok":
                     line += f"  [dim]-> {escape(c.remedy)}[/]"
-                console.print(line)
+                console.print(line, emoji=False)
         if out is not None:
             dump_json(as_json(reports), out)
         blocked = [r.gate for r in reports if not r.ready]

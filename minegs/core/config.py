@@ -105,10 +105,15 @@ class VersionedModel(BaseModel):
             raw = load_structured(path)
         except yaml.YAMLError as e:
             # PyYAML's message quotes the offending line, which may hold a secret: say where.
+            # A ReaderError (a control character) has no mark but a character position.
             mark = getattr(e, "problem_mark", None)
-            where = (
-                f"line {mark.line + 1}, column {mark.column + 1}" if mark else "unknown position"
-            )
+            pos = getattr(e, "position", None)
+            if mark is not None:
+                where = f"line {mark.line + 1}, column {mark.column + 1}"
+            elif isinstance(pos, int):
+                where = f"character {pos + 1} (a character YAML does not allow)"
+            else:
+                where = "unknown position"
             raise ContractError(
                 f"{path}: not readable as {cls.__name__} (YAML error at {where}; content not shown)"
             ) from e
