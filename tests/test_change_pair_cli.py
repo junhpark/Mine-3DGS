@@ -31,6 +31,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import stat
 from pathlib import Path
@@ -203,7 +204,11 @@ def test_the_command_takes_spec_out_and_diagnostic_only_and_out_is_required(tmp_
     out_param = next(p for p in command.params if p.name == "out")
     assert out_param.required and out_param.opts == ["--out"]
     r = runner.invoke(app, ["eval", "change-pair", str(tmp_path / "spec.json")])
-    assert r.exit_code == 2 and "--out" in r.output
+    # Click's own usage error, rendered by typer's rich panel. Typer forces a colour terminal when
+    # GITHUB_ACTIONS / FORCE_COLOR / PY_COLORS is set, and then splits "--out" with SGR codes, so
+    # the codes are dropped before the text is read.
+    plain = re.sub(r"\x1b\[[0-9;]*m", "", r.output)
+    assert r.exit_code == 2 and "Missing option '--out'" in plain
     assert list(tmp_path.iterdir()) == []
 
 
