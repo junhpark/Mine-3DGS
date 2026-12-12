@@ -502,4 +502,9 @@ end-to-end MVP(v0.1) → **3** 영상·360 독립 재구성 → **4** Advanced G
   Gaussian 은 병합하지 않는다 (chunk 는 layer·파일 별도). 근거: [docs/PHASE8_CONTRACT.md](PHASE8_CONTRACT.md).
 * 2026-12-12 — Phase 7 C1 검토 PO 결정: change range 의 `range_id` 중복은 `spec_file` (U) 로 거부한다
   (§4.1 한 줄 개정, §12.2 C1). 근거: [docs/PHASE7_CONTRACT.md](PHASE7_CONTRACT.md).
+* 2026-12-13 — Phase 7 C4 검토 PO 결정 둘. (1) change·stability·datum support range 의 경계는 유한한 숫자만
+  받는다. bool·문자열·무한은 `spec_file` (U) 로 거부한다 (Phase 7 계약 §4.1 한 줄 개정, §12.2, C4 hostile review
+  A7). (2) Phase 8 viewer 배너 `DISPLAY_ONLY` 의 "(Phase 7 is not implemented)" 를 "(the viewer does not show
+  change)" 로 바꾼다. Phase 7 이 구현된 뒤에도 viewer 는 change 를 보이지 않는다 (Phase 8 계약 §5.3.4 한 줄 개정).
+  근거: [docs/PHASE7_CONTRACT.md](PHASE7_CONTRACT.md), [docs/PHASE8_CONTRACT.md](PHASE8_CONTRACT.md).
 * 보류 — GLUEMAP: 갱도 조건에 특화되나 의존성 무거움. Phase 2 이후 experimental 백엔드.

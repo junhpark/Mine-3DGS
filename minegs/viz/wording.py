@@ -21,7 +21,7 @@ FORBIDDEN = re.compile(
 
 DISPLAY_ONLY = (
     "Display only: nothing shown here is a measurement or an accuracy claim, and no change "
-    "between captures is shown (Phase 7 is not implemented)."
+    "between captures is shown (the viewer does not show change)."
 )
 CHUNK_OVERLAP = (
     "{k} chunk models are shown as separate layers; their support regions overlap, so an "

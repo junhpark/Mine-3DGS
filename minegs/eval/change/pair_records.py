@@ -22,7 +22,7 @@ from __future__ import annotations
 
 import re
 from datetime import date, datetime
-from typing import Any, ClassVar, Literal, get_args
+from typing import Annotated, Any, ClassVar, Literal, get_args
 
 import numpy as np
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -239,6 +239,12 @@ class _Strict(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
+#: A range bound of the spec (§4.1, PO decision 2026-12-13): a finite number only. A boolean
+#: (``true`` would read as 1.0), a string (``"24"`` as 24.0) and an infinite bound are refused at
+#: ``spec_file`` (U) by the model, before any grid is known. An integer is a number and is kept.
+_FiniteBound = Annotated[float, Field(strict=True, allow_inf_nan=False)]
+
+
 def _check_interval(r: tuple[float, float], what: str) -> None:
     lo, hi = float(r[0]), float(r[1])
     if not lo < hi:
@@ -352,7 +358,7 @@ class EpochInput(_Strict):
 
 class DeclaredRange(_Strict):
     range_id: str
-    range_m: tuple[float, float]
+    range_m: tuple[_FiniteBound, _FiniteBound]
     #: Report only (§13 #7).
     intent: IntentLiteral
     #: Report only.
@@ -381,8 +387,8 @@ class ChangePairSpec(VersionedModel):
     epoch_a: EpochInput
     epoch_b: EpochInput
     change_ranges: list[DeclaredRange] = Field(min_length=1)
-    stability_ranges_m: list[tuple[float, float]] = Field(default_factory=list)
-    datum_support_ranges_m: list[tuple[float, float]] = Field(default_factory=list)
+    stability_ranges_m: list[tuple[_FiniteBound, _FiniteBound]] = Field(default_factory=list)
+    datum_support_ranges_m: list[tuple[_FiniteBound, _FiniteBound]] = Field(default_factory=list)
     datum_declaration: DatumDeclaration
     thresholds: str | None = None
 

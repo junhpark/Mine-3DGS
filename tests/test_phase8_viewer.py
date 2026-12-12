@@ -596,6 +596,13 @@ def test_a_describe_file_is_written_once_and_never_over(ds, tmp_path):
     assert d["display"]["frame"] == "LOCAL_METRIC" and d["display"]["offset"] == [0.0, 0.0, 0.0]
     assert d["display"]["point_precision"] == "float32"
     assert wording.DISPLAY_ONLY in d["banners"]
+    # docs/PHASE8_CONTRACT.md §5.3.4 (PO decision 2026-12-13): the banner says what the viewer does
+    # not show, not that Phase 7 is missing
+    assert wording.DISPLAY_ONLY == (
+        "Display only: nothing shown here is a measurement or an accuracy claim, and no change "
+        "between captures is shown (the viewer does not show change)."
+    )
+    assert "Phase 7" not in " ".join(d["banners"])
     assert d["provenance"]["parent_ids"] == [d["dataset"]["dataset_id"]]
 
 

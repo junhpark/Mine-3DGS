@@ -600,6 +600,11 @@ def change(
     from minegs.eval.sections import load_section_input
 
     def go() -> None:
+        # PO decision 2026-12-13 (docs/PHASE7_CONTRACT.md §12.2): this diagnostic report never
+        # takes the change-pair record's file name, so it cannot replace a written-once record.
+        # Refused before either input is read.
+        if out is not None and _names_the_change_pair_record(out):
+            raise _change_pair_name_refusal(out)
         # Either input shape: a section artifact or a bare pre-1C series. Neither is checked
         # against a dataset here, because this command names no dataset -- which is part of why
         # its result can never be more than diagnostic.
@@ -647,6 +652,32 @@ def change(
 
 #: docs/PHASE7_CONTRACT.md §6: the one file `eval change-pair` writes, under ``--out``.
 CHANGE_PAIR_FILE = "change_pair.json"
+
+
+def _names_the_change_pair_record(out: Path) -> bool:
+    """Whether ``eval change --out`` would write a file named :data:`CHANGE_PAIR_FILE`.
+
+    The name as given and, through a link, the name it resolves to. Compared as the file systems
+    the PO works on read a name: case-insensitively, and without the trailing dots and spaces
+    Windows drops, so ``Change_Pair.JSON`` and ``change_pair.json.`` are the record's name too.
+    """
+    import os
+
+    def bare(name: str) -> str:
+        return name.rstrip(" .").casefold()
+
+    names = {Path(out).name, Path(os.path.realpath(out)).name}
+    return any(bare(n) == CHANGE_PAIR_FILE for n in names)
+
+
+def _change_pair_name_refusal(out: Path):
+    from minegs.core.errors import ContractError
+
+    return ContractError(
+        f"--out {out}: {CHANGE_PAIR_FILE} is the change-pair record's file name, written once "
+        "by `minegs eval change-pair` (docs/PHASE7_CONTRACT.md §6); this diagnostic report "
+        "does not take it. Choose another file name"
+    )
 
 
 def _record_exists(target: Path):

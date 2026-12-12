@@ -380,3 +380,60 @@ def test_8_3_9_the_notice_names_every_unchecked_pair_condition_and_the_pair_eval
     assert "minegs eval change-pair" in text and "claim path" in text
     missing = [name for name in PAIR_CONDITIONS if name not in text]
     assert missing == []
+
+
+# ---------------------------------------------------------------- PO decision 2026-12-13 (C4 A8)
+
+
+@pytest.mark.parametrize(
+    "name",
+    ["change_pair.json", "Change_Pair.JSON", "change_pair.json.", "change_pair.json "],
+    ids=["exact", "case", "trailing-dot", "trailing-space"],
+)
+def test_eval_change_refuses_the_change_pair_record_name_and_leaves_the_record(tmp_path, name):
+    """`eval change --out` never takes the change-pair record's name (docs/PHASE7_CONTRACT.md
+    §12.2, PO decision 2026-12-13): a ContractError (exit 2) before either input is read, and an
+    existing record keeps its bytes. Case and Windows' trailing dots and spaces are spelling.
+
+    Before the decision the report was written there through ``dump_json`` (exit 0)."""
+    a = _record(tmp_path / "a.json", _series(FIVE, FLAT_A))
+    b = _record(tmp_path / "b.json", _series(FIVE, FLAT_B))
+    record = tmp_path / "pair" / "change_pair.json"
+    record.parent.mkdir()
+    record.write_bytes(b'{"written": "once"}\n')
+    out = record.parent / name
+    r = _change(a, b, "--out", out)
+    assert r.exit_code == 2, r.output
+    assert "is the change-pair record's file name" in _flat(r)
+    assert record.read_bytes() == b'{"written": "once"}\n'
+    assert sorted(p.name for p in record.parent.iterdir()) == ["change_pair.json"]
+    # refused before the inputs are read: a missing input is not what stops it
+    r = _change(tmp_path / "missing_a.json", b, "--out", tmp_path / "other" / name)
+    assert r.exit_code == 2 and "is the change-pair record's file name" in _flat(r), r.output
+
+
+def test_eval_change_refuses_a_link_that_resolves_to_the_change_pair_record(tmp_path):
+    """A link named otherwise still writes the record's file, so its resolved name is read too."""
+    a = _record(tmp_path / "a.json", _series(FIVE, FLAT_A))
+    b = _record(tmp_path / "b.json", _series(FIVE, FLAT_B))
+    record = tmp_path / "change_pair.json"
+    record.write_bytes(b"{}\n")
+    link = tmp_path / "report.json"
+    try:
+        link.symlink_to(record)
+    except (OSError, NotImplementedError):
+        pytest.skip("symlinks are not available here")
+    r = _change(a, b, "--out", link)
+    assert r.exit_code == 2 and "is the change-pair record's file name" in _flat(r), r.output
+    assert record.read_bytes() == b"{}\n"
+
+
+@pytest.mark.parametrize("name", ["c.json", "change_pair.json.bak", "my_change_pair.json"])
+def test_eval_change_still_writes_any_other_name(tmp_path, name):
+    """Only the record's own name is refused."""
+    a = _record(tmp_path / "a.json", _series(FIVE, FLAT_A))
+    b = _record(tmp_path / "b.json", _series(FIVE, FLAT_B))
+    out = tmp_path / name
+    r = _change(a, b, "--out", out)
+    assert r.exit_code == 0, r.output
+    assert json.loads(out.read_text(encoding="utf-8"))["claim"] == "geometry_diagnostic"

@@ -470,6 +470,52 @@ def test_a_malformed_spec_is_refused_at_spec_file_and_nothing_is_written(
     assert not out.exists()
 
 
+NOT_FINITE_BOUNDS = {
+    # the C4 A7 case: an infinite datum support bound used to be written as -Infinity (exit 0)
+    "support -inf": {"datum_support_ranges_m": [(float("-inf"), ep.SUPPORT_M[1])]},
+    # a string read as its number: the same pair, so it used to evaluate (exit 0)
+    "stability '32'": {"stability_ranges_m": [("32", ep.STABILITY_M[1])]},
+    "change hi .inf": {
+        "change_ranges": [
+            {
+                "range_id": "patch",
+                "range_m": [ep.CHANGE_M[0], float("inf")],
+                "intent": "excavation",
+                "expected_direction": "increase",
+            }
+        ]
+    },
+    "change lo true": {
+        "change_ranges": [
+            {
+                "range_id": "patch",
+                "range_m": [True, ep.CHANGE_M[1]],
+                "intent": "excavation",
+                "expected_direction": "increase",
+            }
+        ]
+    },
+}
+
+
+@pytest.mark.parametrize("diagnostic", [True, False], ids=["diagnostic", "claim"])
+@pytest.mark.parametrize("ranges", NOT_FINITE_BOUNDS.values(), ids=NOT_FINITE_BOUNDS.keys())
+def test_a_range_bound_that_is_not_a_finite_number_is_refused_at_spec_file(
+    pair, tmp_path, ranges, diagnostic
+):
+    """PO decision 2026-12-13 (§4.1): a YAML spec whose range bound is ``.inf``, ``true`` or a
+    quoted number is refused at step 2 ``spec_file`` (U): exit 2, with --diagnostic too, and no
+    output directory. Before the decision these read as numbers (``-.inf`` reached the record)."""
+    spec = ep.spec_dict(raw(pair.a), raw(pair.b), **ranges)
+    path = ep.write_spec(tmp_path / "spec" / "pair.yaml", spec)
+    out = tmp_path / "out"
+    r = invoke(path, out, diagnostic=diagnostic)
+    assert r.exit_code == 2, r.output
+    assert says(r, "refused at check spec_file (U)")
+    assert says(r, "finite number") or says(r, "valid number"), r.output
+    assert not out.exists()
+
+
 def _partial_thresholds(root: Path) -> str:
     gate = dict(ep.TEST_FRAME_GATE)
     del gate["datum_max_rmse_m"]
