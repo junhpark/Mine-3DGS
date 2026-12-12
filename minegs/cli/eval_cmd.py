@@ -629,6 +629,11 @@ def change(
                 f"borrowed; reference_axis is recorded as {rep.reference_axis!r}"
             )
         console.print(
+            "checked here: distinct epoch labels; equal interval_m, thickness_m, angle_bins and "
+            "series frame; no duplicate or same-key stations; at least 2 common stations; the "
+            "reference axis as above"
+        )
+        console.print(
             "[yellow]diagnostic only:[/] these epoch-pair conditions are NOT checked here; only "
             "the epoch-pair evaluator `minegs eval change-pair` (the claim path, not implemented "
             "yet) checks them (docs/PHASE7_CONTRACT.md §6, §7):"

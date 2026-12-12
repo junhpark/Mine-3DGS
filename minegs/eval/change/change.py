@@ -24,12 +24,13 @@ leak-free evaluated chainage (``spec_ranges``, ``epoch_protocol``, ``slab_contai
 ``run_binding``, ``e2e_report_binding``), computation (``chunked``, ``method_identity``,
 ``real_execution``) and significance (``stability_declared``, ``significance_gate``,
 ``calibration_excluded``). Those belong to the pair evaluator ``minegs eval change-pair``, the
-claim path. This result is permanently ``geometry_diagnostic``.
+claim path (its CLI is not implemented yet). This result is permanently ``geometry_diagnostic``.
 
 ΔV is integrated with the same gap rule every chainage integral in the project uses
 (``minegs/eval/volume/coverage.py``: ``_stations`` decides which station is an observation,
 ``segmented_integral``/``finite_runs`` cut at every unobserved station and at every step wider
-than ``interval_m``). One integrator: the pair kernel uses the same helpers.
+than ``interval_m``). One integrator: the C2 pair kernel is to use these same helpers
+(docs/PHASE7_CONTRACT.md §5.5, §8.3-8); it does not exist yet.
 """
 
 from __future__ import annotations
@@ -174,8 +175,8 @@ def diff_sections(
     return _diff(a, b, epoch_a, epoch_b, reference_axis, axis_checked=False)
 
 
-def _keyed(series: SectionSeries, label: str) -> tuple[np.ndarray, np.ndarray]:
-    """Pairing keys and areas of one series, ascending, refusing anything ambiguous to pair.
+def _keyed(series: SectionSeries, label: str) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Chainages, pairing keys and areas of one series, ascending; ambiguity is refused.
 
     ``_stations`` is the gap rule's own reading of a series: sorted, duplicates (within
     ``EPS_M``) refused, a non-finite area is no observation. A series can pass it and still
@@ -196,7 +197,7 @@ def _keyed(series: SectionSeries, label: str) -> tuple[np.ndarray, np.ndarray]:
             f"pairing key {float(key[i]):.{_KEY_DECIMALS}f} m, so pairing them with the other "
             "epoch would keep one and silently drop the other"
         )
-    return key, area
+    return s, key, area
 
 
 def _diff(
@@ -213,9 +214,12 @@ def _diff(
             f"both epochs are labelled {epoch_a!r}; a difference between two epochs needs two "
             "labels (the same file under two labels is accepted)"
         )
-    if abs(a.interval_m - b.interval_m) > EPS_M:
-        raise ContractError("section intervals differ between epochs")
-    if abs(a.thickness_m - b.thickness_m) > EPS_M:
+    # written as "not equal within EPS_M" so that a NaN parameter is a difference, not a pass
+    if not abs(a.interval_m - b.interval_m) <= EPS_M:
+        raise ContractError(
+            f"section intervals differ between epochs ({a.interval_m:g} m vs {b.interval_m:g} m)"
+        )
+    if not abs(a.thickness_m - b.thickness_m) <= EPS_M:
         raise ContractError(
             f"section slab thickness differs between epochs ({a.thickness_m:g} m vs "
             f"{b.thickness_m:g} m); the areas sample different lengths of tunnel"
@@ -230,12 +234,18 @@ def _diff(
             f"section series frames differ between epochs ({a.frame!r} vs {b.frame!r}); the "
             "sections were cut in different coordinate frames"
         )
-    ka, area_a = _keyed(a, epoch_a)
-    kb, area_b = _keyed(b, epoch_b)
-    common, ia, ib = np.intersect1d(ka, kb, return_indices=True)
-    if len(common) < 2:
+    sa, ka, area_a = _keyed(a, epoch_a)
+    sb, kb, area_b = _keyed(b, epoch_b)
+    # One rounding, one pairing: the key only decides which stations are the same station.
+    _, ia, ib = np.intersect1d(ka, kb, return_indices=True)
+    if len(ia) < 2:
         raise ContractError("epochs share fewer than 2 section chainages")
-    s = common.astype(np.float64)
+    # The station itself stays where the series put it. Integrating over the rounded key would
+    # move every station by up to half a micrometre, and a step of interval + 1e-6 between two
+    # keys is a gap to ``finite_runs`` that neither series has (``plan_integration`` on either
+    # one sees the real step). The mean of the two paired chainages is symmetric in the epochs
+    # and, for two series cut on the same grid, exactly that grid.
+    s = (sa[ia] + sb[ib]) / 2.0
     # NaN wherever either epoch has no observation (``_stations`` already made every unusable
     # area NaN), so the difference is observed exactly where both epochs are.
     d = area_b[ib] - area_a[ia]

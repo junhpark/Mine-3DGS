@@ -1429,7 +1429,265 @@ base):
 
 ### 12.2 구현하며 정한 것
 
-(구현 단계에서 채운다.)
+계약이 정하지 않았거나 "C1 이 정한다" 고 넘긴 곳만 적는다. checkpoint 별로 쌓는다.
+
+#### C1
+
+**모듈과 공개 서명 (AD-2).**
+* 모듈은 둘로 나눈다. `minegs/eval/change/pair_records.py` 에는 닫힌 어휘 (`CheckName`·`CheckStatus`·
+  `CheckClass`·`PairClaim`), §6 표 (`IO_CHECKS`·`PAIR_CHECKS`·`PAIR_CHECK_ORDER`·`CHECK_CLASS`·
+  `RUN_DEPENDENT_CHECKS`), 상수, 날짜 해석, 모든 record 모델과 자기 정합 validator, 도출 helper 가 있다.
+  `minegs/eval/change/pair.py` 에는 순수 `judge_change`, gate verdict, `enforce_outcome`, `check_change_record`,
+  spec·threshold 해석이 있다. `pair.py` 가 `pair_records` 의 모든 이름을 다시 내보내므로 공개 import 경로는
+  `minegs.eval.change.pair` 하나다. `minegs/eval/change/__init__.py` 는 바꾸지 않았다.
+* 서명:
+
+  ```
+  judge_change(side_a: EpochSide, side_b: EpochSide, *,
+               judgement_a: Judgement, judgement_b: Judgement,   # 각 manifest 의 바뀌지 않은 judge() 출력
+               spec: ChangePairSpec,
+               grid_a: EpochGrid, grid_b: EpochGrid,             # epoch 별 격자 (7 단계 비교)
+               stations: Sequence[StationDelta],
+               change_ranges: Sequence[RangeResult],
+               stability: StabilityEvidence | None,
+               datum_check: DatumCheck,
+               calibration: Calibration | None,                  # thresholds 가 null 이면 None
+               frame_gate: GateVerdict,
+               significance_gate: GateVerdict) -> ChangeJudgement
+  enforce_outcome(judgement, *, diagnostic: bool) -> None        # §6 class 표 (raise helper)
+  check_change_record(record: ChangePairRecord) -> None
+  JudgeInputs(...).judge_product(thresholds: ChangeThresholds | None) -> ProductJudgement
+  frame_gate_verdict(...)·frame_gate_of(datum_check, thresholds) -> GateVerdict
+  significance_gate_verdict() -> GateVerdict                     # 늘 frozen=False
+  parse_spec(data) -> ChangePairSpec                             # spec_file (U)
+  parse_thresholds(data) -> ChangeThresholds                     # thresholds_file (U)
+  u_refusal(name, reason) -> ContractError                       # 1–3 단계 check 를 같은 어휘로
+  EpochGrid(interval_m, thickness_m, angle_bins, frame, chainages_m), EpochGrid.from_series(series)
+  ```
+* 제품 경로의 판정 입구는 `JudgeInputs.judge_product(thresholds)` 하나다. calibration 과 frame verdict 는
+  thresholds 에서, 유의성 verdict 는 `significance_gate_verdict()` 에서 만든다. 호출자는 verdict 를 넘길 수 없다.
+  CLI (C3) 와 `check_change_record` 가 이 함수를 쓴다. frozen verdict 를 받는 `judge_change` (와 같은 일을 하는
+  `JudgeInputs.judge`) 는 표 테스트만 부른다. `change_id` (`make_id("change")`) 는 record 를 쓰는 CLI (C3) 가 만든다.
+
+**모델 (§4.1–§4.3).**
+* `SCHEMA_VERSION = "1.0"` 인 `VersionedModel` 은 파일 하나씩인 세 record (`ChangePairSpec`·`ChangeThresholds`·
+  `ChangePairRecord`) 다. 그 안의 블록 (`EpochSide`·`DatumCheck`·`StabilityEvidence`·`GateVerdict`·
+  `StationDelta`·`RangeResult`·`Check`·`ChangeJudgement` 등) 은 `extra="forbid"` 인 strict `BaseModel` 이다
+  (`SectionRecord`·`RegistrationRecord` 의 중첩 블록 선례). 지시서의 "모두 `SCHEMA_VERSION`" 을 "파일이 되는
+  record 마다" 로 읽은 것이다.
+* check 이름은 §6·§7 의 30 개 (1–3 단계 7 개 + 4–21 단계 23 개) 를 닫힌 `Literal` 로 둔다. 1–3 단계 check 는
+  저장되는 `Check` 에 나오지 않고 `u_refusal` 로 raise 한다.
+* `ChangeJudgement.checks` 는 4–21 단계 23 개를 §6 순서대로 정확히 담는다. 빠진 check 가 있는 목록의
+  "모두 pass" 는 누락에 의한 pass 이므로 validator 가 거부한다. judgement 가 있으면 U check 는 늘 `pass` 다.
+* `capture_order` 는 이름 하나로 두 단계를 맡는다. 역순 날짜는 4 단계 U 로 바로 raise 하고 저장하지 않는다.
+  저장되는 항목은 11 단계 자리의 P 판정이다. 날짜 없음·해석 불가·동률·naive/aware 혼합은 모두 `undecidable` 이다.
+* `protocols` 는 모든 check 가 pass 일 때 `[change]`, 아니면 `[]` 이다. `claims` 는 `[change_volume]` 또는
+  `[geometry_diagnostic]` 이다. `refusals` 는 pass 가 아닌 check 마다 `"<name> (<status>): <reason>"` 한 줄을
+  순서대로 담는다.
+* `ChangePairRecord` validator:
+  * claim ⇔ `CHANGE_VOLUME ∈ judgement.claims` ⇔ 모든 check pass.
+  * claim 이 `change_volume` 이면 저장된 `datum_check.gate` 와 `significance.gate` 가 모두 frozen·passed.
+  * `maturity` 는 §4.3 도출 문구.
+  * `order_basis` 는 `capture_order` 가 pass 이면 `capture_time`, 아니면 `caller`.
+  * role 은 a/b.
+  * `spec.thresholds`·`thresholds`·`thresholds_sha256` 은 셋 다 있거나 셋 다 null.
+* `ChangeThresholds`:
+  * `frame_gate` 에는 세 이름이 정확히 있어야 한다. `{}`·일부만·오타·null 이면 빠졌거나 모르는 이름을 적은
+    `ContractError` 다.
+  * 값은 strict (bool·문자열 거부) 이고 유한해야 한다. `inf` 는 모든 것을 통과시키는 gate 이므로 거부한다.
+  * `datum_min_points_per_epoch` 는 strict int 다.
+  * `significance` 가 null 이 아니면 record 안에 중첩되어 있어도 `ContractError` 다.
+* `EpochSide` 는 §4.3 의 서술을 validator 로 옮겼다:
+  * `capture_parsed` 는 `canonical_capture(capture_epoch.date)` 다.
+  * `compute = null` 이면 두 실행 flag 가 false, `e2e_report_sha256` 이 null, `claim_evidence_refusal` 이
+    non-null 이다 (§5.4-6 "반드시 거부된다").
+  * `compute` 가 non-null 이면 section kind 가 `surface` 이고 `compute.run_id == section_source.run_id` 다.
+  * `reference_section_id` 와 `reference_point_sha256` 은 함께 있거나 함께 없다.
+  * `T_tls_from_local` 은 유한한 4×4 다.
+  * `capture_epoch` 은 4 단계 `epoch_declared` 가 이름으로 거부할 수 있도록 nullable 이다.
+* `ComputeIdentity.chunk_bound` 는 `chunk is not None or chunk_id is not None` 이다. 빈 dict·빈 문자열도 chunk
+  결속으로 본다 (fail closed). `backend`·`profile` 은 `canonical_json` 으로 비교한다.
+* 작은 블록의 validator:
+  * `GateVerdict`: `passed=True` 이면 `frozen=True`.
+  * `NearestNeighbourStats`: `n = 0` ⇔ 다섯 통계가 모두 null.
+  * `DatumCheck`: `declaration_sha256 = config_hash(declaration)`, `unobservable` 은 상수, support 가 비면 support
+    점 수와 방향별 n 이 0. `self_spacing_median_m_*` 는 `float | None` (점이 2 개 미만이면 null).
+* `StationDelta`: `valid_x` ⇔ `area_x` non-null 이다. ΔA 는 두 쪽이 valid 일 때만 있고 정확히 `area_b − area_a`
+  다. `range_id` 는 role `change` 에만 있다.
+* `RangeResult`:
+  * `delta_volume_m3` 가 null ⇔ `differenced_intervals_m` 이 비었다 (null-not-zero 양방향).
+  * `observed_sign` 은 ΔV 의 부호다.
+  * `sign_consistent` 는 `increase→"+"`, `decrease→"-"` 만 판정한다. `none`·`unknown`·ΔV null 이면 null 이다.
+    "변화 없음" 과 작은 ΔV 를 가르려면 크기 규칙, 곧 유의성 규칙이 필요하기 때문이다.
+* `StabilityEvidence` 의 `(n_stations, mean, std(ddof=1), max|ΔA|)` 는 `stability_summary(delta_area_m2)` 와
+  bitwise 같아야 한다. range 별 목록의 길이는 range 수다.
+* `Diagnostics` 의 두 label 은 Literal 상수 필드다. `RadialDelta.per_station` 은 계약이 `[...]` 로만 정했으므로
+  `list[dict]` 로 둔다. C2 가 좁힐 수 있다.
+* capture date 문법 (§5.1-6):
+  * 받는 형식은 `YYYY-MM-DD`, 또는 `YYYY-MM-DD` + `T`/공백 + 시각에 선택적인 `Z` 또는 `±HH:MM` 을 붙인 것이다.
+    시각은 `HH`, `HH:MM`, `HH:MM:SS`, `HH:MM:SS.f` (소수 1–6 자리) 가운데 하나다.
+  * 일치한 값은 `HH:MM:SS.ffffff` 한 형태로 다시 써서 `datetime.fromisoformat` 에 넘긴다. 소수는 6 자리로 오른쪽에
+    0 을 채우므로 정확하고, Python 3.10–3.12 가 같게 읽는다. strip·추측은 없다.
+  * 그 밖의 형식은 해석 불가 (P) 다. ISO 8601 이지만 이 문법 밖인 것도 마찬가지다: 소수 7 자리 이상, `+0900`
+    같은 basic offset, 쉼표 소수, basic·ordinal·week 날짜.
+  * 결과: 그런 형식으로 적은 역순 날짜는 4 단계 U 가 아니라 11 단계 `capture_order` undecidable (P) 로 거부된다.
+    `--diagnostic` 은 `order_basis="caller"` 로 record 를 쓴다. claim 은 어느 쪽이든 거부된다.
+
+**`judge_change` (§6).**
+* 4–9 단계 U 를 순서대로 돈다. 처음 실패에서 `ContractError("change pair refused at check <name> (U): …")` 를
+  낸다. 한 check 안의 위반은 메시지에 모두 나열한다. U 가 모두 통과하면 6 단계 E (`axis_input_witness`) 와 10–21
+  단계를 모두 계산한다.
+* 5 단계 `registration is None` (§5.2) 과 6 단계 `CenterlineRef.frame == "TLS_GLOBAL"` (§5.3) 은 `EpochSide` 에
+  필드가 없다. 또 `source`·`scale_basis` 는 `EpochSide` 의 닫힌 Literal 이다. 그래서 이 넷은 C2 의 epoch 적재가
+  `EpochSide` 를 만들기 전에 `source_admissible`·`axis_common` 이름으로 거부한다. §6 순서는 적재를 나눠서 지킨다:
+  1. 3 단계 사실 (manifest, hash, `config_hash`, section record) 을 두 epoch 모두 읽는다.
+  2. 4 단계 pair identity 를 판정한다.
+  3. 5·6 단계 허용 조건을 판정한다.
+  4. 그 다음에 `EpochSide` 를 만든다.
+
+  `_u_checks` 의 source·scale 분기는 검증된 `EpochSide` 에서는 도달할 수 없다. 방어용 재진술로 남겼고 주석에
+  그렇게 적었다.
+* 7 단계는 epoch 별 `EpochGrid` 의 interval·thickness·bins 정확 일치, frame `TLS_GLOBAL`, station 목록
+  (`EPS_M`) 일치를 본다. record 의 `grid` 는 공통 격자 하나뿐이다. 그래서 C1 의 `check_change_record` 는 두 쪽에
+  같은 격자를 넣고, 이 check 를 자명하게 통과한다. 두 section record 를 다시 읽는 재판정은 C2 가 한다.
+* 8 단계:
+  * change·stability 경계는 공통 격자 station (`EPS_M`) 이어야 한다. station 이면 "축 안" 은 함의된다.
+  * station 공유 판정은 coverage 의 포함 규칙 (양 끝 포함, `EPS_M`) 을 쓴다.
+  * support 와 holdout_A·holdout_B·change·stability 의 교집합은 닫힌 구간으로 본다. 한 점에서 맞닿는 것도
+    교집합이다 (`= ∅` 를 문자 그대로, fail closed).
+  * stability range 끼리의 겹침은 계약이 금지하지 않으므로 거부하지 않는다.
+  * change range 의 `range_id` 중복도 계약이 `spec_file` 거부로 적지 않았으므로 거부하지 않는다 (PO 에게 보고).
+  * 지시서는 격자가 필요한 range 검증을 C2 에 두었지만, §6 8 단계는 `judge_change` 의 단계이므로 (AD-2) C1 에서
+    `judge_change` 가 받은 격자로 판정한다. C1 의 `parse_spec` 은 격자 없이 되는 것 (`lo < hi`, 모르는 키, 필수
+    필드, Literal 밖 값) 만 본다.
+* 9 단계: `point_sha256` 은 늘 비교한다. `run_id`·`surface_id`·reference `point_sha256` 은 양쪽이 non-null 일
+  때만 비교한다.
+* U 통과 뒤의 입력 정합 전제 (check 가 아니다. 실패하면 `ContractError("judge_change inputs do not belong
+  together: …")`):
+  * epoch 별 `holdout_ranges_m` 이 그 `Judgement.holdout_ranges_m` 과 같다.
+  * `stations` 의 chainage 가 격자 station 이다.
+  * `change_ranges` 가 spec 의 change range 와 순서·id·구간·intent·direction 이 같다. 두 coverage 의
+    `requested_intervals_m` 이 선언 range 다.
+  * `stability` 는 spec 에 stability range 가 있을 때만 있고, 그 range·coverage 가 spec 의 것이다.
+  * `datum_check` 의 support·declaration 이 spec 의 것이다.
+* 13 단계: `merge_intervals` 로 합친 holdout 구간 가운데 하나 안에 [s − t/2, s + t/2] 가 들어가야 한다 (`EPS_M`
+  여유). t 는 격자 thickness, s 는 change ∪ stability range 안의 모든 격자 station 이다.
+* refusal 사유의 고정 구절. C3 가 record notes 를 refusal 에서 만들 수 있도록 넣는다:
+  * 13 단계: "evaluated over training chainage".
+  * 6 단계 E: "axis not common".
+  * 17 단계 undecidable: "no frozen frame thresholds".
+* 15 단계 evidence 에 `any_change_range_differenced` 를 담는다. §5.5 의 diagnostic record 조건이고
+  `enforce_outcome` 이 읽는다.
+* 17 단계의 판정 순서:
+  1. support 가 비었거나, 한 epoch 의 support 점이 0 이거나, 한 방향 n 이 0 이면 verdict 와 무관하게 refused.
+  2. 그다음 `frozen=False` 면 undecidable.
+  3. 그다음 verdict.
+
+  `frame_gate_verdict` 도 같은 구조 거부를 먼저 적는다. threshold 가 없으면 `frozen=False` 와 "no frozen frame
+  thresholds" 이고, 있으면 §4.2 판정식이다. 경계값은 통과한다 (≤, ≥).
+* 19 단계: calibration 이 None 이면 undecidable 이다. raw digest 교집합이 있거나 `dataset_hash ∈ dataset_hashes`
+  이면 refused 다.
+* 20 단계:
+  * fingerprint 부분집합의 키는 fingerprint 이름 그대로다: `code`·`docker_digest`·`backend`·`profile`·
+    `expected_trainer_config`·`max_steps`.
+  * 거부 사유는 그 밖에도 있다: epoch 별 `unknown`/`-dirty` code, null digest, runner 다름, 한쪽만 depth
+    supervision.
+  * 차이 문자열 목록은 `PairExecution.method_differences` 와 같다.
+* run 의존 check (`chunked`·`method_identity`·`real_execution`) 의 evidence 에는 `compute_null_roles` 를 담고,
+  `chunked` 에는 `chunk_bound_roles` 도 담는다. class 는 evidence 에서 정한다: `chunked` 는 `chunk_bound_roles` 가
+  있으면 N, 없으면 P.
+
+**`enforce_outcome` (§6 class 표).**
+* 모든 check 가 pass 이면 return 한다.
+* `diagnostic=True` 이면 return 한다. 단 어느 change range 에도 차분 segment 가 없으면 `ContractError` 이고
+  record 는 없다 (§5.5).
+* 그 밖에는 §6 순서에서 처음 거부된 check 가운데 class 를 정하는 것의 class 로 raise 한다. compute = null
+  때문에만 거부된 run 의존 check 는 건너뛰고, chunk 결속 run 이 있는 `chunked` 는 class 를 정한다.
+  * E 는 `ContractError`, P 는 `ProtocolViolation` 이다.
+  * N 은 `NotYetImplementedError("chunked change epochs", "TBD; excluded from Phase 7 (docs/PHASE7_CONTRACT.md
+    §13 #9)")` 다.
+  * E·P 메시지는 `"change pair refused at check <name> (<class>)…. Refusals: r1 | r2 | …"` 형태로 모든 refusal
+    을 나열한다.
+* class 를 정할 거부가 하나도 없으면 `ProtocolViolation` 으로 닫는다. `EpochSide` validator 때문에 도달할 수 없는
+  경우다.
+
+**`check_change_record` (C1 범위, §4.3).**
+* `recorded_judge_inputs(record)` 가 record 에 저장된 증거로 `JudgeInputs` 를 만든다. 이것이 C2 seam 이다: C2 는
+  artifact 를 다시 열고 측정값을 다시 계산한 입력으로 바꾼다. 이때 `grid.station_count`·first·last 가 저장된
+  station 과 맞는지도 본다.
+* 그다음 `judge_product(record.thresholds)` (제품 경로와 같은 함수) 로 frame verdict·유의성 block·judgement 를
+  다시 만든다. 그리고 다음 항목을 JSON 형태로 정확히 비교한다. 하나라도 다르거나 U 가 실패하면
+  `ContractError` 다:
+  * `datum_check.gate`
+  * `significance`
+  * `judgement` (checks 의 name·status·reason·evidence, protocols, claims, refusals, per_epoch)
+  * `claim`·`order_basis`·`execution`·`axis`·`maturity`
+* 마지막으로 다시 만든 judgement 를 `enforce_outcome(…, diagnostic=True)` 에 넣는다. Phase 7 record 는 모두
+  diagnostic 이기 때문이다. 평가기가 record 를 쓰지 않았을 judgement 이면 거부한다 ("could not have been
+  written"). `enforce_outcome` 를 건너뛰고 조립한 record 를 막는다.
+* C1 에서는 파일을 하나도 열지 않는다. 저장된 측정값을 verdict 와 일관되게 고친 record 는 C2 전까지 잡히지 않는다.
+
+**`eval change` (§4.5, §8.3).**
+* `ChangeReport`:
+  * plain `BaseModel` 로 둔다. `claim: Literal["geometry_diagnostic"]` 의 기본값은 유지해서 기존 JSON 이 로드된다.
+  * `delta_volume_m3: float | None` 은 기본값이 없는 필수 필드다.
+  * 새 필드 `axis_checked=False`·`thickness_m`·`angle_bins`·`frame` 은 끝에 붙였다. 뒤의 셋은 같음을 확인한 뒤의
+    series 값이다.
+* 축 검사를 library 로 옮겼다: `common_reference_axis(rec_a, rec_b) -> (reference_axis, axis_checked)` 와
+  `diff_section_inputs(...)`. CLI 는 이것만 부른다. 고정 테스트 때문에 `diff_sections(a, b, epoch_a, epoch_b,
+  reference_axis)` 서명은 그대로 두었다. 넘겨받은 label 은 검사하지 않으므로 이 함수의 결과는 늘
+  `axis_checked=False` 다.
+* §8.3-6: bare 입력이면 `reference_axis = "unchecked"` (상수 `UNCHECKED_AXIS`) 다. 축 문자열 형식
+  `centerline:<source>:<file>` 이 아니므로 축으로 오인되지 않는다. 한쪽만 bare 이든 둘 다 bare 이든 이 값이다.
+* record 두 개는 축 문자열, 그다음 `reference_axis_sha256` 순서로 비교한다. 문자열이 다를 때의 메시지는 고정
+  테스트 때문에 base 문구를 그대로 둔다. sha 가 다르면 "different axis files" 로 따로 낸다.
+* `diff_sections` 의 검사 순서:
+  1. epoch label
+  2. `interval_m`
+  3. `thickness_m`
+  4. `angle_bins`
+  5. series `frame`
+  6. epoch 별 station: `_stations` 중복, 그다음 같은 key
+  7. 공통 station ≥ 2
+* 격자 매개변수의 float 비교 여유는 `EPS_M` (1e-9) 이다. base 의 interval 리터럴과 같은 값이다. 비교식은
+  `not abs(Δ) <= EPS_M` 로 써서 NaN 은 "다름" 이 된다. base 는 NaN 을 통과시켰고, NaN `max_step` 은 gap 절단을 끈다.
+* §8.3-3:
+  * key 는 `np.round(s, 6)` 한 번이고, 짝짓기는 `np.intersect1d(ka, kb, return_indices=True)` 다.
+  * 짝짓기 전에 epoch 마다 두 가지를 거부한다. `_stations` (coverage 의 private 함수를 그대로 쓴다) 가 찾은 중복
+    station, 그리고 정렬된 series 에서 같은 key 를 가진 이웃 station 이다.
+* 적분·보고 chainage 는 짝지은 두 station 의 실제 chainage 평균 `(s_a + s_b) / 2` 다.
+  * 반올림 key 로 적분하면 station 이 최대 0.5 µm 움직인다. 그러면 간격이 interval + 1e-6 인 두 key 가 gap 이
+    되는데, 두 series 각각의 `plan_integration` 은 그 gap 을 보지 않는다.
+  * 평균은 epoch 에 대칭이고, 같은 격자로 자른 두 series 에서는 그 격자 값 그대로다.
+* §8.3-8: station 이 관측인지는 `_stations` 의 규칙 (유한하지 않은 면적은 관측 아님) 으로 정한다. 적분은
+  `segmented_integral` 에 `max_step=interval_m` 이다. base 는 면적이 inf 인 station 을 valid 로 세고 JSON 에
+  `Infinity` 를 썼다. C2 의 pair kernel 도 같은 helper 를 쓴다. C2 는 change.py docstring 을 현재형으로 되돌리고,
+  `diff_sections` 와 kernel 이 같은 함수에 묶였음을 테스트로 고정한다.
+* §8.3-2: `delta_volume_m3 = None` 은 `segmented_integral` 이 낸 구간이 비었을 때다. console 은 `ΔV = n/a (no
+  span observed in both epochs)` 로 쓴다. missing 구간은 base 와 같이 공통 envelope 기준이다.
+* §8.3-7: 같은 epoch label 은 CLI 가 아니라 library `diff_sections` 에서 거부한다 (문자열 정확 비교).
+* §8.3-9: 안내문은 상수 `UNCHECKED_PAIR_CONDITIONS` 다.
+  * §6·§7 의 check 30 개 가운데 pair evaluator 자기 파일의 check 셋 (`output_write_once`·`spec_file`·
+    `thresholds_file`) 을 뺀 27 개를 7 묶음으로 실행할 때마다 출력한다. 그 위에 "checked here" 한 줄을 둔다.
+  * `grid_identical`·`axis_common`·`epoch_ids_distinct` 는 `eval change` 의 검사와 일부만 겹치므로 확인하지 않음
+    쪽에 둔다.
+  * `eval change-pair` 는 "the claim path, not implemented yet" 로 가리킨다. C3 가 CLI 를 넣을 때 이 문구와 문서의
+    "(CLI 는 아직 없다)" 를 지운다.
+* console 의 경로·축 문자열은 `rich.markup.escape` 를 거친다.
+
+**문서.** README "평가 주장 게이트" change 항목의 "구현은 시작 전" 은 C4 로 남겼다. 같은 상태 문구가 README "단계 ·
+상태" 표 7 행과 ROADMAP §1 Phase 7 행에도 있고, §12.1 은 이 셋을 C4 에 둔다. 한 곳만 바꾸면 서로 어긋난다.
+
+**테스트.**
+* `tests/test_change_diagnostic.py` 에 §8.3 회귀 12 개가 있다 (`test_8_3_<항목>_…`, 항목 4 는 parametrize 3 + NaN
+  1). 모듈 수준 import 는 C1 전부터 있던 이름만 쓴다. 그래서 부모 commit `bd8dfff` 에서 테스트마다 따로 실패한다
+  (12/12 확인).
+* `tests/change_pair_scene.py` 는 fixture helper 다. 디스크도 실데이터도 쓰지 않는다. test 전용 threshold 는
+  `make_thresholds` 안에만 있다. 표 테스트는 `tests/test_change_pair_models.py`·`tests/test_change_pair_judge.py`
+  에 있다.
+* granted 분기는 `judge_change` 에 test 전용 frozen `GateVerdict` 를 직접 넣은 `granting_pair()` 에서만 나온다.
+  그 judgement 는 record 로 조립하지 않는다. record 는 `make_record` 가 `judge_product` 로만 만든다.
+* `enforce_outcome` 를 건너뛴 record 는 테스트 안에서 `monkeypatch` 로만 만든다.
 
 ### 12.3 negative test 대응 (§9)
 
