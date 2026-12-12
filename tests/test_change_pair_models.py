@@ -10,6 +10,7 @@ import statistics
 import typing
 from datetime import date, datetime
 
+import numpy as np
 import pytest
 from minegs.core.errors import ContractError
 from minegs.eval.change.pair import (
@@ -242,6 +243,8 @@ _NOT_FINITE_NUMBERS = [
     (float("inf"), 1, "inf"),
     (float("-inf"), 0, "-inf"),
     (float("nan"), 1, "nan"),
+    # a library caller's numpy boolean: pydantic's strict float alone would read it as 1.0
+    (np.bool_(True), 0, "numpy bool"),
 ]
 
 
@@ -259,7 +262,8 @@ def test_spec_refuses_a_range_bound_that_is_not_a_finite_number(where, bound, sl
     2 (an infinite datum support bound was written to the record as ``-Infinity``)."""
     d = _with_bound(where, bound, slot)
     with pytest.raises(
-        ContractError, match=r"(?s)check spec_file \(U\).*(finite number|valid number)"
+        ContractError,
+        match=r"(?s)check spec_file \(U\).*(finite number|valid number|boolean is not a range bound)",
     ):
         parse_spec(d)
 
@@ -716,6 +720,29 @@ def test_change_judgement_claims_follow_the_checks():
     checks[0]["status"] = "refused"
     with pytest.raises(ValidationError, match="every U check"):
         ChangeJudgement.model_validate(d | {"checks": checks})
+
+
+def test_a_record_whose_spec_holds_an_infinite_bound_does_not_load():
+    """PO decision 2026-12-13 (§4.1, §12.2 "C4 이후"): ``ChangePairRecord.spec`` is the same
+    model, so a record written before the decision with an infinite datum support bound (the C4
+    A7 ``-Infinity``) is refused on load instead of being read back. Before the decision it
+    loaded."""
+    import json
+
+    rec = make_record(product_pair())
+    lo, hi = rec.spec.datum_support_ranges_m[0]
+
+    def swap(o):
+        if isinstance(o, dict):
+            return {k: swap(v) for k, v in o.items()}
+        if isinstance(o, list):
+            return [float("-inf"), hi] if o == [lo, hi] else [swap(v) for v in o]
+        return o
+
+    text = json.dumps(swap(rec.model_dump(mode="json")))
+    assert "-Infinity" in text
+    with pytest.raises(ValidationError, match="finite number"):
+        ChangePairRecord.model_validate_json(text)
 
 
 def test_record_round_trips_and_carries_the_derived_lines():

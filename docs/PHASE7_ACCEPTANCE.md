@@ -216,8 +216,9 @@ check_change_record(ChangePairRecord.load('<DIR>/change_pair.json')); print('re-
 * 등록한 spec 으로 새 `<DIR2>` 에 다시 평가하고 (`minegs eval change-pair <spec> --out <DIR2> --diagnostic`), 두 record
   의 spec (`spec`·`spec_sha256`·`thresholds`·`thresholds_sha256`)·판정 (`judgement`·`claim`·`significance`)·측정값
   (`stations`·`change_ranges`·`stability`·`datum_check`·`diagnostics`) 이 같은지 비교한다. 어긋나면 사전 등록된
-  실행이 아니다 (PO 결정 2026-12-13). `change_id` 와 `provenance` 의 만든 시각 (`created_at`) 은 실행마다 달라
-  비교하지 않는다.
+  실행이 아니다 (PO 결정 2026-12-13. 필드 목록은 구현의 해석, PO 확인, 계약 §12.2 "C4 이후"). 목록 밖의 필드
+  (`change_id`, `provenance` 등) 는 비교하지 않는다. 같은 기계·같은 commit 의 두 평가는 `change_id` 와
+  `provenance.created_at` 만 다르다.
 * `--diagnostic` 없이 실행하면 Phase 7 에서는 record 없이 거부된다. 다른 거부가 하나도 없어도 `significance_gate`
   (P) 가 늘 undecidable 이라 exit 3 이다 (계약 §6, §5.6).
 * `check_change_record` 는 library 함수다 (§13 #12). record 가 적은 절대 경로의 artifact 를 다시 열어 판정과 측정값을

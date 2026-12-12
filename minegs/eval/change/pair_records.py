@@ -25,7 +25,7 @@ from datetime import date, datetime
 from typing import Annotated, Any, ClassVar, Literal, get_args
 
 import numpy as np
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, model_validator
 
 from minegs.core.config import VersionedModel, config_hash
 from minegs.core.errors import ContractError
@@ -239,10 +239,20 @@ class _Strict(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
+def _not_a_boolean(v: Any) -> Any:
+    """Strict float refuses Python's ``bool`` but reads any object with ``__float__``, numpy's
+    ``bool_`` included: a boolean is not a range bound whatever type carries it."""
+    if isinstance(v, (bool, np.bool_)):
+        raise ValueError(f"a boolean is not a range bound, got {v!r}")
+    return v
+
+
 #: A range bound of the spec (§4.1, PO decision 2026-12-13): a finite number only. A boolean
 #: (``true`` would read as 1.0), a string (``"24"`` as 24.0) and an infinite bound are refused at
 #: ``spec_file`` (U) by the model, before any grid is known. An integer is a number and is kept.
-_FiniteBound = Annotated[float, Field(strict=True, allow_inf_nan=False)]
+_FiniteBound = Annotated[
+    float, BeforeValidator(_not_a_boolean), Field(strict=True, allow_inf_nan=False)
+]
 
 
 def _check_interval(r: tuple[float, float], what: str) -> None:

@@ -512,7 +512,9 @@ def test_a_range_bound_that_is_not_a_finite_number_is_refused_at_spec_file(
     r = invoke(path, out, diagnostic=diagnostic)
     assert r.exit_code == 2, r.output
     assert says(r, "refused at check spec_file (U)")
-    assert says(r, "finite number") or says(r, "valid number"), r.output
+    assert any(says(r, m) for m in ("finite number", "valid number", "boolean is not a range")), (
+        r.output
+    )
     assert not out.exists()
 
 

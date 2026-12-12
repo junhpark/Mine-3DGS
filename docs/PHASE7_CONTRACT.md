@@ -2482,62 +2482,81 @@ base):
 
 C1–C4 PR (#21·#26·#27·#28) 이 merge 된 뒤 PO 가 C4 의 PO 확인 항목 일부를 결정했다. 결정마다 바뀐 코드·문서와
 테스트를 적는다. C3 PO 확인 1–5 (PR #27 보고) 와 C4 PO 확인 1 (calibration digest 형식)·4 (`--out` 의 `..`,
-PR #28 보고) 는 지금 해석 그대로 둔다 (PO 결정 2026-12-13).
+PR #28 보고) 는 지금 해석 그대로 둔다 (PO 결정 2026-12-13). 이 절의 테스트는 follow-up branch 의 hostile review
+(코드·문서 두 관점, 지적마다 반박 검증) 뒤의 것이다.
 
 **spec range 경계는 유한한 숫자 (§12.4 A7).** §4.1 을 한 줄 개정했고 ARCHITECTURE §14 에 기록했다.
 * `ChangePairSpec` 의 `change_ranges[].range_m`·`stability_ranges_m`·`datum_support_ranges_m` 경계는 `strict`,
   `allow_inf_nan=False` 인 float 다 (`pair_records.py` 의 `_FiniteBound`. `FrameGateThresholds` 와 같은 방식).
   모델이 거부하고 `parse_spec` 이 `spec_file` (U) 로 감싼다. 격자가 필요 없는 검사라 2 단계에서 끝난다.
-* bool (`true`·`false`), 문자열 (`"24"`), `inf`·`-inf` 를 거부한다. NaN 은 전에도 `lo < hi` 로 `spec_file` 였고
-  지금은 같은 check 에서 "finite number" 로 거부된다. 정수는 숫자이므로 받고 float 로 읽는다.
-* 바뀐 것: 무한인 change·stability 경계는 전에는 8 단계 `spec_ranges` (U) 였고 지금은 2 단계 `spec_file` (U)
-  다. 둘 다 exit 2 이고 record 가 없다. 무한인 datum support 경계는 전에는 통과해 record 에 `-Infinity` 로
-  쓰였고 (`--diagnostic`, exit 0), 지금은 `spec_file` 이다. `ChangePairRecord.spec` 도 같은 모델이므로 그런
-  경계가 든 record 는 이제 로드되지 않는다 (fail closed).
+* bool (`true`·`false`, library 호출자의 numpy `bool_` 포함), 문자열 (`"24"`), `inf`·`-inf` 를 거부한다. strict
+  float 는 Python `bool` 만 거부하고 `__float__` 가 있는 다른 객체는 읽으므로, boolean 은 앞의 validator 가 따로
+  거부한다. NaN 은 전에도 `lo < hi` 로 `spec_file` 였고 지금은 같은 check 에서 "finite number" 로 거부된다. 정수와
+  numpy 수 (`float32`·`int64`) 는 유한한 숫자이므로 받고 float 로 읽는다.
+* 바뀐 것:
+  * 무한인 change·stability 경계는 전에는 8 단계 `spec_ranges` (U) 였고 지금은 2 단계 `spec_file` (U) 다. 둘 다
+    exit 2 이고 record 가 없다.
+  * 무한인 datum support 경계는 전에는 통과해 record 에 `-Infinity` 로 쓰였고 (`--diagnostic`, exit 0), 지금은
+    `spec_file` 이다. `ChangePairRecord.spec` 도 같은 모델이므로 그런 경계가 든 옛 record 는 이제 로드되지
+    않는다 (fail closed).
+  * PyYAML (YAML 1.1) 은 점이 없거나 부호 없는 지수 (`1e1`, `1.0e1`, `1e400`) 를 문자열로 읽는다. 전에는 그 문자열이
+    숫자로 읽혔고 지금은 `spec_file` 로 거부된다. YAML spec 에는 `24.0` 이나 `2.4e+1` 처럼 쓴다.
 * 테스트:
-  * `models::test_spec_refuses_a_range_bound_that_is_not_a_finite_number` (18 case: true·false·문자열·inf·-inf·
-    nan × change·stability·support). 부모 (C4 head) 에서 18 개 모두 실패한다. 15 개는 거부하지 않았고 (DID
-    NOT RAISE: true·false 는 lo 1.0·0.0, `"99"` 는 hi 99.0, ±inf 는 그대로 읽혔다), nan 3 개는 다른 메시지
-    (`lo < hi`) 로 거부되어 실패한다.
+  * `models::test_spec_refuses_a_range_bound_that_is_not_a_finite_number` (21 case: true·false·문자열·inf·-inf·
+    nan·numpy bool × change·stability·support). 부모 (C4 head) 에서 21 개 모두 실패한다. 18 개는 거부하지 않았고
+    (DID NOT RAISE: true·false·numpy bool 은 lo 1.0·0.0, `"99"` 는 hi 99.0, ±inf 는 그대로 읽혔다), nan 3 개는
+    다른 메시지 (`lo < hi`) 로 거부되어 실패한다.
+  * `models::test_a_record_whose_spec_holds_an_infinite_bound_does_not_load`: 부모에서 실패한다 (그 record 가
+    로드되었다).
   * `models::test_spec_keeps_an_integer_range_bound_as_a_number` (3 case): 동작을 지키는 테스트라 부모에서도
     통과한다.
   * `cli::test_a_range_bound_that_is_not_a_finite_number_is_refused_at_spec_file` (8 case: YAML 의 support
     `-.inf`, stability `'32'`, change hi `.inf`, change lo `true` × `--diagnostic`·claim): 부모에서 8 개 모두
-    실패한다. support `-.inf` 와 stability `'32'` 는 exit 0 (`--diagnostic` 에서 record 작성), change 두 case 는
-    `spec_ranges` (U) 로 거부되었다.
+    실패한다. support `-.inf` 와 stability `'32'` 는 `--diagnostic` 에서 exit 0 (record 작성), claim 에서 exit 2
+    `section_evidence` (E) 였다. change 두 case 는 두 방식 모두 `spec_ranges` (U) 로 거부되었다.
 
 **`eval change` 는 `change_pair.json` 이름에 쓰지 않는다 (§12.4 A8).**
 * `minegs eval change --out` 의 파일 이름이 `change_pair.json` 이면 두 입력을 읽기 전에 `ContractError` (exit 2)
-  로 거부하고 아무것도 쓰지 않는다 (`eval_cmd.py` 의 `_names_the_change_pair_record`). `eval change` 는 §6 의
-  pair evaluator 가 아니므로 check 이름은 없다 (C3 PO 확인 1 과 같은 방식).
-* 이름 비교는 PO 가 쓰는 파일 시스템이 이름을 읽는 방식으로 한다. 대소문자를 무시하고 (Windows·macOS 기본
-  파일 시스템), Windows 가 버리는 끝의 점·공백을 뗀다. `--out` 이 link 이면 가리키는 경로의 이름도 본다. 그래서
-  `Change_Pair.JSON`, `change_pair.json.`, `change_pair.json` 을 가리키는 `report.json` 도 거부한다. 이 셋은
-  결정 문구의 해석이다 (PO 확인). hard link 와 8.3 짧은 이름은 이름으로 알 수 없다.
+  로 거부하고 아무것도 쓰거나 만들지 않는다 (`eval_cmd.py` 의 `_names_the_change_pair_record`). `eval change` 는
+  §6 의 pair evaluator 가 아니므로 check 이름은 없다 (C3 PO 확인 1 과 같은 방식).
+* 이름 비교는 PO 가 쓰는 파일 시스템이 이름을 읽는 방식으로 한다 (**PO 확인**, 결정 문구의 해석):
+  * 대소문자를 무시한다 (Windows·macOS 기본 파일 시스템).
+  * Windows 가 버리는 끝의 점·공백을 뗀다.
+  * NTFS stream 표기 (`:` 뒤) 를 뗀다. `change_pair.json::$DATA` 는 그 파일 자체에 쓴다.
+  * `--out` 이 link 이면 끝까지 따라간 경로의 이름도 본다 (link 사슬, 아직 없는 record 를 가리키는 link 포함).
+  * 그래서 `Change_Pair.JSON`, `change_pair.json.`, `change_pair.json::$DATA`, record 를 가리키는 `report.json` 도
+    거부한다. hard link 와 8.3 짧은 이름은 이름으로 알 수 없다 (§12.6).
 * write-once 는 여전히 `eval change-pair` 명령의 성질이다. `VersionedModel.save`·다른 도구·`rm` 은 그 파일을 바꿀
   수 있다 (§12.6).
 * 테스트 (`tests/test_change_diagnostic.py`):
-  * `test_eval_change_refuses_the_change_pair_record_name_and_leaves_the_record` (4 case: 그대로·대소문자·끝의
-    점·끝의 공백): 부모에서 4 개 모두 실패한다 (exit 0, 보고가 그 이름으로 쓰였다). 입력을 읽기 전의 거부인지도
-    본다 (없는 입력으로도 같은 거부).
-  * `test_eval_change_refuses_a_link_that_resolves_to_the_change_pair_record`: 부모에서 실패한다 (link 를 따라
-    record 를 덮어썼다).
+  * `test_eval_change_refuses_the_change_pair_record_name_and_leaves_the_record` (5 case: 그대로·대소문자·끝의
+    점·끝의 공백·NTFS stream): 부모에서 5 개 모두 실패한다 (exit 0, 보고가 그 이름으로 쓰였다). 입력을 읽기 전의
+    거부인지 (없는 입력으로도 같은 거부), `--out` 의 부모 디렉터리도 만들지 않는지도 본다.
+  * `test_eval_change_refuses_a_link_that_resolves_to_the_change_pair_record` (5 case: 바로·사슬·dangling·상대
+    경로 link, 그리고 다른 파일을 가리키는 `change_pair.json` 이름의 link): 부모에서 5 개 모두 실패한다 (link 를
+    따라 record 나 가리킨 파일을 덮어쓰거나 record 를 만들었다).
   * `test_eval_change_still_writes_any_other_name` (3 case: `c.json`·`change_pair.json.bak`·
     `my_change_pair.json`): 동작을 지키는 테스트라 부모에서도 통과한다.
 
 **viewer 배너.** `minegs/viz/wording.py` 의 `DISPLAY_ONLY` 끝 괄호를 "(the viewer does not show change)" 로
 바꿨다. Phase 8 계약 §5.3.4 를 한 줄 개정했고 ARCHITECTURE §14 에 기록했다. `tests/test_phase8_viewer.py` 의
-`test_a_describe_file_is_written_once_and_never_over` 가 상수 전체와 배너에 "Phase 7" 이 없음을 단언한다 (전에는
-상수를 그대로 비교해 문구가 고정되지 않았다). 부모에서 실패한다. `DISPLAY_ONLY` 는 `wording.py` 의 고정 부정
-상수 (whitelist) 라 금지어 검사 대상이 아니다.
+`test_a_describe_file_is_written_once_and_never_over` 가 상수 전체와 배너에 "Phase 7" 이 없음을 단언한다. 부모에서
+실패한다. 전에는 그 테스트가 상수를 자기 자신과 비교했을 뿐이라 문구가 고정되지 않았다. 그래서 위 §12.2 C4 의
+"`tests/test_phase8_viewer.py` 가 단언한다" 는 정확하지 않았다. `DISPLAY_ONLY` 는 `wording.py` 의 고정 부정 상수
+(whitelist) 라 금지어 검사 대상이 아니다.
 
 **사전 등록 확인 (`docs/PHASE7_ACCEPTANCE.md` §6).** 등록한 spec 으로 새 `<DIR2>` 에 다시 평가해 두 record 의
-spec·판정·측정값을 비교하는 줄을 더했다. 같은 spec 을 두 번 평가한 G1a fixture record 에서 다른 필드는
-`change_id` 와 `provenance.created_at` 뿐이었다. 그래서 그 둘은 비교하지 않는다고 적었다.
+spec·판정·측정값을 비교하는 줄을 더했다.
+* PO 의 "spec·판정·측정값" 을 record 필드로 옮긴 목록은 **PO 확인** 이다: spec 은 `spec`·`spec_sha256`·
+  `thresholds`·`thresholds_sha256`, 판정은 `judgement`·`claim`·`significance`, 측정값은 `stations`·
+  `change_ranges`·`stability`·`datum_check`·`diagnostics`.
+* 같은 기계·같은 commit 에서 같은 spec 을 두 번 평가한 G1a fixture record 는 `change_id` 와
+  `provenance.created_at` 만 달랐다. 목록 밖의 필드 (epoch·축·격자·`execution`·`provenance` 등) 는 비교하지 않는다.
 
-**문서.** README ("Epoch pair 평가 CLI" 의 spec 설명, "평가 주장 게이트" 의 `eval change`), ROADMAP §6 (spec 형식
-행에 유한한 숫자, `eval change --out` 이름 행), §12.6 (해결된 A7·A8·배너 항목) 을 고쳤다. §12.4 는 C4 시점의
-기록이라 고치지 않았다.
+**문서.**
+* README ("Epoch pair 평가 CLI" 의 spec 설명, "평가 주장 게이트" 의 `eval change`), ROADMAP §6 (spec 형식 행에
+  유한한 숫자, `eval change --out` 이름 행), §12.6 (해결된 A7·A8·배너 항목, 남은 PO 확인) 을 고쳤다.
+* §12.2 C4 의 배너 줄 아래에 이 절을 가리키는 한 줄을 더했다. §12.4 는 C4 시점의 기록이라 고치지 않았다.
 
 ### 12.3 negative test 대응 (§9)
 
@@ -3066,14 +3085,15 @@ C1–C4 의 기록 (§12.2·§12.4), §1 non-goals, §13 에서 모았다. 여�
 
 **write-once 와 출력 경로.**
 * write-once 는 `eval change-pair` 명령의 성질이다. 파일 시스템의 성질이 아니다. `minegs eval change --out` 은
-  `change_pair.json` 이름 (대소문자·Windows 가 버리는 끝의 점·공백 무시, link 는 가리키는 이름도) 을 거부한다
-  (PO 결정 2026-12-13, §12.2 "C4 이후"). 그래도 hard link·8.3 짧은 이름 같은 다른 이름, `VersionedModel.save`,
-  다른 도구, `rm` 은 그 파일을 바꾸거나 지울 수 있다 (§12.4 A8).
+  `change_pair.json` 이름을 거부한다 (PO 결정 2026-12-13. 대소문자·끝의 점·공백·NTFS stream·link 를 읽는 방식은
+  PO 확인, §12.2 "C4 이후"). 그래도 hard link·8.3 짧은 이름 같은 다른 이름 (§12.2 "C4 이후"),
+  `VersionedModel.save`, 다른 도구, `rm` 은 그 파일을 바꾸거나 지울 수 있다 (§12.4 A8).
 * `--out` 의 `..` 는 글자로 접는다. symlink 뒤의 `..` 도 글자로 읽힌다 (§12.4 A6).
 
 **입력 해석.**
-* spec range 경계는 유한한 숫자만 받는다. bool·문자열·무한은 `spec_file` (U) 다 (PO 결정 2026-12-13, §4.1, §12.2
-  "C4 이후". C4 시점의 느슨한 읽기는 §12.4 A7 에 기록으로 남는다).
+* YAML spec 의 range 경계는 PyYAML (YAML 1.1) 이 읽는 대로 받는다. 점이 없거나 부호 없는 지수 (`1e1`, `1.0e1`)
+  는 문자열로 읽혀 `spec_file` 로 거부된다 (유한한 숫자만 받는 PO 결정 2026-12-13 의 결과, §4.1, §12.2 "C4 이후").
+  `24.0`·`2.4e+1` 처럼 쓴다. C4 시점의 느슨한 읽기 (A7) 는 §12.4 에 기록으로 남는다.
 * calibration digest 의 형식 (64 자 소문자 hex) 은 검사하지 않는다. 값 대조 (대소문자·앞뒤 공백 무시) 만 한다
   (§12.4 A1, PO 확인).
 * `load_spec_file` 은 spec 파일 (과 threshold 파일) 을 파싱할 때와 digest 를 낼 때 두 번 읽는다. 그 사이에 파일이
@@ -3134,6 +3154,9 @@ C1–C4 의 기록 (§12.2·§12.4), §1 non-goals, §13 에서 모았다. 여�
 * 구현 중 PO 확인으로 남긴 해석: §12.2 C2 의 PO 확인 1–7, C3 의 PO 확인 1–5 (PR #27 보고), C4 의 A1 형식 거부를
   하지 않은 것과 A6 의 `..` 읽기 (PR #28 보고의 PO 확인 1·4). PO 는 2026-12-13 에 C3 1–5 와 C4 의 둘을 지금 해석
   그대로 두기로 했다. A7·A8 과 viewer 배너는 같은 날 결정되어 반영했다 (§12.2 "C4 이후").
+* 그 반영에서 새로 생긴 PO 확인 둘 (§12.2 "C4 이후"): `eval change` 가 `change_pair.json` 이름을 읽는 방식
+  (대소문자·끝의 점·공백·NTFS stream·link), `docs/PHASE7_ACCEPTANCE.md` §6 의 "spec·판정·측정값" 을 record 필드로
+  옮긴 목록.
 
 **C4 시점의 성숙도.** §11 의 블록은 C0 시점의 기록이다 (§0–§11 은 고치지 않는다). C4 뒤의 성숙도는 다음과 같다.
 "Phase 7 G1" 줄의 근거는 §12.5 C4 의 CI 기록이다 (C3 head `9cfcf18` 과 C4 commit `10ac7ef` 의 CI, 둘 다 5 job

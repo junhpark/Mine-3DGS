@@ -657,14 +657,15 @@ CHANGE_PAIR_FILE = "change_pair.json"
 def _names_the_change_pair_record(out: Path) -> bool:
     """Whether ``eval change --out`` would write a file named :data:`CHANGE_PAIR_FILE`.
 
-    The name as given and, through a link, the name it resolves to. Compared as the file systems
-    the PO works on read a name: case-insensitively, and without the trailing dots and spaces
-    Windows drops, so ``Change_Pair.JSON`` and ``change_pair.json.`` are the record's name too.
+    The name as given and, through a link (a chain included), the name it resolves to. Compared as
+    the file systems the PO works on read a name: case-insensitively, without the trailing dots
+    and spaces Windows drops, and without an NTFS stream suffix (``change_pair.json::$DATA`` writes
+    the file itself), so ``Change_Pair.JSON`` and ``change_pair.json.`` are the record's name too.
     """
     import os
 
     def bare(name: str) -> str:
-        return name.rstrip(" .").casefold()
+        return name.split(":", 1)[0].rstrip(" .").casefold()
 
     names = {Path(out).name, Path(os.path.realpath(out)).name}
     return any(bare(n) == CHANGE_PAIR_FILE for n in names)
