@@ -198,7 +198,7 @@ def read_trainer_config(path: Path) -> dict:
 
     _Loader.add_multi_constructor("tag:yaml.org,2002:python/", _python_tag)
     try:
-        data = yaml.load(Path(path).read_text(), Loader=_Loader)
+        data = yaml.load(Path(path).read_text(encoding="utf-8"), Loader=_Loader)
     except (OSError, yaml.YAMLError) as e:
         raise ContractError(f"{path}: the trainer's config cannot be read ({e})") from e
     if not isinstance(data, dict):
@@ -240,7 +240,7 @@ _CFG_LINE = re.compile(r"(?m)^([A-Za-z_]\w*):[ \t]+(.+?)[ \t]*$")
 def _trainer_config(path: Path) -> dict[str, str]:
     """What the trainer recorded about its own configuration, as plain strings."""
     try:
-        text = path.read_text(errors="replace")
+        text = path.read_text(errors="replace", encoding="utf-8")
     except OSError:
         return {}
     return {m.group(1): m.group(2) for m in _CFG_LINE.finditer(text)}
@@ -580,7 +580,7 @@ class GsplatBackend(TrainBackend):
         if stats:
             last = max(stats, key=lambda p: (_step_of(p.name) or -1, p.name))
             try:
-                blob = json.loads(last.read_text())
+                blob = json.loads(last.read_text(encoding="utf-8"))
             except (OSError, ValueError) as e:
                 ev.notes.append(f"{last.name} could not be read ({e})")
             else:
@@ -606,7 +606,7 @@ class GsplatBackend(TrainBackend):
         adapter = out_dir / ADAPTER_EVIDENCE
         if adapter.is_file():
             try:
-                ev.adapter_evidence = json.loads(adapter.read_text())
+                ev.adapter_evidence = json.loads(adapter.read_text(encoding="utf-8"))
             except (OSError, ValueError) as e:
                 ev.notes.append(f"{ADAPTER_EVIDENCE} could not be read ({e})")
         return ev

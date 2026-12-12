@@ -30,7 +30,7 @@ class SourceAsset(BaseModel):
 
 
 class ProvenanceRecord(BaseModel):
-    """Attached to dataset manifest, run.json, eval.json, export.json."""
+    """Attached to the dataset manifest, run.json and export.json (an eval.json does not exist yet)."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -103,6 +103,8 @@ def git_commit(repo_root: str | Path | None = None) -> str:
             text=True,
             timeout=5,
             check=False,
+            encoding="utf-8",
+            errors="replace",
         )
         sha = out.stdout.strip()
         if out.returncode != 0 or not sha:
@@ -113,6 +115,8 @@ def git_commit(repo_root: str | Path | None = None) -> str:
             text=True,
             timeout=5,
             check=False,
+            encoding="utf-8",
+            errors="replace",
         ).stdout.strip()
         return sha + ("-dirty" if dirty else "")
     except (OSError, subprocess.SubprocessError):
@@ -202,7 +206,15 @@ def _cli_version(cmd: str) -> str | None:
     """
     for argv in ([cmd, "--version"], [cmd, "-h"]):
         try:
-            out = subprocess.run(argv, capture_output=True, text=True, timeout=5, check=False)
+            out = subprocess.run(
+                argv,
+                capture_output=True,
+                text=True,
+                timeout=5,
+                check=False,
+                encoding="utf-8",
+                errors="replace",
+            )
         except (OSError, subprocess.SubprocessError):
             return None
         if out.returncode != 0:

@@ -625,7 +625,7 @@ def _target_lock(work_dir: Path) -> Iterator[Path]:
         raise ContractError(f"could not create the extraction lock {lock}: {e}") from e
     payload = f"pid {os.getpid()}\n"
     try:
-        with os.fdopen(fd, "w") as f:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
             f.write(payload)
         yield lock
     finally:
@@ -634,7 +634,7 @@ def _target_lock(work_dir: Path) -> Iterator[Path]:
         # to release is left alone rather than raised: it must not replace the real error, and
         # the refusal a stale lock produces says how to clear it.
         try:
-            if lock.read_text() == payload:
+            if lock.read_text(encoding="utf-8") == payload:
                 lock.unlink()
         except OSError:
             pass
@@ -1072,5 +1072,6 @@ def _write_pose_json(path: Path, scan: Any, pose: ScanPose | None, frame: str) -
             },
             indent=2,
         )
-        + "\n"
+        + "\n",
+        encoding="utf-8",
     )

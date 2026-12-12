@@ -81,6 +81,6 @@ def run_pipeline(pipeline: dict[str, Any], workdir: str | Path | None = None) ->
         )
     wd = Path(workdir or ".")
     pf = wd / "pipeline.json"
-    pf.write_text(json.dumps(pipeline, indent=2))
+    pf.write_text(json.dumps(pipeline, indent=2), encoding="utf-8")
     subprocess.run([exe, "pipeline", str(pf)], check=True)
     return -1

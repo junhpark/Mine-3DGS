@@ -11,7 +11,7 @@ from minegs.core.errors import ContractError
 
 def read_obj(path: str | Path) -> tuple[np.ndarray, np.ndarray]:
     v, f = [], []
-    for line in Path(path).read_text().splitlines():
+    for line in Path(path).read_text(encoding="utf-8").splitlines():
         tok = line.split()
         if not tok:
             continue
@@ -29,7 +29,7 @@ def read_obj(path: str | Path) -> tuple[np.ndarray, np.ndarray]:
 def write_obj(path: str | Path, vertices: np.ndarray, faces: np.ndarray) -> Path:
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    with open(path, "w") as fh:
+    with open(path, "w", encoding="utf-8") as fh:
         for p in vertices:
             fh.write(f"v {p[0]:.6f} {p[1]:.6f} {p[2]:.6f}\n")
         for t in faces:

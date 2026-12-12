@@ -246,7 +246,7 @@ def generate_staging(root: str | Path, spec: StagingSpec | None = None) -> Stagi
         cloud = PointCloud(pts[near], rgb[near], frame="SOURCE")
         ply = write_ply(cloud, staging / "scans" / f"{scan_id}.ply", xyz_dtype="f8")
         (staging / "scans" / f"{scan_id}.pose.json").write_text(
-            _pose_json(scan_id, si, guid, pose.T_source_from_scan)
+            _pose_json(scan_id, si, guid, pose.T_source_from_scan), encoding="utf-8"
         )
         scans_inv.append(
             E57ScanInventory(

@@ -1,9 +1,35 @@
 from __future__ import annotations
 
+import codecs
+import sys
+
 import typer
 
 import minegs
-from minegs.cli import dataset, e2e_cmd, eval_cmd, ingest, sync, train, viz
+from minegs.cli import dataset, e2e_cmd, eval_cmd, gate, ingest, sync, train, viz
+
+
+def _tolerate_console_encoding() -> None:
+    """Never let a non-UTF-8 console kill a command over a character it cannot encode.
+
+    On Korean Windows a redirected or piped stdout is cp949, which has no em dash, ``≈``, ``✓``
+    or ``µ`` — all of which appear in this CLI's own messages (rich already falls back to ASCII
+    box drawing there, the text it frames is the problem). Printing one raised
+    UnicodeEncodeError mid-run, so ``minegs ... > log.txt`` could abort a gate after the work was
+    half done (G2 pre-flight R1). The stream keeps its encoding — Korean paths stay readable in
+    the log — and only characters it lacks are written as ``\\uXXXX``.
+    """
+    for stream in (sys.stdout, sys.stderr):
+        encoding = getattr(stream, "encoding", None)
+        try:
+            if encoding is None or codecs.lookup(encoding).name == "utf-8":
+                continue
+            stream.reconfigure(errors="backslashreplace")
+        except (AttributeError, LookupError, ValueError, OSError):
+            continue  # not a TextIOWrapper, unknown codec, or already detached
+
+
+_tolerate_console_encoding()
 
 app = typer.Typer(
     name="minegs",
@@ -30,6 +56,9 @@ app.add_typer(
 )
 app.add_typer(viz.app, name="viz", help="viewer / overlay / export")
 app.add_typer(sync.app, name="sync", help="rclone push (dataset only) / pull (runs)")
+app.add_typer(
+    gate.app, name="gate", help="real-data gate preparation: preflight (looks only, runs nothing)"
+)
 
 
 def _version(value: bool) -> None:

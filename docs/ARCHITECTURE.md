@@ -61,7 +61,7 @@ minegs/
                  volume/   (∫A(s)ds, 메시 체적, 설계 대비 여굴·미굴)
                  change/   (epoch 간 차분)
                  render/   (홀드아웃 그룹 PSNR·SSIM·LPIPS)
-    viz/         viewer(Viser), overlay(규약 검증), compare(히트맵·단면), export(.spz)
+    viz/         viewer(Viser, loopback) · overlay(파노라마 PanoConvention 추정 보조) · export(.ply/.splat/.spz)
     cli/         typer: ingest / dataset / train / eval / viz / sync
   docker/        Dockerfile.gpu (CUDA, PyTorch, gsplat, COLMAP ≥4.0)
                  Dockerfile.cpu (PDAL, pye57, ffmpeg, COLMAP CPU) — 선택
@@ -73,7 +73,7 @@ minegs/
       dataset/       ← 계약 (§3)
       runs/<run_id>/     ckpt, point_cloud/*.ply (LOCAL_METRIC), log, run.json
       eval/<eval_id>/    mesh, geometry.json, sections.json (SectionRecord), volume.json, eval.json
-      export/<id>/       .spz (.splat 은 legacy, 선택)
+      export/<export_id>/ export.json + <run_id>.{ply,splat,spz}
 ```
 
 ## 3. 좌표 프레임
@@ -190,7 +190,8 @@ dataset/
 * 렌더 평가(PSNR 등)는 그룹 단위 분할. **형상 홀드아웃은 chainage 구간 단위.**
   TLS 스캔은 인접 스테이션과 겹치므로 스테이션 단위로는 형상 누수를 못 막는다.
 * schema_version 은 첫날부터. `core/manifest.py` 에 migration 함수를 둔다.
-* `scale.basis` 없이 평가 모듈은 실행을 거부한다.
+* `scale.basis` 없이 평가 모듈은 실행을 거부한다. (예외: dataset 을 받지 않는 진단용 `eval change` —
+  결과는 영구히 `geometry_diagnostic`; claim 경로인 Phase 7 pair evaluator 는 양쪽 `tls_pose` 를 확인한다.)
 
 ## 5. 평가 프로토콜
 
@@ -385,10 +386,18 @@ chunk run 은 같은 dataset·같은 `LOCAL_METRIC`·같은 전역 split·같은
 
 ## 12. 시각화
 
-Viser(파이썬 API, WebGL) 를 연구용 UI 로. 프러스텀·초기 포인트·스플랫·TLS 토글·
-거리 히트맵·단면 슬라이더·chainage 스크러버. 규약 검증용 2D `overlay`.
-`export`: 연구 산출물 `.ply` → 배포 `.spz` (SuperSplat) → legacy `.splat` 선택.
-다중 사용자가 필요해지면 FastAPI 를 CLI 위에 얹는다.
+Viser(파이썬 API, WebGL) 를 연구용 **표시 전용** UI 로 쓴다 (Phase 8, [PHASE8_CONTRACT.md](PHASE8_CONTRACT.md)).
+`viz/scene.py` 가 dataset 에 **바인딩된** 산출물만 모아 하나의 `LOCAL_METRIC` 장면 (offset 0) 을 만들고 모든
+거부를 viser 없이 끝낸다 (`viz view --describe`). `viz/viser_adapter.py` 는 그것을 127.0.0.1 에서 그릴 뿐이다:
+카메라 프러스텀 (train/test/holdout-excluded 색)·init 점·run 별 splat layer·TLS (`TLS_GLOBAL` → `LOCAL_METRIC`
+float64 hop) 또는 golden-gate sample·중심선 polyline·holdout band·chainage 스크러버, 그리고 검증된 surface·
+`SectionRecord` ring (축에서 다시 배치)·chunk plan band·거리 히트맵 (검증된 surface ↔ `TLS_GLOBAL` TLS,
+보기 시점 재계산). 아무것도 측정·판정하지 않고, change 와 Gaussian 병합은 표시하지 않는다. 파노라마
+`PanoConvention` 추정 보조용 2D `overlay` 는 0C golden-gate 판정의 일부가 아니다.
+`export`: 바인딩된 run 하나의 final model → `.ply` (canonical header + payload 바이트 복사)·`.splat`·`.spz`
+(v4 native zstd, 선택 v3 gzip) + `export.json`. 축은 변환하지 않고 선언한다. 외부 도구 호환은 H1 관찰 전까지
+NOT VERIFIED. minegs 의 어떤 평가도 export 를 읽지 않는다.
+다중 사용자·원격 접근이 기록된 필요로 생기면 FastAPI 를 CLI 위에 얹는다 (그 전에는 계획 없음, loopback 만).
 
 ## 13. 단계 · 게이트
 
@@ -414,7 +423,8 @@ end-to-end MVP(v0.1) → **3** 영상·360 독립 재구성 → **4** Advanced G
   `normalize_world_space=true` 는 upstream equivalence 검증 전까지 거부. Phase/게이트 정의는
   ROADMAP.md 로 분리.
 * 2026-09 — 리포 `e57gs` → `minegs`. `ingest/common/` 은 기존 모듈 그대로.
-* 2026-09 — UI 는 웹(Viser → FastAPI). 3DGS 뷰어가 전부 WebGL, 데스크톱 패키징 비용 과다.
+* 2026-09 — UI 는 웹(Viser → FastAPI). 3DGS 뷰어가 전부 WebGL, 데스크톱 패키징 비용 과다. FastAPI 는
+  기록된 multi-user/remote 필요가 생길 때만 얹는다 (Phase 8 계약 §1; 그때까지 Viser 는 loopback 만).
 * 2026-09 — TLS 단독 경로 순환논증 → 영상 경로 Phase 2, 평가 프로토콜을 계약으로 승격.
 * 2026-09 — v2 반영: TLS_GLOBAL/LOCAL_METRIC 분리, capture_groups, chainage 구간
   홀드아웃, COLMAP ≥4.0 global mapper(GLOMAP 독립 저장소 2026-03 아카이브), 360 rig,
@@ -455,4 +465,21 @@ end-to-end MVP(v0.1) → **3** 영상·360 독립 재구성 → **4** Advanced G
   않으므로 성공은 worker 가 volume 에 쓰는 status 와 output manifest 로만 판정하고 로컬에서 다시
   검증한다. 같은 실험인지는 fingerprint (dataset hash · code SHA · image digest · profile · trainer 요청 ·
   sidecar) 로 먼저 정하고, 허용범위는 live G3 에서 정한다. 근거: [docs/PHASE6_CONTRACT.md](PHASE6_CONTRACT.md).
+* 2026-12 — Phase 7 계약 (C0, 구현 전): change 는 **pair evaluator 하나** (`eval change-pair`) 만 낼 수
+  있고 단일 manifest `judge()` 는 바뀌지 않는다 (`judge_change(manifest_a, manifest_b)` 와 동등한 evaluator —
+  manifest 에는 frame 증거가 없어서 manifest 만으로는 판정할 수 없다). 누수는 §5 의 "epoch 별 위 중 하나" 보다
+  엄격하게: epoch 마다 `GEOMETRY_HOLDOUT` 과 `VOLUME_ACCURACY` 를 모두 요구하고, 모든 station 의 slab
+  [s − t/2, s + t/2] 가 두 epoch 각각의 holdout 하나 안에 있어야 한다. pair 는 TLS 빌더 epoch
+  (`tls_pose`↔`tls_pose`) 만이고, 공통 datum 은 선언 + `init_points.ply` 측정 identity check 이며 아무것도
+  fit 하지 않는다. `raw_cloud` 는 change 에서도 diagnostic 이다. chunk·image/360 epoch 는 제외한다. frame
+  gate·유의성 규칙의 형태와 값은 PO 결정이고 그 전에는 모든 pair 가 `geometry_diagnostic` 이다.
+  근거: [docs/PHASE7_CONTRACT.md](PHASE7_CONTRACT.md).
+* 2026-12 — Phase 8 계약 (C0, 구현 전): viewer 는 **표시 전용**이고 display frame 은 dataset 의
+  `LOCAL_METRIC` (offset 0) 이다. 모든 배열은 float64 에서 해석해 `check_float32_safe` 를 통과한 뒤에만
+  cast 하고, point cloud 는 float32 로 보낸다. server 는 loopback (127.0.0.1) 만이고 `--host` 는 없다.
+  run 의 "바인딩" 정의는 compare-runs 와 하나 (`check_run_binding`) 이고, 검증은 viser import 전에 끝난다.
+  export 는 `.ply` (canonical header + payload 바이트 복사)·`.splat`·`.spz` (v4 native zstd, 선택 v3 gzip) 이고
+  "primary" 형식은 없으며, 축은 변환하지 않고 `export.json` 이 선언한다. golden-gate report 에 additive key
+  `tls_sample_sha256` 을 더한다 (Phase 0C artifact, 기존 key 불변). 호출자 없는 compare helper 는 지운다.
+  Gaussian 은 병합하지 않는다 (chunk 는 layer·파일 별도). 근거: [docs/PHASE8_CONTRACT.md](PHASE8_CONTRACT.md).
 * 보류 — GLUEMAP: 갱도 조건에 특화되나 의존성 무거움. Phase 2 이후 experimental 백엔드.

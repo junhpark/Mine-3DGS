@@ -82,7 +82,7 @@ def run_golden_gate(
         raise ContractError(
             f"{ds}: no {BUILD_CONFIG_FILE}; the Golden Gate needs a dataset built by `minegs dataset from-e57`"
         )
-    resolved = json.loads((ds / BUILD_CONFIG_FILE).read_text())
+    resolved = json.loads((ds / BUILD_CONFIG_FILE).read_text(encoding="utf-8"))
     frames = resolved["frames"]
     T_tls_from_source = validate_rigid(frames["T_tls_from_source"], "T_tls_from_source")
     T_tls_from_local = validate_rigid(frames["T_tls_from_local"], "T_tls_from_local")
@@ -285,7 +285,8 @@ def run_golden_gate(
         "roundtrip_error_m": rt,
         "overlays": overlays,
         "tls_sample": TLS_SAMPLE_FILE,
-        "viser": f"minegs viz view {ds} --tls {out / TLS_SAMPLE_FILE}",
+        "tls_sample_sha256": sha256_file(out / TLS_SAMPLE_FILE),
+        "viser": f"minegs viz view {ds} --golden-gate {out}",
         "input_hashes": {
             "manifest.json": sha256_file(ds / "manifest.json"),
             BUILD_CONFIG_FILE: sha256_file(ds / BUILD_CONFIG_FILE),
@@ -306,7 +307,7 @@ def run_golden_gate(
         "git_commit": git_commit(),
     }
     out.mkdir(parents=True, exist_ok=True)
-    (out / REPORT_FILE).write_text(json.dumps(report, indent=2) + "\n")
+    (out / REPORT_FILE).write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     if problems and raise_on_fail:
         # The diagnostics are on disk first — a failing gate must leave the evidence behind.
         raise ContractError(

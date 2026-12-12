@@ -8,6 +8,9 @@ Product Owner 가 **한 번** 실제 RunPod 에서 수행하는 최소 절차. �
 
 ## 0. 준비 (비용 없음)
 
+0. **도구.** `pip install -e ".[runpod]"` (RunPod SDK `>=1.12,<1.13`), 그리고 이 머신에 `rclone` (volume
+   push/pull). `minegs gate preflight -g 6 --config configs/runner/runpod.yaml` 이 빠진 것을 보여 준다 (보기만
+   한다; pod·upload 없음). 로컬 쪽 짝 run 은 `-g 0d --config configs/runner/local.yaml` 로 확인한다.
 1. **이미지.** 한 번 빌드해 push 하고 digest 로 고정한다.
    ```bash
    docker build -f docker/Dockerfile.gpu --build-arg MINEGS_GIT_SHA="$(git rev-parse HEAD)" \
@@ -34,7 +37,10 @@ Product Owner 가 **한 번** 실제 RunPod 에서 수행하는 최소 절차. �
    ```
    `pod_requests[].image` 가 digest 참조인지, `gpu_count: 1`, `docker_args` 가
    `train remote-worker /data/minegs/<dataset_id>/jobs/<run_id>/inputs.json` 인지, `inputs.dataset_hash` 가
-   `minegs dataset validate` 의 hash 와 같은지 본다.
+   `minegs dataset validate` 가 출력하는 `dataset_hash=` 와 같은지 본다.
+7. **`allowed_cuda_versions`.** `runpod.yaml` 의 기본값 `null` 은 RunPod 가 어느 host CUDA 버전에든 pod 를 둘 수
+   있다는 뜻이다. 이미지는 CUDA 12.4 다. 그 영향은 관찰되지 않았다 (NOT VERIFIED); 첫 live run 전에 값을 정할지
+   PO 가 결정한다 (예: `["12.4", "12.5", "12.6"]`).
 
 ## 1. 로컬 GPU light run
 

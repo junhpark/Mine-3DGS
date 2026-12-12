@@ -22,7 +22,8 @@ from minegs.train.runner import RunConfig, get_runner
 from minegs.train.runner import sync as rsync
 from minegs.train.runner.base import DATASET_HASH_PATTERNS, RunnerConfig
 from minegs.train.staging import select_images, stage_dataset
-from minegs.viz.export import write_splat
+from minegs.viz.formats import splat
+from minegs.viz.gaussians import load_gaussians
 from minegs.viz.overlay import calibrate_convention, render_overlay
 
 
@@ -413,7 +414,10 @@ def test_splat_export(tmp_path, rng):
     }
     extra.update({f"scale_{i}": np.full(n, -3.0) for i in range(3)})
     extra.update({f"rot_{i}": (np.ones(n) if i == 0 else np.zeros(n)) for i in range(4)})
-    p = write_splat(PointCloud(rng.normal(size=(n, 3)), extra=extra), tmp_path / "a.splat")
+    write_ply(PointCloud(rng.normal(size=(n, 3)), extra=extra), tmp_path / "a.ply")
+    data, _ = splat.encode(load_gaussians(tmp_path / "a.ply"))
+    p = tmp_path / "a.splat"
+    p.write_bytes(data)
     assert p.stat().st_size == 32 * n
 
 

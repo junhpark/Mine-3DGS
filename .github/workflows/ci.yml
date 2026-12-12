@@ -8,6 +8,7 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 60  # a hang (e.g. a server that never signals readiness) fails, never stalls
     strategy:
       fail-fast: false  # report every Python, not just the first to fail
       matrix:
@@ -24,7 +25,9 @@ jobs:
           # The e57 extra is pye57 only (wheels for 3.10-3.12), so the reader is covered by
           # real libE57 round trips in CI. PDAL is a separate extra: its bindings compile
           # against the PDAL C++ library and cannot be pip-installed on a bare runner.
-          pip install -e ".[dev,e57]"
+          # export: zstandard for .spz version 4 (Phase 8). viser is NOT installed here; the
+          # viewer's real-server tests run in the separate viz job below.
+          pip install -e ".[dev,e57,export]"
           # Phase 4: the trainer adapter's torch code (depth term, gradient injection, the
           # Runner subclass) runs against a stand-in upstream on the CPU. The CPU wheel is
           # enough; gsplat and CUDA are not installed, and real training is not claimed.
@@ -35,7 +38,7 @@ jobs:
       - name: Format check
         run: ruff format --check .
       - name: "Tests (Phase 0A gate: synthetic dataset must pass the contract)"
-        run: pytest --cov=minegs --cov-report=term-missing
+        run: pytest -m "not viz" --cov=minegs --cov-report=term-missing
       - name: CLI smoke
         run: |
           minegs --help
@@ -336,6 +339,57 @@ jobs:
           print('phase 6 dry-run smoke ok')"
           test -z "$(ls -A /tmp/p6/vol)" || { echo 'a dry run wrote to the volume'; exit 1; }
           echo 'phase 6 fail-closed smoke ok'
+          # Phase 8: a display-only scene description and a bound export, both of a run of this
+          # dataset. The run is written by hand (no GPU here); nothing is served (no viser here).
+          python -c "
+          import sys; sys.path.insert(0, 'tests')
+          from phase8_scene import write_gaussian_run
+          write_gaussian_run('/tmp/syn/dataset', '/tmp/p8/run', run_id='run_ci', n=500)"
+          minegs viz view /tmp/syn/dataset --run /tmp/p8/run --describe /tmp/p8/scene.json
+          python -c "
+          import json; d = json.load(open('/tmp/p8/scene.json'))
+          assert d['display']['frame'] == 'LOCAL_METRIC' and d['display']['offset'] == [0.0, 0.0, 0.0]
+          names = [l['name'] for l in d['layers']]
+          assert 'runs/run_ci' in names and 'cameras' in names and 'centerline' in names, names
+          print('phase 8 scene description smoke ok')"
+          minegs viz export /tmp/p8/run --dataset /tmp/syn/dataset --format ply --format splat \
+            --format spz --out-root /tmp/p8/export
+          E=$(ls -d /tmp/p8/export/export_*)
+          test -f "$E/export.json" -a -f "$E/run_ci.ply" -a -f "$E/run_ci.splat" -a -f "$E/run_ci.spz"
+          minegs viz verify-export "$E"
+          set +e
+          minegs viz view /tmp/syn/dataset --run /tmp/p8/no-such-run --describe /tmp/p8/x.json
+          rc=$?
+          minegs viz export /tmp/p8/run --dataset /tmp/syn/dataset --out-root /tmp/p8/export
+          rc2=$?
+          set -e
+          test "$rc" -eq 2 || { echo "a missing run exited $rc, not 2"; exit 1; }
+          test "$rc2" -eq 2 || { echo "an export without --format exited $rc2, not 2"; exit 1; }
+          test ! -e /tmp/p8/x.json
+          echo 'phase 8 fail-closed smoke ok'
+
+  viz:
+    # Phase 8 viewer: the real viser package, a 127.0.0.1 server and the signatures the adapter
+    # relies on (docs/PHASE8_CONTRACT.md §5.6). MINEGS_REQUIRE_VIZ=1 makes a missing viser a
+    # collection failure, not a skip.
+    runs-on: ubuntu-latest
+    # a port-bind failure must fail the job visibly, never hang it (PHASE8 §12.1 C2)
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install (core + dev + e57 + export + viz, CPU torch so every test module collects)
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev,e57,export,viz]"
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - name: Viewer tests (real viser, loopback) — every viz-marked test in the tree
+        env:
+          MINEGS_REQUIRE_VIZ: "1"
+        run: pytest -m viz
 
   dockerfiles:
     # Lint both images explicitly (their names are Dockerfile.cpu / Dockerfile.gpu, which the

@@ -748,8 +748,9 @@ def test_weights_from_an_unpinned_trainer_version_do_not_promote(env, tmp_path):
 
     A run trained on gsplat 1.4 and rendered by the pinned 1.5.3 renderer passes every other
     check: manifest.backend == run.backend, renderer.version == PINNED_GSPLAT. The weights are
-    still from a parameterisation this renderer was not written against. `train` is
-    `gsplat>=1.4`, so a native install can produce exactly this run.
+    still from a parameterisation this renderer was not written against. `train` was
+    `gsplat>=1.4` before it was pinned, and a native install outside the extra can still
+    produce exactly this run.
     """
     _, depth_dir = render_depths(env.run_dir, env.dataset_dir, env.out, renderer=StandInRenderer())
 

@@ -3,21 +3,23 @@
 from __future__ import annotations
 
 import csv
+import io
 from pathlib import Path
 
 import numpy as np
 
 from minegs.core.errors import ContractError
 from minegs.core.frames import Sim3
+from minegs.core.textio import read_user_text
 from minegs.eval.register.sim3 import umeyama
 
 
 def load_targets_csv(path: str | Path) -> dict[str, np.ndarray]:
     """``id,x,y,z`` rows -> {id: xyz}."""
     out: dict[str, np.ndarray] = {}
-    with open(path, newline="") as f:
-        for row in csv.DictReader(f):
-            out[row["id"].strip()] = np.array([float(row["x"]), float(row["y"]), float(row["z"])])
+    text = read_user_text(path, "target CSV")
+    for row in csv.DictReader(io.StringIO(text, newline="")):
+        out[row["id"].strip()] = np.array([float(row["x"]), float(row["y"]), float(row["z"])])
     if not out:
         raise ContractError(f"{path}: no targets")
     return out

@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=68", "wheel"]
+requires = ["setuptools>=77", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -8,7 +8,7 @@ version = "0.1.0"
 description = "Metric Gaussian Splatting research framework for underground mine tunnels (TLS/E57 + video/360 inputs)."
 readme = "README.md"
 requires-python = ">=3.10"
-license = { text = "MIT" }
+license = "MIT"  # SPDX expression (PEP 639); the table form is deprecated in setuptools
 authors = [{ name = "minegs contributors" }]
 keywords = ["gaussian-splatting", "3dgs", "tls", "e57", "mining", "tunnel", "photogrammetry"]
 classifiers = [
@@ -40,11 +40,14 @@ pdal = ["pdal>=3.2"]
 # 6.2 video / 360 ingest — ffmpeg + COLMAP >= 4.0 must be on PATH or in docker/Dockerfile.cpu
 video = ["opencv-python-headless>=4.9", "pycolmap>=3.11"]
 # 8 training — GPU runtime (docker/Dockerfile.gpu). torch/gsplat versions are pinned in the image.
-train = ["torch>=2.2", "gsplat>=1.4"]
+train = ["torch>=2.2", "gsplat==1.5.3"]  # = PINNED_GSPLAT: render and promotion refuse any other
 # 11 surface extraction (TSDF / mesh) + LPIPS
 eval = ["open3d>=0.18", "scikit-image>=0.22", "lpips>=0.1.4"]
-# 12 visualisation
-viz = ["viser>=0.2.7"]
+# 12 visualisation — Phase 8 viewer (loopback). Signatures read from 1.1.1 (docs/PHASE8_CONTRACT.md §2 Q5)
+viz = ["viser>=1.1.1,<1.2"]
+# 12 export — .spz version 4 streams are zstd. 0.26 needs Python >= 3.11, so 3.10 gets 0.25
+# (both run the Phase 8 export tests: 0.26.0 locally, 0.25.0 in the 3.10 CI job). <1 as viser's bound
+export = ["zstandard>=0.25,<1"]
 # 8.2 RunPod runner
 runpod = ["runpod>=1.12,<1.13"]  # signatures read from 1.12.0 (docs/PHASE6_CONTRACT.md §2 Q1')
 dev = [
@@ -54,7 +57,7 @@ dev = [
   "mypy>=1.10",
   "types-PyYAML",
 ]
-all = ["minegs[e57,pdal,video,eval,viz,runpod,dev]"]
+all = ["minegs[e57,pdal,video,eval,viz,export,runpod,dev]"]
 
 [project.scripts]
 minegs = "minegs.cli.main:app"
@@ -92,6 +95,7 @@ testpaths = ["tests"]
 addopts = "-ra -q"
 markers = [
     "runpod_live: billable RunPod execution; also needs MINEGS_RUNPOD_LIVE=1 (docs/PHASE6_ACCEPTANCE.md)",
+    "viz: needs the real viser package; runs in the CI viz job with MINEGS_REQUIRE_VIZ=1 (docs/PHASE8_CONTRACT.md §5.6)",
 ]
 filterwarnings = ["error::DeprecationWarning:minegs.*"]
 

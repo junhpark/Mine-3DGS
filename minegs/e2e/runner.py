@@ -110,6 +110,10 @@ class E2EConfig(VersionedModel):
     backend: str = "gsplat"
     runner: str = "local"
     native: bool = False
+    #: A runner config file (``configs/runner/local.yaml`` style). The only way to give the
+    #: train stage a digest-pinned image, a GPU index or RunPod settings; ``runner`` and
+    #: ``native`` above must agree with it. Unset: a default ``RunnerConfig(runner, native)``.
+    runner_config: str | None = None
     #: A verified DepthSupervisionRecord for a profile that requests depth_loss (Phase 4).
     depth_supervision: str | None = None
 
@@ -138,6 +142,7 @@ class E2EConfig(VersionedModel):
         "vendor_manifest",
         "images_dir",
         "depth_supervision",
+        "runner_config",
     )
 
     def resolve_paths(self, base: str | Path) -> E2EConfig:

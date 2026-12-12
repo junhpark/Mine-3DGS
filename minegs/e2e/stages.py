@@ -380,7 +380,7 @@ def dataset_spec() -> StageSpec:
 
 def write_json(path: Path, data: Any) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n")
+    path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     return path
 
 
@@ -397,7 +397,7 @@ def _train_inputs(ctx: StageContext) -> dict[str, Any]:
         # The supervision's bytes are part of what is trained: a changed artifact is a
         # different run, never a reusable one (Phase 4 AD-1).
         sup = sha256_tree(Path(cfg.depth_supervision))
-    return {
+    inputs = {
         **dataset_identity(dataset_dir),
         "profile": cfg.profile,
         "backend": cfg.backend,
@@ -405,11 +405,46 @@ def _train_inputs(ctx: StageContext) -> dict[str, Any]:
         "native": cfg.native,
         "depth_supervision_sha256": sup,
     }
+    if cfg.runner_config:
+        # The runner config decides which image trains: a re-pinned digest is a new run. Only
+        # present when set, so a workflow recorded before this key existed is not invalidated.
+        # Only the fields that decide what is computed, and on what: a changed poll interval,
+        # volume, sync remote or placement filter does not make a finished (possibly paid)
+        # training stale.
+        rc = _runner_config(cfg).model_dump(mode="json")
+        inputs["runner_config"] = {k: rc[k] for k in TRAIN_IDENTITY_FIELDS}
+    return inputs
+
+
+#: The runner settings that decide what trains and on what hardware: the route, the image (and
+#: so the trainer and library versions), and which / how many GPUs. Everything else in a
+#: ``RunnerConfig`` is transport, placement or bookkeeping.
+TRAIN_IDENTITY_FIELDS = ("runner", "native", "image", "gpus", "gpu_types", "gpu_count")
+
+#: The class each runner name submits through, for the stage ledger's ``call``.
+_RUNNER_CALLS = {
+    "local": "minegs.train.runner.local.LocalRunner.submit",
+    "runpod": "minegs.train.runner.runpod.RunPodRunner.submit",
+}
+
+
+def _runner_config(cfg: Any) -> Any:
+    """The train stage's runner config: the file the workflow names, or the default."""
+    from minegs.train.runner.base import RunnerConfig
+
+    if not cfg.runner_config:
+        return RunnerConfig(runner=cfg.runner, native=cfg.native)
+    rc = RunnerConfig.load(cfg.runner_config)
+    if (rc.runner, rc.native) != (cfg.runner, cfg.native):
+        raise ContractError(
+            f"{cfg.runner_config} says runner={rc.runner} native={rc.native}, but the workflow "
+            f"config says runner={cfg.runner} native={cfg.native}; set them to agree"
+        )
+    return rc
 
 
 def _train_run(ctx: StageContext) -> StageOutcome:
     from minegs.eval.surface.depth import check_run
-    from minegs.train.runner.base import RunnerConfig
     from minegs.train.runner.local import RunConfig
 
     cfg = ctx.config
@@ -427,7 +462,7 @@ def _train_run(ctx: StageContext) -> StageOutcome:
     base = Path(cfg.runs_dir) if cfg.runs_dir else ctx.work_dir / "artifacts" / "runs"
     base.mkdir(parents=True, exist_ok=True)
     run_cfg.run_dir = str(base / make_id("run"))
-    runner_cfg = RunnerConfig(runner=cfg.runner, native=cfg.native)
+    runner_cfg = _runner_config(cfg)
 
     trainer = ctx.trainer or _default_trainer
     run_dir = Path(trainer(run_cfg, runner_cfg))
@@ -454,7 +489,7 @@ def _train_run(ctx: StageContext) -> StageOutcome:
             **dataset_identity(dataset_dir),
         },
         command={
-            "call": "minegs.train.runner.local.LocalRunner.submit",
+            "call": _RUNNER_CALLS.get(runner_cfg.runner, f"runner {runner_cfg.runner!r}.submit"),
             "dataset_dir": str(dataset_dir),
             "profile": cfg.profile,
             "backend": cfg.backend,
@@ -472,7 +507,10 @@ def _default_trainer(run_cfg: Any, runner_cfg: Any) -> Path:
     from minegs.train.runner.base import RunStatus, load_record
 
     handle = get_runner(runner_cfg.runner, runner_cfg).submit(run_cfg)
-    status = handle.wait(poll_s=2.0)
+    # a remote run is asked about at the config's pace, not every two seconds (as `train run`)
+    status = handle.wait(
+        poll_s=float(runner_cfg.poll_interval_s) if runner_cfg.runner == "runpod" else 2.0
+    )
     if status is not RunStatus.SUCCEEDED:
         raise ContractError(
             load_record(handle.run_dir).failure_reason or f"run finished {status.value}"

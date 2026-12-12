@@ -1,1 +1,1 @@
-"""Visualisation (§12): Viser viewer, 2D convention overlay, compare (heatmap/sections), export."""
+"""Visualisation: bound scene builder + Viser adapter (loopback), 2D convention overlay, export."""

@@ -101,7 +101,24 @@ class VersionedModel(BaseModel):
     @classmethod
     def load(cls: type[T], path: str | Path) -> T:
         path = Path(path)
-        raw = load_structured(path)
+        try:
+            raw = load_structured(path)
+        except yaml.YAMLError as e:
+            # PyYAML's message quotes the offending line, which may hold a secret: say where.
+            # A ReaderError (a control character) has no mark but a character position.
+            mark = getattr(e, "problem_mark", None)
+            pos = getattr(e, "position", None)
+            if mark is not None:
+                where = f"line {mark.line + 1}, column {mark.column + 1}"
+            elif isinstance(pos, int):
+                where = f"character {pos + 1} (a character YAML does not allow)"
+            else:
+                where = "unknown position"
+            raise ContractError(
+                f"{path}: not readable as {cls.__name__} (YAML error at {where}; content not shown)"
+            ) from e
+        except (json.JSONDecodeError, UnicodeDecodeError) as e:
+            raise ContractError(f"{path}: not readable as {cls.__name__} ({e})") from e
         if not isinstance(raw, dict):
             raise ContractError(f"{path}: expected a mapping at top level")
         try:
@@ -116,9 +133,11 @@ class VersionedModel(BaseModel):
         path.parent.mkdir(parents=True, exist_ok=True)
         data = self.model_dump(mode="json")
         if path.suffix in {".yaml", ".yml"}:
-            path.write_text(yaml.safe_dump(data, sort_keys=False, allow_unicode=True))
+            path.write_text(
+                yaml.safe_dump(data, sort_keys=False, allow_unicode=True), encoding="utf-8"
+            )
         else:
-            path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n")
+            path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
         return path
 
     def config_hash(self, exclude: set[str] | None = None) -> str:
@@ -127,7 +146,7 @@ class VersionedModel(BaseModel):
 
 def load_structured(path: str | Path) -> Any:
     path = Path(path)
-    text = path.read_text()
+    text = path.read_text(encoding="utf-8-sig")
     if path.suffix in {".yaml", ".yml"}:
         return yaml.safe_load(text)
     return json.loads(text)

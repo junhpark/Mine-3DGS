@@ -30,8 +30,8 @@ Phase 는 Gate 를 통과해야 완료다. 코드가 머지되었다는 사실�
 | 4 | Advanced GS / Heavy Profile | **implemented and structurally tested** — metric depth supervision artifact (`DepthSupervisionRecord`, init 과 분리, holdout leakage 재도출 검증), upstream `simple_trainer.py` 를 그대로 실행하는 MineGS trainer adapter (depth 항·MCMC metric 보정), 실행 가능한 heavy profile 과 ablation 셋, 요청↔실제 trainer config 대조, baseline↔advanced 비교 경로. **real GPU heavy training: NOT PERFORMED**, **baseline vs heavy 실측 비교: NOT PERFORMED**, **G3: PENDING**, 실측 과학적 검증: **NOT VALIDATED**. 계약: [docs/PHASE4_CONTRACT.md](PHASE4_CONTRACT.md) |
 | 5 | Long Tunnel & Chunking | **implemented and structurally tested** — 중심선 chainage 를 따라 dataset 하나를 versioned `ChunkPlanRecord` (core/support, `[lo,hi)` 소유권, atomic capture group, 전역 split 보존) 로 나누고, 각 chunk 를 기존 run 경로 그대로 같은 dataset·같은 `LOCAL_METRIC` 에서 학습한 뒤 (`train chunks`), station 마다 소유 chunk 하나의 section 만 읽어 `ChunkRunSet` 으로 합성한다 (`eval chunk-set`: coverage·누락 구간·holdout 평가·seam 일치도 수치). Gaussian 병합 없음. **real GPU chunked training: NOT PERFORMED**, **real long-tunnel mine dataset: NOT VALIDATED**, **optimal chunk size: NOT DETERMINED**, **G3: PENDING**. 계약: [docs/PHASE5_CONTRACT.md](PHASE5_CONTRACT.md) |
 | 6 | RunPod / Reproducible Compute | **implemented and structurally tested** — 같은 digest 의 GPU 이미지, dataset hash 가 덮는 바로 그 파일만 network volume 에 (content-addressed, raw 거부), sidecar (chunk plan·depth artifact) 는 digest 로, `inputs.json` 마지막 publish, pod 안에서 dataset hash·sidecar·GPU 를 다시 검증한 뒤 LocalRunner 와 같은 학습 경로 (`runner: runpod`), 성공은 pod lifecycle 이 아니라 worker 의 durable `status.json` (exit code) + output manifest, 로컬 pull 은 모든 파일을 manifest 로 검증한 뒤에만 publish, chunk·depth run 호환, secret 미기록. **Live RunPod GPU execution: NOT PERFORMED**, **Local↔RunPod reproducibility: NOT VALIDATED**, **G3: PENDING**. 계약: [docs/PHASE6_CONTRACT.md](PHASE6_CONTRACT.md), runbook: [docs/PHASE6_ACCEPTANCE.md](PHASE6_ACCEPTANCE.md) |
-| 7 | Multi-Epoch Change Detection | 미구현 — single manifest 는 change claim 불가 |
-| 8 | Viewer / Export / Web | 부분 implemented (Viser·export), FastAPI 미착수 |
+| 7 | Multi-Epoch Change Detection | **contract frozen (C0), implementation NOT STARTED** — 계약: [docs/PHASE7_CONTRACT.md](PHASE7_CONTRACT.md). single manifest 는 change claim 불가. `change_volume` 은 pair evaluator 하나만 낼 수 있고, frame gate 와 유의성 규칙이 frozen 되기 전에는 부여할 수 없다 (그때까지 모든 pair 는 `geometry_diagnostic`) |
+| 8 | Viewer / Export / Web | **implemented and structurally tested (G1)** — 표시 전용 viewer scene builder (바인딩·frame·float32·cap, 검증된 surface·`SectionRecord`·chunk plan/set·거리 히트맵 layer, `viz view --describe`), Viser 1.1.x adapter (127.0.0.1 만), 바인딩된 `.ply`·`.splat`·`.spz` (v4 native, 선택 v3) export + `export.json`, `viz verify-export`. **external-tool compatibility: NOT VERIFIED (H1 not performed)**, **human review (G2): NOT PERFORMED**, **real data: NOT USED**, **NOT VALIDATED**. mesh layer 없음 (mesh producer 없음), epoch before/after 없음 (Phase 7 미구현), FastAPI 계획 없음. 계약: [docs/PHASE8_CONTRACT.md](PHASE8_CONTRACT.md) |
 
 ## 2. Validation gate 체계
 
@@ -45,6 +45,9 @@ Phase 는 Gate 를 통과해야 완료다. 코드가 머지되었다는 사실�
 | **G3 Benchmark / Release** | 큰 milestone | 장거리 갱도, heavy profile, RunPod 재현성, multi-epoch benchmark, runtime/memory | 개발 중 반복 금지 |
 
 G0/G1 은 GitHub Actions 가 돌린다. G2/G3 는 실데이터·GPU 가 있는 환경에서 사람이 돌리고 결과를 기록한다.
+실행 전 공통 선행 조건 (digest 고정 이미지, gsplat 1.5.3, e2e `runner_config`, GPU architecture) 과 gate 별
+runbook 색인·기록 template 은 [GATES.md](GATES.md) 에 있고, `minegs gate preflight` 가 이 머신에서 빠진 것을
+보기만 하는 방식으로 보고한다 (통과 판정이 아니다).
 
 ## 3. Phase 정의
 
@@ -553,8 +556,8 @@ scientific validation remain pending.**
 * **training backend 버전도 같은 pin 에 묶는다** (`require_pinned_backend`): manifest 의
   `backend` 가 run 의 것과 일치하는 것만으로는 부족하다. 둘 다 gsplat 1.4 를 가리키고 renderer
   만 pin 된 1.5.3 이면 나머지 검사는 전부 통과하면서, 이 renderer 가 대응해 쓰이지 않은
-  parameterisation 의 weights 로 claim 에 도달한다. `train` extra 가 `gsplat>=1.4` 이므로
-  native 설치에서 실제로 나올 수 있는 조합이다. render-depth 진입 시 한 번, promotion 에서 다시
+  parameterisation 의 weights 로 claim 에 도달한다. `train` extra 가 (pin 전에는) `gsplat>=1.4` 였고
+  extra 밖의 native 설치에서는 지금도 나올 수 있는 조합이다. render-depth 진입 시 한 번, promotion 에서 다시
   검사한다.
 * **checkpoint 내부 step**: `check_checkpoint_blob` 이 blob 의 `step` 을 run.json 의
   `checkpoint_step` 과 대조한다. 둘은 upstream 에서 같은 분기가 쓰므로, 불일치는 그 경로의
@@ -696,8 +699,9 @@ manifest 의 `judge()` 만 통과하면 `volume_accuracy` 를 부여했고, 그 
   사라진 record 도 하지 못한다 (그 경우 claim 자체가 거부된다). 재현 대조도 서명은 아니다:
   surface 점군 자체를 바꾸고 record 를 그에 맞춰 다시 만들면 전부 일관된다 —
   `DepthManifest` 와 같은 경계이고, 사고를 막는 경계이지 서명이 아니다. `eval change` 는
-  dataset 을 받지 않으므로 아무것도 대조하지 않고, 그래서 결과가 영구히
-  `geometry_diagnostic` 이다.
+  dataset 을 받지 않으므로 dataset identity·frame·scale·누수를 대조하지 않는다 (두 입력이 모두
+  `SectionRecord` 이면 `reference_axis` 문자열과 `interval_m` 만 보고, 한쪽이라도 bare series 이면 축
+  검사도 없다 — [Phase 7 계약](PHASE7_CONTRACT.md) §8.1). 그래서 결과가 영구히 `geometry_diagnostic` 이다.
 
 구조적 검증만이다 (`tests/test_section_volume.py`). 실제 갱도에서 단면·체적이 정확하다는 주장은
 하지 않는다.
@@ -919,6 +923,15 @@ pair evaluator) 를 도입한다. 검증 항목 — 서로 다른 epoch ID, 호�
 **현재 상태**: single manifest 의 `judge()` 는 `Protocol.CHANGE` 도 `Claim.CHANGE_VOLUME` 도
 절대 생성하지 않는다. `diff_sections` 는 산술 결과이며 `geometry_diagnostic` 으로만 표시된다.
 
+**계약 (C0 freeze, 2026-12)**: [docs/PHASE7_CONTRACT.md](PHASE7_CONTRACT.md). 구현은 시작하지 않았다.
+요지 — pair evaluator (`eval change-pair`, AD-2) 하나만 `change_volume` 을 낼 수 있다; TLS 빌더 epoch 쌍만
+(`tls_pose`↔`tls_pose`, AD-5); epoch 는 hash 에 묶인 `capture_epoch` + raw digest 서로소로 구분 (AD-3);
+frame 은 선언된 공통 datum + `init_points.ply` 측정 identity check, fit 없음 (AD-4); 공통 축은
+`reference_axis_sha256` + 같은 공급 centerline 입력 (AD-6); epoch 마다 `GEOMETRY_HOLDOUT`·`VOLUME_ACCURACY` +
+slab containment (AD-7); frame gate·유의성 규칙은 값이 없고 (PO 결정, 계약 §13) 그 전까지 모든 pair 는
+`geometry_diagnostic`. surface 차분·image/360 epoch·chunk epoch·B→A 정합은 이 계약에서 제외 (별도 계약).
+합성 known-change 복원은 §2 정의상 G1 이다 (계약 §10); 아래 gate 줄의 재표기는 구현 C4 에서 한다.
+
 **Gate (G2/G3)**: 합성 known-change 데이터셋에서 ground truth 복원, 실제 반복 계측에서
 변화 없는 구간의 안정성 확인, 변화 구간에서 물리적으로 타당한 ΔV.
 
@@ -926,13 +939,24 @@ pair evaluator) 를 도입한다. 검증 항목 — 서로 다른 epoch ID, 호�
 
 연구 결과를 분석·공유 가능한 인터페이스로 만든다.
 
-**범위**: Viser 뷰어 개선, TLS/GS/mesh 토글, 단면 슬라이더, chainage 스크러버, 히트맵,
-before/after 비교, `.spz` export, SuperSplat 호환, (선택) FastAPI.
+**현재 상태**: implemented and structurally tested (G1) — [docs/PHASE8_CONTRACT.md](PHASE8_CONTRACT.md) §12.
+viewer 는 표시 전용이고 dataset 에 **바인딩된** 산출물만 하나의 `LOCAL_METRIC` 장면 (offset 0, loopback 127.0.0.1)
+에 그린다. export 는 바인딩된 run 하나의 final model 을 `export/<export_id>/export.json` provenance 와 함께
+내보낸다. external-tool compatibility NOT VERIFIED (H1 not performed), human review NOT PERFORMED, real data NOT
+USED, NOT VALIDATED. 사람 기록은 [docs/PHASE8_ACCEPTANCE.md](PHASE8_ACCEPTANCE.md) 에 PR 로만 남는다.
+
+**범위**: Viser 뷰어 개선, TLS/GS/surface 토글 (mesh 는 mesh artifact 가 생길 때까지 없음), 단면 슬라이더,
+chainage 스크러버, 히트맵 (검증된 surface 에서만), epoch 간 비교는 Phase 7 이후 (같은 dataset 의 run 은 별도
+layer), `.ply`·`.splat`·`.spz` (v4 native) export + export.json, 외부 도구 호환은 H1 관찰 기록,
+(선택) FastAPI.
 
 FastAPI 는 실제 multi-user/remote 요구가 생길 때만 추가한다.
 
 **Gate**: 연구자가 CLI 결과를 시각적으로 검토하고 export 할 수 있을 것.
-Web application 자체를 core research gate 로 삼지 않는다.
+Web application 자체를 core research gate 로 삼지 않는다. 계약 §9 가 이것을 셋으로 나눈다:
+**G1** (CI, 합성, 구조) 은 "implemented + structurally tested" 만 준다. **H1** (사람, 실데이터 불필요) 은
+외부 viewer 가 export 파일을 여는지 관찰해 `docs/PHASE8_ACCEPTANCE.md` 에 기록한다. **G2** (사람, 실데이터) 는
+§2 의 G2 정의를 따른다.
 
 ## 4. PR 크기 및 개발 방식
 
@@ -1030,7 +1054,7 @@ architecture 변경이 필요하면 구현 중 암묵적으로 바꾸지 말고 
 | `--thickness-m` > `--interval-m` 로 자른 section 의 claim | `ContractError` (exit 2) | 겹친 슬랩은 자기 형상이 없는 station 을 이웃의 점으로 채운다 | 해당 없음 (설계) |
 | `surface.json` 의 `depth_source` 만 고친 surface 의 claim | `ContractError` (exit 2) | 승격 판정은 읽는 것이 아니라 다시 유도하는 것이다 | 해당 없음 (설계) |
 | `depth_source` 재유도 불가 surface 로 `eval geometry` claim | `ContractError` (exit 2) | 같은 결함이므로 같은 게이트 (Phase 1A 경로) | 해당 없음 (설계) |
-| 서로 다른 reference axis 의 두 시계열 차분 | `ContractError` (exit 2) | 다른 polyline 위의 chainage 를 빼면 좌표계 차이가 나온다 | 해당 없음 (설계) |
+| 서로 다른 reference axis 의 두 시계열 차분 (두 입력이 모두 `SectionRecord` 일 때, 축 문자열 비교. bare series 가 섞이면 검사하지 않는다 — Phase 7 계약 §8.1) | `ContractError` (exit 2) | 다른 polyline 위의 chainage 를 빼면 좌표계 차이가 나온다 | 해당 없음 (설계) |
 | 시계열에서 아예 빠진 station | gap 으로 처리 (적분 경계) | 이웃이 붙어 사다리꼴이 구멍을 가로지른다 | 해당 없음 (설계) |
 | claim 경로에서 source surface 부재 | `ContractError` (exit 2) | 검증할 수 없는 증거 위의 주장은 주장이 아니다 (`--diagnostic` 은 동작) | 해당 없음 (설계) |
 | station 격자가 지금의 축에서 재유도되지 않는 section artifact | `ContractError` (exit 2) | 그 시계열은 이 축을 따라 잘린 것이 아니다 | 해당 없음 (설계) |
@@ -1104,3 +1128,17 @@ architecture 변경이 필요하면 구현 중 암묵적으로 바꾸지 말고 
 | gsplat trainer 미탐지 | `ContractError` | wheel 에 trainer 없음 | 해당 없음 (docker 로 해결) |
 | `raw/` push | `ContractError` | 원본은 로컬에만 (§1.4) | 해당 없음 (설계) |
 | `scale.basis` 없는 metric claim | claim 거부 | §4 | 해당 없음 (설계) |
+| viewer·export 에 SUCCEEDED 아님·다른 dataset·`LOCAL_METRIC` 아님·`run.json` 없음 run | `ContractError` (exit 2), viser 생성 전 | 바인딩 정의는 compare-runs 와 하나 (Phase 8 AD-3; `test_phase8_viewer.py::test_t1/t2/t3/t4`, `test_phase8_export.py::test_t1`) | 해당 없음 (설계) |
+| run 의 final model 이 아닌 PLY (`outputs` 밖·`point_cloud/` 밖·symlink·`backend_out/`·frame comment 없음·개수 불일치) | `ContractError`/`FrameError` (exit 2) | 끝난 run 의 그 model 만 바인딩된다 (Phase 8 §5.1; `test_t5`, `test_t6`, `test_t7`) | 해당 없음 (설계) |
+| 3DGS layout 밖의 PLY (property 누락·f_rest 수·비 float·ascii·big-endian·list·추가 element·알 수 없는 comment), non-finite 값, 영 quaternion | `ContractError` (exit 2), 아무것도 쓰지 않음 | base 는 `KeyError` (exit 1)·NaN byte (exit 0) 였다 (Phase 8 §5.4.1; `test_t8`, `test_t9`) | 해당 없음 (설계) |
+| 기대값이 아닌 frame label (init·`--tls`·golden-gate sample), hop 뒤 5000 m 를 넘는 layer | `FrameError` (exit 2), layer 이름 | 표시 좌표도 frame 계약 안에 있다 (Phase 8 AD-4/5; `test_t10`, `test_t11`, `test_t12`) | 해당 없음 (설계) |
+| 다른 dataset·다른 manifest·변조된 sample 의 golden-gate 디렉터리, `--tls` 와 동시 사용 | `ContractError` (exit 2) (실패한 gate 는 banner 와 함께 표시) | report 와 sample 이 이 dataset 에 묶인다 (Phase 8 §5.1; `test_t13`, `test_t14`) | 해당 없음 (설계) |
+| bare `SectionSeries`·다른 dataset 의 record·record 아닌 JSON 을 `--sections` 로, `--tls` digest 와 다른 `raw_cloud` section | `ContractError` (exit 2) | Gaussian 중심 dump 는 section 근거가 아니다 (Phase 8 AD-7; `test_phase8_layers.py::test_t19`, `test_t22`) | 해당 없음 (설계) |
+| 검증된 surface·`TLS_GLOBAL` TLS·scale 없는 히트맵, holdout 미선언의 기본 영역 | `ContractError` (exit 2) | 히트맵은 검증된 입력의 보기 시점 재계산일 뿐이다 (Phase 8 §5.3.2; `test_t24`) | 해당 없음 (설계) |
+| 다른 plan 의 chunk run·같은 chunk 두 번·sha 가 null/다른 chunk set | `ContractError` (exit 2) | chunk 는 layer·파일 별도, 병합 없음 (Phase 8 AD-6; `test_t25`, `test_phase8_export.py::test_t44`) | 해당 없음 (설계) |
+| export `--format` 없음·알 수 없음·중복, 대상 디렉터리 존재 | 사용 오류·`ContractError` (exit 2), 덮어쓰지 않음 | 기본 형식 없음, write-once (Phase 8 AD-10/12; `test_t32`, `test_t33`) | 해당 없음 (설계) |
+| `.spz` 에 ±2048 m 밖 Gaussian, reference reader 비율 한계를 넘는 cloud, 잘못된 header·TOC·stream·꼬리 바이트 | `ContractError` (exit 2), 아무것도 쓰지 않음 | reference writer 는 조용히 wrap 한다 (Phase 8 §5.4.4; `test_t37`, `test_t38`, `test_t39`) | PO 결정 (§13 #4) |
+| `.partial`·`export.json` 없는 디렉터리·sha/크기/decode 개수 불일치의 `verify-export` | `ContractError` (exit 2) | crash 가 남긴 것은 export 가 아니다 (Phase 8 §4.1; `test_t33`, `test_t34`) | 해당 없음 (설계) |
+| zstandard 없이 `.spz` v4, viser 없이 `viz view` (serve) | `MissingDependencyError` (exit 4), 데이터 거부가 먼저 | 실제 extra 만 이름 붙인다 (Phase 8 §5.6; `test_t29`, `test_t40`) | `minegs[export]`·`minegs[viz]` 설치 |
+| 같은 `run_id` 두 번, 범위 밖 `--port`, 파일인 `--out-root`·`--describe` 부모, 경로 성분이 여럿인 `run_id`, 깨진 run.json·export.json·golden-gate report·PLY | `ContractError` (exit 2) | 거부는 traceback (exit 1) 이 아니다 (Phase 8 §12.2, §12.4; `test_review_*`) | 해당 없음 (설계) |
+| 설치된 viser 가 1.1.x 아님 | `MissingDependencyError` (exit 4) | adapter 의 signature 는 1.1.1 에서 읽었다 (Phase 8 §12.2) | `minegs[viz]` 설치 |

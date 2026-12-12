@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import Any, ClassVar
 
 import numpy as np
-from pydantic import Field
+from pydantic import ConfigDict, Field
 
 from minegs.core.config import MigrationRegistry, VersionedModel
 from minegs.core.errors import ContractError
@@ -63,12 +63,45 @@ def _runner_1_0_to_1_1(d: dict[str, Any]) -> dict[str, Any]:
     return d
 
 
+#: ``repo@sha256:<64 hex>`` — the only image reference a run that claims an image accepts.
+#: ``\Z``, not ``$``: ``$`` also matches before a trailing newline.
+PINNED_IMAGE = re.compile(r"^[^@\s]+@sha256:[0-9a-f]{64}\Z")
+#: The digest the shipped ``configs/runner/*.yaml`` carry until a real image is built and pushed.
+PLACEHOLDER_DIGEST = "sha256:" + "0" * 64
+
+
+def require_pinned_image(image: str) -> str:
+    """The image's digest, or a refusal: a tag, a malformed digest, or the shipped placeholder.
+
+    The all-zero digest has the right shape and would reach ``docker pull`` (or a paid pod)
+    before failing; it is refused here, where the reason is still legible.
+    """
+    if not PINNED_IMAGE.match(image or ""):
+        raise ContractError(
+            f"runner image {image!r} is not pinned by digest (repo@sha256:<64 hex>). A local "
+            "docker run and a RunPod run are the same computation only on the same image digest"
+        )
+    digest = image.split("@", 1)[1]
+    if digest == PLACEHOLDER_DIGEST:
+        raise ContractError(
+            f"runner image {image!r} still carries the all-zero placeholder digest from the "
+            "shipped config. Build and push docker/Dockerfile.gpu, then pin the digest the "
+            "registry reports (docs/GATES.md §1)"
+        )
+    return digest
+
+
 #: The CUDA architectures ``docker/Dockerfile.gpu`` compiles for (``TORCH_CUDA_ARCH_LIST``); a
 #: test keeps the two equal. A GPU outside this list cannot run the image's kernels.
 IMAGE_CUDA_ARCHS = ("7.5", "8.0", "8.6", "8.9", "9.0")
 
 
 class RunnerConfig(VersionedModel):
+    #: A runner config sits next to credentials (``sync.remote`` may be a connection string, an
+    #: operator may paste a key into the wrong field), and a validation error is printed:
+    #: pydantic's ``input_value=`` would print it with it.
+    model_config = ConfigDict(extra="forbid", validate_assignment=True, hide_input_in_errors=True)
+
     SCHEMA_VERSION: ClassVar[str] = "1.1"
     MIGRATIONS: ClassVar[MigrationRegistry | None] = RUNNER_CONFIG_MIGRATIONS
     runner: str = "local"
@@ -526,6 +559,8 @@ def runtime_info() -> dict[str, Any]:
                 text=True,
                 timeout=15,
                 check=False,
+                encoding="utf-8",
+                errors="replace",
             )
             if out.returncode == 0 and out.stdout.strip():
                 gpus = [line.strip() for line in out.stdout.strip().splitlines() if line.strip()]
@@ -588,6 +623,8 @@ _PROBE = (
     "'torch_cuda':torch.version.cuda,'torch_cuda_available':torch.cuda.is_available(),"
     "'device_count':torch.cuda.device_count()};"
     "d['gpu_model']=torch.cuda.get_device_name(0) if torch.cuda.is_available() else None;"
+    "d['capability']=('%d.%d'%torch.cuda.get_device_capability(0)) if torch.cuda.is_available() "
+    "else None;"
     "\ntry:\n import gsplat; d['gsplat']=gsplat.__version__\nexcept Exception as e:"
     " d['gsplat']=None\n"
     "import hashlib\ntry:\n d['trainer_sha256']=hashlib.sha256(open(sys.argv[1],'rb').read())"
@@ -621,7 +658,15 @@ def container_runtime_info(image: str, device: str, trainer_path: str) -> dict[s
         trainer_path,
     ]
     try:
-        out = subprocess.run(argv, capture_output=True, text=True, timeout=300, check=False)
+        out = subprocess.run(
+            argv,
+            capture_output=True,
+            text=True,
+            timeout=300,
+            check=False,
+            encoding="utf-8",
+            errors="replace",
+        )
     except (OSError, subprocess.SubprocessError) as e:
         raise ContractError(f"could not probe the GPU image {image}: {e}") from e
     marker = next((ln for ln in out.stdout.splitlines() if ln.startswith("MINEGS_PROBE")), None)
@@ -1056,7 +1101,13 @@ def cuda_available() -> bool:
     try:
         return (
             subprocess.run(
-                ["nvidia-smi", "-L"], capture_output=True, text=True, timeout=10, check=False
+                ["nvidia-smi", "-L"],
+                capture_output=True,
+                text=True,
+                timeout=10,
+                check=False,
+                encoding="utf-8",
+                errors="replace",
             ).returncode
             == 0
         )
@@ -1065,4 +1116,4 @@ def cuda_available() -> bool:
 
 
 def read_json(path: Path) -> dict[str, Any]:
-    return json.loads(path.read_text())
+    return json.loads(path.read_text(encoding="utf-8"))

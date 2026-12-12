@@ -20,7 +20,7 @@ from pathlib import Path, PurePosixPath
 from minegs.core.errors import ContractError
 from minegs.train.remote.secrets import redact
 
-_RCLONE_REMOTE = re.compile(r"^[A-Za-z0-9_.-]+:[A-Za-z0-9_./-]*$")
+_RCLONE_REMOTE = re.compile(r"^[A-Za-z0-9_.-]+:[A-Za-z0-9_./-]*\Z")  # \Z: not before a "\n"
 
 
 def _rel(rel: str) -> str:
@@ -115,7 +115,12 @@ class RcloneStore(RemoteStore):
 
     def __init__(self, remote: str) -> None:
         if not _RCLONE_REMOTE.match(remote):
-            raise ContractError(f"sync.remote {remote!r} is not an rclone remote:path")
+            # The value is not echoed: a connection-string remote (``:s3,secret_access_key=…:``)
+            # carries its credentials inline, and this message reaches the terminal.
+            raise ContractError(
+                "sync.remote is not an rclone remote:path (letters, digits, _ . - before the "
+                "colon); the value is not shown"
+            )
         self.remote = remote.rstrip("/")
         exe = shutil.which("rclone")
         if not exe:
@@ -160,7 +165,7 @@ class RcloneStore(RemoteStore):
     def upload_files(self, src_root: Path, files: list[str], dest_rel: str) -> None:
         with tempfile.TemporaryDirectory() as td:
             lst = Path(td) / "files.txt"
-            lst.write_text("".join(_rel(f) + "\n" for f in files))
+            lst.write_text("".join(_rel(f) + "\n" for f in files), encoding="utf-8")
             self._run(
                 "copy", "--checksum", "--files-from", str(lst), str(src_root), self._url(dest_rel)
             )

@@ -21,9 +21,15 @@ CUDA 환경에서 실행된 적이 없다.** 이 runbook 의 DEPTH stage 가 그
 | OS | Linux 또는 Windows | — |
 | GPU | CUDA GPU 1장 (baseline 은 GPU 1장에 고정된다) | `nvidia-smi` |
 | Python | 3.10 / 3.11 / 3.12 | `python -V` |
-| minegs | 이 저장소 | `pip install -e ".[e57,gs]"` |
+| minegs | 이 저장소 | CUDA 빌드 torch 를 먼저 설치한 뒤 `pip install -e ".[e57,train]"` (`train` 은 `gsplat==1.5.3`) |
 | E57 reader | `pye57` | `python -c "import pye57"` |
 | backend | `gsplat` + `torch` (CUDA 빌드) | `python -c "import torch, gsplat; print(torch.cuda.is_available())"` |
+
+`native: true` 로 학습하면 upstream trainer 경로를 `MINEGS_GSPLAT_TRAINER` 환경 변수로 준다 (없고
+`/opt/gsplat/examples/simple_trainer.py` 도 없으면 학습 전에 거부된다). docker 경로는 digest 로 고정한 이미지가
+필요하다 (`docs/GATES.md` §1; workflow config 의 `runner_config`). 먼저
+`minegs gate preflight -g 2 --config <workflow 의 runner_config 와 같은 파일> --work-dir <작업 경로>
+--min-free-gb <이 survey 에 필요한 GB>` 로 이 머신에서 빠진 것을 확인한다 (native 경로면 `--native` 를 더한다).
 
 `torch.cuda.is_available()` 가 `False` 면 **여기서 멈춘다.** minegs 는 CPU 로 대신 돌리지 않고
 `ContractError` 로 거부한다 (fail closed). GPU 가 없는 장비에서는 Phase 2 G2 를 할 수 없다.
@@ -112,6 +118,7 @@ profile: light                        # light | ... (profile 이름)
 backend: gsplat
 runner: local
 native: false
+runner_config: configs/runner/local.yaml   # digest 고정 이미지 (docs/GATES.md §1). 이 config 파일 기준 상대 경로 또는 절대 경로
 
 # --- depth / surface
 min_alpha: null                       # null = 렌더러 기본값(0.5)
@@ -290,7 +297,7 @@ G2 기록으로 남길 것:
 7. 육안 검토용 이미지 (§10)
 8. `nvidia-smi` 출력, `pip freeze`
 
-report 상단의 세 줄을 확인한다:
+report 상단의 두 줄을 확인한다:
 
 ```
 real GPU training executed: True
@@ -315,6 +322,12 @@ G2 는 숫자만으로 통과시키지 않는다. 사람이 최소한 다음을 
 - [ ] **holdout 위치** — 평가 구간이 실제로 학습에서 빠진 구간인가
 - [ ] **section overlay** — 예측 단면과 TLS 단면이 같은 자리에 그려지는가
 - [ ] **명백한 이상** — frame flip, 축 교환, 스케일(1 unit = 1 m) 오류
+
+`minegs viz view` (Phase 8, 표시 전용) 가 이 중 네 항목을 돕는다: **camera / TLS overlay** (`--tls` 의
+`TLS_GLOBAL` 파일 또는 `--golden-gate`), **surface vs TLS overlay** (`--surface`, 선택 `--heatmap-max-m`),
+**holdout 위치** (holdout band 와 holdout-excluded 카메라 색), **section overlay** (`--sections`). run layer 는
+surface 가 아니라 Gaussian splat 이다 (DC 색만, 보는 방향 무관). viewer 는 아무 status 도 쓰지 않는다 —
+검토 기록은 여전히 사람이 하고, 그 기록은 `viz view --describe` 파일의 sha256 을 인용한다.
 
 검토가 끝나면 `phase2_report.json` 의 `maturity.human_visual_review_status` 를 사람이
 `pass` 또는 `fail` 로 바꾼다. **minegs 는 이 값에 `pending` 외의 것을 쓰지 않는다.**

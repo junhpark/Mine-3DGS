@@ -70,7 +70,7 @@ def push(dataset_dir: Path, remote: str, transfers: int = 16, dry_run: bool = Fa
     exe = _rclone()
     with tempfile.TemporaryDirectory() as td:
         lst = Path(td) / "files.txt"
-        lst.write_text("".join(f + "\n" for f in files))
+        lst.write_text("".join(f + "\n" for f in files), encoding="utf-8")
         argv = push_command(dataset_dir, remote, lst, transfers)
         subprocess.run([exe, *argv[1:]], check=True)
     return argv

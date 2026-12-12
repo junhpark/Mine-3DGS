@@ -405,7 +405,10 @@ def e57_pano_calibrate(
     scan_ply: Path = typer.Argument(..., help="scanner-frame PLY"),
     out: Path | None = typer.Option(None, help="overlay PNG"),
 ) -> None:
-    """Golden gate: find the PanoConvention under which reprojected points match the panorama."""
+    """Estimate the PanoConvention under which reprojected points match the panorama.
+
+    An estimation aid; not part of the 0C golden-gate structural_result.
+    """
     import numpy as np
     from PIL import Image
 

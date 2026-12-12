@@ -78,7 +78,7 @@ class JobStatus(VersionedModel):
 def write_json_atomic(path: Path, model: BaseModel) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(path.name + ".partial")
-    tmp.write_text(model.model_dump_json(indent=2))
+    tmp.write_text(model.model_dump_json(indent=2), encoding="utf-8")
     os.replace(tmp, path)
     return path
 
