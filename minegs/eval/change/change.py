@@ -29,8 +29,9 @@ claim path (its CLI is not implemented yet). This result is permanently ``geomet
 ΔV is integrated with the same gap rule every chainage integral in the project uses
 (``minegs/eval/volume/coverage.py``: ``_stations`` decides which station is an observation,
 ``segmented_integral``/``finite_runs`` cut at every unobserved station and at every step wider
-than ``interval_m``). One integrator: the C2 pair kernel is to use these same helpers
-(docs/PHASE7_CONTRACT.md §5.5, §8.3-8); it does not exist yet.
+than ``interval_m``). One integrator: the epoch-pair kernel
+(``minegs/eval/change/pair_measure.py``) uses these same helpers (docs/PHASE7_CONTRACT.md §5.5,
+§8.3-8).
 """
 
 from __future__ import annotations

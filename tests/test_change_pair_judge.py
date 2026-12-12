@@ -1,4 +1,4 @@
-"""Phase 7 C1: the pure ``judge_change`` table, the §6 outcome classes and ``check_change_record``.
+"""Phase 7 C1: the pure ``judge_change`` table, the §6 outcome classes and the re-derivation.
 
 docs/PHASE7_CONTRACT.md §6 (21-step order, U/E/P/N, "run 이 없는 epoch"), §7, §9 (표 테스트), §10.
 
@@ -27,12 +27,13 @@ from minegs.eval.change.pair import (
     FrameGateThresholds,
     GateVerdict,
     canonical_capture,
-    check_change_record,
     derive_claim,
     derive_execution,
     enforce_outcome,
     frame_gate_of,
     frame_gate_verdict,
+    recorded_judge_inputs,
+    rederive_record,
     significance_gate_verdict,
 )
 from minegs.eval.protocol import Claim, Protocol
@@ -62,6 +63,17 @@ NYI_MESSAGE = (
     "chunked change epochs is scheduled for Phase TBD; excluded from Phase 7 "
     "(docs/PHASE7_CONTRACT.md §13 #9) (docs/ROADMAP.md §3)."
 )
+
+
+def rederive(rec):
+    """The conclusions stage of ``check_change_record`` over the record's own stored inputs.
+
+    ``check_change_record`` re-opens every artifact a record rests on first (§4.3, C2) and the
+    in-memory records of ``change_pair_scene`` have none, so it refuses them at that step
+    (``tests/test_change_pair_record.py``). What these C1 tests pin is the re-derivation of the
+    verdicts, claim and outcome, which ``check_change_record`` runs on the re-opened inputs.
+    """
+    return rederive_record(rec, recorded_judge_inputs(rec))
 
 
 def dated(role: str, value: str | None):
@@ -248,6 +260,14 @@ U_CASES = {
     "spec_ranges: boundary off the grid (no snap)": (
         "spec_ranges",
         lambda: _p(spec=make_spec(**{"change_ranges.0.range_m": [10.5, 14.0]})),
+    ),
+    "spec_ranges: change range one station wide (hi - lo <= EPS_M)": (
+        "spec_ranges",
+        lambda: _p(spec=make_spec(**{"change_ranges.0.range_m": [10.0, 10.0 + 5e-10]})),
+    ),
+    "spec_ranges: stability range one station wide": (
+        "spec_ranges",
+        lambda: _p(spec=make_spec(stability_ranges_m=[[20.0, 20.0 + 5e-10]])),
     ),
     "spec_ranges: boundary outside the axis": (
         "spec_ranges",
@@ -869,7 +889,7 @@ def test_diagnostic_writes_no_record_without_any_differenced_segment():
 def test_diagnostic_record_keeps_null_delta_for_a_range_with_no_span():
     """Two change ranges, one differenced: --diagnostic writes a record (§5.5), not the plain run.
 
-    What is shown is the write decision and that ``check_change_record`` accepts a record whose
+    What is shown is the write decision and that the re-derivation accepts a record whose
     second range carries a null ΔV beside a differenced one. That a range with no differenced
     span gets ΔV null rather than 0.0 is the C2 Δ kernel's to show; here R2 is built null.
     """
@@ -906,7 +926,7 @@ def test_diagnostic_record_keeps_null_delta_for_a_range_with_no_span():
     enforce_outcome(j, diagnostic=True)
     rec = make_record(p)  # the product-path assembly, through enforce_outcome(diagnostic=True)
     assert rec.change_ranges[1].delta_volume_m3 is None
-    check_change_record(rec)  # a null ΔV beside a differenced range re-derives (§5.5)
+    rederive(rec)  # a null ΔV beside a differenced range re-derives (§5.5)
 
 
 # ============================================================================ frame gate verdict (§4.2, §5.2)
@@ -983,24 +1003,27 @@ def test_frame_gate_verdict_formula_and_priority():
     assert v.frozen and not v.passed and "epoch b has 0 init points" in v.reasons[0]
 
 
-# ============================================================================ check_change_record
+# ============================================================================ re-derivation
+# The conclusions stage of check_change_record (rederive_record over the record's own inputs,
+# see rederive). check_change_record itself, which re-opens the artifacts first, is tested on
+# materialized epochs in tests/test_change_pair_record.py (§9 record).
 
 
 def _record(thresholds=None):
     return make_record(product_pair(), thresholds)
 
 
-def test_check_change_record_accepts_the_product_record():
+def test_rederivation_accepts_the_product_record():
     for t in (None, make_thresholds()):
         rec = _record(t)
-        check_change_record(rec)
-        check_change_record(ChangePairRecord.model_validate_json(rec.model_dump_json()))
+        rederive(rec)
+        rederive(ChangePairRecord.model_validate_json(rec.model_dump_json()))
 
 
-def test_check_change_record_accepts_a_diagnostic_run_less_record():
+def test_rederivation_accepts_a_diagnostic_run_less_record():
     rec = make_record(product_pair().but(side_b=make_side("b", **raw_cloud_overrides("b"))))
     assert rec.execution.real_execution is False and rec.execution.method_identity_equal is None
-    check_change_record(rec)
+    rederive(rec)
 
 
 def _tampered(rec, edit):
@@ -1009,12 +1032,12 @@ def _tampered(rec, edit):
     return ChangePairRecord.model_validate(d)
 
 
-def test_check_change_record_refuses_a_forged_significance_gate():
+def test_rederivation_refuses_a_forged_significance_gate():
     """§9 제품 경로 회귀: a record whose significance gate was edited.
 
     Edited to frozen+passed it no longer loads (PO review of PR #21: a frozen significance gate
     needs a rule and Phase 7 has none). An edit the model cannot see — the gate's reasons — is
-    refused by ``check_change_record``, which re-derives the whole block."""
+    refused by the re-derivation, which re-derives the whole block."""
     rec = _record(make_thresholds())
     assert rec.significance.gate.frozen is False
     assert rec.judgement.check("significance_gate").status == "undecidable"
@@ -1030,17 +1053,17 @@ def test_check_change_record_refuses_a_forged_significance_gate():
 
     forged = _tampered(rec, reasons)  # still a valid record: its claim is geometry_diagnostic
     with pytest.raises(ContractError, match="stored significance does not follow"):
-        check_change_record(forged)
+        rederive(forged)
 
 
-def test_check_change_record_refuses_a_forged_frame_gate():
+def test_rederivation_refuses_a_forged_frame_gate():
     rec = _record(make_thresholds())
 
     def edit(d):
         d["datum_check"]["gate"] = {"frozen": True, "passed": False, "reasons": ["edited"]}
 
     with pytest.raises(ContractError, match=r"stored datum_check\.gate"):
-        check_change_record(_tampered(rec, edit))
+        rederive(_tampered(rec, edit))
 
 
 @pytest.mark.parametrize(
@@ -1055,7 +1078,7 @@ def test_check_change_record_refuses_a_forged_frame_gate():
 def test_frame_gate_structural_refusal_comes_before_undecidable_without_thresholds(build):
     """§4.3 GateVerdict, §5.2, §7 frame_gate row, §9 frame: with no thresholds — the case every
     Phase 7 product record is in — an empty support or an epoch with 0 support points makes
-    ``frame_gate`` refused, never undecidable, in ``judge_change`` and in ``check_change_record``.
+    ``frame_gate`` refused, never undecidable, in ``judge_change`` and in the re-derivation.
     """
     p = build()
     p = p.but(frame_gate=frame_gate_of(p.datum_check, None))  # the product-path verdict
@@ -1064,7 +1087,7 @@ def test_frame_gate_structural_refusal_comes_before_undecidable_without_threshol
     rec = make_record(p)
     assert rec.datum_check.gate.frozen is False
     assert rec.judgement.check("frame_gate").status == "refused"
-    check_change_record(rec)
+    rederive(rec)
 
     def undecidable(d):
         for c in d["judgement"]["checks"]:
@@ -1078,12 +1101,12 @@ def test_frame_gate_structural_refusal_comes_before_undecidable_without_threshol
         ]
 
     with pytest.raises(ContractError, match="stored judgement does not follow"):
-        check_change_record(_tampered(rec, undecidable))
+        rederive(_tampered(rec, undecidable))
 
 
-def test_check_change_record_refuses_a_record_the_evaluator_would_not_write(monkeypatch):
+def test_rederivation_refuses_a_record_the_evaluator_would_not_write(monkeypatch):
     """§5.5, §7 ``coverage_complete`` (no differenced segment in any change range: no record,
-    even under --diagnostic) and §4.3/§7 last row: ``check_change_record`` re-derives the §6
+    even under --diagnostic) and §4.3/§7 last row: ``rederive_record`` re-derives the §6
     outcome too, so a record that a library caller assembled while skipping
     ``enforce_outcome`` is refused although every stored block is self-consistent.
     """
@@ -1101,26 +1124,29 @@ def test_check_change_record_refuses_a_record_the_evaluator_would_not_write(monk
     assert [r.delta_volume_m3 for r in forged.change_ranges] == [None]
     for rec in (forged, ChangePairRecord.model_validate_json(forged.model_dump_json())):
         with pytest.raises(ContractError, match="could not have been written"):
-            check_change_record(rec)
+            rederive(rec)
 
 
-def test_check_change_record_refuses_thresholds_edited_to_change_the_verdict():
+def test_rederivation_refuses_thresholds_edited_to_change_the_verdict():
+    """§4.3, §9 record, at the re-derivation stage; ``check_change_record`` itself on a written
+    record is ``test_thresholds_edited_to_change_the_frame_verdict_are_refused``
+    (``tests/test_change_pair_record.py``)."""
     rec = _record(make_thresholds())
 
     def tighter(d):
         d["thresholds"]["frame_gate"]["datum_max_p90_m"] = 0.001  # below the stored p90 0.009 m
 
     with pytest.raises(ContractError, match=r"datum_check\.gate"):
-        check_change_record(_tampered(rec, tighter))
+        rederive(_tampered(rec, tighter))
 
     def unchanged_verdict(d):
         d["thresholds"]["frame_gate"]["datum_max_p90_m"] = 0.04  # still above 0.009 m
 
     # §4.3 limit, stated by the contract: an edit that changes no re-derived verdict is not caught.
-    check_change_record(_tampered(rec, unchanged_verdict))
+    rederive(_tampered(rec, unchanged_verdict))
 
 
-def test_check_change_record_refuses_edited_checks_and_blocks():
+def test_rederivation_refuses_edited_checks_and_blocks():
     rec = _record()
 
     def order_undecidable(d):
@@ -1135,47 +1161,47 @@ def test_check_change_record_refuses_edited_checks_and_blocks():
         d["order_basis"] = "caller"
 
     with pytest.raises(ContractError, match="stored judgement"):
-        check_change_record(_tampered(rec, order_undecidable))
+        rederive(_tampered(rec, order_undecidable))
 
     def per_epoch(d):
         d["judgement"]["per_epoch"]["b"] = reconstruction_judgement().model_dump(mode="json")
 
     with pytest.raises(ContractError, match="stored judgement"):
-        check_change_record(_tampered(rec, per_epoch))
+        rederive(_tampered(rec, per_epoch))
 
     def execution(d):
         d["execution"]["method_differences"] = ["nothing to see"]
 
     with pytest.raises(ContractError, match="stored execution"):
-        check_change_record(_tampered(rec, execution))
+        rederive(_tampered(rec, execution))
 
     def axis(d):
         d["axis"]["centerline_input_sha256"] = None
 
     with pytest.raises(ContractError, match="stored axis"):
-        check_change_record(_tampered(rec, axis))
+        rederive(_tampered(rec, axis))
 
     def evidence(d):
         d["epoch_b"]["claim_evidence_refusal"] = "edited in"
 
     with pytest.raises(ContractError, match="stored judgement"):
-        check_change_record(_tampered(rec, evidence))
+        rederive(_tampered(rec, evidence))
 
 
-def test_check_change_record_refuses_evidence_that_fails_a_u_check():
+def test_rederivation_refuses_evidence_that_fails_a_u_check():
     rec = _record()
 
     def same_epoch(d):
         d["epoch_b"]["capture_epoch"]["id"] = "ep1"
 
     with pytest.raises(ContractError, match=r"does not pass judge_change.*epoch_ids_distinct"):
-        check_change_record(_tampered(rec, same_epoch))
+        rederive(_tampered(rec, same_epoch))
 
     def grid(d):
         d["grid"]["station_count"] = 40
 
     with pytest.raises(ContractError, match="is not its stations' grid"):
-        check_change_record(_tampered(rec, grid))
+        rederive(_tampered(rec, grid))
 
 
 def test_edited_claim_or_maturity_does_not_even_load():
