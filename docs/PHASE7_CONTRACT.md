@@ -2362,6 +2362,120 @@ base):
 * CLI 항목: 위 "CLI 테스트" 의 대응. 수동 change-pair smoke 는 §12.5 C3 에 적는다.
 * G1a·G1b·G1c 와 §9 → 테스트 이름 대응표: `g1` 과 §12.3.
 
+#### C4
+
+계약이 정하지 않은 곳에서 C4 가 정한 것만 적는다. hostile review 의 방법·결과·수정 근거는 §12.4 에 있다.
+
+**hostile review 의 시점 (지시서와 어긋남).** 지시서 §4 C4 작업 1 은 C3 merge 뒤를 요구한다. 실제로는 C3 PR (#27) 이
+열린 채로 그 head `9cfcf18` 위에 쌓은 `claude/phase7-c4` 에서 했다. 이유와 덮는 범위는 §12.4 "C3 merge 전에 했다" 에
+있다.
+
+**hostile review 수정에서 정한 것** (§12.4 의 A1–A6. 계약 변경은 없다).
+* A1: 19 단계는 calibration digest 를 값으로 대조한다 (`_digest_value`: 앞뒤 공백을 떼고 소문자로). §4.2·§5.6 의
+  "하나라도 … 있으면" 을 hex SHA-256 의 값으로 읽은 것이다. evidence `raw_hits` 는 epoch 쪽 표기를 적는다. 64 자 hex
+  형식 거부는 새 거부라 하지 않았다 (PO 확인).
+* A2: `ChangeThresholds` 의 이름 검사는 문자열이 아닌 `frame_gate` 키를 `repr` 로 적는다. 거부 이름은 그대로
+  `thresholds_file` 이다.
+* A3·A4: 7 단계와 입력 소속 검사의 station 비교는 `not max|Δs| <= EPS_M` 로 쓴다 (측정층과 같은 형태, NaN 은 다름).
+  14 단계는 `claim_evidence_refusal is not None` 으로 읽는다 (`EpochSide` validator 와 같은 읽기). 둘 다 같은 규칙의
+  다른 표기다.
+* A5: `evaluate_change_pair` 는 `measure_pair` 앞에서 `require_common_grid` (`pair_measure.py`) 를 부른다. §12.2 C2
+  "record 조립" 의 순서는 `load_spec_file` (2) → `load_pair` (3–6) → `require_common_grid` (7) → `measure_pair` → …
+  가 된다. `check_change_record` 의 재오픈 경로는 바꾸지 않았다.
+* A6: `_write_once` 는 record 를 게시하지 못하면 그 호출이 만든 디렉터리를 깊은 것부터 `rmdir` 한다 (빈 것만, 원래
+  있던 디렉터리는 그대로). CLI 는 `--out` 을 `os.path.normpath` 로 한 번 접고 1 단계·`_out_blocker`·쓰기가 같은 경로를
+  쓴다. `..` 는 글자로 접는다 (symlink 를 따라가지 않는다). §12.2 C3 의 "거부된 실행은 디렉터리도 만들지 않는다" 에
+  "쓰기 실패도 그 실행이 만든 디렉터리를 남기지 않는다" 가 더해졌다.
+* 고치지 않은 것 (A7, A8, B-P1, B-P4) 과 refuted 둘 (B-P2, B-P3) 은 §12.6 의 한계로 옮겼다.
+
+**성숙도 블록의 위치.**
+* §11 은 고치지 않는다 (§0–§11 은 freeze). §11 의 블록은 C0 시점의 기록으로 남는다.
+* C4 시점의 블록은 §12.6 끝과 `docs/PHASE7_ACCEPTANCE.md` §9 에 둔다. 문구는 지시서 §7.2 의 Phase 7 완료 블록
+  그대로다. 다른 Phase 의 줄은 넣지 않았다 (§11 의 C0 블록에 있고, C4 는 바꾸지 않는다).
+* "Phase 7 G1" 줄의 "CI green" 은 G1 테스트 (C3 에서 들어왔다) 가 green 인 CI 실행에 근거한다. 지금의 근거는 C3
+  PR (#27) head `9cfcf18` 의 두 실행이다 (§12.5 C4 의 링크).
+* C4 는 G1 테스트가 지나는 제품 코드 (`pair.py`·`pair_records.py`·`pair_measure.py`·`pair_eval.py`·`eval_cmd.py`,
+  §12.4 A1–A6) 를 바꿨다. 그래서 이 줄은 C4 PR head 의 CI 5 job 도 green 이어야 선다. 그 확인은 push 뒤에 한다
+  (§12.5 C4 마지막 항목). green 이 아니면 §12.6 과 `docs/PHASE7_ACCEPTANCE.md` §9 의 G1 줄을 CI 결과 대기 문구로
+  바꾼다.
+* "COMPLETE (C1–C4)" 는 C1–C4 의 구현을 말한다. PR 의 merge 는 PO 가 한다 (지시서 §7.2).
+
+**`docs/PHASE7_ACCEPTANCE.md` 의 구성.**
+* `docs/PHASE6_ACCEPTANCE.md`·`docs/PHASE3_ACCEPTANCE.md` 의 모양 (준비 → 단계 → 기록) 을 따랐다. 실행할 수 없는
+  runbook 이므로 시작 조건 (§11 (i)(ii)) 과 데이터 조건을 맨 앞에 두었다. 둘 다 조건으로 적고 날짜·약속을 적지
+  않았다.
+* 새 규칙·threshold·record 필드·CLI 옵션은 없다. 단계마다 계약 절을 인용한다. 계약이 정하지 않은 값 (frame gate 값을
+  정하는 방법, 유의성 규칙의 형태, 재구성 경로 복원의 허용치) 은 "정하지 않는다" 로 적었다.
+* 사전 등록 (§13 #6): 코드가 시점을 증명할 수 없으므로 (§4.1) 절차로 적었다. spec·threshold 파일의 digest 를 첫
+  `eval change-pair` 실행 전에 PR 기록에 남기고, record 의 `spec_sha256`·`thresholds_sha256` 과 사람이 값으로 대조한다.
+  PR 을 등록 위치로 쓴 것은 결정 전의 작업 방식이고, "어디에·누가" 의 결정은 §13 #6 으로 남겼다.
+* `check_change_record` 가 spec·thresholds 파일과 그 내용을 대조하지 않으므로 (§4.1·§4.3, §12.6) runbook 은 등록한
+  spec 의 선언과 record 의 `spec` 을 사람이 대조하게 했다. 평가 중에 두 파일을 바꾸지 않게 한 것은 `load_spec_file` 이
+  파일을 두 번 읽기 때문이다 (§12.6).
+* range 선언을 빌드 앞에 두었다. §5.4-2 의 slab containment 때문에 holdout 이 range 를 덮어야 하므로 (§13 #3 의
+  결과) range 는 빌드보다 먼저 정해진다. spec 파일 자체 (경로 포함) 는 빌드·절단 뒤, 첫 평가 전에 확정한다.
+* calibration pair 의 threshold 파일 필드는 §4.2 그대로다. `calibration` 의 세 목록은 calibration pair record 의 값
+  (`change_id`, `epoch_x.raw_asset_sha256`, `epoch_x.dataset_hash`) 을 옮긴다. digest 형식을 검사하지 않으므로 (A1)
+  손으로 치지 않게 했다. freeze 는 §13 #1 의 결정이므로 계약 개정과 ARCHITECTURE §14 기록으로 남긴다고 적었다 (§13
+  머리말).
+* 사람 타당성 기록 양식은 `docs/GATES.md` §9 기록 표의 열을 Phase 7 record 의 필드 (§4.3 이름) 로 늘린 것이다.
+  양식에 G2 판정 칸은 없다. G2·G3 줄은 PENDING 이고 PO 의 수용만 바꾼다. range 별 사람 판단 칸 (타당 / 타당하지 않음 /
+  판단 불가) 은 §5.6 "판정은 G2/G3 의 사람 검토다" 의 기록 자리다. reviewer 는 이름이 아니라 역할로 적는다.
+* `minegs gate preflight` 에 Phase 7 항목을 만들지 않았다. 새 CLI 동작이 되고, 시작 조건 (i)(ii) 와 데이터 조건은 한
+  머신의 도구로 확인할 것이 아니다.
+* `check_change_record` 는 CLI 가 없으므로 (§13 #12) runbook 은 python 한 줄로 부른다. 새 진입점은 만들지 않았다.
+
+**계약 §5.1-7 의 date 예.**
+* `minegs/dataset/build_config.py::example_config` (`minegs dataset build-config-example` 의 출력) 의
+  `capture_epoch` 에 `date: "2026-10-14"` 를 넣었다. `configs/dataset/*.yaml` 의 예와 같은 날짜다. validator
+  (`CaptureEpochConfig`) 와 schema 는 바꾸지 않았다.
+* README "Epoch pair 평가 CLI" 절에 날짜가 있는 `capture_epoch` 예를 넣었다. 날짜가 없거나 순서를 정할 수 없는
+  dataset 의 pair 는 `capture_order` 가 undecidable 이라 진단 record 만 된다고 적었다 (§5.1-6). "Metric dataset"
+  절의 `build-config-example` 줄 주석에 `capture_epoch` 을 더했다.
+* §5.1-7 이 인용한 test fixture (`tests/conftest.py`, `tests/test_e2e_gate.py`) 는 바꾸지 않았다. §5.1-7 은 README
+  와 example config 만 말한다. `example_config` 를 읽는 테스트는 `tests/test_text_encoding.py` 하나이고 날짜를
+  단언하지 않는다.
+
+**문서 마감에서 정한 것.**
+* GATES.md §7 의 Phase 7 문단을 C4 상태로 다시 썼다. "구현이 시작되지 않았다" 가 거짓이 되었기 때문이다. 상태
+  문구는 §12.1 C4 의 ROADMAP 문구와 같고, G2 시작 조건 (§11 의 전제 (i)·(ii) 와 데이터 조건) 과 runbook 링크를
+  적었다. §12.1 은 GATES.md 를 C4 대상으로 이름하지 않는다.
+* README 머리 문단의 "change 평가는 Phase 7 이 구현될 때까지 pipeline 출력이 아니다" 를 고쳤다. change 평가는
+  지금도 pipeline 출력이 아니다 (e2e CHANGE stage 는 non-goal, §1). pair evaluator 와 진단용 `eval change` 가 따로
+  돌고, 모든 pair 가 `geometry_diagnostic` 이라고 적었다.
+* ROADMAP §1 Phase 8 행의 괄호 "(Phase 7 미구현)" 만 "(Phase 8 non-goal. Phase 7 계약도 Phase 8 시각화를
+  제외한다)" 로 바꿨다. 근거는 `docs/PHASE8_CONTRACT.md` 의 non-goals 와 이 계약 §1 non-goals 다. 다른 Phase 의
+  G2·G3 줄은 바꾸지 않았다.
+* ROADMAP §Phase 7 의 "pair-level protocol" 문단은 원래 검증 항목 문장을 두고, 구현이 동등한 pair evaluator 라는
+  문장 (AD-2) 과 check 이름 대응의 위치 (§1) 를 더했다. 범위 표의 상태어는 항목에 IMPLEMENTED·NOT IMPLEMENTED·NOT
+  DETERMINED 를, claim·실데이터 행에 성숙도 용어를 쓴다.
+* ARCHITECTURE §5 표 `change` 행의 초기화 칸 "epoch 별 위 중 하나" 는 architecture 수준의 정의라 그대로 두었다.
+  Phase 7 의 더 엄격한 규칙 (AD-7, §5.4-2) 은 표 아래 문단과 §14 에 적었다. 표에서는 마지막 칸에 "pair evaluator 만.
+  Phase 7 에서는 부여 불가" 를 더했다.
+* ARCHITECTURE §14 의 "2026-12 — Phase 7 계약 (C0, 구현 전)" 항목을 §3 끝 문단과 §12.1 C0 행이 요구한 대로
+  고쳤다: 합친 holdout 구간 안의 slab containment, 유의성 규칙의 계약 개정 전에는 `change_volume` 부여 없음,
+  값은 claim 이 아닌 calibration pair 에서만 freeze. C0 정정 commit 이 이 수정을 넣지 않았다 (`git log` 에서
+  ARCHITECTURE.md 의 마지막 수정은 C1 `fc4ebaf`). 그래서 C4 가 반영했고 항목 끝에 그렇게 적었다. 항목의 날짜와
+  머리말 "(C0, 구현 전)" 은 C0 시점의 기록이라 그대로 두었다.
+* 일부러 고치지 않은 옛 문구. 모두 그 시점의 기록이거나 다른 계약이 고정한 것이다.
+  * `docs/PHASE8_CONTRACT.md` 의 Phase 7 상태: §0 의 "implementation NOT STARTED", §11 성숙도 블록의 "NOT
+    STARTED" 두 줄, §12.6 의 "(Phase 7 미구현)". Phase 8 계약은 frozen 이고 그 시점의 스냅숏이다.
+  * 이 계약 §11 의 C0 성숙도 블록 ("Phase 7 implementation: NOT STARTED"). §0–§11 은 freeze 다. C4 블록은 §12.6
+    에 있다.
+  * `minegs/viz/wording.py` 의 `DISPLAY_ONLY` 배너 "(Phase 7 is not implemented)". Phase 8 계약 §5.3.4 가 문구를
+    고정하고 `tests/test_phase8_viewer.py` 가 단언한다. 지금은 사실과 다르므로 §12.6 의 PO 결정 대기에 적었다.
+* 문서 review 의 nit 도 반영했다. `--out` 의 `..` 설명에서 셸 `cd` 비유를 뺐다 (bash 의 logical `cd` 는 없는
+  경로의 `..` 를 거부한다). README, §12.4 A6, `eval_cmd.py` 주석이 같은 문장을 쓴다. 문구만 바뀌었고 동작은 같다.
+  G2 시작 조건은 ROADMAP·GATES.md 모두 "§11 의 전제 (i)·(ii) 와 데이터 조건 (같은 구간의 반복 TLS 측량, claim 과
+  다른 calibration pair)" 으로 적는다. 데이터 조건은 §11 의 "G2 의 전제" 가 아니라 G2·G3 정의의 조건 목록에서
+  나온다 (`docs/PHASE7_ACCEPTANCE.md` §2). GATES.md §7 에 runbook 링크를, `docs/PHASE7_ACCEPTANCE.md` §8 에
+  GATES.md §9 줄의 "결과"·"reviewer" 읽는 법을 더했다.
+
+**§12.5·§12.6.**
+* §12.6 은 C1–C4 기록·§1 non-goals·§13 에서 한계를 모아 종류별 (claim 과 gate, `check_change_record` 의 범위,
+  write-once, 입력 해석, Phase 7 이전 코드, 테스트와 도구, 미룬 것, PO 결정 대기) 로 묶었다. 새 규칙은 없다.
+* §12.5 C4 는 마감 단계가 실제 결과로 채웠다. 실행하지 않은 것은 그렇다고 적었다.
+
 ### 12.3 negative test 대응 (§9)
 
 §9 의 항목마다 그것을 고정하는 테스트를 적는다 (C3). 구현하지 못한 항목은 없다. 표 끝의 §10 행은 참고로
@@ -2497,7 +2611,205 @@ library 수준 테스트만 있던 항목의 CLI exit 다.
 
 ### 12.4 hostile review
 
-(구현 단계에서 채운다. 한 번, bounded.)
+**범위와 방법.**
+* 한 번, 범위를 정해 했다 (지시서 §4 C4 작업 1). 관점은 둘이다.
+  * lens A: `change_volume` 이 제품 경로에서 도달 가능한가, fail-open 인 check 가 있는가, write-once 가 깨지는가.
+  * lens B: 재도출되지 않는 저장값이 있는가, 테스트가 실제로 규칙을 지키는가 (규칙을 끈 변형이 살아남는가).
+* lens 마다 한 agent 가 찾고, 다른 agent 가 찾은 것을 하나씩 적대적으로 다시 확인했다 (독립 재현, 변형, 계약
+  대조). verdict 는 confirmed 또는 refuted 다. 고치기와 테스트는 그 뒤 단계가 했다.
+* 변형과 "고치기 전 코드에서 실패" 확인은 모두 scratch 사본에서 했다. 사본마다 `minegs` 의 import 경로가 사본
+  안인지 확인했고, 작업 트리는 임시로도 고치지 않았다.
+* node id 의 파일 약칭은 §12.3 과 같다.
+
+**C3 merge 전에 했다 (지시서와 어긋남).**
+* 지시서 §4 C4 작업 1 은 hostile review 를 "C3 merge 뒤, 문서 작업 전에 한다" 고 한다.
+* 실제로는 C3 head `9cfcf18` (PR #27, open, merge 전) 위에 쌓은 branch `claude/phase7-c4` 에서 했다. PO 가
+  2026-12-12 에 "C3 끝나면 PR 열고 C4까지 이어서 진행해" 라고 지시했기 때문이다.
+* 그래서 review 대상은 merge 된 main 이 아니라 C3 PR 의 head 다. C3 가 merge 전에 더 바뀌면 그 변경은 이 review
+  가 덮지 않는다.
+* branch 운영은 지시서 §2 를 따랐다 ("merge 를 기다리는 동안 계속해야 하면 앞 branch 위에 쌓는다").
+
+**결과 요약.**
+* 찾은 것 18 개 가운데 confirmed 16 개 (should_fix 8, nit 8. B-M22 는 nit 으로 보고되었고 재확인이 should_fix 로
+  올렸다), refuted 2 개 (B-P2, B-P3) 다. unverified 는 없다.
+* `change_volume` 이 제품 경로에서 도달 가능한 입력은 찾지 못했다 (STOP S4 없음). 계약 변경이 필요한 수정은 없었다
+  (STOP S2 없음). G1a 허용치와 기존 고정 테스트는 바꾸지 않았다.
+* 제품 코드를 고친 것 6 개 (A1–A6), 테스트만 더한 것 6 개 (B-M40, B-M41, B-M16, B-M10, B-M22, B-M01), 고치지 않은
+  것 4 개 (A7, A8, B-P1, B-P4) 다. A1 의 형식 거부도 하지 않았다. 새 테스트는 36 case 다.
+
+**고친 것 (lens A).**
+* A1 (should_fix) `calibration_excluded` 가 digest 표기에 따라 fail open 이었다.
+  * calibration 목록을 문자열 그대로 대조했다. 대문자 hex (PowerShell `Get-FileHash` 의 출력 형태) 나 앞뒤 공백이
+    붙은 digest 는 calibration pair 의 epoch 를 pass 시켰다. claim 도달은 없었다 (유의성 gate 가 막는다). 저장된
+    check status 만 틀렸다.
+  * 고침: 19 단계가 digest 를 값으로 대조한다 (`_digest_value`: 앞뒤 공백을 떼고 소문자로). 새 규칙이 아니라 §4.2·
+    §5.6 "하나라도 … 있으면 거부" 를 값으로 읽은 것이다. hex SHA-256 은 대소문자가 달라도 같은 값이다.
+  * evidence `raw_hits` 는 epoch 자신의 digest 표기를 적는다. `check_change_record` 는 같은 `judge_change` 로
+    재도출하므로 따로 고칠 곳이 없다.
+  * 테스트: `judge::EPN[calibration_excluded: raw digest named in upper case]`,
+    `judge::EPN[calibration_excluded: raw digest named with surrounding whitespace]`,
+    `judge::EPN[calibration_excluded: rebuilt hash named in upper case]`,
+    `record::test_a_calibration_digest_is_matched_by_value_whatever_its_spelling`.
+* A2 (should_fix) frame_gate 의 문자열이 아닌 키가 `TypeError` (exit 1, traceback) 였다.
+  * YAML 의 `5: 1`·`~: 1` 같은 키를 문자열로 정렬·연결하다 실패했다. 기록도 디렉터리도 남지 않아 fail closed 였지만
+    §7 의 `thresholds_file` (U, exit 2) 가 아니었다.
+  * 고침: `ChangeThresholds` 의 이름 검사가 문자열이 아닌 키를 `repr` 로 적는다. 같은 `thresholds_file` 거부다.
+  * 테스트: `models::test_thresholds_refuse_a_frame_gate_key_that_is_not_a_string_by_name` (4 case),
+    `cli::test_a_thresholds_frame_gate_key_that_is_not_a_string_is_exit_2_at_thresholds_file` (4 case).
+* A3 (should_fix) NaN station 이 `judge_change` 7 단계와 입력 소속 검사를 통과했다.
+  * `max|Δs| > EPS_M` 형태는 NaN 에서 False 다. 제품 경로를 지킨 것은 측정층의 재진술 (`not … <= EPS_M`) 하나였고,
+    그것을 `>` 로 바꾼 변형은 모든 Phase 7 테스트를 통과하며 NaN chainage 의 record 를 exit 0 으로 썼다.
+  * 고침: `judge_change` 7 단계와 `_require_inputs_belong` 의 station 비교를 `not max|Δs| <= EPS_M` 로 썼다. 같은
+    규칙이므로 계약 변경은 없다.
+  * 테스트: `judge::U[grid_identical: a NaN station in b]`,
+    `judge::test_a_nan_station_is_not_the_common_grid_station_list`, `measure::test_the_kernel_refuses_a_nan_station`.
+  * 변형 확인: 측정층을 review 의 `>` 형태로 되돌린 사본에서 `measure::test_the_kernel_refuses_a_nan_station` 이
+    실패한다. 같은 사본에서 review 의 NaN station CLI 재현은 이제 `judge_change` 7 단계가 거부한다 (exit 2
+    `grid_identical`, record·디렉터리 없음).
+* A4 (nit) 14 단계 `section_evidence` 가 refusal 을 truthiness 로 읽었다.
+  * EpochSide validator 는 `is None` 만 막으므로, compute null 이고 refusal 이 빈 문자열인 side 가 14 단계를
+    통과했다. 제품 경로의 refusal 은 빈 문자열이 아니므로 손으로 만든 입력에서만 생긴다.
+  * 고침: 14 단계가 `claim_evidence_refusal is not None` 으로 읽는다 (validator 와 같은 읽기). validator 는 그대로다.
+  * 테스트: `judge::test_section_evidence_reads_an_empty_refusal_as_a_refusal`.
+* A5 (nit) §6 순서 어긋남.
+  * reference section 의 격자가 다르고 (7 단계 `grid_identical`, C2 PO 확인 1) change range 가 한 station 폭인
+    (8 단계 `spec_ranges`, C2 H-2) pair 가 8 단계로 거부되었다. `measure_pair` 의 빈 range 거부가 reference 격자
+    비교보다 먼저 돌았다. exit code 는 같고 거부한 check 이름만 달랐다.
+  * 고침: `evaluate_change_pair` 가 `measure_pair` 앞에서 `require_common_grid` (`pair_measure.py`) 를 부른다.
+    claim section 둘, 그리고 두 epoch 모두 reference 가 있으면 reference 와 claim section, reference 둘의 격자를 본다
+    (7 단계). C2 기록 ("record 조립" 의 호출 순서) 앞에 이 호출이 더해진 것이다.
+  * `check_change_record` 의 재오픈 경로는 바꾸지 않았다 (diagnostics 를 다시 계산하지 않는다, §4.3).
+  * 테스트: `record::test_a_reference_grid_off_the_pair_is_refused_at_step_7_before_a_step_8_range` (2 case).
+* A6 (nit) 쓰기 경로가 디렉터리를 남겼다.
+  * (1) `mkdir(parents=True)` 뒤에 쓰기가 실패하면 만든 디렉터리가 남았다. 메시지는 "nothing was written" 이었다.
+  * (2) `--out X/change_pair.json/..` 은 mkdir 가 `X/change_pair.json` 디렉터리를 만든 뒤 그 이름을
+    `output_write_once` 로 거부했다. 그 디렉터리가 X 로의 이후 실행을 모두 막았다.
+  * record 를 덮어쓰거나 일부만 게시한 경우는 없었다. write-once 는 깨지지 않았다.
+  * 고침 (1): `_write_once` 가 만들 디렉터리를 먼저 적어 두고, record 를 게시하지 못하면 깊은 것부터 `rmdir` 한다.
+    빈 디렉터리만 지워지고, 원래 있던 디렉터리는 그대로다.
+  * 고침 (2): `--out` 을 `os.path.normpath` 로 한 번 접는다. 1 단계 검사, `_out_blocker`, 쓰기가 같은 경로를 본다.
+    `..` 는 경로가 있는지와 상관없이 글자로 접는다 (Windows 의 경로 정규화와 같다). symlink 뒤의 `..` 도 글자로
+    읽힌다.
+  * C3 기록 ("거부된 실행은 디렉터리도 만들지 않는다", "record 도 임시 파일도 남기지 않는다") 에 "쓰기 실패도 만든
+    디렉터리를 남기지 않는다" 가 더해졌다. README CLI 절과 ROADMAP §6 의 해당 행을 고쳤다.
+  * 테스트: `cli::test_a_failed_write_leaves_no_directory_it_made_behind`,
+    `cli::test_an_out_with_dot_dot_is_read_as_one_path` (2 case).
+* 위 A1–A6 의 새 테스트 21 case 는 C3 head 사본 (`git archive 9cfcf18`) 에서 모두 실패한다. 단
+  `measure::test_the_kernel_refuses_a_nan_station` 은 그 사본에 없는 `require_common_grid` 때문에 실패하므로 위의
+  변형 확인으로 대신한다.
+
+**테스트를 더한 것 (lens B, 제품 코드는 맞았다).** 고친 트리의 사본에 review 의 변형을 넣고 새 테스트를 돌렸다.
+review 때는 모든 change-pair 테스트 (9 파일 469 개) 가 통과한 변형이다.
+* B-M40 (should_fix) change range 의 coverage 가 epoch B 에서 불완전한 경우를 지키는 테스트가 없었다.
+  * 테스트: `judge::EPN[coverage_complete: change range gap in B]`. helper `make_range` 에 `missing_b` 를 더했다.
+  * 변형 (A 의 coverage 만 봄): 이 case 가 실패한다.
+* B-M41 (should_fix) stability range 의 coverage 가 epoch A 에서 불완전한 경우를 지키는 테스트가 없었다.
+  * 테스트: `judge::EPN[coverage_complete: stability gap in A]`. helper `make_stability` 에 `missing_a` 를 더했다.
+  * 변형 (B 의 stability coverage 만 봄): 이 case 가 실패한다.
+* B-M16 (should_fix) `std_m2` 의 ddof=1 (§4.3·§5.6) 을 고정하는 독립 값이 없었다. 쓰는 쪽, validator,
+  `check_change_record` 가 같은 `stability_summary` 를 부르기 때문이다.
+  * 테스트: `models::test_stability_std_is_the_sample_standard_deviation` (√0.5 와 0.625, 유도는 docstring,
+    `statistics.stdev` 와 같음).
+  * 변형 (ddof=0): 실패한다.
+* B-M10 (should_fix) record 의 정보용 compute 필드 수정을 `check_change_record` 가 거부함을 지키는 테스트가 없었다.
+  * 코드는 이미 거부했다 (C2: "EpochSide 둘은 전체를 대조한다").
+  * 테스트: `record::test_an_edited_informational_compute_field_is_refused` (7 case: `run_dir`, `image`, `status`,
+    `remote_provider_execution`, `artifact_sync_verified_reported`, `depth_manifest_id`, `renderer`).
+  * 변형 (이 7 필드를 재오픈 비교에서 뺌): 7 case 가 모두 실패한다.
+* B-M22 (재확인 should_fix) §4.2 판정식의 "두 방향 중 큰 값" 이 우연히만 지켜졌다. rmse 쪽은 아무 테스트도 없었다.
+  * 테스트: `judge::test_frame_gate_takes_the_worse_of_the_two_directions` (4 case: p90·rmse × 나쁜 방향 b_to_a·a_to_b).
+  * 변형: p90·rmse 를 모두 min 으로 하면 4 case, rmse 만 min 으로 하면 rmse 2 case 가 실패한다.
+* B-M01 (nit) §5.2 의 float64 conditioning 을 지키는 테스트가 없었다. 기존 테스트의 좌표는 float32 가 정확히 담는
+  값이었다.
+  * 테스트: `measure::test_conditioning_keeps_coordinates_a_float32_sum_would_round`. A 의 x 를 float32 격자 밖
+    (k + 0.5 + 2⁻³⁰) 에 두고 t = (2⁻¹⁰, 2⁻¹¹, 0) 으로 옮긴다. float64 에서는 모든 거리가 정확히 0 이다. 허용치는 없다.
+  * 변형 (float32 합): 거리가 2⁻³⁰ m 가 되어 실패한다.
+  * 제품의 `init_points.ply` 는 f4 이므로 실제 효과는 입력 분해능 아래다. 이 테스트는 산술만 고정한다.
+
+**refuted.**
+* B-P2: `provenance.source_assets` 와 쓴 쪽 사실 (`git_commit`·`created_at`·`host`·`minegs_version`·`tool_versions`)
+  을 고쳐도 받아들여진다. 동작은 재현되었으나 이미 기록된 한계다. §12.2 C2 의 "대조하지 않는 것" 이 "provenance 의
+  config_hash·parent_ids 밖의 필드" 를 적는다. 고치지 않았다. `source_assets == []` 검사는 §4.3 `stamp(config,
+  parents)` 에서 따라 나오는 선택 hardening 으로 남긴다. §12.6 의 한계 대상이다.
+* B-P3: `grid.validity_rule.code_commit` 을 `provenance.git_commit` 과 대조하지 않는다. 두 제외 모두 §12.2 C2 에
+  기록되어 있다 (쓴 commit 은 재도출할 수 없다). 같음 검사는 선택 hardening 이다. §12.6 의 한계 대상이다.
+
+**고치지 않은 것.**
+* A7 (nit, PO 확인) spec 숫자의 타입이 느슨하다.
+  * range 경계의 `true` 는 1.0, `"24"` 는 24.0 으로 읽힌다. 무한인 datum support 경계는 `spec_file` 을 통과하고,
+    CLI 가 JSON 이 아닌 토큰 `-Infinity` 를 record 에 쓴다. change·stability range 의 무한 경계는 `spec_ranges`
+    (U) 로 거부된다. claim 도달은 없다.
+  * spec 숫자를 엄격한 유한 float 로 하는 것 (bool·문자열·무한을 `spec_file` 로 거부) 은 §7 `spec_file` 행에 없는
+    새 거부다. 그래서 하지 않았다. 직렬화에 `allow_nan=False` 만 넣으면 평가 뒤 traceback (exit 1) 이 되므로 그것도
+    하지 않았다.
+* A8 (nit) `minegs eval change A B --out DIR/change_pair.json` 은 `dump_json` 으로 change record 를 덮어쓴다.
+  * §6 의 write-once 는 `eval change-pair` 명령의 성질이고, §8.2 는 `eval change` 의 동작을 유지한다.
+    `eval change` 에 새 거부를 만들지 않았다. 그 이름을 거부할지는 PO 결정이다.
+  * write-once 는 파일 시스템의 성질이 아니다. `eval change --out`, `VersionedModel.save`, `rm` 은 그 파일을 바꿀 수
+    있다. §12.6 의 한계 대상이다.
+* B-P1 (nit) `change_id` 는 검사되지 않는다. 어떤 문자열로 바꿔도 모델과 `check_change_record` 가 받는다.
+  * id 는 `make_id` 의 무작위 값이라 재도출할 수 없고, verdict 는 이것을 읽지 않는다 (`calibration_excluded` 는
+    raw digest 와 dataset hash 만 본다). `make_id("change")` 형태 검사는 §4.3 에서 끌어낼 수 있으나 새 거부이므로
+    하지 않았다. `change_id` 는 이름표이고 재검사 대상이 아니다. §12.6 의 한계 대상이다.
+* B-P4 (nit, 문서) §12.2 C2 의 한계 문장이 실제 범위보다 좁다. 코드는 바꾸지 않았다.
+  * record 에 저장된 spec·thresholds 의 내용 (재도출의 입력) 은 파일과 대조하지 않는다 (§4.1, §4.3).
+  * 그 내용을 고치고, 그에 따르는 줄 (gate·significance·judgement·notes, `change_ranges` 의 `intent` 등) 과
+    `provenance.config_hash` 를 함께 다시 계산한 record 는 받아들여진다. spec 내용 수정도, verdict 를 바꾸는 threshold
+    수정도 그렇다. `config_hash` 를 다시 계산하지 않으면 거부된다.
+  * `change_volume` 으로 가는 길은 없다. 유의성 gate 는 frozen 될 수 없고, record 모델이 non-null
+    `significance.rule` 과 rule 없는 frozen gate 를 거부한다.
+  * §12.6 에는 이 넓은 문장으로 옮길 대상이다.
+* A1 의 형식 거부 (PO 확인): 64 자 소문자 hex 가 아닌 calibration 항목을 2 단계 `thresholds_file` 로 거부하는 것은
+  새 거부라 하지 않았다. 지금은 값 대조 (대소문자·앞뒤 공백 무시) 만 한다. 테스트 helper 의 calibration 은 hex 가
+  아닌 `raw_pilot_e57` 이다.
+* 범위 밖 발견: `check_section_record` 의 `_check_station_grid` (`minegs/eval/sections/models.py`) 도 `> _EPS_M`
+  형태라 NaN chainage 를 통과시킨다. Phase 7 이전 코드이고 Phase 7 의 제품 경로는 이제 두 층 (측정층과
+  `judge_change` 7 단계) 에서 막으므로 고치지 않았다.
+
+**건전하다고 확인한 것 (lens A).**
+* 제품 판정 경로: `significance_gate_verdict()` 는 상수 `frozen=False` 다. `JudgeInputs.judge_product` 는 threshold 만
+  받고 verdict 를 받지 않는다. `evaluate_change_pair` 와 `check_change_record` 는 모두 `judge_product` 로만 판정한다.
+  가장 유리한 입력과 test 전용 threshold 에서도 남는 비통과는 `significance_gate` undecidable 하나이고 claim 은
+  `geometry_diagnostic` 이다.
+* CLI: 실제 e2e surface pair 와 test 전용 threshold 로 `--diagnostic` 은 `geometry_diagnostic`, `--diagnostic` 없이
+  exit 3 과 디렉터리 없음이다. 쓴 record 를 `check_change_record` 가 받는다.
+* 디스크의 record: 모두 pass·claim `change_volume`·두 gate frozen passed 로 고친 record (significance.rule 이 있든
+  없든) 는 `ChangePairRecord.load` 가 거부한다. `model_construct` 로 만든 위조 셋 (전체, claim 만, judgement 만) 은
+  `check_change_record` 가 거부한다.
+* grep: `ChangePairRecord`·`ChangeJudgement`·`SignificanceRecord` (rule=None, frozen 아님) 의 생성은 각각 한 곳이다.
+  `protocol.judge()`·`require()` 는 여전히 change 를 만들지 않는다.
+* threshold 의 이상한 값 (bool, `.nan`, `.inf`, 문자열 숫자, int 칸의 100.0, significance `false`·`0`·`''`·`[]`·`{}`,
+  frame_gate list·null, 최상위 list, `frozen` 같은 추가 키) 은 모두 `thresholds_file` (U, exit 2, 디렉터리 없음) 이다
+  (예외는 A2). 중복 키는 마지막 값이고 (`load_structured`, 저장소 공통), 유의성 gate 는 파일에서 오지 않으므로 도달이
+  없다.
+* spec 의 추가 키 (`significance`·`frame_gate`·`claim`·`diagnostic`) 는 `spec_file`, NaN range 는 `spec_file`,
+  change·stability range 의 무한 경계는 `spec_ranges` 다 (느슨한 타입은 A7).
+* 예외 처리 (pair, pair_load, pair_measure, pair_eval, pair_records): 실패를 pass 로 바꾸는 handler 는 없다.
+* NaN·빈 값·기본값: 4–21 단계마다 확인했다. `ChangeJudgement` 는 23 check 를 정확히 요구하므로 `all([])` 로 통과하는
+  경로가 없다 (예외는 A3, A4).
+* §6 class 순서: `PAIR_CHECKS` 순서는 §6 4–21 단계와 같다. `decides_class` 는 compute null 로만 거부된 run 의존
+  check 를 건너뛴다. U 는 언제나 `enforce_outcome` 전에 raise 된다 (예외는 A5).
+* write-once: spec 을 읽기 전의 `os.path.lexists` (dangling link 포함), 평가 전의 `_out_blocker`, `O_CREAT|O_EXCL`
+  임시 파일과 fsync 뒤 `os.link` (교체 없음), `open(target, "xb")` 대체 경로, 임시 파일 삭제, `json.dumps` 직렬화
+  (`dump_json` 미사용). 같은 디렉터리로의 두 번째 실행은 exit 2 이고 record 는 그대로다 (남는 디렉터리는 A6, 다른
+  명령은 A8).
+
+**건전하다고 확인한 것 (lens B).**
+* record 의 필드마다 재도출 여부를 확인했다 (CLI 가 쓴 surface record 와 raw_cloud record 위에서 필드를 하나씩 고침).
+  * 재도출되거나 모델이 강제한다: EpochSide 전체 (재오픈 비교), `order_basis`, `sign_convention`, `axis`, `grid`
+    (`validity_rule.code_commit` 제외), `stations`, `change_ranges`, `stability`, `datum_check` (gate 는 재판정),
+    `significance`, `judgement`, `claim`, `execution`, `maturity`, `notes`, `provenance.config_hash`·`parent_ids`.
+  * 계약대로 재도출하지 않는다: `spec_sha256`·`thresholds_sha256` (§4.1), `diagnostics` (§4.3), e2e report digest
+    (있음만 대조, §4.4).
+  * 검사하지 않는다: `change_id` (B-P1), provenance 의 그 밖 필드 (B-P2), `code_commit` (B-P3). 저장된 spec·thresholds
+    내용과 `config_hash` 를 함께 고친 record (B-P4).
+* 변형 확인 (scratch 사본, 사본마다 import 경로 확인). 변형 없는 사본에서 change-pair 테스트 9 파일은 469 passed 다.
+  * 하나 이상 실패한 변형: M02 stability 의 null ΔA 를 0 으로 셈, M03 V_A·V_B 를 null 대신 0, M05 undecidable 을
+    부여에서 pass 로 셈, M06 13·14 단계 순서 교환, M07 "change_volume 은 두 gate frozen passed" validator 끔, M08
+    "compute null 이면 claim evidence 거부" validator 끔, M09 U 거부를 저장 거부로 바꿈, M33 e2e report 의 null
+    `run_id`·`dataset_hash`·`surface_id` 결속 통과, M35 stability ΔV per metre 를 선언 길이로 나눔.
+  * 살아남은 변형은 M01·M10·M16·M22·M40·M41 이었다. 위의 새 테스트가 모두 실패시킨다.
+  * §12.5 C1·C2·C3 에 이미 적은 변형은 다시 돌리지 않았다.
 
 ### 12.5 검증
 
@@ -2591,9 +2903,187 @@ import 해 돌렸고, 작업 트리는 고치지 않았다. 각 항목 끝의 �
   `∩` 로 escape 하는 `record` 의 두 case (`[change ∩ stability]`, `[support ∩ holdout]`) 도 같은 테스트다.
 * CI 5 job 은 이 단계에서 확인하지 않았다 (push 는 orchestrator 가 한다).
 
+**C4.** 마감 단계의 검증이다 (지시서 §5.5). 실행하지 않은 것은 그렇다고 적는다.
+* 대상: branch `claude/phase7-c4` 의 작업 트리 (C4 commit 전. branch 의 HEAD 는 아직 `9cfcf18` 이다). base 는
+  `claude/phase7-c3` (C3 head `9cfcf18`, PR #27, merge 전) 다. C4 commit 의 hash 는 이 단계가 알 수 없다.
+* "Phase 7 G1" 성숙도 줄 (§12.6) 의 근거. G1 테스트는 C3 에 있다. PR #27 head `9cfcf18` 의 CI 두 실행에서 5 job (test
+  3.10·3.11·3.12, viz, dockerfiles) 이 모두 success 다. test job 은 1726 passed, 1 skipped, 3 deselected 다.
+  * https://github.com/junhpark/Mine-3DGS/actions/runs/48991708512
+  * https://github.com/junhpark/Mine-3DGS/actions/runs/48991736311
+* hostile review 수정의 변형 확인은 §12.4 에 적었다. 이 단계는 변형을 다시 돌리지 않았다.
+* 부모 확인 (C3 head 사본): `git archive 9cfcf18` 의 `minegs`·`tests`·`pyproject.toml` 을 scratch 에 풀고, C4 가
+  바꾼 test 파일 여섯 (새 테스트가 들어간 파일 다섯과 helper `tests/change_pair_scene.py`) 을 덮어 그 사본의
+  `minegs` 를 import 해 (import 경로 확인) C4 의 새 node id 36 개를 돌렸다. 21 failed, 15 passed 다.
+  * 실패 21 개는 §12.4 A1–A6 의 테스트 전부다. `measure::test_the_kernel_refuses_a_nan_station` 은 그 사본에 없는
+    `require_common_grid` 의 `AttributeError` 로 실패한다 (§12.4 가 변형 확인으로 대신한다).
+  * 통과 15 개는 lens B 의 테스트 (B-M40·B-M41 각 1, B-M22 4, B-M16 1, B-M10 7, B-M01 1) 다. 제품 코드가 이미
+    맞았던 곳이라 부모에서도 통과한다. 지키는지는 §12.4 의 변형 확인 (변형마다 실패) 이 보인다.
+  * 기존 테스트의 수정은 없다. helper 변경은 기본값 `None` 의 새 인자 (`missing_b`, `missing_a`) 뿐이다.
+* ruff check·`ruff format --check` (저장소 전체): 통과 ("All checks passed!", 246 files already formatted).
+* `pytest -m "not viz"` (CPU torch 설치 환경, 작업 트리, `PYTHONWARNDEFAULTENCODING=1`, `-W
+  default::EncodingWarning`): 1762 passed, 1 skipped (live RunPod opt-in), 3 deselected, 14 분 30 초. 경고는
+  EncodingWarning 391 줄과 기존 torch `UserWarning` 1 개다. 이 실행은 제품 코드·테스트를 다 고친 뒤 시작했고, 문서
+  수정은 그 뒤에도 이어졌다. 문서를 읽는 테스트는 `tests/test_gate_prep.py` (GATES.md) 뿐이므로 문서 수정을 마친 뒤
+  그 파일과 `tests/test_text_encoding.py` 를 다시 돌렸다: 79 passed.
+* `pytest -m viz` (viser 1.1.1): 3 passed, 1763 deselected.
+* 위 실행의 EncodingWarning 391 줄은 모두 기존 `tests/` 파일 (test_section_volume 42, test_e57_mapping 36 등) 의
+  것이다. `minegs/` 를 가리키는 줄과 C4 가 바꾼 test 파일 (`cli`·`judge`·`measure`·`models`·`record`,
+  `tests/change_pair_scene.py`) 을 가리키는 줄은 0 이다. C3 의 391 줄과 같다.
+* 수집 수 (`pytest --collect-only -q -o addopts=""`): 1766. C3 의 1730 보다 36 많다. 차이는 C4 의 새 테스트
+  (`cli` 7, `judge` 12, `measure` 2, `models` 5, `record` 10) 이고, §12.4 의 "새 테스트는 36 case" 와 같다.
+  C3 사본의 수집 결과와 node id 를 비교했다. 없어진 node id 는 없다.
+* ci.yml 의 "CLI smoke" 블록 재생: ci.yml 은 C1 전부터 바뀌지 않았다 (`git log` 의 마지막 수정은 `bd8dfff`, C4
+  diff 에 없음). ci.yml 에서 뽑은 run 블록과 재생 스크립트는 `/tmp` 경로를 scratch 로 바꾼 것 밖에는 같다. `bash -e`,
+  venv 의 `minegs`: rc 0, "smoke ok" 19 줄.
+* 수동 change-pair smoke (G1a fixture, A seed 0, B seed 1 + patch 둘, test helper 로 scratch 에 빌드, 실제 `minegs`
+  실행 파일):
+  * `--diagnostic` exit 0, `DIR/change_pair.json` 작성, claim `geometry_diagnostic`. range ΔV 는 excavation
+    12.354326534600057 m³ (이산 truth 12.354326534480544 m³, `+`), crown −0.47867568098638813 m³ (이산 truth
+    −0.4786756808719038 m³, `-`) 다. C3 의 값과 같다.
+  * 같은 `--out` 으로 다시 실행하면 exit 2 (`output_write_once`). record 의 sha256 은 실행 전후로 같다.
+  * `--diagnostic` 없이 exit 2 (`section_evidence`, 거부 목록 전부). 출력 디렉터리는 만들어지지 않았다.
+* §12.3·§12.4 의 node id 와 `pytest --collect-only` 대조: §12.3 의 270 개가 모두 있다 (`∩` 를 escape 한 `record`
+  의 두 case 포함). §12.4 가 인용한 node id 21 개도 모두 있다.
+* 금지 표현 grep (지시서 §7.1 의 명령, base `9cfcf18`): 추가된 줄의 10 개 (이 항목의 다음 줄 포함) 와 아직 추적되지
+  않은 `docs/PHASE7_ACCEPTANCE.md` 의 3 개가 잡혔다. 모두 "NOT VALIDATED" 이고, 그 밖의 패턴은 잡히지 않았다.
+* 데이터 파일 없음: `git diff --stat 9cfcf18` 에 `.e57`·`.ply`·`data/` 가 없다. 추적되지 않은 파일은
+  `docs/PHASE7_ACCEPTANCE.md` 하나이고 C4 commit 에 넣어야 한다 (README·ROADMAP·이 계약이 링크한다).
+* 계약 freeze: §0–§11, §12.1, §12.3, §13 은 `9cfcf18` 과 글자 그대로 같다. 바뀐 곳은 §12.2·§12.4·§12.5·§12.6 이다.
+* 성숙도 블록: §12.6 과 `docs/PHASE7_ACCEPTANCE.md` §9 의 블록이 지시서 §7.2 의 블록과 글자 그대로 같다.
+* C4 PR 의 CI 5 job: 이 단계에서 확인하지 않았다. C4 branch 는 아직 push 되지 않았고, push 와 CI 확인은
+  orchestrator 가 한다. green 이 아니면 §12.2 C4 "성숙도 블록의 위치" 대로 G1 줄을 고친다.
+
 ### 12.6 한계와 미룬 것
 
-(구현 단계에서 채운다.)
+C1–C4 의 기록 (§12.2·§12.4), §1 non-goals, §13 에서 모았다. 여기 있는 것은 Phase 7 이 고치지 않고 남기는 것이다. 새
+규칙은 없다. 괄호 안은 근거가 적힌 곳이다.
+
+**claim 과 gate (설계).**
+* `change_volume` 은 Phase 7 에서 부여되지 않는다. 유의성 규칙이 없어 `significance_gate` 가 늘 undecidable 이고, 제품
+  경로의 모든 pair 는 `geometry_diagnostic` 이다 (AD-1, §5.6). 부여 분기는 주입한 frozen `GateVerdict` 로 도는 순수
+  `judge_change` 표 테스트에만 있다 (§9).
+* frame gate 의 통계 집합·판정식은 제안이고 값은 없다 (§4.2, §13 #1). threshold 를 주어도 `frozen=True` 는 "값이
+  주어졌다" 는 뜻일 뿐이고 코드는 PO freeze 를 검증할 수 없다 (§4.2, §4.3). record `maturity` 도 "freeze not
+  verifiable by code" 로 적는다.
+* G2 는 시작할 수 없다. 시작 조건 (i) 유의성 규칙의 계약 개정과 구현, (ii) e2e image-pin 의 실행 확인, 그리고 같은
+  구간의 반복 TLS 측량과 claim 과 다른 calibration pair 라는 데이터 조건이 성립하지 않았다 (§11,
+  `docs/PHASE7_ACCEPTANCE.md` §1·§2). 지금 실데이터는 Matterport Pro3 한 번의 측량 (한 epoch) 뿐이다.
+* raw digest 서로소는 capture 구분의 필요조건이다. 같은 survey 를 다시 export·저장한 E57 은 막지 못한다 (AD-3).
+* `DatumCheck` 가 보이는 것은 관측 가능한 자유도에서 표본 하한 수준의 모순이 없다는 것까지다. datum identity 자체가
+  아니다. 축 방향 평행이동과 축 회전은 관측할 수 없다 (§5.2).
+* 정의되지 않은 항 셋 (frame 오차 전파, TLS 기기 모델, station 간 상관) 은 이름으로만 기록한다 (§5.6).
+* 물리적 타당성은 자동 판정하지 않는다. `observed_sign`·`sign_consistent` 는 보고 전용이다 (§5.6).
+* G1 은 합성 구조 검사이고 validation 이 아니다 (불변식 12). G1a 는 `raw_cloud` 산술 복원이고, G1c 의 ΔV 는 복원
+  증거가 아니다 (§10). 재구성 경로의 known-change 복원 기록은 없다.
+
+**`check_change_record` 의 범위.**
+* CLI 가 없다. library 함수뿐이다 (§13 #12 기본값).
+* spec·thresholds 파일을 다시 열지 않으므로 `spec_sha256`·`thresholds_sha256` 을 재도출하지 않는다 (§4.1, §4.3).
+* record 에 저장된 spec·thresholds 의 내용 (재도출의 입력) 은 파일과 대조하지 않는다. 그 내용을 고치고 그에 따르는
+  줄 (gate·significance·judgement·notes, `change_ranges` 의 `intent` 등) 과 `provenance.config_hash` 를 함께 다시
+  계산한 record 는 받아들여진다. spec 내용 수정도, verdict 를 바꾸는 threshold 수정도 그렇다. `config_hash` 를 다시
+  계산하지 않은 수정은 거부된다. 받아들여지는 쪽을 고정하는 테스트는 없다 (§12.2 C2 의 관찰, §12.4 B-P4).
+  `change_volume` 으로 가는 길은 없다. 유의성 gate 는 frozen 될 수 없고, record 모델이 non-null `significance.rule`
+  과 rule 없는 frozen gate 를 거부한다.
+* `diagnostics` (reference change, radial Δr) 는 다시 계산하지 않는다 (§4.3). e2e report digest 는 있음/없음만
+  대조한다 (§4.4).
+* `change_id` 는 검사하지 않는다. `make_id` 의 무작위 값이라 재도출할 수 없고 어떤 verdict 도 읽지 않는다. `make_id`
+  형태 검사는 새 거부라 하지 않았다 (§12.4 B-P1).
+* provenance 의 `config_hash`·`parent_ids` 밖의 필드 (`source_assets`·`git_commit`·`created_at`·`host`·
+  `minegs_version`·`tool_versions`) 와 `grid.validity_rule.code_commit` 은 대조하지 않는다. 쓴 commit 은 재도출할 수
+  없다. `source_assets == []` 검사와 `code_commit` 과 `provenance.git_commit` 의 같음 검사는 하지 않은 선택
+  hardening 이다 (§12.2 C2, §12.4 B-P2·B-P3).
+
+**write-once 와 출력 경로.**
+* write-once 는 `eval change-pair` 명령의 성질이다. 파일 시스템의 성질이 아니다. `minegs eval change A B --out
+  DIR/change_pair.json` (`dump_json`), `VersionedModel.save`, `rm` 은 그 파일을 바꾸거나 지울 수 있다. `eval change`
+  에 그 이름의 거부를 둘지는 PO 결정이다 (§8.2, §12.4 A8).
+* `--out` 의 `..` 는 글자로 접는다. symlink 뒤의 `..` 도 글자로 읽힌다 (§12.4 A6).
+
+**입력 해석.**
+* spec 숫자의 타입이 느슨하다. range 경계의 `true` 는 1.0, `"24"` 는 24.0 으로 읽힌다. 무한인 datum support 경계는
+  `spec_file` 을 통과하고, CLI 가 record 에 JSON 이 아닌 토큰 `-Infinity` 를 쓴다. change·stability range 의 무한
+  경계는 `spec_ranges` (U) 로 거부된다. claim 도달은 없다. 엄격한 유한 float 로 바꾸는 것은 §7 `spec_file` 행에 없는
+  새 거부라 하지 않았다 (§12.4 A7, PO 확인).
+* calibration digest 의 형식 (64 자 소문자 hex) 은 검사하지 않는다. 값 대조 (대소문자·앞뒤 공백 무시) 만 한다
+  (§12.4 A1, PO 확인).
+* `load_spec_file` 은 spec 파일 (과 threshold 파일) 을 파싱할 때와 digest 를 낼 때 두 번 읽는다. 그 사이에 파일이
+  바뀌면 기록된 digest 가 파싱한 바이트의 것이 아니다 (§12.2 C2). `docs/PHASE7_ACCEPTANCE.md` §3 은 평가 중에 두
+  파일을 바꾸지 않게 한다.
+* threshold 파일의 중복 키는 마지막 값이다 (`load_structured`, 저장소 공통, §12.4).
+
+**Phase 7 이전 코드의 문제 (고치지 않았다).**
+* GitHub issue #22 (open): `minegs eval change` 에 문법이 깨진 JSON 을 주면 `load_structured` 가 `JSONDecodeError`
+  를 감싸지 않아 traceback 과 exit 1 이다 (§8.1). 결과 파일은 쓰지 않는다. `eval change-pair` 의 spec·threshold·
+  section record 읽기는 같은 오류를 check 이름의 `ContractError` 로 낸다 (§12.2 C2).
+* GitHub issue #24 (open): `finite_runs` 는 `max_step > 0` 일 때만 gap 을 자른다. section series 의 `interval_m` 이
+  0 이하이면 gap 절단이 꺼져 빠진 구간을 가로질러 적분한다. `SectionSeries.interval_m` 에는 양수 검사가 없다. pair
+  kernel 도 같은 `finite_runs`·`segmented_integral` 을 쓴다. `SectionRecord` 경로에서 막히는지는 issue 가 확인하지
+  않았다.
+* `check_section_record` 의 `_check_station_grid` (`eval/sections/models.py`) 는 `> _EPS_M` 형태라 NaN chainage 를
+  통과시킨다. Phase 7 제품 경로는 측정층과 `judge_change` 7 단계에서 막는다 (§12.4).
+* `extract_sections` 는 bin 번호를 `θ/2π·n` 의 정수 부분으로 정한다. 생성기·G1a 의 bin 경계는
+  `np.linspace(0, 2π, n+1)` 의 원소다. 식이 달라 경계에서 약 1e-16 rad 안의 점은 어느 쪽 bin 에도 들어갈 수 있다.
+  G1a 는 bin 의 median 반경을 쓰므로 영향이 없다 (C3 보고).
+* console 의 rich 는 emoji shortcode 를 바꾼다 (`emoji` 기본값 true). `rich.markup.escape` 는 markup 만 막으므로
+  `mine:cd:2026` 같은 사용자 id 가 console 에서 emoji 로 찍힌다. JSON record 는 영향이 없다. CLI 전체의 기존 패턴이고
+  `minegs gate preflight` 만 `emoji=False` 다.
+* mypy 는 손대지 않은 `minegs/ingest/e57` 에서 오류 3 개 (`mapping.py` 1, `extract.py` 2) 를 낸다. CI 는 mypy 를
+  돌리지 않는다.
+
+**테스트와 도구.**
+* 일부 CLI 출력 테스트는 긴 `--basetemp` 경로에서 실패한다. rich 가 긴 경로를 줄바꿈해 문자열 단언이 맞지 않는다.
+  기본 pytest tmp 디렉터리로 돌린다.
+* 생성기는 θ = 0 을 가로지르는 sector 를 지원하지 않는다. chainage 가 겹치고 θ 경계를 공유하는 두 patch 는 거부한다
+  (계약에 없는 생성기 거부, §12.2 C3).
+* `measure::test_conditioning_keeps_coordinates_a_float32_sum_would_round` 는 산술만 고정한다. 제품의
+  `init_points.ply` 는 f4 라 실제 효과는 입력 분해능 아래다 (§12.4 B-M01).
+* 테스트 코드의 threshold (`TEST_FRAME_GATE`, `G1B_FRAME_GATE`) 는 PO freeze 도 제안도 아니다 (§12.2 C2·C3).
+
+**미룬 것과 non-goal (§1, §13 #9).** 각각 별도 계약이 필요하다.
+* surface 차분 (C2C·M3C2·mesh·TSDF). 구현하지 않았다.
+* image·video·360 epoch. image-only 빌더에는 `capture_epoch` 가 없다.
+* chunk·stitched epoch. chunk 에 묶인 run 은 `NotYetImplementedError` (exit 4) 다 (§5.7).
+* `sim3_to_tls`·`known_target` scale basis 의 pair.
+* B→A 정합의 fit·적용과 deferred remedy (fit → `explicit_transform` 재빌드 → verify, §5.2), control network, 측지
+  datum, E57 `coordinateMetadata` 승격.
+* `raw_cloud` (TLS-vs-TLS) change 를 claim 으로 쓰는 것과 reference gate. raw-cloud→`source_assets` 결속이 먼저다
+  (§5.5).
+* 불확실성 전파 모델, 3 개 이상 epoch, 변화율.
+* 물리적 타당성·clutter 의 자동 판정.
+* e2e CHANGE stage, Phase 8 시각화 연동.
+* `Manifest`·`CaptureEpoch`·`CaptureEpochConfig`·`DATASET_HASH_PATTERNS`·`SfmDatasetConfig` 의 schema·validator 변경
+  (§13 #10).
+* `NoGpuError` exit code 의 문서 불일치 (ROADMAP exit 4, 코드 exit 2) 는 Phase 7 표에 옮기지 않았다 (§1).
+
+**PO 결정 대기.**
+* §13 의 13 항목은 모두 결정 전 기본값으로 구현했다. G2 를 막는 것은 #1 (frame gate 의 통계 집합·판정식·값) 과 #2
+  (유의성 규칙의 형태) 다.
+* #6 (사전 등록을 어디에·누가) 과 #7 (타당성 검토 절차, `intent` → 기대 부호 대응) 은 `docs/PHASE7_ACCEPTANCE.md` 가
+  결정 전의 절차와 양식으로 다룬다. 어디에·누가 와 `intent` → 부호 대응은 정하지 않았다.
+* 나머지 (#3–#5, #8–#13) 도 기본값 그대로 열려 있다.
+* 구현 중 PO 확인으로 남긴 해석: §12.2 C2 의 PO 확인 1–7, §12.4 의 A1 형식 거부와 A7. A8 (`eval change` 가
+  `change_pair.json` 이름을 거부할지) 은 PO 결정이다.
+* Phase 8 viewer 배너 `DISPLAY_ONLY` (`minegs/viz/wording.py`) 는 "(Phase 7 is not implemented)" 로 끝난다. C4
+  뒤로는 사실이 아니다. 문구는 `docs/PHASE8_CONTRACT.md` §5.3.4 가 고정하고 `tests/test_phase8_viewer.py` 가
+  단언하므로 C4 는 고치지 않았다 (범위 밖). 괄호를 빼거나 바꾸는 Phase 8 계약 개정은 PO 결정이다.
+
+**C4 시점의 성숙도.** §11 의 블록은 C0 시점의 기록이다 (§0–§11 은 고치지 않는다). C4 뒤의 성숙도는 다음과 같다.
+"Phase 7 G1" 줄의 근거는 §12.5 C4 의 CI 기록이다 (C3 head 의 CI. C4 head 의 CI 는 push 뒤에 확인하고, green 이
+아니면 이 줄을 고친다, §12.2 C4). G2·G3 줄은 PO 의 수용만 바꾼다.
+
+```
+Phase 7 contract:                   FROZEN
+Phase 7 implementation:             COMPLETE (C1–C4)
+Epoch-pair evaluator:               IMPLEMENTED, structurally tested (G1)
+change_volume claim:                NOT GRANTABLE in Phase 7
+Frame gate thresholds:              NOT FROZEN
+Significance:                       NOT DETERMINED
+Real repeated-survey change:        NOT VALIDATED
+Phase 7 G1:                         implemented and structurally tested (CI green, synthetic)
+Phase 7 G2:                         PENDING (start conditions: §11 (i)(ii) + repeated TLS survey)
+Phase 7 G3:                         PENDING
+```
 
 ## 13. PO 결정이 필요한 항목
 

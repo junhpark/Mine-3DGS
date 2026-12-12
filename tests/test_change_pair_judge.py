@@ -43,6 +43,7 @@ import change_pair_scene
 from change_pair_scene import (
     CODE,
     FROZEN_PASS,
+    SUPPORT,
     granting_pair,
     grid,
     holdout_judgement,
@@ -54,6 +55,7 @@ from change_pair_scene import (
     make_stability,
     make_stations,
     make_thresholds,
+    nn,
     product_pair,
     raw_cloud_overrides,
     reconstruction_judgement,
@@ -257,6 +259,11 @@ U_CASES = {
         "grid_identical",
         lambda: _p(grid_b=grid(chainages_m=tuple(float(s) for s in range(36)))),
     ),
+    # hostile review C4 A3: |Δs| = nan is not within EPS_M (``nan > EPS_M`` would pass it)
+    "grid_identical: a NaN station in b": (
+        "grid_identical",
+        lambda: _p(grid_b=grid(chainages_m=(*(float(s) for s in range(40)), float("nan")))),
+    ),
     "spec_ranges: boundary off the grid (no snap)": (
         "spec_ranges",
         lambda: _p(spec=make_spec(**{"change_ranges.0.range_m": [10.5, 14.0]})),
@@ -406,6 +413,16 @@ def test_inputs_that_do_not_belong_to_the_spec_are_refused():
         p.but(side_a=p.side_b, side_b=p.side_a).judge()
 
 
+def test_a_nan_station_is_not_the_common_grid_station_list():
+    """Hostile review C4 A3: the stations must be the grid's station list within EPS_M, and a NaN
+    chainage is within EPS_M of nothing. Written ``max|Δs| > EPS_M`` the precondition passed it
+    (``nan > EPS_M`` is False); every other station here is exactly on the grid."""
+    p = granting_pair()
+    last = p.stations[-1].model_copy(update={"chainage_m": float("nan")})
+    with pytest.raises(ContractError, match="stations are not the common grid's station list"):
+        p.but(stations=(*p.stations[:-1], last)).judge()
+
+
 # ============================================================================ E/P/N checks
 
 
@@ -417,6 +434,9 @@ def _method_both(**over):
     sub = {f"compute.{k}": v for k, v in over.items()}
     return lambda: _p(side_a=make_side("a", **sub), side_b=make_side("b", **sub))
 
+
+#: A raw digest as minegs writes it (lower-case hex SHA-256), for the calibration spelling cases.
+HEX_B = "0712561b" + "c3" * 28
 
 EPN_CASES = {
     # name: (check, status, class, builder, fragment of the reason)
@@ -528,6 +548,28 @@ EPN_CASES = {
         ),
         "stability range [20, 24] epoch b",
     ),
+    # hostile review C4 B-M40/B-M41: the mirror cases, so a check that reads one epoch's
+    # coverage only cannot pass (§1, §5.5, §5.6: both epochs cover every declared range)
+    "coverage_complete: change range gap in B": (
+        "coverage_complete",
+        "refused",
+        ContractError,
+        lambda: _p(
+            change_ranges=(
+                make_range(missing_b=[(12.0, 13.0)], differenced=[(10.0, 12.0), (13.0, 14.0)]),
+            )
+        ),
+        "change range 'R1' epoch b missing 12-13 m",
+    ),
+    "coverage_complete: stability gap in A": (
+        "coverage_complete",
+        "refused",
+        ContractError,
+        lambda: _p(
+            stability=make_stability(list(granting_pair().stations), missing_a=[(21.0, 22.0)])
+        ),
+        "stability range [20, 24] epoch a",
+    ),
     "stability_declared: none declared": (
         "stability_declared",
         "refused",
@@ -608,6 +650,43 @@ EPN_CASES = {
         lambda: _p(
             calibration=Calibration(
                 change_ids=["pilot"], dataset_hashes=["a" * 64], raw_asset_sha256=["x"]
+            )
+        ),
+        "calibration pair",
+    ),
+    # hostile review C4 A1: a digest is a value, not a spelling. Upper-case hex (PowerShell's
+    # Get-FileHash prints SHA-256 so) or stray whitespace names the same epoch.
+    "calibration_excluded: raw digest named in upper case": (
+        "calibration_excluded",
+        "refused",
+        ProtocolViolation,
+        lambda: _p(
+            side_b=make_side("b", raw_asset_sha256=[HEX_B, "raw_b_scan"]),
+            calibration=Calibration(
+                change_ids=["pilot"], dataset_hashes=[], raw_asset_sha256=[HEX_B.upper()]
+            ),
+        ),
+        "calibration pair",
+    ),
+    "calibration_excluded: raw digest named with surrounding whitespace": (
+        "calibration_excluded",
+        "refused",
+        ProtocolViolation,
+        lambda: _p(
+            side_b=make_side("b", raw_asset_sha256=[HEX_B, "raw_b_scan"]),
+            calibration=Calibration(
+                change_ids=["pilot"], dataset_hashes=[], raw_asset_sha256=[f" {HEX_B}\n"]
+            ),
+        ),
+        "calibration pair",
+    ),
+    "calibration_excluded: rebuilt hash named in upper case": (
+        "calibration_excluded",
+        "refused",
+        ProtocolViolation,
+        lambda: _p(
+            calibration=Calibration(
+                change_ids=["pilot"], dataset_hashes=["A" * 64], raw_asset_sha256=["x"]
             )
         ),
         "calibration pair",
@@ -724,6 +803,20 @@ def test_epn_check_refuses_alone_and_maps_to_its_class(case):
         assert all(line in str(e.value) for line in j.refusals)
     # 3. --diagnostic writes a record for every E/P/N refusal
     enforce_outcome(j, diagnostic=True)
+
+
+def test_section_evidence_reads_an_empty_refusal_as_a_refusal():
+    """Hostile review C4 A4: step 14 reads ``claim_evidence_refusal is not None``, as the EpochSide
+    validator does. A run-less side (compute null) with an empty refusal string is still refused
+    at section_evidence (E), so §6 "run 이 없는 epoch" keeps its exit 2 instead of falling
+    through to the first P check."""
+    raw_a = make_side("a", **{**raw_cloud_overrides("a"), "claim_evidence_refusal": ""})
+    raw_b = make_side("b", **{**raw_cloud_overrides("b"), "claim_evidence_refusal": ""})
+    j = product_pair().but(side_a=raw_a, side_b=raw_b).judge()
+    assert j.check("section_evidence").status == "refused"
+    assert j.check("section_evidence").evidence == {"refused_roles": ["a", "b"]}
+    with pytest.raises(ContractError, match=r"check section_evidence \(E\)"):
+        enforce_outcome(j, diagnostic=False)
 
 
 def test_capture_order_same_day_different_times_passes():
@@ -930,6 +1023,29 @@ def test_diagnostic_record_keeps_null_delta_for_a_range_with_no_span():
 
 
 # ============================================================================ frame gate verdict (§4.2, §5.2)
+
+
+@pytest.mark.parametrize("worse", ["b_to_a", "a_to_b"])
+@pytest.mark.parametrize("stat", ["p90", "rmse"])
+def test_frame_gate_takes_the_worse_of_the_two_directions(stat, worse):
+    """§4.2 판정식: max(b_to_a, a_to_b) of p90 and of rmse against its limit. Hostile review C4
+    B-M22: one direction within the limit (p90 0.009 m, rmse 0.006 m) and the other over it
+    (0.02 m) is refused, whichever direction is the worse one; a ``min`` would pass it."""
+    limits = FrameGateThresholds(
+        datum_max_p90_m=0.01, datum_max_rmse_m=0.01, datum_min_points_per_epoch=100
+    )
+    good = {"p90": 0.009, "rmse": 0.006}
+    dirs = {"b_to_a": nn(480, **good), "a_to_b": nn(500, **good)}
+    dirs[worse] = nn(dirs[worse].n, **{**good, stat: 0.02})
+    v = frame_gate_verdict(
+        support_ranges_m=[SUPPORT],
+        n_support_points_a=500,
+        n_support_points_b=480,
+        **dirs,
+        thresholds=limits,
+    )
+    assert v.frozen and not v.passed
+    assert v.reasons == [f"max {stat} 0.02 m > datum_max_{stat}_m 0.01 m"]
 
 
 def test_frame_gate_verdict_formula_and_priority():

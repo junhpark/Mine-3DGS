@@ -1280,3 +1280,100 @@ def test_a_yaml_section_record_that_does_not_parse_is_refused_at_section_record(
     with pytest.raises(ContractError, match="do not re-open as recorded") as e:
         check_change_record(rec)
     assert "not valid YAML" in str(e.value) and "broken" not in str(e.value).split("YAML")[-1]
+
+
+# ============================================================================ hostile review (C4)
+
+
+def test_a_calibration_digest_is_matched_by_value_whatever_its_spelling(pair, tmp_path):
+    """§4.2 calibration, §5.6: an epoch whose raw digest or dataset hash the calibration list
+    names is refused at calibration_excluded. A hex SHA-256 is one value in either case and
+    with stray whitespace around it: PowerShell's ``Get-FileHash`` prints it in upper case.
+    Hostile review C4 A1: the list was matched as exact strings, so those spellings passed an
+    epoch that is calibration data. The base uses the same test-only frame thresholds with a
+    calibration that names no epoch here, so only the target check differs; the record's
+    evidence names the epoch's own (lower-case) digests and ``check_change_record`` accepts it."""
+    base_t = ep.write_thresholds(tmp_path / "t_base.json")
+    base = evaluate(tmp_path / "base", raw(pair.a), raw(pair.b), thresholds=str(base_t))
+    digests = list(base.epoch_a.raw_asset_sha256)
+    assert digests and all(d == d.lower() for d in digests)
+    cases = {
+        "raw upper": ({"calibration_raw": [d.upper() for d in digests]}, {"a": sorted(digests)}),
+        "raw padded": ({"calibration_raw": [f" {digests[0]}\n"]}, {"a": [digests[0]]}),
+        "hash upper": ({"calibration_hashes": [base.epoch_a.dataset_hash.upper()]}, {}),
+    }
+    for name, (kw, raw_hits) in cases.items():
+        t = ep.write_thresholds(tmp_path / f"t_{name.replace(' ', '_')}.json", **kw)
+        rec = evaluate(
+            tmp_path / name.replace(" ", "_"), raw(pair.a), raw(pair.b), thresholds=str(t)
+        )
+        assert_target(rec, base, calibration_excluded="refused")
+        ev = rec.judgement.check("calibration_excluded").evidence
+        assert ev["raw_hits"] == raw_hits, name
+        assert ev["dataset_hash_hits"] == ([] if raw_hits else ["a"]), name
+        check_change_record(rec)
+
+
+@pytest.mark.parametrize("diagnostic", [True, False], ids=["diagnostic", "claim"])
+def test_a_reference_grid_off_the_pair_is_refused_at_step_7_before_a_step_8_range(
+    pair, tmp_path, diagnostic
+):
+    """§6 order: the first failing U check decides. A's reference sections cut at interval 2 m
+    (step 7 ``grid_identical``, C2 decision) together with a change range one station wide (step 8
+    ``spec_ranges``) is refused at step 7. Hostile review C4 A5: ``measure_pair`` raised its
+    step-8 refusal before the reference grid was compared, so the pair was refused at step 8."""
+    ref_a = ep.cut_sections(
+        pair.a.dataset_dir, pair.a.tls_ply, tmp_path / "ref_a.json", grid={"interval_m": 2.0}
+    )
+    with pytest.raises(ContractError, match=r"refused at check grid_identical \(U\)") as e:
+        evaluate(
+            tmp_path,
+            raw(pair.a, reference_sections=str(ref_a)),
+            raw(pair.b, reference=True),
+            diagnostic=diagnostic,
+            change_ranges=[change_range("tiny", 26.0, 26.0 + 5e-10)],
+        )
+    assert "reference_sections of epoch a vs the sections: interval_m differs" in str(e.value)
+
+
+def _edited_compute(field: str, value):
+    """Another valid value for one stored ``ComputeIdentity`` field."""
+    if isinstance(value, bool):
+        return not value
+    if field in ("remote_provider_execution", "artifact_sync_verified_reported"):
+        return True  # was null
+    if field == "renderer":
+        if value is None:
+            return {"name": "forged", "version": "0"}
+        return {**value, "name": f"{value['name']}_edited"}
+    if field == "status":
+        return "failed" if value != "failed" else "succeeded"
+    return f"{value or field}_edited"
+
+
+@pytest.mark.parametrize(
+    "field",
+    [
+        "run_dir",
+        "image",
+        "status",
+        "remote_provider_execution",
+        "artifact_sync_verified_reported",
+        "depth_manifest_id",
+        "renderer",
+    ],
+)
+def test_an_edited_informational_compute_field_is_refused(written, field):
+    """§4.3: an EpochSide is the stored form of what ``load_epoch`` verified, and the whole side is
+    compared with what the re-opened artifacts give (C2: "EpochSide 둘은 전체를 대조한다"). The
+    fields no verdict reads (where the run was, its image and status, the remote and sync
+    reports, the depth manifest and renderer) are compared too. Hostile review C4 B-M10: no test
+    edited one, so dropping them from the comparison broke nothing."""
+    rec = load_written(written)
+    stored = rec.epoch_a.compute.model_dump(mode="json")[field]
+
+    def edit(d):
+        d["epoch_a"]["compute"][field] = _edited_compute(field, stored)
+
+    with pytest.raises(ContractError, match=rf"first difference at epoch_a\.compute\.{field}"):
+        check_change_record(tampered(rec, edit))

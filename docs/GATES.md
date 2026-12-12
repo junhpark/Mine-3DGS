@@ -127,8 +127,11 @@ probe 가 보고한 capability 가 그 목록에 없거나, probe 가 capability
 | 6 live + G3 | `6` | §1 이미지, network volume, rclone remote, `RUNPOD_API_KEY` | pod GPU + 로컬 GPU / **과금, PO 승인 필요** | `docs/PHASE6_ACCEPTANCE.md` | Local↔RunPod tolerance |
 | 8 H1 / G2 | `8` | export 파일 (H1, 실데이터 불필요) / 실데이터 장면 (G2) | 불필요 / 없음 | `docs/PHASE8_ACCEPTANCE.md` | H1 도구 목록·reviewer (PO) |
 
-Phase 7 (multi-epoch change) 의 G2/G3 는 이 표에 없다. 계약은 frozen 이지만 구현이 시작되지 않았고 preflight 도
-없다. claim 은 `docs/PHASE7_CONTRACT.md` §11·§13 (frame gate, 유의성 규칙의 PO 결정) 에 막혀 있다.
+Phase 7 (multi-epoch change) 의 G2/G3 는 이 표에 없다. epoch-pair evaluator 는 implemented and structurally tested
+(G1) 이다 (thresholds NOT FROZEN; significance NOT DETERMINED; change_volume NOT GRANTABLE in Phase 7; G2/G3 PENDING;
+NOT VALIDATED). G2 의 시작 조건 (`docs/PHASE7_CONTRACT.md` §11 의 전제 (i)·(ii) 와 데이터 조건: 같은 구간의
+반복 TLS 측량, claim 과 다른 calibration pair) 이 갖춰지지 않았고 preflight 도 없다. claim 은 `docs/PHASE7_CONTRACT.md` §11·§13 (frame gate, 유의성 규칙의 PO 결정)
+에 막혀 있다. runbook: `docs/PHASE7_ACCEPTANCE.md`.
 
 ## 8. gate 를 돌린 뒤 생기는 일
 

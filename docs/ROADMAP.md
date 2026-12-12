@@ -30,8 +30,8 @@ Phase 는 Gate 를 통과해야 완료다. 코드가 머지되었다는 사실�
 | 4 | Advanced GS / Heavy Profile | **implemented and structurally tested** — metric depth supervision artifact (`DepthSupervisionRecord`, init 과 분리, holdout leakage 재도출 검증), upstream `simple_trainer.py` 를 그대로 실행하는 MineGS trainer adapter (depth 항·MCMC metric 보정), 실행 가능한 heavy profile 과 ablation 셋, 요청↔실제 trainer config 대조, baseline↔advanced 비교 경로. **real GPU heavy training: NOT PERFORMED**, **baseline vs heavy 실측 비교: NOT PERFORMED**, **G3: PENDING**, 실측 과학적 검증: **NOT VALIDATED**. 계약: [docs/PHASE4_CONTRACT.md](PHASE4_CONTRACT.md) |
 | 5 | Long Tunnel & Chunking | **implemented and structurally tested** — 중심선 chainage 를 따라 dataset 하나를 versioned `ChunkPlanRecord` (core/support, `[lo,hi)` 소유권, atomic capture group, 전역 split 보존) 로 나누고, 각 chunk 를 기존 run 경로 그대로 같은 dataset·같은 `LOCAL_METRIC` 에서 학습한 뒤 (`train chunks`), station 마다 소유 chunk 하나의 section 만 읽어 `ChunkRunSet` 으로 합성한다 (`eval chunk-set`: coverage·누락 구간·holdout 평가·seam 일치도 수치). Gaussian 병합 없음. **real GPU chunked training: NOT PERFORMED**, **real long-tunnel mine dataset: NOT VALIDATED**, **optimal chunk size: NOT DETERMINED**, **G3: PENDING**. 계약: [docs/PHASE5_CONTRACT.md](PHASE5_CONTRACT.md) |
 | 6 | RunPod / Reproducible Compute | **implemented and structurally tested** — 같은 digest 의 GPU 이미지, dataset hash 가 덮는 바로 그 파일만 network volume 에 (content-addressed, raw 거부), sidecar (chunk plan·depth artifact) 는 digest 로, `inputs.json` 마지막 publish, pod 안에서 dataset hash·sidecar·GPU 를 다시 검증한 뒤 LocalRunner 와 같은 학습 경로 (`runner: runpod`), 성공은 pod lifecycle 이 아니라 worker 의 durable `status.json` (exit code) + output manifest, 로컬 pull 은 모든 파일을 manifest 로 검증한 뒤에만 publish, chunk·depth run 호환, secret 미기록. **Live RunPod GPU execution: NOT PERFORMED**, **Local↔RunPod reproducibility: NOT VALIDATED**, **G3: PENDING**. 계약: [docs/PHASE6_CONTRACT.md](PHASE6_CONTRACT.md), runbook: [docs/PHASE6_ACCEPTANCE.md](PHASE6_ACCEPTANCE.md) |
-| 7 | Multi-Epoch Change Detection | **contract frozen (C0), implementation NOT STARTED** — 계약: [docs/PHASE7_CONTRACT.md](PHASE7_CONTRACT.md). single manifest 는 change claim 불가. `change_volume` 은 pair evaluator 하나만 낼 수 있고, frame gate 와 유의성 규칙이 frozen 되기 전에는 부여할 수 없다 (그때까지 모든 pair 는 `geometry_diagnostic`) |
-| 8 | Viewer / Export / Web | **implemented and structurally tested (G1)** — 표시 전용 viewer scene builder (바인딩·frame·float32·cap, 검증된 surface·`SectionRecord`·chunk plan/set·거리 히트맵 layer, `viz view --describe`), Viser 1.1.x adapter (127.0.0.1 만), 바인딩된 `.ply`·`.splat`·`.spz` (v4 native, 선택 v3) export + `export.json`, `viz verify-export`. **external-tool compatibility: NOT VERIFIED (H1 not performed)**, **human review (G2): NOT PERFORMED**, **real data: NOT USED**, **NOT VALIDATED**. mesh layer 없음 (mesh producer 없음), epoch before/after 없음 (Phase 7 미구현), FastAPI 계획 없음. 계약: [docs/PHASE8_CONTRACT.md](PHASE8_CONTRACT.md) |
+| 7 | Multi-Epoch Change Detection | **implemented and structurally tested (G1); thresholds NOT FROZEN; significance NOT DETERMINED; change_volume NOT GRANTABLE in Phase 7; G2/G3 PENDING; NOT VALIDATED** — epoch-pair evaluator `minegs eval change-pair` (write-once `change_pair.json`, 재검사 `check_change_record` 는 library 만). 합성 G1 은 G1a (`raw_cloud` 산술 복원)·G1b (frame 증거 민감도)·G1c (claim 사슬 구조) 다. single manifest 는 change claim 불가. `change_volume` 은 pair evaluator 하나만 낼 수 있다. 유의성 규칙은 Phase 7 에서 정하지 않으므로 (계약 개정 필요) 제품 경로의 모든 pair 는 `geometry_diagnostic` 이고, frame gate 값만 주어져도 이것은 바뀌지 않는다. 계약: [docs/PHASE7_CONTRACT.md](PHASE7_CONTRACT.md), G2 runbook: [docs/PHASE7_ACCEPTANCE.md](PHASE7_ACCEPTANCE.md) |
+| 8 | Viewer / Export / Web | **implemented and structurally tested (G1)** — 표시 전용 viewer scene builder (바인딩·frame·float32·cap, 검증된 surface·`SectionRecord`·chunk plan/set·거리 히트맵 layer, `viz view --describe`), Viser 1.1.x adapter (127.0.0.1 만), 바인딩된 `.ply`·`.splat`·`.spz` (v4 native, 선택 v3) export + `export.json`, `viz verify-export`. **external-tool compatibility: NOT VERIFIED (H1 not performed)**, **human review (G2): NOT PERFORMED**, **real data: NOT USED**, **NOT VALIDATED**. mesh layer 없음 (mesh producer 없음), epoch before/after 없음 (Phase 8 non-goal. Phase 7 계약도 Phase 8 시각화를 제외한다), FastAPI 계획 없음. 계약: [docs/PHASE8_CONTRACT.md](PHASE8_CONTRACT.md) |
 
 ## 2. Validation gate 체계
 
@@ -920,28 +920,74 @@ pod lifecycle (EXITED/TERMINATED/사라짐) 은 성공이 아니다. resume·mul
 
 동일 갱도 구간의 반복 계측에서 실제 변화량을 추정한다.
 
-**범위**: epoch pair 계약, 동일 chainage 정렬, epoch 호환성 검사, surface 차분,
-단면 차분, 체적 변화, 불확실성, 유의성 임계.
+**범위**: 원래 범위 줄 (epoch pair 계약, 동일 chainage 정렬, epoch 호환성 검사, surface 차분, 단면 차분, 체적 변화,
+불확실성, 유의성 임계) 을 항목별로 나누고 상태를 적는다 (계약 §1, §13 #13). 항목의 상태어는 IMPLEMENTED (C1–C4 의
+코드, 구조 테스트만), NOT IMPLEMENTED (non-goal 이거나 별도 계약), NOT DETERMINED (PO 결정 전) 셋이다. claim 과
+실데이터 행은 성숙도 용어 (NOT GRANTABLE in Phase 7, NOT VALIDATED) 를 쓴다.
+
+| 항목 | 상태 |
+|---|---|
+| epoch pair 계약: `ChangePairSpec`·`ChangeThresholds`·`ChangePairRecord`, write-once `DIR/change_pair.json` (`minegs eval change-pair SPEC --out DIR [--diagnostic]`), 다시 연 artifact 에서 판정과 측정값을 재도출하는 `check_change_record` (library 만, §13 #12) | **IMPLEMENTED**, structurally tested (G1) |
+| 동일 chainage 정렬: 공통 `TLS_GLOBAL` 축 (`reference_axis_sha256` + 양쪽의 같은 공급 centerline 입력 digest), 같은 station 격자, range 경계는 공통 격자의 station | **IMPLEMENTED**, structurally tested (G1) |
+| epoch 호환성 검사: `capture_epoch`·raw digest 서로소·날짜 순서, `tls_pose`↔`tls_pose`, 선언된 공통 datum + `init_points.ply` 측정 (`DatumCheck`, fit 없음), epoch 마다 `GEOMETRY_HOLDOUT`·`VOLUME_ACCURACY` 와 합친 holdout 구간 안의 slab containment, 방법 identity·runner·실제 실행 flag | **IMPLEMENTED**, structurally tested (G1) |
+| 단면 차분: station ΔA. 진단용 bin 별 radial Δr ("radial about the axis, not wall-normal") 과 TLS reference change ("unbound reference") 는 claim 근거가 아니다 | **IMPLEMENTED**, structurally tested (G1) |
+| 체적 변화: 선언 change range 의 ΔV (기존 `plan_integration`·`finite_runs`·`segmented_integral`), range 별 coverage, 차분 span 이 없는 range 의 ΔV 는 0 이 아니라 null | **IMPLEMENTED**, structurally tested (G1) |
+| 불확실성 — 경험적 noise floor `stable_range_empirical_v1` (stability range 의 raw ΔA 와 그 요약. 정의할 수 없는 항은 `undefined_terms` 로 나열하고 0 으로 채우지 않는다) | **IMPLEMENTED**, structurally tested (G1) |
+| 불확실성 — 전파 모델 | **NOT IMPLEMENTED** (non-goal, 계약 §1) |
+| 유의성 임계 (규칙의 형태·k·최소 안정 station 수·다중 검정) | **NOT DETERMINED** (PO, 계약 §13 #2). `ChangeThresholds.significance` 가 null 이 아니면 거부하고, 유의성 gate 는 늘 undecidable 이다. Phase 7 에서 claim 불가 |
+| frame gate 의 통계 집합·판정식·값 | **NOT DETERMINED** (PO, 계약 §13 #1). threshold 가 없으면 frame gate 는 undecidable 이다 |
+| surface 차분 (C2C·M3C2·mesh·TSDF) | **NOT IMPLEMENTED** (non-goal, 별도 계약) |
+| image·video·360 epoch, `sim3_to_tls`·`known_target` scale basis 의 pair | **NOT IMPLEMENTED** (non-goal) |
+| B→A 정합의 fit·적용, control network | **NOT IMPLEMENTED** (non-goal) |
+| chunk·stitched epoch | **NOT IMPLEMENTED** (chunk 에 묶인 run 은 `NotYetImplementedError`, excluded from Phase 7. 계약 §5.7, §13 #9) |
+| `raw_cloud` (TLS-vs-TLS) change 를 claim 으로 쓰는 것 | **NOT IMPLEMENTED** (diagnostic 만, 계약 AD-8) |
+| 3 개 이상 epoch, 변화율, e2e CHANGE stage | **NOT IMPLEMENTED** (non-goal) |
+| `change_volume` claim | **NOT GRANTABLE in Phase 7** |
+| 실제 반복 측량의 change | **NOT VALIDATED** |
 
 **pair-level protocol**: 이 Phase 에서 `judge_change(manifest_a, manifest_b)` (또는 동등한
 pair evaluator) 를 도입한다. 검증 항목 — 서로 다른 epoch ID, 호환 가능한 좌표 프레임,
 호환 가능한 metric scale basis, 공통 reference axis, 겹치는 평가 chainage,
-누수 없는 initialization/evaluation 구간.
+누수 없는 initialization/evaluation 구간. 구현은 동등한 pair evaluator 다 (계약 AD-2: `load_epoch` → 순수
+`judge_change` → `check_change_record`). 검증 항목과 check 이름의 대응은 계약 §1 에 있다.
 
-**현재 상태**: single manifest 의 `judge()` 는 `Protocol.CHANGE` 도 `Claim.CHANGE_VOLUME` 도
-절대 생성하지 않는다. `diff_sections` 는 산술 결과이며 `geometry_diagnostic` 으로만 표시된다.
+**현재 상태**: implemented and structurally tested (G1); thresholds NOT FROZEN; significance NOT DETERMINED;
+change_volume NOT GRANTABLE in Phase 7; G2/G3 PENDING; NOT VALIDATED. single manifest 의 `judge()` 는
+`Protocol.CHANGE` 도 `Claim.CHANGE_VOLUME` 도 절대 생성하지 않는다. `diff_sections` (`eval change`) 는 산술
+결과이며 `geometry_diagnostic` 으로만 표시된다. claim 경로는 pair evaluator `minegs eval change-pair` 하나다.
+유의성 gate 가 Phase 7 내내 undecidable 이므로 그 경로의 모든 pair 도 `geometry_diagnostic` 으로 끝난다.
 
-**계약 (C0 freeze, 2026-12)**: [docs/PHASE7_CONTRACT.md](PHASE7_CONTRACT.md). 구현은 시작하지 않았다.
+**계약 (C0 freeze, 2026-12)**: [docs/PHASE7_CONTRACT.md](PHASE7_CONTRACT.md). 구현 기록 (C1–C4) 은 계약 §12 에 있다.
 요지 — pair evaluator (`eval change-pair`, AD-2) 하나만 `change_volume` 을 낼 수 있다; TLS 빌더 epoch 쌍만
 (`tls_pose`↔`tls_pose`, AD-5); epoch 는 hash 에 묶인 `capture_epoch` + raw digest 서로소로 구분 (AD-3);
 frame 은 선언된 공통 datum + `init_points.ply` 측정 identity check, fit 없음 (AD-4); 공통 축은
 `reference_axis_sha256` + 같은 공급 centerline 입력 (AD-6); epoch 마다 `GEOMETRY_HOLDOUT`·`VOLUME_ACCURACY` +
 slab containment (AD-7); frame gate·유의성 규칙은 값이 없고 (PO 결정, 계약 §13) 그 전까지 모든 pair 는
 `geometry_diagnostic`. surface 차분·image/360 epoch·chunk epoch·B→A 정합은 이 계약에서 제외 (별도 계약).
-합성 known-change 복원은 §2 정의상 G1 이다 (계약 §10); 아래 gate 줄의 재표기는 구현 C4 에서 한다.
+합성 known-change 복원은 둘로 나뉜다: pair evaluator 의 산술 복원은 §2 정의상 G1 이고, 재구성 경로를 거친 복원은
+G2 다 (계약 §10).
 
-**Gate (G2/G3)**: 합성 known-change 데이터셋에서 ground truth 복원, 실제 반복 계측에서
-변화 없는 구간의 안정성 확인, 변화 구간에서 물리적으로 타당한 ΔV.
+**Gate (G1/G2/G3)**: 계약 §10 이 §2 의 정의대로 셋으로 나눈다. G1 은 합성 구조 검사이고 validation 이 아니다 (불변식 12).
+
+* **G1** (CI, 합성): **implemented and structurally tested**. 계약 §9 의 negative test 전부, 순수 `judge_change`
+  표 테스트, G1a·G1b·G1c, 생성기 회귀 (`StagingSpec.wall_changes`·`StagingResult.known_change`).
+  * 합성 known-change 복원 (G1a, `raw_cloud` 산술 복원): staging 합성 TLS scan 에서 자른 `raw_cloud` section 위의
+    range ΔV 가 n-각형 이산 truth 와 같다. pair evaluator 의 산술·결속 복원이고 `--diagnostic` 경로다.
+  * G1b: 잘못 선언한 `explicit_transform` 은 B→A median·p90 을 키우고, 테스트 전용 threshold 의 frame gate 가 그
+    선언을 거부한다.
+  * G1c: e2e (stand-in trainer, 대체 renderer) surface pair 가 claim 사슬의 check 를 모두 거치고 claim 은
+    거부된다. ΔV 는 복원 증거로 단언하지 않는다 (not G2, not recovery evidence).
+* **G2** (사람, 실데이터): **PENDING**.
+  * 합성 또는 실제 known-change 의 재구성 (GS surface) 경로 복원. 실제 GPU 학습이 필요하다.
+  * 실제 반복 계측에서 변화 없는 구간의 안정성 확인. frame gate 와 유의성 규칙은 claim 이 아닌 calibration pair 에서
+    frozen 한다.
+  * 변화 구간에서 물리적으로 타당한 ΔV. 결과 전에 spec 을 등록하고 사람 타당성 기록을 남긴다.
+  * 두 epoch 모두 digest 고정 image 로 실제 GPU·renderer 를 실행한다.
+  * 시작 조건: 계약 §11 의 전제 (i) §13 #2 결정에 따른 계약 개정과 `ChangeThresholds.significance` 구현, (ii)
+    e2e image-pin 의 실제 실행 확인 (`E2EConfig.runner_config` 는 코드로 들어왔지만 digest 고정 image 로 실제
+    학습한 기록이 없다), 그리고 데이터 조건 (같은 구간의 반복 TLS 측량, claim 과 다른 calibration pair). runbook:
+    [docs/PHASE7_ACCEPTANCE.md](PHASE7_ACCEPTANCE.md).
+* **G3**: **PENDING**. multi-epoch benchmark (§2).
 
 ### Phase 8 — Viewer / Export / Web
 
@@ -1008,7 +1054,7 @@ architecture 변경이 필요하면 구현 중 암묵적으로 바꾸지 말고 
 | 요청 | 결과 | 근거 | 해제 시점 |
 |---|---|---|---|
 | `reconstruction` run 에 형상 정확도 요청 | `ProtocolViolation` (exit 3) | §5 성능 주장 불가 | 해당 없음 (설계) |
-| single manifest 의 change claim | `judge` 가 부여 안 함, `require` 는 `ProtocolViolation` | change = 2 epochs | Phase 7 pair protocol |
+| single manifest 의 change claim | `judge` 가 부여 안 함, `require` 는 `ProtocolViolation` | change = 2 epochs | 해당 없음 (설계) — `change_volume` 은 pair evaluator (`eval change-pair`) 만 부여한다 (AD-1, AD-2) |
 | upstream `depth_loss` (backend_args, 어떤 철자든) | `ContractError` (exit 2) | upstream depth target 은 init points3D 자체 (Phase 4 C0 Q6) | 해당 없음 (설계) — depth 는 `DepthSupervisionRecord` 로 |
 | depth 요청 profile 에 `--depth-supervision` 없음 / 반대로 요청 없는 profile 에 줌 | `ContractError` (exit 2) | 증거 없는 depth run, 조용히 무시되는 supervision 금지 | 해당 없음 (설계) |
 | holdout 안·holdout 을 지나는·위치 불명 depth 샘플, held-out 이미지 샘플, held-out view 를 포함한 SfM track 의 샘플, 변조된 artifact 또는 source asset | `ContractError` (exit 2) | 재도출 검증 (Phase 4 AD-3) | 해당 없음 (설계) |
@@ -1153,10 +1199,10 @@ architecture 변경이 필요하면 구현 중 암묵적으로 바꾸지 말고 
 | epoch pair (library): `capture_epoch` 없음, 빈·같은 epoch id, 같은 dataset id·hash, 이름 붙은 공유 입력 둘 밖의 raw digest 공유 또는 빈 비교 집합, spec 기대 id 불일치, 역순 날짜 | `ContractError` (4 단계 U, 순서를 바꾸지 않는다) | label·hash 는 capture 가 다르다는 증거가 아니다 (§5.1, AD-3) | 해당 없음 (설계) |
 | epoch pair (library): `tls`·`tls_pose` 밖·registration 있음·회전 있는 `T_tls_from_local`, 축 digest 다름·`CenterlineRef.frame ≠ TLS_GLOBAL`, 격자 불일치 (reference section 포함), station 이 아닌 range 경계·range 끼리 station 공유 (맞닿음 포함)·support 겹침, 같은 point·run·surface | `ContractError` (5–9 단계 U) | 같은 datum·축·격자·누수 없는 구간 위에서만 뺀다 (§5.2–§5.4; `tests/test_change_pair_record.py`) | 해당 없음 (설계) |
 | epoch pair (library): 공급 centerline 입력 digest 가 양쪽에 같게 없음, section claim evidence 거부 (`raw_cloud`·surface 부재·재절단 불일치·재도출 불가 depth source), 선언 range 의 coverage 불완전 | `ContractError` (E). `diagnostic=True` 는 `geometry_diagnostic` record ("axis not common" 기록). coverage 는 선언 change range 전체에 차분 segment 가 하나라도 있을 때만 record, 차분 span 없는 range 의 ΔV 는 null | 검증된 surface 의 완전한 coverage 만 claim 측정량이다 (§5.3, §5.5, §6) | 해당 없음 (설계) |
-| epoch pair (library): 날짜 순서 판정 불가, epoch 의 `judge()` 가 `geometry_holdout`·`volume_accuracy` 를 주지 않음, slab 이 그 epoch 의 합친 holdout 구간 밖, stability range 없음, frame gate (threshold 없음 = undecidable, support 없음·support 점 0 = refused), 유의성 gate (Phase 7 내내 undecidable), calibration pair 의 epoch (raw digest 주 키), 방법·runner 불일치, 실제 실행 flag 없음 | `ProtocolViolation` (P). `diagnostic=True` 는 `geometry_diagnostic` record ("evaluated over training chainage", "no frozen frame thresholds" 기록) | claim 미부여 (§5.1-6, §5.2, §5.4, §5.6, §5.8). 제품 경로의 유의성 verdict 는 늘 frozen 이 아니다 (AD-1) | frame gate 값의 PO freeze 와 유의성 규칙의 계약 개정 (§13 #1, #2) — Phase 7 안에서는 없음 |
+| epoch pair (library): 날짜 순서 판정 불가, epoch 의 `judge()` 가 `geometry_holdout`·`volume_accuracy` 를 주지 않음, slab 이 그 epoch 의 합친 holdout 구간 밖, stability range 없음, frame gate (threshold 없음 = undecidable, support 없음·support 점 0 = refused), 유의성 gate (Phase 7 내내 undecidable), calibration pair 의 epoch (raw digest 주 키. digest 는 값으로 대조한다: 대소문자·앞뒤 공백은 표기다), 방법·runner 불일치, 실제 실행 flag 없음 | `ProtocolViolation` (P). `diagnostic=True` 는 `geometry_diagnostic` record ("evaluated over training chainage", "no frozen frame thresholds" 기록) | claim 미부여 (§5.1-6, §5.2, §5.4, §5.6, §5.8). 제품 경로의 유의성 verdict 는 늘 frozen 이 아니다 (AD-1) | frame gate 값의 PO freeze 와 유의성 규칙의 계약 개정 (§13 #1, #2) — Phase 7 안에서는 없음 |
 | epoch pair (library): surface 로 닿은 run 이 chunk 에 묶임 (`chunk` 또는 legacy `chunk_id`) | `NotYetImplementedError` (§5.7 고정 문구). `diagnostic=True` 는 record | chunk epoch 는 Phase 7 non-goal (§5.7, §13 #9) | 해당 없음 (non-goal) |
 | epoch pair (CLI `minegs eval change-pair SPEC --out DIR`): `DIR/change_pair.json` 이 이미 있음 (spec 을 읽기 전, 1 단계) 또는 평가 중에 같은 이름이 생김 | `ContractError` (`output_write_once`, U, exit 2. `--diagnostic` 도 덮어쓰지 않는다) | change record 는 한 번만 쓴다. `dump_json` 은 덮어쓰므로 이 파일에 쓰지 않는다 (Phase 7 계약 §6; `tests/test_change_pair_cli.py`) | 해당 없음 (설계) |
-| epoch pair (CLI): `--out` 이 디렉터리가 될 수 없음 (파일·dangling link·파일 아래의 경로. 1 단계와 함께 spec 을 읽기 전), 쓰는 중의 OS 오류 (디렉터리를 만들 수 없음·권한·디스크) | `ContractError` (exit 2, check 이름 없음, record·임시 파일 없음) | 거부는 traceback (exit 1) 이 아니다. 계약 §6 은 이 경우의 check 이름을 정하지 않으므로 새 이름을 만들지 않는다 (Phase 8 의 파일인 `--out-root` 선례; `tests/test_change_pair_cli.py`) | 해당 없음 (설계) |
+| epoch pair (CLI): `--out` 이 디렉터리가 될 수 없음 (파일·dangling link·파일 아래의 경로. 1 단계와 함께 spec 을 읽기 전), 쓰는 중의 OS 오류 (디렉터리를 만들 수 없음·권한·디스크) | `ContractError` (exit 2, check 이름 없음, record·임시 파일·그 실행이 만든 디렉터리 없음) | 거부는 traceback (exit 1) 이 아니다. 계약 §6 은 이 경우의 check 이름을 정하지 않으므로 새 이름을 만들지 않는다 (Phase 8 의 파일인 `--out-root` 선례; `tests/test_change_pair_cli.py`) | 해당 없음 (설계) |
 | `check_change_record` (library): 다시 열 수 없는 artifact, 기록 뒤 재빌드·수정된 dataset (stale hash), 다시 연 artifact 와 다른 epoch 사실, 다시 계산한 값과 다른 측정값 (station ΔA·range ΔV·coverage·stability·`DatumCheck` 통계, verdict 가 바뀌든 아니든), 재도출되지 않는 gate·judgement·claim·notes. e2e report 는 내용으로만 다시 결속한다 (finalise 의 재작성은 통과) | `ContractError` | 결론은 다시 연 artifact 에서 재도출한다 (§4.3, §4.4; `tests/test_change_pair_record.py`) | 해당 없음 (설계) |
 | 같은 `run_id` 두 번, 범위 밖 `--port`, 파일인 `--out-root`·`--describe` 부모, 경로 성분이 여럿인 `run_id`, 깨진 run.json·export.json·golden-gate report·PLY | `ContractError` (exit 2) | 거부는 traceback (exit 1) 이 아니다 (Phase 8 §12.2, §12.4; `test_review_*`) | 해당 없음 (설계) |
 | 설치된 viser 가 1.1.x 아님 | `MissingDependencyError` (exit 4) | adapter 의 signature 는 1.1.1 에서 읽었다 (Phase 8 §12.2) | `minegs[viz]` 설치 |

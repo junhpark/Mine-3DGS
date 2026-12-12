@@ -462,7 +462,11 @@ class ChangeThresholds(VersionedModel):
                 f"got {type(fg).__name__}"
             )
         missing = [k for k in FRAME_GATE_NAMES if k not in fg]
-        unknown = sorted(set(fg) - set(FRAME_GATE_NAMES))
+        # A YAML key need not be a string (``5: 1``, ``~: 1``): name it by its repr rather than
+        # sort or join it as one, which would be a TypeError instead of this refusal.
+        unknown = sorted(
+            (k if isinstance(k, str) else repr(k)) for k in fg if k not in FRAME_GATE_NAMES
+        )
         if missing or unknown:
             parts = []
             if missing:

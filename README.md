@@ -2,8 +2,9 @@
 
 지하 갱도 **metric** Gaussian Splatting 연구 프레임워크.
 TLS(E57)·영상(일반/360) 두 입력 경로 → 하나의 데이터셋 계약 → gsplat 학습(로컬/RunPod 동일 이미지) →
-정합·형상·단면·체적 평가 → Viser 시각화 (표시 전용)·배포 export. change 평가는 Phase 7 이 구현될 때까지 pipeline
-출력이 아니다 (진단용 `eval change` 만). 설계 문서는 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+정합·형상·단면·체적 평가 → Viser 시각화 (표시 전용)·배포 export. change 평가는 pipeline 출력이 아니다. 두
+epoch 를 비교하는 pair evaluator `eval change-pair` (Phase 7) 와 진단용 `eval change` 가 따로 돌고, Phase 7 에서는
+모든 pair 가 `geometry_diagnostic` 이다 (`change_volume` 부여 불가). 설계 문서는 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## 원칙 (요약)
 
@@ -198,7 +199,7 @@ pye57 에는 chunked reader 가 없어 scan 을 통째로 읽는다. 큰 scan �
 
 ```bash
 minegs dataset calibrate-camera work/ --out camera_convention.json     # 24 축 규약 × 3 station, RGB residual
-minegs dataset build-config-example > build.yaml                      # 편집: source_frame, split, centerline, holdout
+minegs dataset build-config-example > build.yaml                      # 편집: source_frame, split, centerline, holdout, capture_epoch
 minegs dataset from-e57 work/ data/tunnelA/dataset --config build.yaml
 minegs dataset validate data/tunnelA/dataset --strict
 minegs eval protocol data/tunnelA/dataset
@@ -783,6 +784,22 @@ renderer** — 이고 전부 기록된다. T1–T30 이 거부를 고정한다.
 spec 은 두 epoch 의 dataset·section record (선택: reference section, e2e report), change·stability·datum support
 구간, datum 선언문, 선택한 threshold 파일 경로를 담는다 (계약 §4.1).
 
+두 epoch 는 TLS 빌더 (`minegs dataset from-e57`) 의 dataset 이다. 각 build config 의 `capture_epoch` 에 id 와
+날짜를 적는다. `minegs dataset build-config-example` 의 예도 날짜가 있다.
+
+```yaml
+# epoch A 의 build.yaml. epoch B 는 다른 id 와 더 늦은 date 를 쓴다
+capture_epoch: { id: ep1, date: "2026-10-14" }
+```
+
+* `date` 는 ISO 8601 date (`YYYY-MM-DD`) 또는 datetime 이다 (계약 §5.1-6). A 가 B 보다 엄격히 이를 때만 순서가
+  정해지고, 역순이면 `capture_order` (U) 로 거부한다 (exit 2).
+* `date` 가 없거나, 해석할 수 없거나, 동률이거나 (한쪽이라도 date-only 이면 같은 날), naive·aware datetime 이
+  섞이면 순서를 정할 수 없다 (`capture_order` undecidable). 그런 pair 는 `--diagnostic` 의 진단 record 만 된다
+  (spec 순서, `order_basis` `caller`).
+* `capture_epoch` 은 manifest 에 있어 dataset hash 에 들어간다. 날짜를 나중에 넣으려면 epoch 를 다시 빌드하고, 옛
+  hash 에 묶인 section·run record 도 다시 만든다 (계약 §5.1-8).
+
 ```bash
 # spec 안의 상대 경로는 spec 파일 디렉터리 기준이다 (cwd 가 아니다)
 minegs eval change-pair surveys/pair_01.yaml --out results/pair_01 --diagnostic
@@ -795,7 +812,9 @@ minegs eval change-pair surveys/pair_01.yaml --out results/pair_01 --diagnostic
 * `--out` 이 디렉터리가 될 수 없으면 (파일, dangling link, 파일 아래의 경로) 역시 spec 을 읽기 전에 `ContractError`
   (exit 2) 로 거부한다. 계약 §6 이 이 경우의 check 이름을 정하지 않으므로 거부에 check 이름은 없다. 쓰는 중의 OS
   오류 (디렉터리를 만들 수 없음, 권한, 디스크) 도 traceback 이 아니라 `ContractError` (exit 2) 이고 record 도
-  임시 파일도 남기지 않는다.
+  임시 파일도, 그 실행이 만든 디렉터리도 남기지 않는다.
+* `--out` 의 `..` 는 경로가 있는지와 상관없이 글자로 접어 읽는다 (Windows 의 경로 정규화와 같다).
+  `X/change_pair.json/..` 는 `X` 다.
 * JSON 은 파일에만 쓴다. console 에는 claim, 거부된 check 목록, 성숙도 줄, 쓴 경로만 나온다.
 * exit code 는 `run_guarded` 그대로다. U (identity·호환·결속·spec) 거부는 2 이고 `--diagnostic` 에서도 record 가
   없다. U 가 모두 통과하면 계약 §6 순서에서 처음 거부된 check 의 class 로 끝난다: E (증거·coverage·축 입력 증인)
@@ -851,8 +870,9 @@ minegs viz verify-export data/x/export/export_20261209_abcdef
   `minegs eval change` 는 두 단면 시계열의 산술 차이이며 `geometry_diagnostic` 으로 표시된다 (epoch label,
   격자 매개변수·series `frame`, 중복·같은 짝짓기 key station, 공통 station ≥ 2 와, 두 입력이 모두 section
   record 일 때 축 문자열·digest 만 확인한다). epoch 호환성 (프레임·scale basis·reference axis·누수
-  구간)을 검증하는 pair evaluator 는 Phase 7 이다 — 계약 [docs/PHASE7_CONTRACT.md](docs/PHASE7_CONTRACT.md)
-  은 frozen, 구현은 시작 전.
+  구간)을 검증하는 pair evaluator 는 Phase 7 의 `minegs eval change-pair` 다 (위 "Epoch pair 평가 CLI" 절, 계약
+  [docs/PHASE7_CONTRACT.md](docs/PHASE7_CONTRACT.md)). 유의성 gate 가 Phase 7 내내 undecidable 이므로 그 경로도
+  `change_volume` 을 부여하지 않고, 모든 pair 는 `geometry_diagnostic` 으로 끝난다.
 
 ## 실데이터 gate 준비
 
@@ -885,7 +905,7 @@ minegs dataset validate data/x/dataset                                # dataset_
 | 4 Advanced GS / heavy | **implemented + structurally tested** — metric depth supervision artifact (init 과 분리, holdout leakage 재도출), upstream trainer 를 그대로 실행하는 MineGS adapter, 실행 가능한 heavy profile·ablation, 요청↔실제 config 대조, baseline↔advanced 비교. **real GPU heavy training: NOT PERFORMED**, **G3: PENDING**, 실측 과학적 검증: **NOT VALIDATED** ([계약](docs/PHASE4_CONTRACT.md)) |
 | 5 장거리 갱도 · 청킹 | **implemented + structurally tested** — 중심선 chainage 기준 versioned chunk plan (core/support, `[lo,hi)` 소유권, atomic capture group, 전역 split 보존), 기존 run 경로 그대로의 chunk 학습 (같은 dataset·같은 `LOCAL_METRIC`), station 마다 소유 chunk 하나만 읽는 `ChunkRunSet` 합성 (coverage·누락 구간·holdout 평가·seam 일치도 수치, Gaussian 병합 없음). **real GPU chunked training: NOT PERFORMED**, **real long-tunnel mine dataset: NOT VALIDATED**, **optimal chunk size: NOT DETERMINED**, **G3: PENDING** ([계약](docs/PHASE5_CONTRACT.md)) |
 | 6 RunPod / reproducible compute | **implemented + structurally tested** — 같은 digest 이미지, dataset hash 의 파일만 network volume 에 (raw 거부), sidecar 는 digest 로, pod 안 재검증, LocalRunner 와 같은 학습 경로, exit-code 기반 `status.json`, manifest 로 검증한 pull, chunk·depth 호환, secret 미기록. **Live RunPod GPU execution: NOT PERFORMED**, **Local↔RunPod reproducibility: NOT VALIDATED**, **G3: PENDING** ([계약](docs/PHASE6_CONTRACT.md), [runbook](docs/PHASE6_ACCEPTANCE.md)) |
-| 7 Multi-epoch change | **contract frozen (C0), implementation NOT STARTED** — single manifest 는 change claim 불가. pair evaluator 계약은 [docs/PHASE7_CONTRACT.md](docs/PHASE7_CONTRACT.md); frame gate·유의성 규칙이 frozen 되기 전에는 `change_volume` 을 부여할 수 없다 |
+| 7 Multi-epoch change | **implemented and structurally tested (G1); thresholds NOT FROZEN; significance NOT DETERMINED; change_volume NOT GRANTABLE in Phase 7; G2/G3 PENDING; NOT VALIDATED** — epoch-pair evaluator `minegs eval change-pair` (write-once `change_pair.json`, 재검사 `check_change_record` 는 library 만), 합성 G1 (G1a `raw_cloud` 산술 복원·G1b frame 증거 민감도·G1c claim 사슬 구조). single manifest 는 change claim 불가. 유의성 규칙은 Phase 7 에서 정하지 않으므로 제품 경로의 모든 pair 는 `geometry_diagnostic` 이다 ([계약](docs/PHASE7_CONTRACT.md), [G2 runbook](docs/PHASE7_ACCEPTANCE.md)) |
 | 8 Viewer / Export / Web | **implemented + structurally tested (G1)** — 표시 전용 scene builder (바인딩·frame·float32, 검증된 surface·section·chunk·히트맵 layer, `viz view --describe`), Viser 1.1.x adapter (127.0.0.1), 바인딩된 `.ply`·`.splat`·`.spz` export + `export.json`·`verify-export`. **external-tool compatibility: NOT VERIFIED**, **human review: NOT PERFORMED**, **real data: NOT USED**, **NOT VALIDATED**; FastAPI 계획 없음 ([계약](docs/PHASE8_CONTRACT.md), [acceptance](docs/PHASE8_ACCEPTANCE.md)) |
 
 이 저장소는 아직 실제 갱도 데이터에서 검증된 결과를 주장하지 않는다. 합성 데이터셋 계약과

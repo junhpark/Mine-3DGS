@@ -414,6 +414,26 @@ def test_the_kernel_refuses_a_grid_that_is_not_identical():
         measure_pair(a, shifted, spec)
 
 
+def test_the_kernel_refuses_a_nan_station():
+    """Hostile review C4 A3: a NaN chainage is within EPS_M of no station. The kernel's grid rule
+    reads ``not max|Δs| <= EPS_M``; written ``max|Δs| > EPS_M`` it passes a NaN (``nan > x`` is
+    False) and the pair is differenced on a station list that is not the grid. The same series
+    are refused by ``require_common_grid`` (the evaluation's step-7 call) and the diagnostics."""
+    a = _series([12.0] * 11)
+    spec = _spec([_rng("R1", 2.0, 6.0)])
+    for k in (10, 0):
+        b = _series([12.5] * 11)
+        b.sections[k].chainage_m = float("nan")
+        for call, args in (
+            (measure_pair, (a, b, spec)),
+            (pm.require_common_grid, (a, b)),
+            (pm.require_common_grid, (a, a, a, b)),
+            (measure_diagnostics, (a, b, [])),
+        ):
+            with pytest.raises(ContractError, match=r"grid_identical.*max \|Δs\| nan m"):
+                call(*args)
+
+
 def _c1_series(invalid_a: tuple[int, ...] = ()) -> tuple[SectionSeries, SectionSeries]:
     """Series on the C1 fixture grid (0..40 m, 72 bins, t = 0.5 m); B is 0.5 m² larger in R1."""
     bins = change_pair_scene.ANGLE_BINS
@@ -666,6 +686,31 @@ def test_conditioning_is_x_b_plus_t_b_minus_t_a_in_float64():
     offset = np.array([0.25, 0.125, 0.0])
     same_points_in_b = p - offset  # x_B = x_A − (t_B − t_A)
     dc = _datum(p, same_points_in_b, np.asarray(T_A) + offset)
+    assert dc.b_to_a.max_m == dc.a_to_b.max_m == 0.0
+
+
+def test_conditioning_keeps_coordinates_a_float32_sum_would_round():
+    """§5.2: B is conditioned into A's LOCAL in float64. Hostile review C4 B-M01: the existing
+    conditioning test uses lattice values that float32 holds exactly, so it cannot tell the two.
+
+    Here every A point has x = k + 0.5 + 2⁻³⁰ (k = 0 … 39): exact in float64 (at most 36
+    significant bits for x < 64), not representable in float32 (24 bits, ulp 2⁻¹⁸ at x ≥ 32).
+    B is the same points in a LOCAL frame moved by t = (2⁻¹⁰, 2⁻¹¹, 0): x_B = x_A − t is exact in
+    float64 (both terms are multiples of 2⁻³⁰ and the result stays below 2⁶), and so is
+    x_B + t = x_A. Every nearest-neighbour distance is therefore exactly 0 in both directions. A
+    float32 sum rounds x_B to the float32 grid first and lands 2⁻³⁰ m off A's x (≈ 9.3e-10 m), so
+    max would not be 0. (init_points.ply stores f4, which float64 holds exactly; this pins the
+    arithmetic, not a resolution the product's inputs have.)
+    """
+    tiny = 2.0**-30
+    pa = _lattice() + np.array([tiny, 0.0, 0.0])
+    t = np.array([2.0**-10, 2.0**-11, 0.0])
+    pb = pa - t
+    assert np.array_equal(pb + t, pa)  # the float64 identity the conditioning relies on
+    assert not np.array_equal(pa.astype(np.float32).astype(np.float64), pa)  # off float32's grid
+    dc = _datum(pa, pb, tuple(np.asarray(T_A) + t))
+    assert dc.t_localA_from_localB_m == (2.0**-10, 2.0**-11, 0.0)
+    assert dc.n_support_points_a == dc.n_support_points_b == 24
     assert dc.b_to_a.max_m == dc.a_to_b.max_m == 0.0
 
 

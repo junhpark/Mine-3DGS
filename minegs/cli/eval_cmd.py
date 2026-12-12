@@ -698,8 +698,28 @@ def _write_once(target: Path, text: str) -> None:
     A directory that cannot be made or a file that cannot be written (``OSError``: a path
     component that turned into a file while the pair was evaluated, no permission, a full disk)
     is a ``ContractError`` naming the path, not a traceback, and leaves neither a record nor a
-    temporary file behind.
+    temporary file behind -- nor a directory this call made for it: those are removed again,
+    deepest first, when no record was published (``rmdir`` only removes an empty one).
     """
+    import contextlib
+    import os
+
+    made: list[Path] = []  # directories this call creates, deepest first
+    p = target.parent
+    while not os.path.lexists(p) and p.parent != p:
+        made.append(p)
+        p = p.parent
+    try:
+        _publish(target, text)
+    except BaseException:
+        for d in made:
+            with contextlib.suppress(OSError):
+                os.rmdir(d)
+        raise
+
+
+def _publish(target: Path, text: str) -> None:
+    """:func:`_write_once`'s write: make the directory, write the temporary file, link it."""
     import contextlib
     import os
     import secrets
@@ -795,16 +815,21 @@ def change_pair(
         return f"{escape(ce.id if ce is not None else '(none)')} ({escape(side.dataset_id)})"
 
     def go() -> None:
-        target = out / CHANGE_PAIR_FILE
+        # One spelling of --out for every step below. ``..`` is collapsed lexically, whether or
+        # not the path exists (as Windows path normalisation reads it): otherwise
+        # ``X/change_pair.json/..`` would have mkdir create a directory named change_pair.json
+        # and then refuse the name it made.
+        out_dir = Path(os.path.normpath(out))
+        target = out_dir / CHANGE_PAIR_FILE
         # §6 step 1, before the spec is even read: an existing record -- or anything else by
         # that name, a dangling link included -- is never replaced.
         if os.path.lexists(target):
             raise _record_exists(target)
         # Still before step 2: an --out that cannot hold the record (a file, a dangling link, a
         # path under a file) is refused before the pair is evaluated, not by a traceback after.
-        blocker = _out_blocker(out)
+        blocker = _out_blocker(out_dir)
         if blocker is not None:
-            raise _not_a_directory(out, blocker)
+            raise _not_a_directory(out_dir, blocker)
         record = evaluate_change_pair(spec, diagnostic=diagnostic)  # §6 steps 2-21
         # VersionedModel.save's serialisation, published without overwriting.
         text = json.dumps(record.model_dump(mode="json"), indent=2, ensure_ascii=False) + "\n"
