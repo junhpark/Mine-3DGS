@@ -267,7 +267,7 @@ epoch_a, epoch_b: EpochInput
                                                한다 (대조 키 아님, 결속은 내용으로, §4.4).
                                                compute 가 null 이면 읽지 않는다 (§4.4)
 change_ranges: list[DeclaredRange] (min 1)
-  range_id: str
+  range_id: str                                change range 사이에서 유일. 중복은 spec_file (U) (PO 결정 2026-12-12)
   range_m: [lo, hi]                            lo < hi, 공통 격자 station, 축 안, 다른 change·stability
                                                range 와 station 공유 없음 (맞닿음 포함, §5.4-3)
   intent: Literal["excavation","convergence","support_installation","unknown"]   보고 전용 (§13)
@@ -1487,10 +1487,26 @@ base):
 * `ChangePairRecord` validator:
   * claim ⇔ `CHANGE_VOLUME ∈ judgement.claims` ⇔ 모든 check pass.
   * claim 이 `change_volume` 이면 저장된 `datum_check.gate` 와 `significance.gate` 가 모두 frozen·passed.
+  * `datum_check.gate.frozen == (thresholds is not None)` (PO 검토, PR #21). §4.3 `GateVerdict` 의 "frozen = 값이
+    있는 threshold 가 주어졌다" 를 record 안에서 강제한다.
+  * `significance.rule` 은 null 이다. §5.6 "Phase 7 은 규칙도 이름도 정하지 않는다" 를 record 에 옮긴 것이다.
   * `maturity` 는 §4.3 도출 문구.
   * `order_basis` 는 `capture_order` 가 pass 이면 `capture_time`, 아니면 `caller`.
   * role 은 a/b.
   * `spec.thresholds`·`thresholds`·`thresholds_sha256` 은 셋 다 있거나 셋 다 null.
+* PO 검토 (PR #21): 모델만으로 JSON 을 읽는 코드가 위조 claim 을 믿지 않도록 (§8.3-1 의 `ChangeReport.claim`
+  Literal 과 같은 이유) record 자기 정합 규칙을 더했다.
+  * `SignificanceRecord`: `gate.frozen` 이면 `rule` 이 non-null (PO 지시).
+  * `ChangePairRecord`: frame gate frozen ⇔ thresholds 있음 (PO 지시), `significance.rule` null (위).
+  * 마지막 규칙은 PO 지시 두 규칙에 작성자가 더한 것이다. 두 규칙만으로는 `rule` 에 아무 문자열을 넣은 위조
+    record (모든 check pass, claim `change_volume`, 두 gate frozen·passed) 가 통과한다. 그래서 "Phase 7 에서
+    claim 이 `change_volume` 인 record 를 만들 수 없다" 는 결과가 성립하지 않는다. 근거는 계약 §5.6 문장이고,
+    새 유의성 규칙·이름·threshold 는 없다 (validator 하나를 더했을 뿐이다).
+  * 결과: Phase 7 record 는 frozen 유의성 gate 를 가질 수 없고, claim validator 의 gate 조항을 채울 수 없다.
+    claim 이 `change_volume` 인 record 는 JSON 편집으로도 로드되지 않는다. 부여 분기는 순수 `judge_change` 표
+    테스트 (`ChangeJudgement`) 에만 있다 (AD-1).
+  * `check_change_record` 의 `significance` 대조는 그대로 둔다. 모델이 볼 수 없는 편집 (gate 의 `reasons`) 을
+    잡는다.
 * `ChangeThresholds`:
   * `frame_gate` 에는 세 이름이 정확히 있어야 한다. `{}`·일부만·오타·null 이면 빠졌거나 모르는 이름을 적은
     `ContractError` 다.
@@ -1547,6 +1563,14 @@ base):
 
   `_u_checks` 의 source·scale 분기는 검증된 `EpochSide` 에서는 도달할 수 없다. 방어용 재진술로 남겼고 주석에
   그렇게 적었다.
+
+  **PO 결정 (2026-12-12):** 이 안 (적재를 단계로 나눠 5·6 단계를 판정) 대로 간다. 계약은 개정하지 않는다. §4.3
+  이 `source`·`scale_basis` 를 Literal 로 정했으므로 적재 쪽 판정은 어차피 필요하다. C2 조건:
+  * 4 단계 pair identity 판정은 함수 하나이고, 적재 단계와 `judge_change` 가 함께 쓴다 (규칙 두 벌 금지).
+  * 테스트: 4·5 단계를 동시에 어기는 pair 는 4 단계 check 이름으로 거부된다.
+  * 테스트: registration 있음, `CenterlineRef.frame ≠ TLS_GLOBAL`, `source ≠ tls`, `scale_basis ≠ tls_pose` 가
+    각각 해당 check 이름으로 거부된다.
+  * 이 조건으로 구현할 수 없으면 S2 로 멈추고 보고한다.
 * 7 단계는 epoch 별 `EpochGrid` 의 interval·thickness·bins 정확 일치, frame `TLS_GLOBAL`, station 목록
   (`EPS_M`) 일치를 본다. record 의 `grid` 는 공통 격자 하나뿐이다. 그래서 C1 의 `check_change_record` 는 두 쪽에
   같은 격자를 넣고, 이 check 를 자명하게 통과한다. 두 section record 를 다시 읽는 재판정은 C2 가 한다.
@@ -1556,10 +1580,13 @@ base):
   * support 와 holdout_A·holdout_B·change·stability 의 교집합은 닫힌 구간으로 본다. 한 점에서 맞닿는 것도
     교집합이다 (`= ∅` 를 문자 그대로, fail closed).
   * stability range 끼리의 겹침은 계약이 금지하지 않으므로 거부하지 않는다.
-  * change range 의 `range_id` 중복도 계약이 `spec_file` 거부로 적지 않았으므로 거부하지 않는다 (PO 에게 보고).
+  * change range 의 `range_id` 중복: 처음에는 계약이 `spec_file` 거부로 적지 않았으므로 거부하지 않고 PO 에게
+    보고했다. **PO 결정 (2026-12-12):** `spec_file` (U) 로 거부한다. §4.1 을 한 줄 개정했고 ARCHITECTURE §14 에
+    기록했다. `ChangePairSpec` validator 가 거부하고 `parse_spec` 이 `spec_file` 로 감싼다. 격자가 필요 없는 검사라
+    2 단계에서 끝난다.
   * 지시서는 격자가 필요한 range 검증을 C2 에 두었지만, §6 8 단계는 `judge_change` 의 단계이므로 (AD-2) C1 에서
     `judge_change` 가 받은 격자로 판정한다. C1 의 `parse_spec` 은 격자 없이 되는 것 (`lo < hi`, 모르는 키, 필수
-    필드, Literal 밖 값) 만 본다.
+    필드, Literal 밖 값, `range_id` 중복) 만 본다.
 * 9 단계: `point_sha256` 은 늘 비교한다. `run_id`·`surface_id`·reference `point_sha256` 은 양쪽이 non-null 일
   때만 비교한다.
 * U 통과 뒤의 입력 정합 전제 (check 가 아니다. 실패하면 `ContractError("judge_change inputs do not belong
@@ -1688,6 +1715,26 @@ base):
 * granted 분기는 `judge_change` 에 test 전용 frozen `GateVerdict` 를 직접 넣은 `granting_pair()` 에서만 나온다.
   그 judgement 는 record 로 조립하지 않는다. record 는 `make_record` 가 `judge_product` 로만 만든다.
 * `enforce_outcome` 를 건너뛴 record 는 테스트 안에서 `monkeypatch` 로만 만든다.
+* PO 검토 (PR #21) 로 더한 테스트. 부모 commit `1c926e5` 의 제품 코드 (테스트는 새 것) 로 돌린 결과와, 규칙을
+  하나씩 끈 결과를 적는다.
+  * `test_record_with_a_frozen_significance_gate_does_not_load` (4 case): PO 가 적은 위조 JSON (`forged-significance`),
+    같은 위조에 `rule` 을 채운 것 (`forged-with-rule`), frozen·미통과, thresholds 없음. 앞의 둘은 부모에서 record 가
+    로드되어 실패한다 (DID NOT RAISE). 뒤의 둘은 부모에서도 claim validator 의 gate 조항으로 거부되었고, 메시지가
+    달라 실패할 뿐이다. 그래서 부모에서 실패한 것이 위조 로드를 보여 주는 case 는 앞의 둘이다.
+  * `test_significance_record_refuses_a_frozen_gate_without_a_rule`: 부모에서 로드되어 실패한다.
+  * `test_record_frame_gate_is_frozen_exactly_when_thresholds_are_supplied` (3 case, 양방향): 셋 다 부모에서 로드되어
+    실패한다 (PO 의 "thresholds 없이 frame gate frozen" 은 앞의 두 case).
+  * `test_spec_refuses_a_repeated_change_range_id`: PO 결정 (b). 부모에서 실패한다.
+  * `test_inputs_that_do_not_belong_to_the_spec_are_refused` 에 `datum_check.declaration ≠ spec.datum_declaration`
+    한 줄을 더했다. 규칙은 C1 부터 있었으므로 부모에서는 통과하고, 그 규칙을 끄면 실패한다 (전에는 꺼도 실패하는
+    테스트가 없었다).
+  * 기존 `test_record_change_volume_needs_both_stored_gates_frozen_and_passed` 에는 case (a) (유의성 gate 가 제품
+    경로대로 unfrozen) 만 남겼다. 옛 case (b) frozen·미통과, (c) thresholds 없음, (d) "두 gate 가 frozen·passed 이면
+    로드된다" 는 `test_record_with_a_frozen_significance_gate_does_not_load` 로 옮겼고, (d) 는 이제 로드되지 않음을
+    단언한다.
+  * `test_check_change_record_refuses_a_forged_significance_gate` 의 frozen·passed 편집은 이제 `ValidationError` 를
+    단언한다 (부모에서는 로드되어 실패한다). 같은 테스트가 `reasons` 편집으로 `check_change_record` 의
+    `significance` 대조를 계속 지킨다 (그 대조를 끄면 실패함 확인).
 
 ### 12.3 negative test 대응 (§9)
 

@@ -388,6 +388,14 @@ class ChangePairSpec(VersionedModel):
 
     @model_validator(mode="after")
     def _ranges_ordered(self) -> ChangePairSpec:
+        # PO decision 2026-12-12 (contract §4.1): a repeated change range_id is a spec_file
+        # refusal (U).
+        ids = [r.range_id for r in self.change_ranges]
+        dup = sorted({i for i in ids if ids.count(i) > 1})
+        if dup:
+            raise ValueError(
+                f"change range ids must be unique; repeated: {', '.join(map(repr, dup))}"
+            )
         for r in self.stability_ranges_m:
             _check_interval(r, "stability range")
         for r in self.datum_support_ranges_m:
@@ -938,6 +946,10 @@ class SignificanceRecord(_Strict):
     def _terms(self) -> SignificanceRecord:
         if list(self.undefined_terms) != list(UNDEFINED_TERMS):
             raise ValueError(f"undefined_terms is the constant {list(UNDEFINED_TERMS)}")
+        if self.gate.frozen and self.rule is None:
+            raise ValueError(
+                "a frozen significance gate needs the rule it was frozen for, and rule is null"
+            )
         return self
 
 
@@ -1026,6 +1038,23 @@ class ChangePairRecord(VersionedModel):
     def _consistent(self) -> ChangePairRecord:
         if self.epoch_a.role != "a" or self.epoch_b.role != "b":
             raise ValueError("epoch_a must have role 'a' and epoch_b role 'b'")
+        # Self-consistency of the stored gates, so that a record cannot be read as granting what
+        # its own fields rule out (same reason as ChangeReport.claim, §8.3-1):
+        # ``frozen`` says frame thresholds with values were supplied (§4.3 GateVerdict), ...
+        if self.datum_check.gate.frozen != (self.thresholds is not None):
+            raise ValueError(
+                "datum_check.gate.frozen is True exactly when thresholds are supplied "
+                f"(frozen={self.datum_check.gate.frozen}, thresholds "
+                f"{'set' if self.thresholds is not None else 'null'})"
+            )
+        # ... and Phase 7 defines no significance rule or name (§5.6, §13 #2), so there is no
+        # rule a significance gate could have been frozen for: with SignificanceRecord's own
+        # "frozen needs a rule", no Phase 7 record can hold a frozen significance gate.
+        if self.significance.rule is not None:
+            raise ValueError(
+                "significance.rule is null in Phase 7: the contract defines no significance rule "
+                "(docs/PHASE7_CONTRACT.md §5.6, §13 #2)"
+            )
         # claim == "change_volume" ⇔ CHANGE_VOLUME ∈ judgement.claims ⇔ every check passes, and a
         # granted claim needs both stored gate verdicts frozen and passed (§4.3, AD-1).
         granted = self.claim == "change_volume"

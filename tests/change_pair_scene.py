@@ -383,9 +383,12 @@ def make_datum(
     p90: float = 0.009,
     rmse: float = 0.006,
     gate: GateVerdict | None = None,
+    statement: str | None = None,
 ) -> DatumCheck:
     support = [SUPPORT] if support is None else support
-    decl = DatumDeclaration(**DECLARATION)
+    decl = DatumDeclaration(
+        **(DECLARATION | ({} if statement is None else {"statement": statement}))
+    )
     if not support:
         n_a = n_b = 0
     return DatumCheck(

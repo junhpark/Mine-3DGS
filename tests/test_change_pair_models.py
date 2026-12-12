@@ -23,16 +23,17 @@ from minegs.eval.change.pair import (
     GateVerdict,
     NearestNeighbourStats,
     RangeResult,
+    SignificanceRecord,
     StabilityEvidence,
     StationDelta,
     canonical_capture,
     capture_order,
-    check_change_record,
     derive_maturity,
     parse_capture_date,
     parse_spec,
     parse_thresholds,
     refusal_line,
+    significance_record,
 )
 from minegs.eval.protocol import Claim, Protocol
 from pydantic import ValidationError
@@ -194,6 +195,23 @@ def test_spec_refuses_values_outside_the_closed_vocabulary(field, value):
     d["change_ranges"][0][field] = value
     with pytest.raises(ContractError, match="spec_file"):
         parse_spec(d)
+
+
+def test_spec_refuses_a_repeated_change_range_id():
+    """PO decision 2026-12-12 (§4.1): a repeated ``range_id`` is a ``spec_file`` refusal (U)."""
+    d = spec_dict()
+    first = dict(d["change_ranges"][0])
+    other = first | {"range_m": [first["range_m"][1] + 4.0, first["range_m"][1] + 6.0]}
+    d["change_ranges"] = [first, other]
+    with pytest.raises(
+        ContractError, match=r"(?s)check spec_file \(U\).*must be unique; repeated: 'R1'"
+    ):
+        parse_spec(d)
+    d["change_ranges"] = [first, other | {"range_id": first["range_id"] + "b"}]
+    assert [r.range_id for r in parse_spec(d).change_ranges] == [
+        first["range_id"],
+        first["range_id"] + "b",
+    ]
 
 
 def test_spec_refuses_no_change_range_and_empty_declaration():
@@ -622,8 +640,9 @@ def test_record_refuses_change_volume_unless_every_check_passes():
 def _all_pass_change_volume(rec, *, significance_gate=None):
     """A record dump edited so that every check passes and the claim is change_volume.
 
-    The judgement and claim stay self-consistent (claim ⇔ claims ⇔ every check passes), so only
-    the gate clause of the claim validator stands between this dict and a loaded record.
+    The judgement and claim stay self-consistent (claim ⇔ claims ⇔ every check passes), so what
+    stands between this dict and a loaded record is the record's gate rules: the claim
+    validator's gate clause and the stored-gate self-consistency rules (PO review of PR #21).
     """
     d = rec.model_dump(mode="json")
     for c in d["judgement"]["checks"]:
@@ -639,37 +658,72 @@ def _all_pass_change_volume(rec, *, significance_gate=None):
 
 def test_record_change_volume_needs_both_stored_gates_frozen_and_passed():
     """§4.3 claim validator, AD-1: ``change_volume`` loads only when every check passes *and* both
-    stored gate verdicts (``datum_check.gate``, ``significance.gate``) are frozen and passed. The
-    one forged record that does load is refused by ``check_change_record`` (§9 record).
+    stored gate verdicts (``datum_check.gate``, ``significance.gate``) are frozen and passed.
     """
-    frozen_pass = {"frozen": True, "passed": True, "reasons": []}
     with_t = make_record(product_pair(), make_thresholds())
     assert with_t.datum_check.gate.frozen and with_t.datum_check.gate.passed
     assert not with_t.significance.gate.frozen
-    # (a) significance gate as the product path stores it: not frozen
+    # significance gate as the product path stores it: not frozen
     with pytest.raises(ValidationError, match="gates frozen and passed"):
         ChangePairRecord.model_validate(_all_pass_change_volume(with_t))
-    # (b) significance frozen but not passed
-    with pytest.raises(ValidationError, match="gates frozen and passed"):
-        ChangePairRecord.model_validate(
-            _all_pass_change_volume(
-                with_t, significance_gate={"frozen": True, "passed": False, "reasons": ["x"]}
-            )
-        )
-    # (c) the frame gate is the unfrozen one (no thresholds), significance frozen and passed
-    no_t = make_record(product_pair())
-    assert not no_t.datum_check.gate.frozen
-    with pytest.raises(ValidationError, match="gates frozen and passed"):
-        ChangePairRecord.model_validate(
-            _all_pass_change_volume(no_t, significance_gate=frozen_pass)
-        )
-    # (d) both stored gates frozen and passed: the record loads, and does not re-derive
-    forged = ChangePairRecord.model_validate(
-        _all_pass_change_volume(with_t, significance_gate=frozen_pass)
-    )
-    assert forged.claim == "change_volume"
-    with pytest.raises(ContractError, match="stored significance does not follow"):
-        check_change_record(forged)
+
+
+FROZEN_PASS_JSON = {"frozen": True, "passed": True, "reasons": []}
+
+
+@pytest.mark.parametrize(
+    "thresholds, significance, rule, fragment",
+    [
+        # the PO review's forged record: every check passes, claim change_volume, frame gate
+        # derived from supplied thresholds, significance gate edited to frozen+passed
+        (True, FROZEN_PASS_JSON, None, "frozen significance gate needs the rule"),
+        # the same with a rule name filled in: Phase 7 has no rule to name (§5.6)
+        (True, FROZEN_PASS_JSON, "z-test k=2", r"significance\.rule is null in Phase 7"),
+        # frozen but not passed
+        (True, {"frozen": True, "passed": False, "reasons": ["x"]}, None, "needs the rule"),
+        # no thresholds (frame gate not frozen), significance frozen+passed
+        (False, FROZEN_PASS_JSON, None, "frozen significance gate needs the rule"),
+    ],
+    ids=["forged-significance", "forged-with-rule", "frozen-not-passed", "no-thresholds"],
+)
+def test_record_with_a_frozen_significance_gate_does_not_load(
+    thresholds, significance, rule, fragment
+):
+    """PO review of PR #21 (§12.2 C1): a ``change_volume`` record cannot be built in Phase 7, even
+    by editing JSON. ``SignificanceRecord`` refuses a frozen gate without a rule, and
+    ``ChangePairRecord`` refuses any rule (§5.6), so no record holds a frozen significance gate
+    and the claim validator's gate clause cannot be met. The granted branch stays in the pure
+    ``judge_change`` table tests (``ChangeJudgement``, AD-1)."""
+    rec = make_record(product_pair(), make_thresholds() if thresholds else None)
+    d = _all_pass_change_volume(rec, significance_gate=significance)
+    d["significance"]["rule"] = rule
+    with pytest.raises(ValidationError, match=fragment):
+        ChangePairRecord.model_validate(d)
+
+
+def test_significance_record_refuses_a_frozen_gate_without_a_rule():
+    with pytest.raises(ValidationError, match="needs the rule"):
+        SignificanceRecord(rule=None, gate=GateVerdict(**FROZEN_PASS_JSON))
+    assert significance_record().gate.frozen is False and significance_record().rule is None
+
+
+@pytest.mark.parametrize(
+    "thresholds, gate",
+    [
+        (False, {"frozen": True, "passed": False, "reasons": ["edited"]}),
+        (False, FROZEN_PASS_JSON),
+        (True, {"frozen": False, "passed": False, "reasons": ["edited"]}),
+    ],
+    ids=["no-thresholds-frozen-failed", "no-thresholds-frozen-passed", "thresholds-not-frozen"],
+)
+def test_record_frame_gate_is_frozen_exactly_when_thresholds_are_supplied(thresholds, gate):
+    """PO review of PR #21 (§12.2 C1): ``datum_check.gate.frozen == (thresholds is not None)``
+    (§4.3 GateVerdict: ``frozen`` says a threshold with values was supplied)."""
+    rec = make_record(product_pair(), make_thresholds() if thresholds else None)
+    d = rec.model_dump(mode="json")
+    d["datum_check"]["gate"] = gate
+    with pytest.raises(ValidationError, match="frozen is True exactly when thresholds"):
+        ChangePairRecord.model_validate(d)
 
 
 def test_record_derived_fields_cannot_be_edited():

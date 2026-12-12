@@ -252,8 +252,9 @@ def _wrap_file_error(name: CheckName, where: str, e: Exception) -> ContractError
 
 
 def parse_spec(data: Any, *, where: str = "change pair spec") -> ChangePairSpec:
-    """Step 2, ``spec_file``: unknown keys, missing fields, ``lo ≥ hi`` and values outside the
-    closed vocabularies are refused (U). Reading the file is the caller's (C2/C3)."""
+    """Step 2, ``spec_file``: unknown keys, missing fields, ``lo ≥ hi``, values outside the
+    closed vocabularies and a repeated change ``range_id`` are refused (U). Reading the file is
+    the caller's (C2/C3)."""
     if not isinstance(data, dict):
         raise u_refusal("spec_file", f"{where}: expected a mapping at top level")
     try:

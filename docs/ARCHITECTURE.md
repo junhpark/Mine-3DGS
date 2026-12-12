@@ -488,4 +488,6 @@ end-to-end MVP(v0.1) → **3** 영상·360 독립 재구성 → **4** Advanced G
   "primary" 형식은 없으며, 축은 변환하지 않고 `export.json` 이 선언한다. golden-gate report 에 additive key
   `tls_sample_sha256` 을 더한다 (Phase 0C artifact, 기존 key 불변). 호출자 없는 compare helper 는 지운다.
   Gaussian 은 병합하지 않는다 (chunk 는 layer·파일 별도). 근거: [docs/PHASE8_CONTRACT.md](PHASE8_CONTRACT.md).
+* 2026-12-12 — Phase 7 C1 검토 PO 결정: change range 의 `range_id` 중복은 `spec_file` (U) 로 거부한다
+  (§4.1 한 줄 개정, §12.2 C1). 근거: [docs/PHASE7_CONTRACT.md](PHASE7_CONTRACT.md).
 * 보류 — GLUEMAP: 갱도 조건에 특화되나 의존성 무거움. Phase 2 이후 experimental 백엔드.

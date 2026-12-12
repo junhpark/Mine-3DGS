@@ -378,6 +378,8 @@ def test_inputs_that_do_not_belong_to_the_spec_are_refused():
         p.but(stations=p.stations[:-1]).judge()
     with pytest.raises(ContractError, match="do not belong together"):
         p.but(datum_check=make_datum([(30.0, 38.0)], gate=FROZEN_PASS)).judge()
+    with pytest.raises(ContractError, match="declaration is not the spec's datum_declaration"):
+        p.but(datum_check=make_datum(gate=FROZEN_PASS, statement="another datum")).judge()
     with pytest.raises(ContractError, match="do not belong together"):
         p.but(judgement_b=holdout_judgement([(8.0, 30.0)])).judge()
     with pytest.raises(ContractError, match="role 'a' first"):
@@ -1008,15 +1010,25 @@ def _tampered(rec, edit):
 
 
 def test_check_change_record_refuses_a_forged_significance_gate():
-    """§9 제품 경로 회귀: a record whose significance gate was edited to frozen+passed."""
+    """§9 제품 경로 회귀: a record whose significance gate was edited.
+
+    Edited to frozen+passed it no longer loads (PO review of PR #21: a frozen significance gate
+    needs a rule and Phase 7 has none). An edit the model cannot see — the gate's reasons — is
+    refused by ``check_change_record``, which re-derives the whole block."""
     rec = _record(make_thresholds())
     assert rec.significance.gate.frozen is False
     assert rec.judgement.check("significance_gate").status == "undecidable"
 
-    def edit(d):
+    def frozen_pass(d):
         d["significance"]["gate"] = {"frozen": True, "passed": True, "reasons": []}
 
-    forged = _tampered(rec, edit)  # still a valid record: its claim is geometry_diagnostic
+    with pytest.raises(ValidationError, match="frozen significance gate needs the rule"):
+        _tampered(rec, frozen_pass)
+
+    def reasons(d):
+        d["significance"]["gate"]["reasons"] = ["edited"]
+
+    forged = _tampered(rec, reasons)  # still a valid record: its claim is geometry_diagnostic
     with pytest.raises(ContractError, match="stored significance does not follow"):
         check_change_record(forged)
 
