@@ -1736,6 +1736,388 @@ base):
     단언한다 (부모에서는 로드되어 실패한다). 같은 테스트가 `reasons` 편집으로 `check_change_record` 의
     `significance` 대조를 계속 지킨다 (그 대조를 끄면 실패함 확인).
 
+#### C2
+
+계약이 정하지 않았거나 구현에 넘긴 곳, 그리고 C2 에 적용한 PO 결정만 적는다. C1 기록과 달라진 곳은 그렇다고
+적는다.
+
+**PO 확인 항목.** 계약이 정하지 않은 곳에서 고른 해석이다. 아래 각 묶음에 "PO 확인 n" 으로 표시했다. 바꾸려면 PO
+결정이 필요하다.
+1. reference series 가 pair 격자 밖이면 `grid_identical` (U) 로 거부한다 (diagnostics).
+2. `artifact_sync_verified_reported` 를 run_dir 의 `remote.json` 에서 읽는다. 그래서 `check_change_record` 가
+   `remote.json` 도 결속한다 (3 단계, `check_change_record`).
+3. `grid.validity_rule` 의 두 값을 `extract_sections` 의 서명 기본값에서 읽는다 (record 조립).
+4. `provenance.parents` 에 닿지 못한 run 의 run·surface id 도 담는다 (record 조립).
+5. spec 의 datum declaration 문장을 record notes 에 옮긴다. §10 의 합성 전용 가정이 이 경로로 들어간다 (record 조립).
+6. `change_id` 를 CLI 가 아니라 library pipeline 이 만든다. C1 기록을 바꾼다 (record 조립).
+7. radial Δr 는 한 epoch 만 관측인 station 을 쓰지 않는다 (diagnostics).
+
+**모듈과 공개 서명.**
+* 새 모듈 셋:
+  * `minegs/eval/change/pair_load.py`: §6 2–6 단계의 I/O (spec·thresholds 파일, epoch 적재와 결속, 쌍 허용).
+  * `minegs/eval/change/pair_measure.py`: 측정 (§5.5·§5.6·§5.2). 순수 함수이고 파일을 읽는 것은
+    `read_init_points` 하나다.
+  * `minegs/eval/change/pair_eval.py`: library pipeline 과 `check_change_record` 의 artifact 쪽 절반.
+* `pair.py` 에 `PairFacts`·`admission_checks`·`rederive_record` 를 더해 `__all__` 로 내보낸다. 새 모듈 셋의 이름은
+  `pair` 에서 다시 내보내지 않고 각자의 경로로 import 한다 (`pair_load` 가 `pair` 를 import 한다). C1 모델
+  (`pair_records.py`) 과 `minegs/eval/change/__init__.py` 는 바꾸지 않았다.
+* 순환 import 를 피하는 방법: `pair_measure` 는 `pair` 를 이름이 아니라 모듈로 import 하고
+  (`from minegs.eval.change import pair as _judge`) `u_refusal`·`frame_gate_of` 를 호출할 때 찾는다.
+  `check_change_record` 는 `pair_eval` 을 호출 시점에 import 한다.
+* 서명:
+
+  ```
+  load_spec_file(path) -> LoadedSpec                                 # 2 단계
+  resolve_spec_paths(spec, base) -> ChangePairSpec                   # base=None 은 절대 경로만
+  load_epoch(role, epoch_input: EpochInput) -> EpochLoad             # 3 단계, epoch 하나
+  load_pair(spec, spec_dir) -> LoadedPair                            # 3 단계 A → B, 4–6 단계, 두 EpochSide
+  named_shared_inputs(manifest, centerline_file) -> (SharedInputs, 비교 집합)
+  PairFacts(...), PairFacts.of_side(side); admission_checks(a, b, spec) -> list[Check]   # 4–6 단계
+  measure_pair(series_a, series_b, spec) -> PairMeasurements(stations, change_ranges, stability)
+  measure_diagnostics(series_a, series_b, change_ranges, reference_a=None, reference_b=None)
+      -> Diagnostics
+  measure_datum_check(points_a, points_b, *, T_tls_from_local_a, T_tls_from_local_b, axis,
+                      support_ranges_m, declaration, sampling, thresholds) -> DatumCheck
+  read_init_points(path) -> ndarray                                  # float64, LOCAL_METRIC
+  nn_stats(query, reference); self_spacing_median_m(points); support_mask(axis, points_tls, support_ranges_m)
+  evaluate_change_pair(spec_path, *, diagnostic: bool) -> ChangePairRecord   # §6 2–21 단계, 쓰지 않음
+  reopen_record(record) -> Reopened; check_derived_lines(record, reopened, product)
+  rederive_record(record, inputs: JudgeInputs) -> ProductJudgement
+  ```
+* AD-2 의 `load_epoch` 는 3 단계의 epoch 하나 적재 (`EpochInput` → `EpochLoad`) 다. AD-2 는 `load_epoch` 를
+  `EpochInput` → `EpochSide` 로, 지시서 §4 C2 는 §6 3–5 단계로 적었지만, C1 기록 (4–6 단계가 통과한 뒤에
+  `EpochSide` 를 만든다) 대로 4–6 단계 판정과 `EpochSide` 생성은 `load_pair` 가 한다.
+* `change.py` docstring 의 "the C2 pair kernel … does not exist yet" 를 현재형으로 고쳤다 (C1 기록의 약속).
+  `test_diff_sections_and_the_pair_kernel_share_the_gap_rule_and_the_integrator` 가 두 경로가 같은 coverage helper
+  를 부르고 같은 입력에서 같은 ΔV 를 냄을 고정한다.
+
+**2 단계 파일 읽기.**
+* spec·thresholds 는 `load_structured` (utf-8-sig) 로 읽는다. 파일 없음, `UnicodeDecodeError` (UTF-8 로 저장하라는
+  안내, BOM 허용), YAML 오류, JSON 오류는 모두 `spec_file`/`thresholds_file` (U) 다. YAML 오류는 위치만 적고
+  내용은 적지 않는다 (`VersionedModel.load` 선례).
+* thresholds 경로도 spec 파일 디렉터리 기준이다. `spec_sha256`·`thresholds_sha256` 은 원래 파일 바이트의
+  `sha256_file` 이다. 파싱과 digest 가 같은 파일을 두 번 읽지만 digest 는 기록 전용이라 그대로 두었다.
+* `resolve_spec_paths(spec, None)` 과 `load_pair(spec, None)` 은 모든 경로가 절대 경로인 spec (record 에 저장된
+  해석된 spec, §4.1) 만 받는다. 상대 경로는 cwd 에 기대므로 `spec_file` (U) 로 거부한다. `load_epoch` 도 같다.
+* 지시서 §3.4 의 계약 밖 테스트 (한글 디렉터리, UTF-8 BOM, spec 디렉터리 기준 상대 경로, cp949 거부) 는 library
+  수준에서 다음 둘이 한다. 한글 디렉터리 아래에는 spec 만 두었다 (threshold·dataset 은 아니다). 동작은 바꾸지
+  않았고, CLI 수준은 C3 다.
+  * `test_spec_paths_resolve_against_the_spec_file_not_the_cwd`
+  * `test_an_unreadable_spec_file_is_refused_by_name`
+
+**3 단계 적재와 결속 (§4.4).**
+* epoch A 를 3 단계 끝까지 적재한 뒤 B 를 적재한다 (`test_step_3_loads_epoch_a_completely_before_epoch_b`). 한
+  epoch 안의 순서는 manifest → dataset hash 재계산 → `build_config_verified` → dataset 축 → section record 와
+  reference section record 의 `check_section_record` → run 도달 → `run_binding` → `e2e_report_binding` 이다.
+* manifest 를 읽지 못함 (파일 없음, strict layout 위반) 은 닫힌 어휘 안에서 `build_config_verified` 로 낸다. 대조할
+  `config_hash` 가 없기 때문이다.
+* `build_config.json` 은 utf-8 artifact 로 읽는다. 없음·읽기 불가·`config` 블록 없음·`config_hash` 불일치는
+  `build_config_verified` 다. 그 뒤 `config` 의 `source_frame`·`initialization`·`centerline` 하위 블록만 각자의
+  모델 (`SourceFrameConfig`·`InitializationConfig`·`CenterlineConfig`) 로 검증하고 다섯 값 (`mode`·
+  `T_tls_from_source`·`voxel_m`·`max_points`·`centerline.file`) 만 쓴다.
+  * `source_frame`·`initialization` 에 키가 없으면 기본값을 채우지 않고 `build_config_verified` 로 거부한다.
+  * `config.centerline` 이 없으면 공급 centerline 이 없는 것으로 읽는다 (입력 증인 digest 가 null, 6 단계 E).
+* section record 의 파일 없음·JSON/UTF-8 오류·YAML 오류·schema 위반·bare series 는 `section_record` (U) 다.
+  YAML 오류 (`.yaml`/`.yml` 로 저장한 record) 는 spec·threshold 파일처럼 위치만 적고 내용은 적지 않는다
+  (C2 hostile review H-1). `check_change_record` 의 재오픈도 같은 거부를 받고, 그 밖의 YAML 오류도
+  `ContractError` 로 바꾼다. manifest 에
+  centerline 이 없거나 축 파일을 읽지 못해도 `section_record` 다 (`check_section_record` 가 축을 대조하기 때문이다).
+  `LOCAL_METRIC` 축은 대조에만 쓰려고 TLS_GLOBAL 로 옮기고, frame 자체는 6 단계 `axis_common` 이 거부한다.
+* reference section 에도 `check_section_record` 를 돌린다. kind 는 검사하지 않는다 (계약에 규칙이 없다).
+* run 도달은 §5.4-6 의 세 조건 그대로다. `check_run` 실패와 `run.run_id ≠ surface.run_id` 는 모두 `run_binding`
+  (U) 다.
+* e2e report 는 `Phase2Report.load` (strict schema) 로 읽는다. 파일 없음·읽기 불가와 세 키의 null·불일치는
+  `e2e_report_binding` (U) 이고 메시지에 해당 필드를 모두 적는다. `real_renderer_execution` 은
+  `report.reconstruction.real_renderer_execution is True` 다.
+* run 에 닿지 못하면 적재기 note "epoch x reaches no run (compute=null …)" 를 남기고, spec 이 report 를 이름
+  붙였으면 "; its e2e report was not read" 를 덧붙인다 (§4.3 "notes 에 기록").
+* §5.1-4 의 공유 입력은 path 로 찾아 그 asset 만 뺀다. digest 값으로 빼지 않으므로 같은 바이트의 다른 입력은 비교
+  집합에 남는다. path 하나에 서로 다른 digest 가 여럿 걸리면 그 공유 입력의 digest 는 null 이고 (입력 증인 E) 그
+  asset 은 모두 빠진다. `raw_asset_sha256` 은 정렬·중복 제거한 비교 집합이다.
+* `claim_evidence_refusal`·`max_point_gap_m` 은 change ∪ stability range 로 `check_claim_evidence` 를 돈 결과다.
+  그 안에서 난 `ContractError` (depth manifest 재검증 실패, legacy `chunk_id` run 의 view 미결정 등) 는 U 가 아니라
+  "claim evidence could not be re-derived" 로 시작하는 claim evidence 거부 (E) 로 기록한다 (§4.4 표에서 재절단은
+  E). 그래서 legacy chunk run 은 10 단계 N 이 class 를 정한다.
+* `compute` (§5.8, 닿은 `run.json`):
+  * `expected_trainer_config_sha256 = config_hash(run.expected_trainer_config)`. fingerprint 의 `canonical_json`
+    비교를 고정 폭으로 담은 것이다.
+  * `depth_supervision_used = run.depth_supervision is not None`.
+  * `remote_provider_execution = runner == "runpod" and remote_execution is not None` (`compare_execution` 선례).
+  * `run_dir` 은 surface 가 기록한 경로를 `str(Path(…))` 로 적은 것이다 (resolve 하지 않는다).
+  * `depth_manifest_id` 는 `surface.parameters`, `renderer {name, version}` 은 depth_dir 의
+    `DepthManifest.renderer` 에서 읽는다. surface 가 `minegs_render` 이고 manifest 가 있을 때만 채운다. manifest 를
+    읽지 못하면 둘 다 null 이다 (그때는 claim evidence 가 E 로 거부한다).
+  * **PO 확인 2.** `artifact_sync_verified_reported` 는 `run.json` 에 없다 (§5.8 은 compute 를 `run.json` 에서
+    읽는다고 적는다). run_dir 의 `remote.json` 이 보고하는 값을 읽는다 (`compare_execution` 선례). 파일이 없으면
+    null 이고, 읽을 수 없으면 거부 사유를 만들지 않고 null 과 note 다 (판정에 쓰지 않는 정보다). 파일에 키가 없으면
+    false 다 (producer `RemoteExecutionRecord` 는 늘 쓴다). `check_change_record` 가 `EpochSide` 전체를 대조하므로
+    기록 뒤 보고값이 바뀌게 `remote.json` 을 고치거나 지우면 거부된다. §4.3 의 재오픈 목록에는 `remote.json` 이
+    없다. 이 값을 늘 null 로 두거나 대조에서 빼려면 PO 결정이 필요하다.
+* `execution.real_gpu_training` 은 run 에 닿았고 `real_gpu_evidence(run)` 일 때 true 다.
+* `holdout_ranges_m` 은 바뀌지 않은 `judge(manifest).holdout_ranges_m` 이고, 그 `Judgement` 는 `LoadedEpoch` 로
+  넘긴다 (`EpochSide` 에 사본 없음).
+* init 점은 manifest 의 `initialization.file` 과 무관하게 `dataset_dir/init_points.ply` (`DATASET_HASH_PATTERNS` 가
+  이름으로 묶는 파일, AD-4) 와 그 sha256 이다. `sampling` 의 `voxel_m`·`max_points` 는 `config.initialization`,
+  `n_points` 는 `manifest.initialization.n_points` 다.
+* 적재한 사실이 `EpochSide` validator 를 통과하지 못하면 pydantic `ValidationError` 를 감싼 `ContractError` 다.
+
+**4–6 단계 (PO 결정 (a)).**
+* PO 결정 (2026-12-12, C1 기록) 대로 계약은 개정하지 않고, 적재를 단계로 나눠 5·6 단계를 판정한다.
+* 4–6 단계 U 의 구현은 `pair.py` 의 `admission_checks(a: PairFacts, b: PairFacts, spec)` 하나다.
+  * 적재기는 manifest 와 검증된 `build_config.json` 에서 `PairFacts` 를 만든다. registration 유무,
+    `CenterlineRef.frame`, 공유 입력을 뺀 비교 집합이 여기 들어간다. 두 epoch 의 3 단계가 끝난 뒤 한 번 부르고,
+    통과한 뒤에만 `EpochSide` 를 만든다.
+  * `judge_change` 는 `PairFacts.of_side(side)` 로 같은 함수를 부르고 그 뒤 7–9 단계를 돈다. `of_side` 는
+    `EpochSide` 에 필드가 없는 registration (없음) 과 `CenterlineRef.frame` (`TLS_GLOBAL`) 을 "이미 허용됨" 으로
+    재진술한다.
+  * 함수 안의 순서는 §6 그대로다. 4 단계 (`epoch_declared`·`epoch_ids_distinct`·`dataset_distinct`·
+    `raw_assets_disjoint`·`spec_expectations`, 역순 날짜의 `capture_order`), 5 단계 `source_admissible` (source·
+    scale·registration·회전의 위반을 한 메시지에 모두), 6 단계 `axis_common` (축 digest 와 두 manifest 의 frame).
+  * 새로 생긴 실패 문구는 registration 과 `CenterlineRef.frame` 둘뿐이다. `judge_change` 의 동작과 그 C1 표
+    테스트는 그대로다. 검증된 `EpochSide` 에서는 source·scale·registration 분기에 닿지 않는다 (방어용 재진술).
+  * `EpochSide` 의 `source`·`scale_basis` 는 허용된 뒤에 `"tls"`·`"tls_pose"` 로 채운다.
+* PO 조건의 테스트 (`tests/test_change_pair_load.py`):
+  * `test_the_loader_runs_the_same_step_4_6_checks_judge_change_runs`: `pair_load.admission_checks` 를 spy 로
+    감싼다. 적재기가 정확히 한 번 부르고, 받은 facts 가 각 side 의 `PairFacts.of_side` 와 같고 (role,
+    capture_epoch, dataset_id·hash, 비교 집합, source, scale_basis, 축 sha, `T_tls_from_local`), registration 이
+    없고 frame 이 `TLS_GLOBAL` 임을 단언한다.
+  * `test_a_pair_breaking_step_4_and_a_later_step_is_refused_at_step_4` (4 case: registration, source,
+    scale_basis, centerline_frame): B 에 A 의 `capture_epoch.id` 와 5·6 단계 위반을 함께 넣으면
+    `epoch_ids_distinct` 로 거부된다. 같은 5·6 단계 위반만 넣으면 그 check 이름으로 거부된다.
+  * `test_an_inadmissible_epoch_is_refused_at_source_admissible` (sim3_to_tls, known_target, scale 없음, video,
+    registration, 회전): manifest 를 고친 뒤 다시 자른다 (§9 방식). 고치기 전에 자른 section 이 3 단계
+    `section_record` 로 거부됨도 함께 단언한다.
+  * `test_a_centerline_not_in_tls_global_is_refused_at_axis_common`.
+  * 순서 변형 확인은 §12.5 C2 에 적는다.
+
+**측정 (§5.5).**
+* station 이 관측인지는 coverage 의 `_stations` 규칙 하나로 정한다 (`valid` 가 아니거나 면적이 유한하지 않으면
+  관측이 아니다). `StationDelta.valid_x`·`area_x_m2` 도 이 규칙을 따른다.
+* station chainage 는 두 epoch chainage 의 평균 `(s_a + s_b) / 2` 다. `diff_sections` 와 같은 선택이고, 같은
+  격자로 자른 두 series 에서는 격자 값 그대로다. `empty_bins`·`radii_m` 은 `_stations` 와 같은 stable 정렬로
+  station 에 붙인다.
+* kernel 은 7 단계 규칙 (interval·thickness·bins 정확 일치, frame `TLS_GLOBAL`, station 목록 `EPS_M`, station 하나
+  이상) 을 다시 확인하고 어기면 같은 이름 `grid_identical` (U) 로 거부한다. 새 규칙이 아니라 재진술이다. 격자가
+  다르면 station 별 짝짓기가 뜻이 없기 때문이다.
+* 8 단계 읽기 (C2 hostile review H-2): change·stability range 의 `hi − lo` 가 `EPS_M` 이하이면 float 으로는
+  `lo < hi` 라 2 단계 `spec_file` 을 통과해도 공통 격자 위에서는 station 하나다. §4.1 "lo < hi, 공통 격자 station"
+  을 격자 위에서 읽어 `spec_ranges` (U) 로 거부한다. 판정은 `pair.empty_on_the_grid` 하나다. 조건은
+  `plan_integration` 이 이름 없이 거부하는 것과 같다. 8 단계는 `judge_change` 에 있지만 제품 경로는 그 입력인 측정을
+  먼저 하므로, `measure_pair` 가 적분 전에 같은 함수로 같은 이름의 거부를 낸다 (7 단계 `_pair` 다음).
+* role·range_id 는 coverage 의 포함 규칙 (양 끝 포함, `EPS_M`) 으로 정한다. 두 range 에 걸친 station 은 spec 순서의
+  첫 change range, 없으면 첫 stability range 에 붙이고 kernel 은 거부하지 않는다. 그래서 거부 이름은 §6 순서대로
+  `judge_change` 8 단계 `spec_ranges` 가 정한다.
+* range ΔV 는 range 안 station 의 ΔA 에 `segmented_integral(..., max_step=interval_m)` 을 쓴 값이고, 차분 span 이
+  없으면 null 이다. `volume_a_m3`·`volume_b_m3` 는 `plan_integration(series, [range])` 의 segment 부피 합이고,
+  segment 가 없으면 null 이다 (0.0 이 아니다).
+* `missing_intervals_m` 은 선언 range − `differenced_intervals_m` 이다 (`CoverageReport.missing` 이 요청 구간
+  기준인 것과 같은 정의. `ChangeReport` 는 같은 뺄셈을 공통 envelope 에서 한다).
+* `a_only_intervals_m`·`b_only_intervals_m` (C2 review 에서 고침):
+  * `a_only` 는 선언 range 안 (coverage 포함 규칙) 의 station 가운데 A 는 관측이고 B 는 관측이 아닌 것이다.
+    `b_only` 는 대칭이다.
+  * 연속한 격자 station 의 최대 run 을 `(첫 station chainage, 마지막 station chainage)` 로 낸다. station 하나는
+    `(s, s)` 다. chainage 는 `StationDelta.chainage_m` 이고, 적분하지 않는다.
+  * "연속" 은 한 격자 step 이내다 (`finite_runs(..., max_step=interval_m)`, 적분과 같은 gap 규칙). 두 series
+    모두에서 빠진 station 행이 있으면 run 이 거기서 끊긴다.
+  * 처음 구현 ("그 epoch 의 적분 span − 차분 span") 은 §5.5 의 정의가 아니어서 고쳤다. 그 구현에서는 두 epoch 모두
+    valid 인 station 이 들어가고 한 epoch 만 valid 인 station 이 빠졌다. C1 모델 (`list[Interval]`) 은 그대로다.
+* `interpolated_bin_fraction_a/b` 는 그 epoch 의 `coverage_x.interpolated_bin_fraction` 이다.
+
+**안정 구간 (§5.6).**
+* `delta_area_m2` 는 role `stability` 이고 ΔA 가 non-null 인 station 의 값을 station 순서로 담는다. 요약은
+  `stability_summary` 그대로이므로 validator 와 bitwise 같다.
+* range 별 ΔV 는 change range 와 같은 kernel 이고, coverage 는 range 마다 `plan_integration` 의 것이다.
+* `delta_volume_per_m_m2` 는 ΔV ÷ 차분 span 길이의 합이다. 선언 range 길이로 나누면 관측되지 않은 부분을 ΔA = 0
+  으로 읽게 된다. ΔV 가 null 이면 null 이다.
+* spec 에 stability range 가 없으면 `stability = None` 이다.
+
+**DatumCheck (§5.2).**
+* 축은 dataset A 의 TLS_GLOBAL `centerline.csv` 다 (6 단계가 B 와 같은 바이트임을 보였다). 점은 두 dataset hash
+  안의 `init_points.ply` 이고 `read_init_points` (`read_ply`) 로 읽는다. frame 주석이 `LOCAL_METRIC` 이 아니면
+  `ContractError` 다 (`assert_no_holdout_leak` 선례). f4 → float64 변환은 정확하다.
+* 재진술 확인: `T_tls_from_local` 의 회전은 빌더·5 단계와 같은 `np.allclose(R, I, atol=1e-12)` 로 보고 어기면
+  `source_admissible` (U), 축의 frame 이 `TLS_GLOBAL` 이 아니면 `axis_common` (U) 이다. 적재가 먼저 거부하므로
+  제품 경로에서는 닿지 않는다. 점 좌표가 유한하지 않으면 cKDTree 의 `ValueError` 대신 `ContractError` 다.
+* 조건화: `t_ab = t_B − t_A` (float64) 를 한 번 계산해 B 의 점에 더한다. 기록값 `t_localA_from_localB_m` 은 그
+  float64 벡터 그대로다.
+* support: 각 epoch 의 점을 자기 `t` 로 TLS_GLOBAL 에 옮기고 (`x + t`) `Centerline.project` 로 chainage 를 구한다.
+  빌더의 holdout 판정과 같은 투영이고, 축 끝 밖의 점은 끝 chainage 로 clamp 된다. 닫힌 `lo ≤ s ≤ hi` 안의 점만
+  쓴다 (`holdout_mask` 와 같은 규칙, 여유 없음).
+* 최근접 거리는 `scipy.spatial.cKDTree(reference).query(query, k=1)` 다 (float64 유클리드,
+  `distance_upper_bound` 없음). 기준 쪽 점이 0 이면 그 방향은 n = 0 이고 통계는 null 이다.
+* median·p90·p95 는 모두 `numpy.percentile(..., method="linear")` (`PERCENTILE_METHOD`, numpy 기본값, Hyndman–Fan
+  type 7) 다. max 는 최대 거리, rmse 는 `sqrt(mean(d²))` 다. clip·trim 은 없다.
+* `self_spacing_median_m_x` 는 그 epoch 의 support 점에서 자기 외 최근접 점까지 거리의 중앙값이다 (같은
+  percentile). 점이 2 개 미만이면 null 이고 중복점은 0 으로 센다. 측정에 쓴 표본의 간격이므로 support 점으로 정했다.
+* gate 는 `frame_gate_of(측정 block, thresholds.frame_gate)` 로만 채운다. 입력은 `ChangeThresholds | None` 이고
+  `GateVerdict` 는 받지 않는다. record 에는 `judge_product` 가 낸 frame verdict 를 넣는다. 같은 함수·같은 입력이라
+  값이 같다 (`test_the_stored_gate_is_the_one_the_product_path_derives`).
+* `sampling` 은 적재기가 읽은 사실을 그대로 받는다. 측정은 이것을 검사하지도 threshold 로 쓰지도 않는다.
+
+**diagnostics (§5.5 (a)(b)).**
+* `reference_change` 는 두 epoch 모두 reference series 가 있을 때만 만들고, 하나라도 없으면 null 이다. ΔV_ref 는
+  같은 kernel 이고, `gs_minus_ref_m3` 는 두 ΔV 가 모두 non-null 일 때만 숫자다.
+* **PO 확인 1.** reference series 가 서로, 그리고 claim section 과 같은 격자가 아니면 `grid_identical` (U) 로
+  거부한다. §5.5 (a) 는 "같은 격자" 라고만 적고 그렇지 않은 경우를 정하지 않았다. 서로 다른 station 집합끼리의
+  ΔV_GS − ΔV_ref 는 뜻이 없어서 조용히 null 로 두지 않았다. null 과 note 를 원하면 PO 결정이 필요하다
+  (`test_a_reference_section_on_another_grid_is_refused_at_grid_identical`).
+* 그래서 `evaluate_change_pair` 는 `diagnostic` 이 아니어도 diagnostics 를 `enforce_outcome` 전에 계산한다. 이 U
+  가 어떤 E·P·N 예외보다 먼저 나오게 하려는 것이고, 거부되는 실행에서 측정 한 번이 더 든다.
+* `radial_delta` 는 두 epoch 모두 관측인 station 만 쓴다. bin 마다 두 반경이 모두 있으면 `r_B − r_A` 를 내고,
+  하나라도 `None` 이면 빼고 `bins_excluded_interpolated` 로 센다. 관측 section 의 `None` bin 은 정확히 보간된
+  bin 이다 (`extract_sections`). `bins_compared + bins_excluded_interpolated = angle_bins × 쓴 station 수` 다.
+* **PO 확인 7.** 한 epoch 만 관측인 station 의 bin 은 radial Δr 에 쓰지 않는다. invalid section 의 빈 bin 은
+  보간된 것이 아니어서 `RadialDelta` 의 두 개수 어디에도 맞지 않기 때문이다. 계약은 이 경우를 정하지 않았다.
+* `RadialDelta.per_station` 은 C1 대로 `list[dict]` 이고, 키를 `RADIAL_PER_STATION_KEYS` 로 고정했다:
+  `chainage_m`, `delta_r_m` (bin 별 `float | None`, `None` 은 제외), `bins_compared`,
+  `bins_excluded_interpolated`. 모델은 바꾸지 않았다.
+* `check_change_record` 는 diagnostics 를 다시 계산하지 않는다 (§4.3 의 한계).
+
+**record 조립과 change_id.**
+* `evaluate_change_pair(spec_path, *, diagnostic)` 은 record 객체를 돌려줄 뿐 아무것도 쓰지 않는다. 1 단계
+  (write-once) 와 파일 쓰기는 C3 CLI 의 몫이다.
+* 순서: `load_spec_file` (2) → `load_pair(loaded.spec, None)` (3–6) → `measure_pair` → `read_init_points`·
+  `measure_datum_check` → `measure_diagnostics` → `JudgeInputs.judge_product(thresholds)` (7–21, 제품 경로의 유일한
+  판정 입구) → `enforce_outcome` → record 조립. 측정 단계의 격자 재진술도 7 단계 이름이므로 모든 U 가 어떤 E·P·N
+  예외보다 먼저 나온다.
+* **PO 확인 6.** C1 기록은 "`change_id` (`make_id("change")`) 는 record 를 쓰는 CLI (C3) 가 만든다" 였다. record
+  를 조립하는 곳이 library pipeline 이 되었으므로 `make_id("change")` 도 `evaluate_change_pair` 가 부른다. CLI 는
+  받은 record 를 write-once 로 쓰기만 한다. 이 줄이 C1 기록의 그 문장을 대신한다.
+* `grid` 는 공통 격자 (7 단계로 두 epoch 의 격자가 같다) 와 측정한 station 의 수·처음·끝이다.
+  `validity_rule.code_commit` 은 record provenance 의 `git_commit` 과 같은 값이다.
+* **PO 확인 3.** `validity_rule` 의 `min_points`·`max_missing_bins` 는 `extract_sections` 의 서명 기본값에서
+  읽는다. `build_section_record` 가 둘 다 넘기지 않기 때문이다 (`max_missing_bins` 기본값 None 은
+  `angle_bins // 10`). 상수를 복사하지 않아 record 가 코드가 한 일을 적는다. 그 기본값이 바뀌면
+  `check_change_record` 가 같은 방식으로 재도출하므로 옛 record 는 거부된다.
+* `datum_check.gate` 는 `judge_product` 가 낸 frame verdict 다.
+* manifest 에 `initialization.n_points` 가 없으면 `DatumCheck.sampling` 을 진술할 수 없으므로 새 check 이름 없이
+  `ContractError` 로 거부한다. TLS 빌더는 늘 쓰므로 오늘의 artifact 로는 닿지 않는다.
+* `notes` 는 도출값이고 `check_change_record` 가 다시 도출해 대조한다. 순서:
+  1. 적재기 note: run 에 닿지 못함 (그때 spec 이 이름 붙인 e2e report 를 읽지 않음), `remote.json` 읽기 불가.
+  2. C1 이 refusal reason 앞에 둔 고정 구절로 시작하는 check 마다 `"<check> (<status>): <reason>"`
+     (`NOTE_PHRASES`: `axis_input_witness` "axis not common", `slab_containment` "evaluated over training
+     chainage", `frame_gate` "no frozen frame thresholds"). `frame_gate` 가 구조적으로 refused 이면 (support 없음
+     등) reason 이 고정 구절로 시작하지 않으므로 note 는 없다. refusal 은 `judgement.refusals` 에 그대로 있다.
+  3. spec 의 datum declaration 문장. 머리에 `"datum declaration (recorded and digested, not evidence, §5.2): "`
+     를 붙인다.
+* **PO 확인 5.** 3 번 줄은 운영자가 쓴 자유 문장을 notes 에 옮긴다. §10 은 합성 전용 가정 (같은 SOURCE frame) 을
+  record notes 에 적으라고 하지만, 제품 pipeline 에는 fixture 전용 입력이 없다. 그래서 그 가정은 spec 의 선언문을
+  거쳐 들어간다 (테스트 fixture 의 선언문이 그 가정을 적는다). 원하지 않으면 §10 을 채울 다른 경로가 필요하다.
+* `provenance = stamp(config={"spec": 저장된 spec (절대 경로), "thresholds": record thresholds | null},
+  parents=…)` 다. parents 는 A 다음 B 의 `dataset_id`·`section_source.run_id`·`section_source.surface_id`·
+  `section_id` 에서 빈 값을 뺀 것이다.
+* **PO 확인 4.** parents 의 run·surface id 는 section record 가 이름 붙인 계보이고, run 에 닿았는지와 무관하다.
+  surface 가 지워져 `compute = null` 인 epoch 도 section 이 이름 붙인 run·surface id 를 담는다 (`raw_cloud` 는 둘 다
+  없다). §4.3 은 "빈 값 제외" 만 적는다.
+
+**check_change_record 재오픈·재계산 (§4.3).**
+* artifact 위치: §4.1 대로 record 의 `spec` 에 해석된 절대 경로가 있으므로, 새 필드 없이 `load_pair(record.spec,
+  None)` 으로 같은 적재기를 다시 돈다. spec·thresholds 파일은 열지 않고 `record.thresholds` 를 쓴다. 저장된 spec
+  에 상대 경로가 있으면 `spec_file` (U) 로 거부된다.
+* 순서:
+  1. `recorded_judge_inputs(record)`: record 의 grid 가 자기 station 의 grid 인지 본다.
+  2. `reopen_record`: 같은 적재기로 dataset hash 재계산, manifest 재독 (`judge()`·identity·frame), `config_hash`
+     재도출, section record 재독과 `check_section_record`, surface 재절단 (`check_claim_evidence`). run 에 닿는
+     epoch 는 `check_run`·compute·`real_gpu_evidence` 와 e2e report 의 내용 결속. 그 위에서 같은 측정 함수로
+     stations·change_ranges·stability·DatumCheck 를 다시 계산한다.
+  3. `rederive_record(record, reopened.inputs)`: gate·judgement·claim·`order_basis`·`execution`·`axis`·
+     `maturity`·§6 outcome. 7 단계는 이제 다시 읽은 두 section series 의 epoch 별 격자로 판정한다 (C1 이 C2 에
+     남긴 것).
+  4. `check_derived_lines`: notes, provenance 의 `config_hash`·`parent_ids`.
+* 대조 범위 (JSON 형태로 정확히):
+  * `EpochSide` 둘은 전체를 대조한다. `execution.e2e_report_sha256` 만 값이 아니라 있음/없음을 대조한다 (§4.4:
+    finalise 가 같은 report 를 다시 쓴다).
+  * `grid` 는 `validity_rule.code_commit` (쓴 commit, 재도출할 수 없다) 을 뺀다.
+  * `stations`·`change_ranges`·`stability` 는 전부, `datum_check` 는 `gate` 를 뺀 측정값이다 (gate 는 3 에서
+    대조한다).
+  * 대조하지 않는 것: `diagnostics`, `spec_sha256`·`thresholds_sha256` (파일을 다시 열지 않는다), provenance 의
+    `config_hash`·`parent_ids` 밖의 필드 (`git_commit`·`tool_versions`·`created_at` 등).
+* 거부 메시지는 처음 다른 위치를 점 경로로 적는다 (예: `stability.delta_area_m2.0`, `datum_check.b_to_a.p90_m`).
+* 다시 열 때 적재기의 U 거부는 원래 check 이름을 담은 `ContractError` ("do not re-open as recorded") 로,
+  `OSError`·`ValueError` 는 "cannot be re-opened" `ContractError` 로 바꾼다 (exit 1 traceback 이 되지 않게).
+* 기록 뒤 재빌드된 dataset 은 section record 의 `dataset_hash` 대조 (`section_record`) 에서 stale 로 거부된다. 같은
+  경로에 section 을 다시 잘라도 `EpochSide` (section id·claim evidence) 대조에서 거부된다.
+* C1 의 재도출 본문은 `rederive_record` 로 떼어 냈다 (동작·메시지는 C1 그대로, 입력만 인자). `recorded_judge_inputs`
+  는 "record 가 스스로 적은 입력" 으로 남는다. 위 1 과, artifact 가 없는 in-memory record 위의 순수 테스트에
+  쓰이며, 그것만으로는 record 검사가 아니다. C1 기록의 한계 ("저장된 측정값을 verdict 와 일관되게 고친 record 는
+  C2 전까지 잡히지 않는다") 는 여기서 닫혔다.
+* 관찰 (계약 문장보다 엄격한 쪽, 고치지 않음): §4.3 은 "저장된 threshold 를 고쳐도 다시 도출한 verdict 가 바뀌지
+  않으면 이 함수는 잡지 못한다" 고 적는다. `rederive_record` 에서는 그대로다
+  (`test_rederivation_refuses_thresholds_edited_to_change_the_verdict`). `check_change_record` 전체는 그런 수정도
+  `provenance.config_hash` 불일치로 거부한다 (위 4). 다만 `config_hash` 를 함께 다시 계산한 수정은 §4.3 문장대로
+  잡지 못한다. 이 동작을 고정하는 테스트는 없고, C4 가 §12.6 에 반영한다.
+* C1 테스트 조정: `check_change_record` 가 artifact 를 다시 열게 되어 (§4.3), artifact 가 없는 in-memory record 를
+  받던 `tests/test_change_pair_judge.py` 의 호출 18 곳을 helper `rederive(rec)` (=
+  `rederive_record(rec, recorded_judge_inputs(rec))`) 로 바꿨다. 단언·메시지는 그대로다.
+  * 이름이 `test_check_change_record_*` 이던 C1 테스트 8 개는 `test_rederivation_*` 로 바꿨다. C1 기록의
+    `test_check_change_record_refuses_a_forged_significance_gate` 는 이제
+    `test_rederivation_refuses_a_forged_significance_gate` 다.
+  * 같은 in-memory record 를 `check_change_record` 에 넣으면 "do not re-open as recorded" 로 거부됨은
+    `test_a_record_whose_artifacts_do_not_exist_is_refused` 가 고정한다.
+* C1 의 PO 검토 수정 (`2a06ad5`) 에 맞춰 고친 C2 record 테스트 둘 (`tests/test_change_pair_record.py`):
+  * `test_an_edited_significance_gate_is_refused`: frozen·passed 편집은 `ValidationError` 다 (record 가 로드되지
+    않는다). 모델이 볼 수 없는 `reasons` 편집은 `check_change_record` 가 "stored significance does not follow" 로
+    거부한다.
+  * `test_a_record_forged_to_claim_change_volume_is_refused` (no-rule·with-rule): written record 의 check 를 모두
+    pass, claim 을 `change_volume`, 유의성 gate 를 frozen·passed 로 고치면 `model_validate` (`ValidationError`)
+    로도 `ChangePairRecord.load` (`ContractError`) 로도 로드되지 않는다. 그래서 §9 record 의 이 항목은
+    `check_change_record` 앞의 load 단계에서 거부된다.
+
+**테스트 fixture.** 계약 밖 규칙은 없다.
+* `tests/change_pair_epochs.py` 는 실제 빌더로 epoch 를 만든다. 두 staging seed (0, 1), 명시 `R_e57cam_from_cam`
+  `MATTERPORT_LIKE`, 공급 TLS_GLOBAL 축 파일 하나다. 기준 쌍은 e2e `Workflow.execute` (stand-in trainer, 늦게 묶은
+  `TunnelDepthRenderer`) 로 surface·run·e2e report 를 디스크에 만든다.
+* B 는 `explicit_transform` + 단위 행렬로 선언해, `config.source_frame.T_tls_from_source` 가 non-null 인 빌드도
+  기준 쌍에 둔다 (§9 의 config 편집 테스트가 추가 빌드 없이 돈다). 같은 SOURCE frame 은 합성 전용 가정이고 (§10)
+  helper docstring 과 spec 의 datum declaration 에 그렇게 적는다.
+* 범위: 길이 60 m, holdout [20, 40], change [24, 28], stability [32, 36], datum support [4, 14] (init 점 있음).
+  격자 1.0 m / 0.5 m / 72 bin.
+* e2e depth→surface 의 stride 는 1 이다. 64 px 면에서 두 station 사이 slab 은 전방 면에서 약 1 px 폭이라 stride 2
+  는 change·stability station 을 invalid 로 만든다 (probe: stride 2 에서 23–26 m·34–37 m invalid).
+* session 캐시는 fixture 가 아니라 `tmp_path_factory.getbasetemp()` 를 키로 하는 모듈 dict 다. 같은 fixture 함수를
+  여러 테스트 모듈이 import 하면 모듈마다 따로 계산되기 때문이다. 고치는 테스트는 사본 (`copy_dataset`,
+  `tampered_epoch`) 이나 새로 만든 run→depth→surface→section chain (`fresh_surface_chain`) 만 고친다.
+* `TEST_FRAME_GATE` (1.0 m, 1.0 m, 100) 는 테스트 코드 안에만 있는 값이다. PO freeze 도 제안도 아니다. 기준 쌍의
+  datum p90 (수 cm) 이 통과하도록 느슨하게 두어, 테스트가 통계 하나를 경계 너머로 옮길 수 있게 했다.
+* 거부 fixture:
+  * invalid station: 렌더 cloud 에서 25.6–26.4 m 의 벽을 지운 fresh surface chain 이다 (station 26 의 slab
+    [25.75, 26.25] 에 실제로 점이 없다). surface 기준이라 15 단계 `coverage_complete` 가 class 를 정한다.
+  * 막장 전진: A 의 raw cloud 를 26.4 m 이후 지우고 같은 격자로 자른다 (`masked_tls_cloud`).
+  * reconstruction protocol 의 B: manifest 의 test group 을 train 으로 옮기고 `points_excluded=false` 로 고쳐 다시
+    자른다 (holdout range 는 남아 slab 은 통과한다). "B 의 holdout 밖 change range" 는 B 의 holdout 을 [30, 40]
+    (init 제외 구간 안) 으로 고쳐 다시 자른다.
+  * RunPod run: 기본값과 다른 compute identity 의 stand-in run 을 `make_run` 으로 만든 뒤 `run.json` 의 `runner`
+    만 `runpod` 로 고친다 (`make_run` 은 local run 만 쓴다). `remote.json` 은 손으로 쓰지 않고 producer
+    (`RemoteExecutionRecord` + `runpod._write_remote`) 로 쓴다. 읽을 수 없는 경우는 그 파일을 자른 것이다. GPU
+    runtime 은 `tests/test_phase4_compare.py::_gpu_runtime` 을 쓴다 (`tests/test_phase5_compose.py` 선례).
+  * `surface.json` 의 depth_source 만 고침: 고치기 전에 자른 section 은 3 단계 `section_record` (U) 로 거부되고,
+    고친 surface 로 다시 자르면 14 단계 `section_evidence` (E) 만 refused 다.
+* §9 단언 해석: `raw_cloud` 기준에서 14 단계보다 앞선 P target (11 `capture_order`, 12 `epoch_protocol`, 13
+  `slab_containment`) 은 그 자신이 class 를 정하므로 `ProtocolViolation` 을 단언한다. §9 의 "raw_cloud 기준이면
+  exit 2" 는 16 단계 이후 target 에 대한 문장이다.
+* 측정 테스트는 dataset 을 materialize 하지 않고 메모리 안의 series 와 격자 점을 쓴다 (`read_init_points` 테스트만
+  ply 파일을 쓴다). 정확히 단언하는 값은 모든 연산이 정확한 dyadic 값이 되게 골랐고, 허용치는 없다.
+* 테스트 수 (collect): `tests/test_change_pair_load.py` 65, `tests/test_change_pair_measure.py` 26,
+  `tests/test_change_pair_record.py` 72 (hostile review H-1·H-2 테스트 5 개 포함).
+
+**§9 중 C3 로 넘긴 것.**
+* image-only (`from_sfm`) dataset → 3 단계 `build_config_verified`: SfM 빌드 fixture 가 무거워 C2 에 넣지 않았다.
+  같은 거부 경로 (`build_config.json` 없음) 를
+  `test_a_generate_dataset_is_refused_at_build_config_verified` 가 지킨다. C3 의 §12.3 대응표에 이 사실과 함께
+  적는다.
+* "support 에 init 점 없음" 의 materialize 한 데이터 판: C1 표 테스트와 메모리 안의 측정 테스트
+  (`test_empty_support_or_no_support_points_is_refused_by_the_frame_gate`) 에만 있다. 이 fixture 의 holdout 밖
+  chainage 에는 늘 init 점이 있다.
+* 나중 epoch 의 굴착 → 양수 ΔV, known change 에 대한 radial Δr: 메모리 안의 측정 테스트만 있다. materialize 한
+  known change 는 C3 의 `StagingSpec.wall_changes`·`known_change` 가 필요하다.
+* CLI 항목: `output_write_once`, CLI 의 `--diagnostic` 에서도 `spec_file`, exit code 0/2/3/4, CLI 수준의 한글 경로·
+  BOM·cp949, 수동 change-pair smoke.
+* G1a·G1b·G1c, 그리고 §12.3 의 §9 → 테스트 이름 대응표. §9 record 셋째 bullet 은 materialize 한 테스트 셋에
+  대응한다:
+  * `test_a_record_forged_to_claim_change_volume_is_refused`
+  * `test_thresholds_edited_to_change_the_frame_verdict_are_refused`
+  * `test_a_dataset_rebuilt_after_the_record_is_a_stale_hash`
+
 ### 12.3 negative test 대응 (§9)
 
 (구현 단계에서 채운다.)
@@ -1747,6 +2129,31 @@ base):
 ### 12.5 검증
 
 (구현 단계에서 채운다. ruff, format, pytest 전체, torch 테스트, CI CLI smoke.)
+
+**C2.** 규칙을 하나씩 끈 변형 확인 (지시서 §5.4). 변형마다 작업 트리 밖의 사본 하나에서 그 사본의 `minegs` 를
+import 해 돌렸고, 작업 트리는 고치지 않았다. 각 항목 끝의 수는 실패한 테스트 수다.
+* C2 fixer 의 변형 20 개 (review 반영 뒤). 모두 하나 이상 실패했다. C1 의 PO 검토 수정 (`2a06ad5`) 이 들어오기 전의
+  C2 트리에서 돌렸으므로 수는 그 트리의 것이다.
+  * M1a `raw_assets_disjoint` 를 적재기 경로에서만 끔 (facts 에 다른 digest) 3. M1b 공유 구현에서 끔 4. M1c 적재기가
+    `admission_checks` 를 부르지 않음 19 (4–6 단계 load 테스트 전부와 spy).
+  * M2 `slab_containment` 끔 4. M3 유의성 gate 를 frozen·passed 로 13.
+  * M4 `check_change_record` 의 측정값 대조 끔 4. M4b `check_change_record` 를 C1 seam (artifact 를 열지 않음) 으로
+    되돌림 19.
+  * M5a `check_run` 끔 2. M5b run↔surface `run_id` 대조 끔 1. M6 `e2e_report_binding` 끔 7.
+  * M7a compute 필드를 상수로 3. M7b runner, M7c `depth_supervision_used`, M7d `max_steps`, M7e
+    `remote_provider_execution` 을 각각 상수로 각 1.
+  * M8 report 의 renderer flag 무시 1. M9 GPU flag 무시 2. M10 a_only/b_only 를 옛 span 읽기로 6. M10b run 을 격자
+    step 으로 끊지 않음 1. M11 `remote.json` 무시 1.
+* PO 결정 (a) 의 순서 변형 (`2a06ad5` 위의 C2 commit 사본): `admission_checks` 에서 5–6 단계를 4 단계 앞으로
+  옮기면 `test_a_pair_breaking_step_4_and_a_later_step_is_refused_at_step_4` 의 4 case 가 모두 실패한다. 같은
+  실행에서 단일 위반 테스트 (`source_admissible` 6 case, `axis_common` frame 1 개) 는 통과한다.
+* C2 hostile review 수정의 변형 (`2a06ad5` 위의 C2 commit 작업 트리를 임시로 고치고 되돌림): `_load_record` 의 YAML
+  거부를 끄면 1 개, `measure_pair` 의 빈 range 거부를 끄면 4 개, `judge_change` 8 단계의 같은 규칙을 끄면 표 테스트
+  2 개가 실패한다.
+* 지시서 §5.4 의 핵심 거부 가운데 `output_write_once` 는 CLI 가 생기는 C3 에서 확인한다.
+* 구현 단계에서도 모듈마다 변형을 돌렸다 (적재기 6 개, 측정 21 개, 통합 MI1–MI8). 위 목록은 review 반영 뒤의 것이다.
+  적재기 변형 6 개는 사본이 아니라 작업 트리의 `pair_load.py` 를 임시로 고친 뒤 되돌리고 바이트 비교로 확인했다.
+  나머지는 사본에서 돌렸다.
 
 ### 12.6 한계와 미룬 것
 

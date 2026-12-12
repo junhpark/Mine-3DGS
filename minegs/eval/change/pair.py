@@ -12,11 +12,11 @@ output, the operator's spec and the pair's measurements (AD-2).
 is computed and stored, whatever the earlier ones said. Deciding what a refused judgement *does*
 — which exception, or a diagnostic record — is :func:`enforce_outcome`, from the §6 class table.
 
-Steps 5 and 6 are judged here only as far as :class:`EpochSide` (§4.3) carries their facts:
-the translation-only rotation and the axis digest. ``registration is None`` (§5.2) and
-``CenterlineRef.frame == "TLS_GLOBAL"`` (§5.3) have no ``EpochSide`` field, and ``source`` and
-``scale_basis`` are closed Literals there, so ``load_epoch`` (C2) must refuse those while it
-builds the side, under the check names ``source_admissible`` and ``axis_common``.
+Steps 4-6 have one implementation, :func:`admission_checks` over :class:`PairFacts`. The loader
+(:mod:`minegs.eval.change.pair_load`) runs it on facts read from the manifests before it builds
+any :class:`EpochSide`, because ``registration is None`` (§5.2) and ``CenterlineRef.frame ==
+"TLS_GLOBAL"`` (§5.3) have no ``EpochSide`` field and ``source``/``scale_basis`` are closed
+Literals there; :func:`judge_change` runs it again on the facts its sides restate.
 
 ``Claim.CHANGE_VOLUME`` follows only from every check passing, and two of the checks are gates
 fed as :class:`GateVerdict` inputs. The product path builds the significance verdict with
@@ -25,9 +25,16 @@ defined, §5.6), and the frame verdict with :func:`frame_gate_verdict` from supp
 So no product path grants the claim; only a test that injects frozen verdicts into
 ``judge_change`` itself reaches that branch (AD-1, §9), and such a judgement is never a record.
 
-Steps 1-3 (write-once output, spec/threshold files, per-epoch load) are I/O and live with
-``load_epoch`` and the CLI; the checks they own are listed in :data:`IO_CHECKS` and are raised
-with :func:`u_refusal` so every refusal speaks the same closed vocabulary.
+Steps 1-3 (write-once output, spec/threshold files, per-epoch load) are I/O and live with the
+loader (:mod:`minegs.eval.change.pair_load`) and the CLI; the checks they own are listed in
+:data:`IO_CHECKS` and are raised with :func:`u_refusal` so every refusal speaks the same closed
+vocabulary.
+
+The whole evaluation as one library call — spec file, load, measurements
+(:mod:`minegs.eval.change.pair_measure`), :meth:`JudgeInputs.judge_product`, :func:`enforce_outcome`,
+the assembled record — is :func:`minegs.eval.change.pair_eval.evaluate_change_pair`;
+:func:`check_change_record` re-opens a record's artifacts with the same code
+(:func:`minegs.eval.change.pair_eval.reopen_record`) before re-deriving its conclusions.
 
 Records and their self-consistency rules live in :mod:`minegs.eval.change.pair_records`; every
 name there is re-exported here.
@@ -160,6 +167,7 @@ __all__ = [
     "PairAxis",
     "PairClaim",
     "PairExecution",
+    "PairFacts",
     "PairGrid",
     "PerEpochJudgements",
     "ProductJudgement",
@@ -173,6 +181,7 @@ __all__ = [
     "StabilityEvidence",
     "StationDelta",
     "ValidityRule",
+    "admission_checks",
     "canonical_capture",
     "capture_order",
     "check_change_record",
@@ -184,6 +193,7 @@ __all__ = [
     "derive_execution",
     "derive_maturity",
     "derive_order_basis",
+    "empty_on_the_grid",
     "enforce_outcome",
     "frame_gate_of",
     "frame_gate_verdict",
@@ -194,6 +204,7 @@ __all__ = [
     "parse_spec",
     "parse_thresholds",
     "recorded_judge_inputs",
+    "rederive_record",
     "refusal_line",
     "sign_consistent_of",
     "significance_gate_verdict",
@@ -242,6 +253,53 @@ class EpochGrid:
         )
 
 
+@dataclass(frozen=True)
+class PairFacts:
+    """What §6 steps 4-6 (U) judge about one epoch, wherever the facts were read.
+
+    The loader (:func:`minegs.eval.change.pair_load.load_pair`) builds these from each manifest
+    and its verified ``build_config.json`` before any :class:`EpochSide` exists, because a side is
+    built only once steps 4-6 passed (C1, §12.2): ``registration`` and ``CenterlineRef.frame``
+    have no ``EpochSide`` field and ``source``/``scale_basis`` are closed Literals there.
+    :func:`judge_change` restates them from its sides with :meth:`of_side`. Both run
+    :func:`admission_checks`, so the loader and the pure judgement cannot disagree about a
+    step 4-6 refusal.
+    """
+
+    role: str
+    capture_epoch: CaptureEpochSide | None
+    dataset_id: str
+    dataset_hash: str
+    #: The disjointness comparison set: raw digests minus the two named shared inputs (§5.1-4).
+    raw_asset_sha256: tuple[str, ...]
+    source: str | None
+    scale_basis: str | None
+    has_registration: bool
+    T_tls_from_local: Any
+    reference_axis_sha256: str
+    #: ``CenterlineRef.frame`` of the manifest; ``None`` when it declares no centerline.
+    centerline_frame: str | None
+
+    @classmethod
+    def of_side(cls, side: EpochSide) -> PairFacts:
+        """The facts of a built side. A side exists only after the loader admitted its
+        registration (none) and its centerline frame (``TLS_GLOBAL``), so those two are restated
+        as admitted here (§4.3 carries no field for either)."""
+        return cls(
+            role=side.role,
+            capture_epoch=side.capture_epoch,
+            dataset_id=side.dataset_id,
+            dataset_hash=side.dataset_hash,
+            raw_asset_sha256=tuple(side.raw_asset_sha256),
+            source=side.source,
+            scale_basis=side.scale_basis,
+            has_registration=False,
+            T_tls_from_local=side.T_tls_from_local,
+            reference_axis_sha256=side.reference_axis_sha256,
+            centerline_frame="TLS_GLOBAL",
+        )
+
+
 def u_refusal(name: CheckName, reason: str) -> ContractError:
     """The ``ContractError`` for a failed U check (and for the step 1-3 checks in IO_CHECKS)."""
     return ContractError(f"change pair refused at check {name} (U): {reason}")
@@ -253,8 +311,8 @@ def _wrap_file_error(name: CheckName, where: str, e: Exception) -> ContractError
 
 def parse_spec(data: Any, *, where: str = "change pair spec") -> ChangePairSpec:
     """Step 2, ``spec_file``: unknown keys, missing fields, ``lo ≥ hi``, values outside the
-    closed vocabularies and a repeated change ``range_id`` are refused (U). Reading the file is
-    the caller's (C2/C3)."""
+    closed vocabularies and a repeated change ``range_id`` are refused (U). The file is read by
+    :func:`minegs.eval.change.pair_load.load_spec_file`."""
     if not isinstance(data, dict):
         raise u_refusal("spec_file", f"{where}: expected a mapping at top level")
     try:
@@ -474,7 +532,7 @@ def _check(
     return Check(name=name, status=status, reason=reason, evidence=evidence or {})
 
 
-def _epoch_id(side: EpochSide) -> str:
+def _epoch_id(side: EpochSide | PairFacts) -> str:
     assert side.capture_epoch is not None  # epoch_declared ran first
     return side.capture_epoch.id
 
@@ -493,10 +551,24 @@ def _fmt(r: Sequence[float]) -> str:
     return f"[{float(r[0]):g}, {float(r[1]):g}]"
 
 
-def _u_checks(
-    a: EpochSide, b: EpochSide, spec: ChangePairSpec, grid_a: EpochGrid, grid_b: EpochGrid
-) -> list[Check]:
-    """§6 steps 4-9. The first failing U check raises ``ContractError``; nothing is returned."""
+def empty_on_the_grid(r: Sequence[float]) -> bool:
+    """``lo`` and ``hi`` within ``EPS_M`` of each other: one station on the grid, not ``lo < hi``.
+
+    The step-8 reading of §4.1 "lo < hi, 공통 격자 station" for a range that passed the float
+    ``lo < hi`` of step 2; the same condition ``plan_integration`` refuses (unnamed) as a range
+    with nothing to integrate. Step 8 and the measurement layer (which integrates before
+    ``judge_change`` runs) share this one predicate.
+    """
+    return not (float(r[1]) - float(r[0]) > EPS_M)
+
+
+def admission_checks(a: PairFacts, b: PairFacts, spec: ChangePairSpec) -> list[Check]:
+    """§6 steps 4-6 (U): pair identity, admissibility, common axis digest and frame.
+
+    The first failing check raises ``ContractError`` (a reversed capture date too, as
+    ``capture_order``); otherwise the passed checks come back in §6 order. The one
+    implementation the loader (before it builds the sides) and :func:`judge_change` share.
+    """
     sides = (a, b)
     out: list[Check] = []
 
@@ -580,16 +652,21 @@ def _u_checks(
     if order == "reversed":
         raise u_refusal("capture_order", why)
 
-    # ---- step 5: rotation (source/scale_basis are closed Literals on EpochSide; registration is
-    # not an EpochSide field — load_epoch enforces both, §4.3, C2). The source and scale_basis
-    # branches below cannot fire once EpochSide's model checks ran; they stay as a defensive
-    # restatement.
+    # ---- step 5: source, scale basis (the AD-5 table admits tls_pose↔tls_pose only), no
+    # registration, translation-only T_tls_from_local. From an EpochSide (PairFacts.of_side) the
+    # source, scale and registration branches cannot fire: the loader refused them before the
+    # side was built, and EpochSide's closed Literals restate it.
     fails = []
     for s in sides:
         if s.source != "tls":
             fails.append(f"epoch {s.role} source is {s.source!r}, not 'tls'")
         if s.scale_basis != "tls_pose":
             fails.append(f"epoch {s.role} scale basis is {s.scale_basis!r}; only tls_pose↔tls_pose")
+        if s.has_registration:
+            fails.append(
+                f"epoch {s.role} carries a registration; registration must be None (an epoch "
+                "registered to TLS borrows its scale and pose, §5.2)"
+            )
         rot = np.asarray(s.T_tls_from_local, dtype=np.float64)[:3, :3]
         if not np.allclose(rot, np.eye(3), atol=1e-12):
             fails.append(
@@ -604,14 +681,19 @@ def _u_checks(
         )
     )
 
-    # ---- step 6 (U part): common axis digest (CenterlineRef.frame == TLS_GLOBAL is not an
-    # EpochSide field — load_epoch enforces it under axis_common, §4.3, §5.3, C2)
+    # ---- step 6 (U part): common axis digest, and CenterlineRef.frame == TLS_GLOBAL on both
+    # manifests (from an EpochSide the frame is restated as admitted, PairFacts.of_side)
     fails = []
     if a.reference_axis_sha256 != b.reference_axis_sha256:
         fails.append(
             f"reference_axis_sha256 differs ({a.reference_axis_sha256[:12]} vs "
             f"{b.reference_axis_sha256[:12]}): the sections were cut along different axis files"
         )
+    for s in sides:
+        if s.centerline_frame != "TLS_GLOBAL":
+            fails.append(
+                f"epoch {s.role} CenterlineRef.frame is {s.centerline_frame!r}, not 'TLS_GLOBAL'"
+            )
     out.append(
         _u(
             "axis_common",
@@ -620,6 +702,14 @@ def _u_checks(
             {"reference_axis_sha256": a.reference_axis_sha256},
         )
     )
+    return out
+
+
+def _u_checks(
+    a: EpochSide, b: EpochSide, spec: ChangePairSpec, grid_a: EpochGrid, grid_b: EpochGrid
+) -> list[Check]:
+    """§6 steps 4-9. The first failing U check raises ``ContractError``; nothing is returned."""
+    out = admission_checks(PairFacts.of_side(a), PairFacts.of_side(b), spec)
 
     # ---- step 7: grid identity
     fails = []
@@ -658,6 +748,11 @@ def _u_checks(
     ]
     stability = [(f"stability range {_fmt(r)}", r) for r in spec.stability_ranges_m]
     for label, (lo, hi) in [*change, *stability]:
+        if empty_on_the_grid((lo, hi)):
+            fails.append(
+                f"{label}: lo and hi are within EPS_M of each other, so on the common grid it is "
+                "one station and not lo < hi (§4.1)"
+            )
         off = [
             float(v)
             for v in (lo, hi)
@@ -821,9 +916,10 @@ def judge_change(
     U checks raise ``ContractError`` at the first failure (no judgement). Once they all pass,
     every E/P/N check is computed and returned; :func:`enforce_outcome` decides what follows.
 
-    Not judged here: ``registration is None`` (§5.2) and ``CenterlineRef.frame == "TLS_GLOBAL"``
-    (§5.3). ``EpochSide`` (§4.3) carries no field for either, so ``load_epoch`` must enforce
-    them under the check names ``source_admissible`` and ``axis_common``.
+    ``registration is None`` (§5.2) and ``CenterlineRef.frame == "TLS_GLOBAL"`` (§5.3) have no
+    ``EpochSide`` field (§4.3): the loader enforces them with the same :func:`admission_checks`
+    under ``source_admissible`` and ``axis_common`` before it builds the sides, and here they are
+    restated as admitted (:meth:`PairFacts.of_side`).
     """
     a, b = side_a, side_b
     if a.role != "a" or b.role != "b":
@@ -1253,7 +1349,7 @@ def enforce_outcome(judgement: ChangeJudgement, *, diagnostic: bool) -> None:
 
 
 # --------------------------------------------------------------------------------------------
-# check_change_record (C1: claim/verdict re-derivation)
+# check_change_record (§4.3)
 # --------------------------------------------------------------------------------------------
 
 
@@ -1261,10 +1357,11 @@ def enforce_outcome(judgement: ChangeJudgement, *, diagnostic: bool) -> None:
 class JudgeInputs:
     """Everything :func:`judge_change` takes except the calibration list and the gate verdicts.
 
-    :meth:`judge_product` is the one place a product path (the CLI, ``check_change_record``)
-    turns these into a judgement: the calibration list and the frame verdict come from the
-    supplied thresholds, the significance verdict from :func:`significance_gate_verdict`. It
-    accepts no verdict from its caller, so nothing on that path can inject a frozen gate.
+    :meth:`judge_product` is the one place a product path (``evaluate_change_pair`` and the CLI
+    over it, ``check_change_record``) turns these into a judgement: the calibration list and the
+    frame verdict come from the supplied thresholds, the significance verdict from
+    :func:`significance_gate_verdict`. It accepts no verdict from its caller, so nothing on that
+    path can inject a frozen gate.
     """
 
     side_a: EpochSide
@@ -1327,15 +1424,14 @@ class ProductJudgement:
 
 
 def recorded_judge_inputs(record: ChangePairRecord) -> JudgeInputs:
-    """The ``judge_change`` inputs as the record itself stores them (C1).
+    """The ``judge_change`` inputs exactly as the record itself stores them.
 
-    This is the seam C2 replaces: C2 adds the re-opening of every artifact §4.3 names (dataset
-    hash and manifest, ``build_config.json`` config hash, section records and the surface
-    re-cut, ``run.json``, the e2e report by content) and recomputes the measurements
-    (stations, change ranges, stability, ``DatumCheck``) from them, refusing a record whose
-    stored values differ, and then hands *those* inputs to the re-derivation. Until then the
-    two epochs' grids are both the record's own grid, and a record whose stored measurements
-    were edited consistently with its verdict is not caught here.
+    Both epochs' grids are the record's one ``grid`` with its stations' chainages, so the record's
+    grid must be its stations' grid. This is what a record *says*; :func:`check_change_record`
+    does not judge it, it judges what re-opening the artifacts gives
+    (:func:`minegs.eval.change.pair_eval.reopen_record`) after refusing any stored value that
+    differs from it. On its own it serves :func:`rederive_record` over in-memory records (the
+    pure tests), which have no artifacts to re-open.
     """
     if not record.stations:
         raise ContractError(f"change record {record.change_id} stores no stations")
@@ -1380,27 +1476,27 @@ def _same(record: ChangePairRecord, what: str, derived: Any, stored: Any) -> Non
         )
 
 
-def check_change_record(record: ChangePairRecord) -> None:
-    """Re-derive a change record's verdicts and refuse it unless they match (§4.3).
+def rederive_record(record: ChangePairRecord, inputs: JudgeInputs) -> ProductJudgement:
+    """Re-derive a record's conclusions from *inputs* and the stored thresholds (§4.3, last bullet).
 
-    C1 scope: from the evidence and thresholds stored in the record, the frame gate verdict
-    (no support or no points refused before anything, then unfrozen undecidable, then the
-    formula), the significance block (never frozen in Phase 7), then ``judge_change`` on the
-    stored evidence with those verdicts; the checks, protocols, claims, refusals, claim,
-    ``order_basis``, ``execution``, ``axis`` and ``maturity`` must all come back. A stored
-    threshold edit that changes no re-derived verdict is not caught (§4.3).
+    The frame gate verdict (no support or no points refused before anything, then unfrozen
+    undecidable, then the formula), the significance block (never frozen in Phase 7), then
+    ``judge_change`` through :meth:`JudgeInputs.judge_product` — the product path's one verdict
+    path; the checks, protocols, claims, refusals, claim, ``order_basis``, ``execution``,
+    ``axis`` and ``maturity`` must all come back exactly (JSON form). A stored threshold edit
+    that changes no re-derived verdict is not caught (§4.3).
 
-    Last, the §6 outcome is re-derived too: the re-derived judgement goes through
-    :func:`enforce_outcome` in ``--diagnostic`` mode (every Phase 7 record is a diagnostic one;
-    an all-pass judgement returns). A judgement for which the evaluator would write no record
-    — no declared change range has a single differenced segment (§5.5, §7 ``coverage_complete``)
-    — means the record could not have been written, and it is refused.
+    Last, the §6 outcome is re-derived too: the judgement goes through :func:`enforce_outcome` in
+    ``--diagnostic`` mode (every Phase 7 record is a diagnostic one; an all-pass judgement
+    returns). A judgement for which the evaluator would write no record — no declared change
+    range has a single differenced segment (§5.5, §7 ``coverage_complete``) — means the record
+    could not have been written, and it is refused.
 
-    C2 adds what §4.3 requires before this: re-opening the artifacts and recomputing the
-    measurements (see :func:`recorded_judge_inputs`). Until then this function re-derives
-    conclusions from the record's own evidence and does not open any file.
+    This is the second half of :func:`check_change_record`, which calls it with the inputs
+    re-opened from the artifacts. Called with :func:`recorded_judge_inputs` it re-derives the
+    conclusions from what the record itself stores and opens no file: that is not a check of
+    the record (C1's scope, kept for the pure tests).
     """
-    inputs = recorded_judge_inputs(record)  # C2 seam: re-opened and recomputed inputs
     thresholds = record.thresholds
     try:
         product = inputs.judge_product(thresholds)
@@ -1427,3 +1523,36 @@ def check_change_record(record: ChangePairRecord) -> None:
         raise ContractError(
             f"change record {record.change_id} could not have been written: {e}"
         ) from e
+    return product
+
+
+def check_change_record(record: ChangePairRecord) -> None:
+    """Refuse a change record unless its artifacts, measurements and conclusions re-derive (§4.3).
+
+    1. The record's grid must be its stations' grid (:func:`recorded_judge_inputs`).
+    2. Every artifact it rests on is re-opened from the record alone — ``record.spec`` stores the
+       spec's paths resolved to absolute ones (§4.1) — and every measurement is recomputed:
+       :func:`minegs.eval.change.pair_eval.reopen_record`. Both dataset hashes are re-derived and
+       both manifests re-read (``judge()``, identity, frame checks), each ``build_config.json``'s
+       ``config_hash`` re-derived, both section records re-read from the record's paths and
+       checked against their datasets with the surface re-cut for the claim evidence; an epoch
+       that reaches its run has ``run.json`` re-read (``check_run``, the compute identity,
+       ``real_gpu_evidence``) and its e2e report bound again by content (its digest is not
+       compared, §4.4). The spec and thresholds files are not re-opened. Stations, change ranges,
+       stability and the DatumCheck statistics are recomputed from the re-read section records and
+       the re-hashed ``init_points.ply`` and must equal the stored values exactly, so an edited
+       ΔA, ΔV or DatumCheck statistic is refused whether or not it would change a verdict.
+    3. On those re-opened inputs the conclusions are re-derived (:func:`rederive_record`): gates,
+       judgement, claim, ``order_basis``, ``execution``, ``axis``, ``maturity`` and the §6 outcome.
+    4. The notes and the provenance's config digest and parents are derived again.
+
+    An artifact that cannot be re-opened, or any difference, is a ``ContractError``. Not
+    recomputed (the limits): ``diagnostics`` (reference change, radial Δr — not claim or gate
+    evidence), the e2e report digest, the writing commit and time.
+    """
+    from minegs.eval.change import pair_eval  # imports this module; resolved at call time
+
+    recorded_judge_inputs(record)
+    reopened = pair_eval.reopen_record(record)
+    product = rederive_record(record, reopened.inputs)
+    pair_eval.check_derived_lines(record, reopened, product)
