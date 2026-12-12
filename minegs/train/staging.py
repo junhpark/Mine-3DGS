@@ -331,7 +331,8 @@ def stage_dataset(
     colmap_io.write_model_binary(staged_model, staged_dir / "sparse" / "0")
     downscale = stage_downscaled(staged_dir, chosen, int(data_factor))
     (staged_dir / "STAGED_FROM.txt").write_text(
-        f"dataset_id={manifest.dataset_id}\nsource={dataset_dir}\nimages={len(chosen)}/{len(train)}\ninit={init_src}\n"
+        f"dataset_id={manifest.dataset_id}\nsource={dataset_dir}\nimages={len(chosen)}/{len(train)}\ninit={init_src}\n",
+        encoding="utf-8",
     )
     return StagedDataset(
         path=staged_dir,

@@ -40,7 +40,10 @@ class VendorExport(ExternalJpeg):
             )
         mapping = self._parse_index(root, index)
         tmp = root / ".minegs_station_map.csv"
-        tmp.write_text("station_id,pano_id\n" + "".join(f"{k},{v}\n" for k, v in mapping.items()))
+        tmp.write_text(
+            "station_id,pano_id\n" + "".join(f"{k},{v}\n" for k, v in mapping.items()),
+            encoding="utf-8",
+        )
         super().__init__(root, tmp, convention or PanoConvention(source="VendorExport"))
 
     @staticmethod
@@ -49,7 +52,7 @@ class VendorExport(ExternalJpeg):
         if not index.is_file():
             raise ContractError(f"vendor index not found: {index}")
         if index.suffix.lower() == ".json":
-            data = json.loads(index.read_text())
+            data = json.loads(index.read_text(encoding="utf-8-sig"))
             if isinstance(data, dict):
                 return {str(k): str(v) for k, v in data.items()}
             return {str(d["station_id"]): str(d["pano_id"]) for d in data}

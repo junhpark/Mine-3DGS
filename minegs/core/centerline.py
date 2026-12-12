@@ -9,6 +9,7 @@ straight-ish drifts, override with a design line for curved headings).
 from __future__ import annotations
 
 import csv
+import io
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -16,6 +17,7 @@ import numpy as np
 
 from minegs.core.errors import ContractError
 from minegs.core.frames import SE3
+from minegs.core.textio import read_user_text
 
 
 @dataclass
@@ -156,8 +158,8 @@ class Centerline:
         cls, path: str | Path, frame: str = "TLS_GLOBAL", source: str = "design"
     ) -> Centerline:
         path = Path(path)
-        with open(path, newline="") as f:
-            rows = list(csv.reader(f))
+        text = read_user_text(path, "centerline CSV")
+        rows = list(csv.reader(io.StringIO(text, newline="")))
         rows = [r for r in rows if r and not r[0].startswith("#")]
         if not rows:
             raise ContractError(f"{path}: empty centerline")
@@ -187,7 +189,7 @@ class Centerline:
     def to_csv(self, path: str | Path) -> Path:
         path = Path(path)
         path.parent.mkdir(parents=True, exist_ok=True)
-        with open(path, "w", newline="") as f:
+        with open(path, "w", newline="", encoding="utf-8") as f:
             w = csv.writer(f)
             w.writerow(["chainage_m", "x", "y", "z"])
             for s, p in zip(self._s, self.vertices, strict=True):

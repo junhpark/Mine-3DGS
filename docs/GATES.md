@@ -40,6 +40,12 @@ gate 를 통과했다는 뜻이 아니다.**
 * runner config 의 `runner` 가 `local`·`runpod` 가 아니면 어느 학습 gate 도 `ready` 가 되지 않는다.
 * gate 6 은 pod 쪽 요건과 이 머신의 docker·GPU 만 본다. 로컬 짝 run 의 장치·architecture 는
   `-g 0d --config configs/runner/local.yaml` 로 따로 확인한다.
+* 텍스트 인코딩은 로케일과 무관하다. minegs 가 쓰는 텍스트 artifact (JSON·YAML·CSV·COLMAP txt) 는 전부
+  BOM 없는 UTF-8 이고, 사람이 쓰는 입력 (build config·mapping·centerline·target CSV) 은 BOM 이 붙어 있어도
+  (PowerShell 5.1 `Out-File -Encoding utf8`, Excel "CSV UTF-8") UTF-8 로 읽는다. 한국어 Windows (cp949) 에서
+  `PYTHONUTF8` 를 설정할 필요가 없다. 출력을 파일·파이프로 돌리면 cp949 에 없는 문자 (`—`, `≈`, `✓`, `µ`)
+  만 `\uXXXX` 로 적힌다. cp949 로 저장된 입력 (Excel 기본 "CSV (쉼표로 분리)") 에 한글이 있으면 읽지 않고
+  거부하니 "CSV UTF-8" 로 다시 저장한다.
 
 ## 1. GPU 이미지: build · push · digest 고정 (공통 차단 1)
 

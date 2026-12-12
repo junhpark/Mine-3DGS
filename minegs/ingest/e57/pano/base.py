@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import csv
+import io
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from pathlib import Path
@@ -8,6 +9,7 @@ from pathlib import Path
 import numpy as np
 
 from minegs.core.errors import ContractError
+from minegs.core.textio import read_user_text
 from minegs.ingest.common.geometry import PanoConvention
 
 
@@ -40,8 +42,8 @@ class PanoSource(ABC):
 def read_mapping(path: str | Path) -> dict[str, str]:
     """``station_id,pano_id`` CSV -> dict."""
     out: dict[str, str] = {}
-    with open(path, newline="") as f:
-        rows = list(csv.reader(f))
+    text = read_user_text(path, "station<->pano mapping CSV")
+    rows = list(csv.reader(io.StringIO(text, newline="")))
     for row in rows:
         if not row or row[0].startswith("#") or row[0].strip().lower() == "station_id":
             continue

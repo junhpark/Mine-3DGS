@@ -164,7 +164,7 @@ def run_image_only_gate(
     problems: list[str] = []
     problems += _visibility_problems(visibility, min_visible_fraction, max_blind_fraction)
 
-    prov = json.loads((ds / PROVENANCE_DIR / "init_provenance.json").read_text())
+    prov = json.loads((ds / PROVENANCE_DIR / "init_provenance.json").read_text(encoding="utf-8"))
     reg = manifest.registration
     assert reg is not None  # check_image_only_dataset guarantees it
     overlays: list[dict[str, Any]] = []
@@ -252,7 +252,7 @@ def run_image_only_gate(
         "real_data_validation_status": "pending_human_inspection",
         "human_inspection_checklist": list(HUMAN_CHECKLIST),
     }
-    (out / GATE_FILE).write_text(json.dumps(report, indent=2) + "\n")
+    (out / GATE_FILE).write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     if problems and raise_on_fail:
         raise ContractError(
             f"image-only golden gate structural_result=fail ({len(problems)} problem(s); see "

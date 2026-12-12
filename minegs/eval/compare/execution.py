@@ -63,7 +63,9 @@ def _side(rec, run_dir: Path) -> dict[str, Any]:
     remote = run_dir / "remote.json"
     verified = False
     if remote.is_file():
-        verified = bool(json.loads(remote.read_text()).get("artifact_sync_verified"))
+        verified = bool(
+            json.loads(remote.read_text(encoding="utf-8")).get("artifact_sync_verified")
+        )
     rt = dict(rec.runtime or {})
     return {
         "run_id": rec.run_id,

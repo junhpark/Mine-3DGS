@@ -254,7 +254,7 @@ def logs(run_dir: Path = typer.Argument(...), tail: int = typer.Option(50)) -> N
     if not p.exists():
         console.print("[yellow]no log yet[/]")
         return
-    lines = p.read_text(errors="replace").splitlines()
+    lines = p.read_text(errors="replace", encoding="utf-8").splitlines()
     console.print("\n".join(lines[-tail:]))
 
 

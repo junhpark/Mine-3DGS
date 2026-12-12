@@ -133,9 +133,11 @@ class VersionedModel(BaseModel):
         path.parent.mkdir(parents=True, exist_ok=True)
         data = self.model_dump(mode="json")
         if path.suffix in {".yaml", ".yml"}:
-            path.write_text(yaml.safe_dump(data, sort_keys=False, allow_unicode=True))
+            path.write_text(
+                yaml.safe_dump(data, sort_keys=False, allow_unicode=True), encoding="utf-8"
+            )
         else:
-            path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n")
+            path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
         return path
 
     def config_hash(self, exclude: set[str] | None = None) -> str:
@@ -144,7 +146,7 @@ class VersionedModel(BaseModel):
 
 def load_structured(path: str | Path) -> Any:
     path = Path(path)
-    text = path.read_text()
+    text = path.read_text(encoding="utf-8-sig")
     if path.suffix in {".yaml", ".yml"}:
         return yaml.safe_load(text)
     return json.loads(text)

@@ -753,7 +753,7 @@ def _golden_gate_layer(gg: Path, ds: Path, manifest, max_points: int):
     if not sample.is_file():
         raise ContractError(f"{gg}: no {TLS_SAMPLE_FILE}")
     try:
-        report = json.loads(report_path.read_text())
+        report = json.loads(report_path.read_text(encoding="utf-8"))
     except (json.JSONDecodeError, UnicodeDecodeError) as e:
         raise ContractError(f"{report_path} is not readable JSON ({e})") from e
     if not isinstance(report, dict):

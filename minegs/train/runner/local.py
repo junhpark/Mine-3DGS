@@ -103,7 +103,7 @@ class LocalHandle(RunHandle):
         p = self.run_dir / "log" / "train.log"
         if not p.exists():
             return ""
-        lines = p.read_text(errors="replace").splitlines()
+        lines = p.read_text(errors="replace", encoding="utf-8").splitlines()
         return "\n".join(lines[-tail:] if tail else lines)
 
     def fetch_artifacts(self) -> list[Path]:

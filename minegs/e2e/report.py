@@ -104,7 +104,7 @@ def _load(path: str | None, sha256: str | None) -> dict[str, Any]:
             "These are not the numbers this workflow produced, and a report of them would be a "
             "report of nothing. Re-run the stage rather than editing its output."
         )
-    return json.loads(p.read_text())
+    return json.loads(p.read_text(encoding="utf-8"))
 
 
 def build_report(state: WorkflowState, report_id: str | None = None) -> Phase2Report:
@@ -631,7 +631,7 @@ def write_report(report: Phase2Report, out_dir: str | Path) -> tuple[Path, Path]
     out.mkdir(parents=True, exist_ok=True)
     json_path = report.save(out / REPORT_JSON_FILE)
     md_path = out / REPORT_MD_FILE
-    md_path.write_text(render_markdown(report))
+    md_path.write_text(render_markdown(report), encoding="utf-8")
     return json_path, md_path
 
 

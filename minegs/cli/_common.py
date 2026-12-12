@@ -61,7 +61,7 @@ def dump_json(data: Any, out: Path | None) -> None:
         sys.stdout.write(text + "\n")
     else:
         out.parent.mkdir(parents=True, exist_ok=True)
-        out.write_text(text + "\n")
+        out.write_text(text + "\n", encoding="utf-8")
         console.print(f"wrote {out}")
 
 

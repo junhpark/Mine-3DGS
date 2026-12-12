@@ -54,7 +54,7 @@ def write_rig_config(
 ) -> Path:
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(rig_config_json(spec, image_prefixes), indent=2))
+    path.write_text(json.dumps(rig_config_json(spec, image_prefixes), indent=2), encoding="utf-8")
     return path
 
 
@@ -103,5 +103,5 @@ def rig_config_from_crops(crops: list) -> list[dict]:
 def write_rig_config_from_crops(crops: list, path: str | Path) -> Path:
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(rig_config_from_crops(crops), indent=2))
+    path.write_text(json.dumps(rig_config_from_crops(crops), indent=2), encoding="utf-8")
     return path

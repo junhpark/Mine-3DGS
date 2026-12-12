@@ -559,6 +559,8 @@ def runtime_info() -> dict[str, Any]:
                 text=True,
                 timeout=15,
                 check=False,
+                encoding="utf-8",
+                errors="replace",
             )
             if out.returncode == 0 and out.stdout.strip():
                 gpus = [line.strip() for line in out.stdout.strip().splitlines() if line.strip()]
@@ -656,7 +658,15 @@ def container_runtime_info(image: str, device: str, trainer_path: str) -> dict[s
         trainer_path,
     ]
     try:
-        out = subprocess.run(argv, capture_output=True, text=True, timeout=300, check=False)
+        out = subprocess.run(
+            argv,
+            capture_output=True,
+            text=True,
+            timeout=300,
+            check=False,
+            encoding="utf-8",
+            errors="replace",
+        )
     except (OSError, subprocess.SubprocessError) as e:
         raise ContractError(f"could not probe the GPU image {image}: {e}") from e
     marker = next((ln for ln in out.stdout.splitlines() if ln.startswith("MINEGS_PROBE")), None)
@@ -1091,7 +1101,13 @@ def cuda_available() -> bool:
     try:
         return (
             subprocess.run(
-                ["nvidia-smi", "-L"], capture_output=True, text=True, timeout=10, check=False
+                ["nvidia-smi", "-L"],
+                capture_output=True,
+                text=True,
+                timeout=10,
+                check=False,
+                encoding="utf-8",
+                errors="replace",
             ).returncode
             == 0
         )
@@ -1100,4 +1116,4 @@ def cuda_available() -> bool:
 
 
 def read_json(path: Path) -> dict[str, Any]:
-    return json.loads(path.read_text())
+    return json.loads(path.read_text(encoding="utf-8"))

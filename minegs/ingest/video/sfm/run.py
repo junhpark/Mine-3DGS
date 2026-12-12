@@ -215,7 +215,7 @@ def _reconstruct(
         provenance=stamp(options_dump, parents=[rec_fs.frameset_id]),
     )
     check_sfm(record, out, images_sha256=rec_fs.images_sha256)
-    (out / SFM_FILE).write_text(record.model_dump_json(indent=2))
+    (out / SFM_FILE).write_text(record.model_dump_json(indent=2), encoding="utf-8")
     return record, out
 
 

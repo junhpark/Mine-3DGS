@@ -94,7 +94,8 @@ def split_scans(
                     "T_source_from_scanner": pose.T_source_from_scan,
                 },
                 indent=2,
-            )
+            ),
+            encoding="utf-8",
         )
         written.append(p)
     return written
