@@ -691,7 +691,9 @@ manifest 의 `judge()` 만 통과하면 `volume_accuracy` 를 부여했고, 그 
   재현되지 않는 면적/반경/valid 플래그 · surface 와 다른 `source.run_id` ·
   `kind` 가 요구하는 `source` 필드 누락 · 재유도되지 않는 surface `depth_source` ·
   claim 경로에서 depth/run 디렉터리 부재 · 슬랩이 station 간격보다 넓음 · 서로 다른 축의 두
-  시계열 차분 · bare series 로 claim 요청 · `raw_cloud` 로 claim 요청 ·
+  시계열 차분 (`eval change` 에서는 두 입력이 모두 `SectionRecord` 일 때만: 축 문자열·
+  `reference_axis_sha256` 대조, bare series 가 섞이면 검사 없음) · bare series 로 claim 요청 ·
+  `raw_cloud` 로 claim 요청 ·
   `external_unverified` 로 claim 요청 · holdout 미선언 · holdout coverage 불완전 ·
   중복 chainage · 연속 관측 station 2개 미만 · 축 범위 밖 station 요청 · 면적은 있는데 반경이
   없는 section · 잘못된 형태의 적분 구간.
@@ -699,9 +701,15 @@ manifest 의 `judge()` 만 통과하면 `volume_accuracy` 를 부여했고, 그 
   사라진 record 도 하지 못한다 (그 경우 claim 자체가 거부된다). 재현 대조도 서명은 아니다:
   surface 점군 자체를 바꾸고 record 를 그에 맞춰 다시 만들면 전부 일관된다 —
   `DepthManifest` 와 같은 경계이고, 사고를 막는 경계이지 서명이 아니다. `eval change` 는
-  dataset 을 받지 않으므로 dataset identity·frame·scale·누수를 대조하지 않는다 (두 입력이 모두
-  `SectionRecord` 이면 `reference_axis` 문자열과 `interval_m` 만 보고, 한쪽이라도 bare series 이면 축
-  검사도 없다 — [Phase 7 계약](PHASE7_CONTRACT.md) §8.1). 그래서 결과가 영구히 `geometry_diagnostic` 이다.
+  dataset 을 받지 않으므로 dataset identity·frame·scale·누수를 대조하지 않는다. 확인하는 것은
+  이것뿐이다 ([Phase 7 계약](PHASE7_CONTRACT.md) §8.3): 두 epoch label 이 다름 (같은 파일 두 번은
+  받는다), `interval_m`·`thickness_m`·`angle_bins`·series `frame` 이 같음, 각 series 에 중복 station
+  이나 같은 짝짓기 key 의 station 이 없음, 공통 station ≥ 2, 그리고 두 입력이 모두 `SectionRecord`
+  일 때만 `reference_axis` 문자열과 `reference_axis_sha256` 이 같음 (`axis_checked=true`). 한쪽이라도
+  bare series 이면 축 검사는 없고 (`axis_checked=false`, `reference_axis="unchecked"`) 어느 쪽 축도
+  빌려 보고하지 않는다. 차분된 구간이 없으면 ΔV 는 0 이 아니라 null 이다. 나머지 epoch-pair 조건은
+  claim 경로인 pair evaluator `eval change-pair` (CLI 는 아직 없다) 의 몫이고, `eval change` 의 안내문이
+  확인하지 않은 그 조건을 모두 나열한다. 그래서 결과가 영구히 `geometry_diagnostic` 이다.
 
 구조적 검증만이다 (`tests/test_section_volume.py`). 실제 갱도에서 단면·체적이 정확하다는 주장은
 하지 않는다.
@@ -1054,7 +1062,7 @@ architecture 변경이 필요하면 구현 중 암묵적으로 바꾸지 말고 
 | `--thickness-m` > `--interval-m` 로 자른 section 의 claim | `ContractError` (exit 2) | 겹친 슬랩은 자기 형상이 없는 station 을 이웃의 점으로 채운다 | 해당 없음 (설계) |
 | `surface.json` 의 `depth_source` 만 고친 surface 의 claim | `ContractError` (exit 2) | 승격 판정은 읽는 것이 아니라 다시 유도하는 것이다 | 해당 없음 (설계) |
 | `depth_source` 재유도 불가 surface 로 `eval geometry` claim | `ContractError` (exit 2) | 같은 결함이므로 같은 게이트 (Phase 1A 경로) | 해당 없음 (설계) |
-| 서로 다른 reference axis 의 두 시계열 차분 (두 입력이 모두 `SectionRecord` 일 때, 축 문자열 비교. bare series 가 섞이면 검사하지 않는다 — Phase 7 계약 §8.1) | `ContractError` (exit 2) | 다른 polyline 위의 chainage 를 빼면 좌표계 차이가 나온다 | 해당 없음 (설계) |
+| 서로 다른 reference axis 의 두 시계열 차분 (`eval change`: 두 입력이 모두 `SectionRecord` 일 때 record 끼리 축 문자열과 `reference_axis_sha256` 비교, dataset 대조 없음. bare series 가 섞이면 검사하지 않고 `axis_checked=false` — Phase 7 계약 §8.3) | `ContractError` (exit 2) | 다른 polyline 위의 chainage 를 빼면 좌표계 차이가 나온다 | 해당 없음 (설계) |
 | 시계열에서 아예 빠진 station | gap 으로 처리 (적분 경계) | 이웃이 붙어 사다리꼴이 구멍을 가로지른다 | 해당 없음 (설계) |
 | claim 경로에서 source surface 부재 | `ContractError` (exit 2) | 검증할 수 없는 증거 위의 주장은 주장이 아니다 (`--diagnostic` 은 동작) | 해당 없음 (설계) |
 | station 격자가 지금의 축에서 재유도되지 않는 section artifact | `ContractError` (exit 2) | 그 시계열은 이 축을 따라 잘린 것이 아니다 | 해당 없음 (설계) |

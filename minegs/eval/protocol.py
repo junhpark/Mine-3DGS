@@ -9,8 +9,12 @@
 
 ``judge(manifest)`` decides the first three rows. The ``change`` row is a *pair-level*
 protocol and is deliberately unreachable from one manifest: ``judge`` never returns
-``Protocol.CHANGE`` and never grants ``Claim.CHANGE_VOLUME``. The pair evaluator
-(``judge_change(manifest_a, manifest_b)``) is Phase 7 (docs/ROADMAP.md).
+``Protocol.CHANGE`` and never grants ``Claim.CHANGE_VOLUME``. The pair evaluator is the Phase 7
+``judge_change`` in ``minegs/eval/change/pair.py`` (docs/PHASE7_CONTRACT.md AD-2). It does not
+take two manifests, which carry no frame evidence: its inputs are the two epochs' verified
+``EpochSide`` facts, each epoch's unchanged ``judge(manifest)`` output, the pair spec, the
+station grid and the pair's measurements, the calibration list (``ChangeThresholds.calibration``,
+None without thresholds), and the frame and significance gate verdicts.
 
 ``judge(manifest)`` derives which claims a run on this dataset may make. ``require`` raises
 ``ProtocolViolation`` for anything else — e.g. asking for geometry accuracy from a
@@ -150,7 +154,9 @@ def judge(manifest: Manifest) -> Judgement:
     # ---- change: NEVER from a single manifest (§5 "change = same range, 2 epochs").
     # A change claim needs an epoch *pair* contract (different epoch ids, compatible frames and
     # scale basis, common reference axis, overlapping evaluation chainage, leak-free ranges).
-    # That is judge_change(manifest_a, manifest_b), Phase 7 — see docs/ROADMAP.md.
+    # That is the Phase 7 pair evaluator judge_change (minegs/eval/change/pair.py), which takes
+    # two verified epochs plus this function's output for each, not two manifests — see
+    # docs/PHASE7_CONTRACT.md AD-2.
     if manifest.capture_epoch is not None:
         # Deliberately not naming the claim token here: a single manifest's judgement must
         # never put it in front of a reader (or a grep) as if it were on offer.

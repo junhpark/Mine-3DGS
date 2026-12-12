@@ -190,8 +190,10 @@ dataset/
 * 렌더 평가(PSNR 등)는 그룹 단위 분할. **형상 홀드아웃은 chainage 구간 단위.**
   TLS 스캔은 인접 스테이션과 겹치므로 스테이션 단위로는 형상 누수를 못 막는다.
 * schema_version 은 첫날부터. `core/manifest.py` 에 migration 함수를 둔다.
-* `scale.basis` 없이 평가 모듈은 실행을 거부한다. (예외: dataset 을 받지 않는 진단용 `eval change` —
-  결과는 영구히 `geometry_diagnostic`; claim 경로인 Phase 7 pair evaluator 는 양쪽 `tls_pose` 를 확인한다.)
+* `scale.basis` 없이 평가 모듈은 실행을 거부한다. (예외: dataset 을 받지 않는 진단용 `eval change` 는
+  manifest 를 읽지 않으므로 `scale.basis` 없이 돈다 — 결과는 영구히 `geometry_diagnostic`. claim 경로인
+  Phase 7 pair evaluator `eval change-pair` 는 `source_admissible` 에서 양쪽 `scale.basis` 가 `tls_pose`
+  인지 확인한다 — [PHASE7_CONTRACT.md](PHASE7_CONTRACT.md) AD-5·§5.2.)
 
 ## 5. 평가 프로토콜
 
@@ -208,8 +210,12 @@ dataset/
 단, **`change` 는 pair-level 프로토콜이다.** 단일 manifest 를 보는 `judge(manifest)` 는
 `Protocol.CHANGE` 도 `Claim.CHANGE_VOLUME` 도 절대 생성하지 않는다 (`capture_epoch` 가 있어도
 마찬가지). epoch 호환성(서로 다른 epoch id, 프레임·scale basis, 공통 reference axis, 겹치는
-평가 구간, 누수 없는 초기화)을 검사하는 pair evaluator `judge_change(a, b)` 는 Phase 7
-(ROADMAP.md). 그 전까지 두 단면 시계열의 차분은 `geometry_diagnostic` 이다.
+평가 구간, 누수 없는 초기화)을 검사하는 pair evaluator 는 Phase 7 의 순수 `judge_change`
+(`minegs/eval/change/pair.py`) 다 (ROADMAP.md). 입력은 manifest 두 개가 아니라 (manifest 에는 frame
+증거가 없다) 두 epoch 의 검증된 `EpochSide`, 각 epoch 의 바뀌지 않은 `judge(manifest)` 출력, pair spec,
+격자·station 과 측정 결과, calibration 목록 (`ChangeThresholds.calibration`, threshold 가 없으면 None),
+frame·유의성 gate verdict 다 (PHASE7_CONTRACT.md AD-2).
+그 전까지 두 단면 시계열의 차분은 `geometry_diagnostic` 이다.
 
 ## 6. 입력 경로
 
@@ -482,4 +488,6 @@ end-to-end MVP(v0.1) → **3** 영상·360 독립 재구성 → **4** Advanced G
   "primary" 형식은 없으며, 축은 변환하지 않고 `export.json` 이 선언한다. golden-gate report 에 additive key
   `tls_sample_sha256` 을 더한다 (Phase 0C artifact, 기존 key 불변). 호출자 없는 compare helper 는 지운다.
   Gaussian 은 병합하지 않는다 (chunk 는 layer·파일 별도). 근거: [docs/PHASE8_CONTRACT.md](PHASE8_CONTRACT.md).
+* 2026-12-12 — Phase 7 C1 검토 PO 결정: change range 의 `range_id` 중복은 `spec_file` (U) 로 거부한다
+  (§4.1 한 줄 개정, §12.2 C1). 근거: [docs/PHASE7_CONTRACT.md](PHASE7_CONTRACT.md).
 * 보류 — GLUEMAP: 갱도 조건에 특화되나 의존성 무거움. Phase 2 이후 experimental 백엔드.

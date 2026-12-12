@@ -589,10 +589,14 @@ def change(
 ) -> None:
     """ΔA(s), ΔV between two epochs' section series over the common chainage (§11).
 
-    Diagnostic only: a validated change_volume claim needs the Phase 7 epoch-pair protocol.
+    Diagnostic only (`geometry_diagnostic`, permanently). It checks distinct epoch labels, equal
+    interval/thickness/angle bins/frame, unambiguous stations and, when both inputs are section
+    records, the same reference axis string and digest. Every other epoch-pair condition is left
+    to the pair evaluator `minegs eval change-pair`, the claim path (docs/PHASE7_CONTRACT.md §8).
     """
-    from minegs.core.errors import ContractError
-    from minegs.eval.change import diff_sections
+    from rich.markup import escape
+
+    from minegs.eval.change.change import UNCHECKED_PAIR_CONDITIONS, diff_section_inputs
     from minegs.eval.sections import load_section_input
 
     def go() -> None:
@@ -601,25 +605,41 @@ def change(
         # its result can never be more than diagnostic.
         rec_a, a = load_section_input(a_json)
         rec_b, b = load_section_input(b_json)
-        # The one thing that *can* be compared without a dataset: chainage is only the same
-        # quantity in both epochs if both were cut along the same axis. Subtracting areas
-        # indexed on two different polylines is not a change, it is a coordinate difference.
-        axes = {r.reference_axis for r in (rec_a, rec_b) if r is not None}
-        if len(axes) > 1:
-            raise ContractError(
-                f"these section series were cut along different reference axes ({sorted(axes)}); "
-                "their chainages do not refer to the same stations, so differencing them "
-                "measures the axes, not the change"
+        rep = diff_section_inputs(rec_a, a, rec_b, b, epoch_a, epoch_b)
+        # null is not a number: no differenced span is "no volume", never "+0.00"
+        dv = (
+            "n/a (no span observed in both epochs)"
+            if rep.delta_volume_m3 is None
+            else f"{rep.delta_volume_m3:+.2f} m³"
+        )
+        console.print(
+            f"\\[{rep.claim}] ΔV = {dv} over {rep.start_chainage_m}-{rep.end_chainage_m} m"
+        )
+        if rep.axis_checked:
+            console.print(
+                f"reference axis {escape(rep.reference_axis)}: string and sha256 equal in both "
+                "section records (axis_checked=true; not checked against any dataset)"
             )
-        rep = diff_sections(a, b, epoch_a, epoch_b, axes.pop() if axes else "centerline")
+        else:
+            bare = [escape(str(p)) for p, r in ((a_json, rec_a), (b_json, rec_b)) if r is None]
+            what = "is a bare section series" if len(bare) == 1 else "are bare section series"
+            console.print(
+                "[yellow]reference axis NOT checked[/] (axis_checked=false): "
+                f"{' and '.join(bare)} {what} with no reference axis, and neither side's axis is "
+                f"borrowed; reference_axis is recorded as {rep.reference_axis!r}"
+            )
         console.print(
-            f"\\[{rep.claim}] ΔV = {rep.delta_volume_m3:+.2f} m³ over "
-            f"{rep.start_chainage_m}-{rep.end_chainage_m} m"
+            "checked here: distinct epoch labels; equal interval_m, thickness_m, angle_bins and "
+            "series frame; no duplicate or same-key stations; at least 2 common stations; the "
+            "reference axis as above"
         )
         console.print(
-            "[yellow]diagnostic only:[/] epoch comparability (frames, scale basis, reference "
-            "axis, leak-free ranges) is not verified; the epoch-pair protocol is Phase 7"
+            "[yellow]diagnostic only:[/] these epoch-pair conditions are NOT checked here; only "
+            "the epoch-pair evaluator `minegs eval change-pair` (the claim path, not implemented "
+            "yet) checks them (docs/PHASE7_CONTRACT.md §6, §7):"
         )
+        for group, names in UNCHECKED_PAIR_CONDITIONS:
+            console.print(f"  {group}: {', '.join(names)}")
         dump_json(rep, out)
 
     run_guarded(go)

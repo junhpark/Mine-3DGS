@@ -611,10 +611,18 @@ area     10  10   -  10  10      →  V = 10 + 10 = 20 m³   (40 이 아니다)
   서명은 아니다: surface 점군 자체를 바꾸고 record 를 그에 맞춰 다시 만들면 전부 일관된다.
   `DepthManifest` 와 같은 경계 — 사고를 막는 경계이지 서명이 아니다.
 * `minegs eval change` 는 dataset 을 인자로 받지 않으므로 대부분을 대조하지 않는다. 그래서
-  결과는 영구히 `geometry_diagnostic` 이다 (pair protocol 은 Phase 7). 다만 dataset 없이도
-  대조 가능한 하나 — 두 시계열의 `reference_axis` 문자열 — 는 두 입력이 모두 `SectionRecord` 일 때
-  검사하고, 다르면 거부한다 (한쪽이라도 bare series 이면 이 검사도 없다). 서로 다른 polyline 위의
-  chainage 를 빼는 것은 변화가 아니라 좌표계 차이다.
+  결과는 영구히 `geometry_diagnostic` 이다 (claim 경로는 Phase 7 pair evaluator `eval change-pair`,
+  CLI 는 아직 없다). dataset 없이 확인하는 것은 이것뿐이다: 두 epoch label 이 다름 (같은 파일 두
+  번은 받는다), `interval_m`·`thickness_m`·`angle_bins`·series `frame` 이 같음, 각 series 에 중복
+  station 이나 같은 짝짓기 key 의 station 이 없음, 공통 station ≥ 2, 그리고 두 입력이 모두
+  `SectionRecord` 일 때 두 record 의 `reference_axis` 문자열과 `reference_axis_sha256` 이 같음
+  (`axis_checked=true`). 서로 다른 polyline 위의 chainage 를 빼는 것은 변화가 아니라 좌표계 차이다.
+  한쪽이라도 bare series 이면 축은 검사하지 않고 (`axis_checked=false`, `reference_axis="unchecked"`)
+  어느 쪽 축도 빌려 쓰지 않는다.
+  차분된 구간이 없으면 `delta_volume_m3` 는 0 이 아니라 null 이고 console 은 `ΔV = n/a` 로 쓴다.
+  확인하지 않은 epoch-pair 조건 (epoch identity, frame·scale basis, dataset 에 대한 축·격자, 누수 없는
+  평가 구간, 증거, 계산, 유의성) 은 실행할 때마다 check 이름으로 모두 출력된다
+  ([Phase 7 계약](docs/PHASE7_CONTRACT.md) §8.3).
 * `--start-m`/`--end-m` 없이 자른 격자는 축 시작점부터 `interval_m` 간격이다. holdout 경계가
   그 격자에 떨어지지 않으면 coverage 는 완전해질 수 없고, 거부 메시지가 재단(re-section)을
   안내한다.
@@ -801,9 +809,11 @@ minegs viz verify-export data/x/export/export_20261209_abcdef
 - `reconstruction` 데이터셋에 형상 정확도를 요청하면 exit 3 으로 거부한다 (`--diagnostic` 은 주장 없는 수치만).
 - **`change_volume` 은 단일 manifest 에서 절대 나오지 않는다.** 아키텍처상 change 는 *두 epoch* 의 같은 구간
   비교이므로, `capture_epoch` 가 있어도 `judge()` 는 `Protocol.CHANGE` 도 `Claim.CHANGE_VOLUME` 도 부여하지 않는다.
-  `minegs eval change` 는 두 단면 시계열의 산술 차이이며 `geometry_diagnostic` 으로 표시된다. epoch 호환성
-  (프레임·scale basis·reference axis·누수 구간)을 검증하는 pair evaluator 는 Phase 7 이다 — 계약
-  [docs/PHASE7_CONTRACT.md](docs/PHASE7_CONTRACT.md) 은 frozen, 구현은 시작 전.
+  `minegs eval change` 는 두 단면 시계열의 산술 차이이며 `geometry_diagnostic` 으로 표시된다 (epoch label,
+  격자 매개변수·series `frame`, 중복·같은 짝짓기 key station, 공통 station ≥ 2 와, 두 입력이 모두 section
+  record 일 때 축 문자열·digest 만 확인한다). epoch 호환성 (프레임·scale basis·reference axis·누수
+  구간)을 검증하는 pair evaluator 는 Phase 7 이다 — 계약 [docs/PHASE7_CONTRACT.md](docs/PHASE7_CONTRACT.md)
+  은 frozen, 구현은 시작 전.
 
 ## 실데이터 gate 준비
 
