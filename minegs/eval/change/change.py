@@ -24,7 +24,7 @@ leak-free evaluated chainage (``spec_ranges``, ``epoch_protocol``, ``slab_contai
 ``run_binding``, ``e2e_report_binding``), computation (``chunked``, ``method_identity``,
 ``real_execution``) and significance (``stability_declared``, ``significance_gate``,
 ``calibration_excluded``). Those belong to the pair evaluator ``minegs eval change-pair``, the
-claim path (its CLI is not implemented yet). This result is permanently ``geometry_diagnostic``.
+claim path (docs/PHASE7_CONTRACT.md §6). This result is permanently ``geometry_diagnostic``.
 
 ΔV is integrated with the same gap rule every chainage integral in the project uses
 (``minegs/eval/volume/coverage.py``: ``_stations`` decides which station is an observation,

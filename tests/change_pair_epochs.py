@@ -32,6 +32,13 @@ Everything is built once per session and cached here keyed by the session's base
 directory, because a fixture function imported into several test modules is a separate fixture
 in each of them. Tests that tamper with an artifact copy it first (``copy_dataset``,
 ``fresh_surface_chain``) and never edit the cached epochs.
+
+**Other scenes (G1, §10).** An ``EpochPlan`` may carry ``staging``: ``StagingSpec`` fields over
+``STAGING_KW`` (G1a's curvature 0 / grade 0 / noise 0 and its ``wall_changes``). Its staging
+tree is cached by seed *and* scene, and its supplied axis file by the fields
+``make_centerline`` reads (``AXIS_FIELDS``), so two plans with the same geometry share one axis
+file whatever their seeds, noise or patches. An empty ``staging`` is the C2 base scene above,
+built and cached exactly as before.
 """
 
 from __future__ import annotations
@@ -40,7 +47,7 @@ import json
 import os
 import shutil
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -70,6 +77,11 @@ DECLARATION = {
 IDENTITY_4X4 = np.eye(4).tolist()
 
 
+#: The ``StagingSpec`` fields ``make_centerline`` reads: plans whose scenes agree on these (over
+#: ``STAGING_KW``) are given one supplied axis file.
+AXIS_FIELDS = ("length_m", "curvature_deg_per_m", "grade")
+
+
 @dataclass(frozen=True)
 class EpochPlan:
     seed: int
@@ -78,6 +90,9 @@ class EpochPlan:
     date: str | None
     #: ``explicit_identity`` or ``explicit_transform`` (with ``T_tls_from_source``).
     source_frame: dict[str, Any]
+    #: ``StagingSpec`` fields over ``STAGING_KW`` (e.g. G1a's scene and ``wall_changes``).
+    #: Empty: the C2 base scene.
+    staging: dict[str, Any] = field(default_factory=dict)
 
 
 PLAN_A = EpochPlan(
@@ -152,37 +167,68 @@ def _cached(factory: pytest.TempPathFactory, key: str, make: Callable[[], Any]) 
 # ---------------------------------------------------------------- building blocks
 
 
-def staging_tree(factory: pytest.TempPathFactory, seed: int) -> StagingResult:
-    """A synthetic staging tree for *seed*, built once per session."""
+def _scene_key(scene: dict[str, Any]) -> str:
+    return repr(sorted(scene.items()))
+
+
+def staging_tree(factory: pytest.TempPathFactory, seed: int, **scene: Any) -> StagingResult:
+    """A synthetic staging tree for *seed* (and *scene*: ``StagingSpec`` fields over
+    ``STAGING_KW``), built once per session."""
     from minegs.core.synthetic_staging import generate_staging
 
     def make() -> StagingResult:
         root = factory.mktemp(f"chg_stg{seed}")
-        return generate_staging(root, StagingSpec(seed=seed, **STAGING_KW))
+        return generate_staging(root, StagingSpec(seed=seed, **{**STAGING_KW, **scene}))
 
-    return _cached(factory, f"staging{seed}", make)
+    key = f"staging{seed}" if not scene else f"staging{seed}:{_scene_key(scene)}"
+    return _cached(factory, key, make)
 
 
-def shared_centerline(factory: pytest.TempPathFactory) -> Path:
-    """The one supplied TLS_GLOBAL axis file (the generator's centerline is seed-independent)."""
+def shared_centerline(factory: pytest.TempPathFactory, scene: dict[str, Any] | None = None) -> Path:
+    """The one supplied TLS_GLOBAL axis file of a scene's geometry.
 
-    def make() -> Path:
+    The generator's centerline is seed-independent and depends on ``AXIS_FIELDS`` only (§10:
+    ``make_centerline``), so it is written straight from ``make_centerline`` for a scene that
+    changes any of them, and from the seed-0 base tree for the C2 base scene (as before).
+    """
+    from minegs.core.synthetic_staging import make_centerline
+
+    geometry = {k: v for k, v in (scene or {}).items() if k in AXIS_FIELDS}
+    if not geometry:
+
+        def make() -> Path:
+            path = factory.mktemp("chg_axis") / "centerline_tls_global.csv"
+            staging_tree(factory, 0).centerline_source.to_csv(path)
+            return path
+
+        return _cached(factory, "axis", make)
+
+    def make_scene_axis() -> Path:
         path = factory.mktemp("chg_axis") / "centerline_tls_global.csv"
-        staging_tree(factory, 0).centerline_source.to_csv(path)
+        make_centerline(StagingSpec(**{**STAGING_KW, **geometry})).to_csv(path)
         return path
 
-    return _cached(factory, "axis", make)
+    return _cached(factory, f"axis:{_scene_key(geometry)}", make_scene_axis)
 
 
-def tls_ply(staging: StagingResult, path: Path) -> Path:
-    """The staging scan cloud as TLS_GLOBAL float64 (SOURCE is TLS_GLOBAL here, §10)."""
+def tls_ply(
+    staging: StagingResult, path: Path, tls_from_source: list[list[float]] | None = None
+) -> Path:
+    """The staging scan cloud as TLS_GLOBAL float64 (SOURCE is TLS_GLOBAL here, §10).
+
+    *tls_from_source* (a 4x4) writes the cloud in the TLS frame a build *declares* instead: the
+    raw cloud of an epoch whose ``explicit_transform`` is not the identity (G1b), so that epoch's
+    raw sections live in the same declared frame as its dataset.
+    """
+    from minegs.core.frames import SE3
     from minegs.core.pointcloud import PointCloud, write_ply
 
     src = staging.points_source
     if path.is_file():
         return path
+    xyz = src.xyz if tls_from_source is None else SE3.from_matrix(tls_from_source).apply(src.xyz)
     # float64: the SOURCE frame carries a UTM-scale offset and float32 would quantise it.
-    return write_ply(PointCloud(src.xyz, rgb=src.rgb, frame="TLS_GLOBAL"), path, xyz_dtype="f8")
+    return write_ply(PointCloud(xyz, rgb=src.rgb, frame="TLS_GLOBAL"), path, xyz_dtype="f8")
 
 
 def build_config_dict(
@@ -306,9 +352,9 @@ def _e2e_epoch(factory: pytest.TempPathFactory, role: str, plan: EpochPlan) -> E
     from minegs.e2e.runner import E2EConfig, Workflow
     from minegs.e2e.stages import default_specs
 
-    staging = staging_tree(factory, plan.seed)
+    staging = staging_tree(factory, plan.seed, **plan.staging)
     root = factory.mktemp(f"chg_e2e_{role}")
-    axis = shared_centerline(factory)
+    axis = shared_centerline(factory, plan.staging)
     cfg_path = write_json(
         root / "build_config.json",
         build_config_dict(plan, centerline={"file": str(axis), "frame": "TLS_GLOBAL"}),
@@ -367,27 +413,33 @@ def build_raw_epoch(
     *,
     centerline: dict[str, Any] | None = None,
     overwrite: bool = False,
+    tls_from_source: list[list[float]] | None = None,
     **config: Any,
 ) -> EpochBuild:
     """Materialize *plan*'s staging tree into ``root/dataset`` with ``build_dataset`` (no run),
     and cut its raw-cloud section record. Not cached: for a test that rebuilds or edits it.
 
-    *centerline* defaults to the shared supplied axis file; *config* replaces top-level build
-    config keys (e.g. ``initialization``). *overwrite* rebuilds an existing ``root/dataset`` in
-    place — a rebuild after a record was written is how a stale hash happens (§5.1-8).
+    *centerline* defaults to the supplied axis file of the plan's scene; *config* replaces
+    top-level build config keys (e.g. ``initialization``, ``local_metric``). *overwrite*
+    rebuilds an existing ``root/dataset`` in place — a rebuild after a record was written is how
+    a stale hash happens (§5.1-8). *tls_from_source* writes the raw cloud in that declared TLS
+    frame (``tls_ply``); by default it is the staging cloud as it is.
     """
     from minegs.dataset.build_config import DatasetBuildConfig
     from minegs.dataset.materialize import build_dataset
 
-    staging = staging_tree(factory, plan.seed)
-    cl = centerline or {"file": str(shared_centerline(factory)), "frame": "TLS_GLOBAL"}
+    staging = staging_tree(factory, plan.seed, **plan.staging)
+    cl = centerline or {
+        "file": str(shared_centerline(factory, plan.staging)),
+        "frame": "TLS_GLOBAL",
+    }
     cfg_dict = {**build_config_dict(plan, centerline=cl), **config}
     cfg_path = write_json(root / "build_config.json", cfg_dict)
     cfg = DatasetBuildConfig.from_dict(json.loads(cfg_path.read_text(encoding="utf-8")))
     ds = build_dataset(
         staging.staging_dir, root / "dataset", cfg, overwrite=overwrite, config_path=cfg_path
     )
-    ply = tls_ply(staging, root / "tls_full.ply")
+    ply = tls_ply(staging, root / "tls_full.ply", tls_from_source)
     sections = cut_sections(ds.dataset_dir, ply, root / "sections_raw.json")
     return EpochBuild(
         role=plan.epoch_id or "x",
@@ -406,14 +458,24 @@ def raw_epoch(
     plan: EpochPlan,
     *,
     centerline: dict[str, Any] | None = None,
+    tls_from_source: list[list[float]] | None = None,
+    **config: Any,
 ) -> EpochBuild:
     """A raw-cloud-only epoch built with ``build_dataset`` (no run), cached by *key*.
 
-    *centerline* defaults to the shared supplied axis file.
+    *centerline* defaults to the supplied axis file of the plan's scene; *tls_from_source* and
+    *config* are ``build_raw_epoch``'s. The caller keeps *key* unique per build.
     """
 
     def make() -> EpochBuild:
-        build = build_raw_epoch(factory, factory.mktemp(f"chg_{key}"), plan, centerline=centerline)
+        build = build_raw_epoch(
+            factory,
+            factory.mktemp(f"chg_{key}"),
+            plan,
+            centerline=centerline,
+            tls_from_source=tls_from_source,
+            **config,
+        )
         return EpochBuild(**{**build.__dict__, "role": key})
 
     return _cached(factory, f"raw_{key}", make)
