@@ -202,7 +202,7 @@ dataset/
 | `reconstruction` | TLS 전부 | 전부 | 없음 | 실무용 최고품질. 성능 주장 불가 |
 | `novel_view` | train 그룹 | train 그룹 | test 그룹 이미지 | PSNR/SSIM/LPIPS |
 | `geometry_holdout` | 홀드아웃 구간 제외 | 설정에 따름 | 홀드아웃 구간 TLS | 형상·체적 정확도 |
-| `change` | epoch 별 위 중 하나 | | 두 epoch 의 동일 구간 | 차분 체적 |
+| `change` | epoch 별 위 중 하나 | | 두 epoch 의 동일 구간 | 차분 체적 (pair evaluator 만. Phase 7 에서는 부여 불가) |
 
 평가 모듈은 manifest 의 `split`·`initialization` 을 읽어 프로토콜을 판정하고,
 `reconstruction` run 에 대해 형상 정확도 수치를 내는 요청을 거부한다.
@@ -215,7 +215,16 @@ dataset/
 증거가 없다) 두 epoch 의 검증된 `EpochSide`, 각 epoch 의 바뀌지 않은 `judge(manifest)` 출력, pair spec,
 격자·station 과 측정 결과, calibration 목록 (`ChangeThresholds.calibration`, threshold 가 없으면 None),
 frame·유의성 gate verdict 다 (PHASE7_CONTRACT.md AD-2).
-그 전까지 두 단면 시계열의 차분은 `geometry_diagnostic` 이다.
+이 pair evaluator 는 implemented and structurally tested (G1) 이다. `load_epoch` 가 epoch 마다 artifact 를 다시
+결속하고, CLI `minegs eval change-pair` 가 `DIR/change_pair.json` 을 한 번만 쓰며, `check_change_record` (library)
+가 다시 연 artifact 에서 판정과 측정값을 재도출한다. 누수 규칙은 위 표의 "epoch 별 위 중 하나" 보다 엄격하다:
+epoch 마다 `geometry_holdout` 과 `volume_accuracy` 를 모두 요구하고, 모든 range station 의 slab 이 그 epoch 의
+합친 holdout 구간 하나 안에 있어야 한다 (PHASE7_CONTRACT.md AD-7, §5.4-2. 아래 §14 의 Phase 7 계약 항목).
+유의성 규칙은 Phase 7 에서 정하지 않으므로 (`ChangeThresholds.significance` 는 null, 정하려면 계약 개정) 유의성
+gate 는 늘 undecidable 이고, 제품 경로의 모든 pair 는 `geometry_diagnostic` 으로 끝난다. `change_volume` 은
+Phase 7 에서 부여할 수 없다 (thresholds NOT FROZEN; significance NOT DETERMINED; change_volume NOT GRANTABLE in
+Phase 7; G2/G3 PENDING; NOT VALIDATED). 진단용 `eval change` (`diff_sections`) 의 두 단면 시계열 차분도 영구히
+`geometry_diagnostic` 이다.
 
 ## 6. 입력 경로
 
@@ -475,10 +484,13 @@ end-to-end MVP(v0.1) → **3** 영상·360 독립 재구성 → **4** Advanced G
   있고 단일 manifest `judge()` 는 바뀌지 않는다 (`judge_change(manifest_a, manifest_b)` 와 동등한 evaluator —
   manifest 에는 frame 증거가 없어서 manifest 만으로는 판정할 수 없다). 누수는 §5 의 "epoch 별 위 중 하나" 보다
   엄격하게: epoch 마다 `GEOMETRY_HOLDOUT` 과 `VOLUME_ACCURACY` 를 모두 요구하고, 모든 station 의 slab
-  [s − t/2, s + t/2] 가 두 epoch 각각의 holdout 하나 안에 있어야 한다. pair 는 TLS 빌더 epoch
-  (`tls_pose`↔`tls_pose`) 만이고, 공통 datum 은 선언 + `init_points.ply` 측정 identity check 이며 아무것도
-  fit 하지 않는다. `raw_cloud` 는 change 에서도 diagnostic 이다. chunk·image/360 epoch 는 제외한다. frame
-  gate·유의성 규칙의 형태와 값은 PO 결정이고 그 전에는 모든 pair 가 `geometry_diagnostic` 이다.
+  [s − t/2, s + t/2] 가 두 epoch 각각의 holdout 구간 (겹치거나 맞닿은 holdout range 를 합친 것) 하나 안에
+  있어야 한다. pair 는 TLS 빌더 epoch (`tls_pose`↔`tls_pose`) 만이고, 공통 datum 은 선언 +
+  `init_points.ply` 측정 identity check 이며 아무것도 fit 하지 않는다. `raw_cloud` 는 change 에서도
+  diagnostic 이다. chunk·image/360 epoch 는 제외한다. 유의성 규칙이 계약으로 정해지기 전에는 (계약 개정)
+  `change_volume` 을 부여하지 않는다. frame gate·유의성 규칙의 형태와 값은 PO 결정이고, 값은 claim 이 아닌
+  calibration pair 에서만 freeze 한다. 그 전에는 모든 pair 가 `geometry_diagnostic` 이다. 이 항목의 slab·유의성
+  문구는 계약 §3 끝 문단이 요구한 정정이다 (C4 에서 반영).
   근거: [docs/PHASE7_CONTRACT.md](PHASE7_CONTRACT.md).
 * 2026-12 — Phase 8 계약 (C0, 구현 전): viewer 는 **표시 전용**이고 display frame 은 dataset 의
   `LOCAL_METRIC` (offset 0) 이다. 모든 배열은 float64 에서 해석해 `check_float32_safe` 를 통과한 뒤에만

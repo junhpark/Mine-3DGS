@@ -551,6 +551,12 @@ def _fmt(r: Sequence[float]) -> str:
     return f"[{float(r[0]):g}, {float(r[1]):g}]"
 
 
+def _digest_value(digest: str) -> str:
+    """A hex digest as a value for step 19's membership test: case and surrounding whitespace
+    are spelling, not content (``0712AB`` and ``0712ab`` name the same SHA-256)."""
+    return digest.strip().lower()
+
+
 def empty_on_the_grid(r: Sequence[float]) -> bool:
     """``lo`` and ``hi`` within ``EPS_M`` of each other: one station on the grid, not ``lo < hi``.
 
@@ -723,7 +729,9 @@ def _u_checks(
     ca, cb = np.asarray(grid_a.chainages_m, float), np.asarray(grid_b.chainages_m, float)
     if len(ca) != len(cb):
         fails.append(f"station count differs ({len(ca)} vs {len(cb)})")
-    elif len(ca) and float(np.max(np.abs(ca - cb))) > EPS_M:
+    elif len(ca) and not float(np.max(np.abs(ca - cb))) <= EPS_M:
+        # ``not ... <=``: a NaN station is not within EPS_M of anything (``nan > EPS_M`` is
+        # False and would pass it)
         fails.append(f"station lists differ (max |Δs| {float(np.max(np.abs(ca - cb))):.6g} m)")
     out.append(
         _u(
@@ -846,7 +854,7 @@ def _require_inputs_belong(
             bad.append(f"epoch {s.role} holdout ranges differ from its judgement's")
     st = np.asarray([x.chainage_m for x in stations], float)
     grid_s = np.asarray(grid.chainages_m, float)
-    if len(st) != len(grid_s) or (len(st) and float(np.max(np.abs(st - grid_s))) > EPS_M):
+    if len(st) != len(grid_s) or (len(st) and not float(np.max(np.abs(st - grid_s))) <= EPS_M):
         bad.append("stations are not the common grid's station list")
     if len(change_ranges) != len(spec.change_ranges):
         bad.append("change range results do not correspond one-to-one to the spec's change ranges")
@@ -1064,7 +1072,10 @@ def judge_change(
         )
 
     # ---- step 14: claim evidence of each section record
-    refusals = {s.role: s.claim_evidence_refusal for s in (a, b) if s.claim_evidence_refusal}
+    # ``is not None``, as the EpochSide validator reads it: an empty refusal is still a refusal
+    refusals = {
+        s.role: s.claim_evidence_refusal for s in (a, b) if s.claim_evidence_refusal is not None
+    }
     if refusals:
         eps.append(
             _check(
@@ -1183,13 +1194,17 @@ def judge_change(
             )
         )
     else:
-        cal_raw, cal_hash = set(calibration.raw_asset_sha256), set(calibration.dataset_hashes)
-        raw_hits = {
-            s.role: sorted(set(s.raw_asset_sha256) & cal_raw)
-            for s in (a, b)
-            if set(s.raw_asset_sha256) & cal_raw
-        }
-        hash_hits = [s.role for s in (a, b) if s.dataset_hash in cal_hash]
+        # Digests are compared as values, not spellings: hex SHA-256 is the same digest in upper
+        # case (PowerShell's Get-FileHash prints it so) or with stray whitespace, and an
+        # exact-string match would pass an epoch the calibration list names (fail open).
+        cal_raw = {_digest_value(d) for d in calibration.raw_asset_sha256}
+        cal_hash = {_digest_value(d) for d in calibration.dataset_hashes}
+        raw_hits = {}
+        for s in (a, b):
+            hit = sorted(d for d in set(s.raw_asset_sha256) if _digest_value(d) in cal_raw)
+            if hit:
+                raw_hits[s.role] = hit
+        hash_hits = [s.role for s in (a, b) if _digest_value(s.dataset_hash) in cal_hash]
         ev = {"calibration_supplied": True, "raw_hits": raw_hits, "dataset_hash_hits": hash_hits}
         if raw_hits or hash_hits:
             named = sorted(set(raw_hits) | set(hash_hits))

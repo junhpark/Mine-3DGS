@@ -266,5 +266,5 @@ def example_config() -> dict[str, Any]:
         "centerline": {"file": "centerline.csv", "frame": "TLS_GLOBAL"},
         "geometry_holdout": {"ranges_m": [[40.0, 50.0]], "images_excluded": False},
         "initialization": {"voxel_m": 0.02, "max_points": 1_000_000},
-        "capture_epoch": {"id": "ep1"},
+        "capture_epoch": {"id": "ep1", "date": "2026-10-14"},
     }

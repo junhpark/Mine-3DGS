@@ -94,6 +94,7 @@ __all__ = [
     "measure_pair",
     "nn_stats",
     "read_init_points",
+    "require_common_grid",
     "self_spacing_median_m",
     "support_mask",
 ]
@@ -452,6 +453,25 @@ def _radial_delta(p: _Paired) -> RadialDelta:
     return RadialDelta(
         bins_compared=compared, bins_excluded_interpolated=excluded, per_station=per_station
     )
+
+
+def require_common_grid(
+    series_a: SectionSeries,
+    series_b: SectionSeries,
+    reference_a: SectionSeries | None = None,
+    reference_b: SectionSeries | None = None,
+) -> None:
+    """§6 step 7 (``grid_identical``, U) for every series the pair measures, at once.
+
+    The claim sections pair with each other and, when both epochs have reference series, those
+    pair with the claim sections and with each other (§5.5 (a) "같은 격자"). Run before
+    :func:`measure_pair`, so a later step's refusal there (step 8's empty range) cannot decide
+    ahead of an earlier one (§6 order: the first failing U check decides).
+    """
+    _require_same_grid(series_a, series_b, "section series")
+    if reference_a is not None and reference_b is not None:
+        _require_same_grid(series_a, reference_a, "reference_sections of epoch a vs the sections")
+        _require_same_grid(reference_a, reference_b, "reference_sections a vs b")
 
 
 def measure_diagnostics(

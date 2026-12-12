@@ -316,10 +316,12 @@ def make_range(
     rng: tuple[float, float] = CHANGE,
     *,
     missing_a: list[tuple[float, float]] | None = None,
+    missing_b: list[tuple[float, float]] | None = None,
     differenced: list[tuple[float, float]] | None = None,
     intent: str = "excavation",
     direction: str = "increase",
 ) -> RangeResult:
+    """One change range result; ``missing_a``/``missing_b`` are each epoch's coverage gaps."""
     diff = [rng] if differenced is None else differenced
     dv = 2.0 if diff else None
     sign = observed_sign_of(dv)
@@ -329,12 +331,12 @@ def make_range(
         intent=intent,
         expected_direction=direction,
         coverage_a=coverage(rng, missing_a),
-        coverage_b=coverage(rng),
+        coverage_b=coverage(rng, missing_b),
         volume_a_m3=50.0 if diff else None,
         volume_b_m3=52.0,
         delta_volume_m3=dv,
         differenced_intervals_m=diff,
-        missing_intervals_m=list(missing_a or []),
+        missing_intervals_m=[*(missing_a or []), *(missing_b or [])],
         interpolated_bin_fraction_a=0.0,
         interpolated_bin_fraction_b=0.0,
         observed_sign=sign,
@@ -346,8 +348,10 @@ def make_stability(
     stations: list[StationDelta],
     ranges: list[tuple[float, float]] | None = None,
     *,
+    missing_a: list[tuple[float, float]] | None = None,
     missing_b: list[tuple[float, float]] | None = None,
 ) -> StabilityEvidence:
+    """Stability evidence over *ranges*; ``missing_a``/``missing_b`` are each epoch's gaps."""
     ranges = [STABILITY] if ranges is None else ranges
     deltas = [
         s.delta_area_m2 for s in stations if s.role == "stability" and s.delta_area_m2 is not None
@@ -355,7 +359,7 @@ def make_stability(
     n, mean, std, mx = stability_summary(deltas)
     return StabilityEvidence(
         ranges_m=ranges,
-        coverage_a=[coverage(r) for r in ranges],
+        coverage_a=[coverage(r, missing_a) for r in ranges],
         coverage_b=[coverage(r, missing_b) for r in ranges],
         n_stations=n,
         delta_area_m2=deltas,

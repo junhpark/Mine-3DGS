@@ -5,6 +5,8 @@ Pure: no dataset, no file. The fixture pair is ``tests/change_pair_scene.py``.
 
 from __future__ import annotations
 
+import math
+import statistics
 import typing
 from datetime import date, datetime
 
@@ -34,6 +36,7 @@ from minegs.eval.change.pair import (
     parse_thresholds,
     refusal_line,
     significance_record,
+    stability_summary,
 )
 from minegs.eval.protocol import Claim, Protocol
 from pydantic import ValidationError
@@ -260,6 +263,40 @@ def test_thresholds_refuse_incomplete_frame_gate_by_name(frame, named):
         assert name in str(e.value)
     with pytest.raises(ContractError, match="frame_gate"):
         ChangeThresholds.model_validate(d)
+
+
+#: The complete frame gate, for the cases that add one more key to it.
+FRAME_GATE_COMPLETE = {
+    "datum_max_p90_m": 0.05,
+    "datum_max_rmse_m": 0.05,
+    "datum_min_points_per_epoch": 100,
+}
+
+
+@pytest.mark.parametrize(
+    "extra, named",
+    [
+        ({5: 1}, "5"),
+        ({None: 1}, "None"),
+        ({5: 1, "typo_m": 2}, "typo_m"),
+        ({date(2026, 12, 1): 1}, "datetime.date(2026, 12, 1)"),
+    ],
+    ids=["int key", "null key", "int and string keys", "date key"],
+)
+def test_thresholds_refuse_a_frame_gate_key_that_is_not_a_string_by_name(extra, named):
+    """§4.2 / §7 ``thresholds_file``: a YAML mapping key need not be a string (``5: 1``,
+    ``~: 1``, ``2026-12-01: 1``). Such a key is an unknown frame gate name and is refused by
+    name as the ``thresholds_file`` ContractError (U, exit 2). Hostile review C4 A2: it was a
+    ``TypeError`` (exit 1) from sorting or joining the key as a string."""
+    d = _thresholds_dict()
+    d["frame_gate"] = {**FRAME_GATE_COMPLETE, **extra}
+    with pytest.raises(ContractError, match=r"check thresholds_file \(U\)") as e:
+        parse_thresholds(d)
+    assert "unknown" in str(e.value) and named in str(e.value)
+    # a frame gate that holds only such a key misses all three names as well
+    d["frame_gate"] = {5: 1}
+    with pytest.raises(ContractError, match=r"check thresholds_file \(U\).*missing"):
+        parse_thresholds(d)
 
 
 def test_thresholds_refuse_null_frame_gate():
@@ -574,6 +611,21 @@ def test_stability_summary_follows_the_raw_values():
         }
     )
     assert one.std_m2 is None  # ddof=1 needs two stations
+
+
+def test_stability_std_is_the_sample_standard_deviation():
+    """§4.3/§5.6: ``std_m2`` is ddof=1. Hostile review C4 B-M16: the writer, the validator and
+    ``check_change_record`` share ``stability_summary``, so only an independent value pins it.
+
+    [0, 1]: mean 0.5, squared deviations 0.25 + 0.25 = 0.5, divided by n − 1 = 1 is 0.5, so the
+    std is √0.5 (ddof=0 would divide by n = 2 and give 0.5). [0, 1, 0.25, −0.5]: mean 0.1875,
+    squared deviations sum to 1.171875, divided by 3 is 0.390625 = 0.625² (ddof=0: √0.29296875).
+    Every value on the way is dyadic, so both are exact; ``statistics.stdev`` agrees.
+    """
+    assert stability_summary([0.0, 1.0]) == (2, 0.5, math.sqrt(0.5), 1.0)
+    four = [0.0, 1.0, 0.25, -0.5]
+    assert stability_summary(four) == (4, 0.1875, 0.625, 1.0)
+    assert stability_summary(four)[2] == statistics.stdev(four)
 
 
 # ---------------------------------------------------------------------------- judgement and record

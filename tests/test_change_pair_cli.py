@@ -628,3 +628,94 @@ def test_a_spec_under_a_korean_directory_with_a_bom_runs_and_a_cp949_spec_is_ref
     assert says(r, "refused at check spec_file (U)")
     assert says(r, "is not UTF-8 text") and says(r, "save it as UTF-8 (a BOM is accepted)")
     assert not out949.exists()
+
+
+# ============================================================================ hostile review (C4)
+
+
+def _thresholds_yaml_with_key(path: Path, key: str) -> Path:
+    """A test-only thresholds file in YAML whose frame gate holds one more key, written as YAML
+    text so the key keeps its YAML type (``5`` an int, ``~`` null)."""
+    lines = [
+        "schema_version: '1.0'",
+        "thresholds_id: test_only_thresholds",
+        "frame_gate:",
+        *(f"  {k}: {v}" for k, v in ep.TEST_FRAME_GATE.items()),
+        f"  {key}: 1",
+        "significance: null",
+        "calibration:",
+        "  change_ids: [change_test_only_calibration]",
+        "  dataset_hashes: []",
+        f"  raw_asset_sha256: ['{'0' * 64}']",
+        "decision_ref: 'test only: no ARCHITECTURE §14 entry, not a PO freeze'",
+        "frozen_at: test only",
+    ]
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return path
+
+
+@pytest.mark.parametrize("diagnostic", [True, False], ids=["diagnostic", "claim"])
+@pytest.mark.parametrize("key, named", [("5", "5"), ("~", "None")], ids=["int key", "null key"])
+def test_a_thresholds_frame_gate_key_that_is_not_a_string_is_exit_2_at_thresholds_file(
+    pair, tmp_path, key, named, diagnostic
+):
+    """§7 ``thresholds_file`` (U, exit 2, no record with or without --diagnostic): an unknown
+    frame gate name is refused by name even when YAML reads the key as an int or null. Hostile
+    review C4 A2: that key was a ``TypeError`` traceback, exit 1."""
+    thresholds = _thresholds_yaml_with_key(tmp_path / "thresholds" / "odd_key.yaml", key)
+    spec = write_spec(tmp_path, raw(pair.a), raw(pair.b), thresholds=str(thresholds))
+    out = tmp_path / "out"
+    r = invoke(spec, out, diagnostic=diagnostic)
+    assert r.exit_code == 2, r.output
+    assert says(r, "refused at check thresholds_file (U)") and says(r, f"unknown {named}")
+    assert not out.exists()
+
+
+def test_a_failed_write_leaves_no_directory_it_made_behind(raw_base, tmp_path, monkeypatch):
+    """§6 write-once; C3 "``--out`` 디렉터리는 record 를 쓸 때만 만든다". A write that fails after the
+    directories were made (here fsync, as on a full disk) is a ContractError (exit 2) that says
+    nothing was written, and it is so: no record, no temporary file and none of the directories
+    this run made. A directory that was there before stays. Hostile review C4 A6: the made
+    directories were left behind."""
+    real = pair_eval.evaluate_change_pair
+
+    def evaluate_then_fill_the_disk(spec_path, *, diagnostic):
+        rec = real(spec_path, diagnostic=diagnostic)
+
+        def no_space(fd):
+            raise OSError(28, "No space left on device")
+
+        monkeypatch.setattr(os, "fsync", no_space)
+        return rec
+
+    monkeypatch.setattr(pair_eval, "evaluate_change_pair", evaluate_then_fill_the_disk)
+    kept = tmp_path / "kept"
+    kept.mkdir()
+    out = kept / "deep" / "er" / "out"
+    r = invoke(raw_base.spec, out, diagnostic=True)
+    assert r.exit_code == 2, r.output
+    assert says(r, "cannot write") and says(r, "No space left on device")
+    assert says(r, "nothing was written")
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["kept"]
+    assert list(kept.iterdir()) == []
+
+
+@pytest.mark.parametrize("existing", [True, False], ids=["existing dir", "new dir"])
+def test_an_out_with_dot_dot_is_read_as_one_path(raw_base, tmp_path, existing):
+    """``--out X/change_pair.json/..`` names X (``..`` read lexically, as Windows and the shell's
+    logical ``cd`` read it), and the record is written once at X/change_pair.json. Hostile review
+    C4 A6: mkdir made a directory X/change_pair.json on the way and the run was then refused at
+    output_write_once for the name it had just made, blocking every later run into X."""
+    x = tmp_path / "x"
+    if existing:
+        x.mkdir()
+    out = Path(f"{x}/{eval_cmd.CHANGE_PAIR_FILE}/..")
+    r = invoke(raw_base.spec, out, diagnostic=True)
+    assert r.exit_code == 0, r.output
+    target = x / eval_cmd.CHANGE_PAIR_FILE
+    assert target.is_file() and sorted(p.name for p in x.iterdir()) == ["change_pair.json"]
+    assert says(r, f"wrote {target}")
+    assert ChangePairRecord.load(target).claim == "geometry_diagnostic"
+    again = invoke(raw_base.spec, x, diagnostic=True)
+    assert again.exit_code == 2 and says(again, "refused at check output_write_once (U)")

@@ -9,8 +9,9 @@ the file are the CLI's (C3). In order:
 * steps 3-6 — :func:`~minegs.eval.change.pair_load.load_pair`: epoch A, epoch B, the pair's
   identity, admissibility and axis (U), then both :class:`EpochSide`\\ s;
 * the measurements, from what was just loaded and nothing else —
-  :func:`~minegs.eval.change.pair_measure.measure_pair` over the two section series (a grid that
-  is not identical is refused there as ``grid_identical``, step 7),
+  :func:`~minegs.eval.change.pair_measure.require_common_grid` first (a claim or reference series
+  whose grid is not identical is refused as ``grid_identical``, step 7, before any step-8 rule),
+  then :func:`~minegs.eval.change.pair_measure.measure_pair` over the two section series,
   :func:`~minegs.eval.change.pair_measure.measure_datum_check` over the two hash-bound
   ``init_points.ply`` and :func:`~minegs.eval.change.pair_measure.measure_diagnostics`;
 * steps 7-21 — :meth:`JudgeInputs.judge_product`, the only place a product path turns inputs
@@ -69,6 +70,7 @@ from minegs.eval.change.pair_measure import (
     measure_diagnostics,
     measure_pair,
     read_init_points,
+    require_common_grid,
 )
 from minegs.eval.sections.sections import extract_sections
 
@@ -254,6 +256,10 @@ def evaluate_change_pair(spec_path: str | Path, *, diagnostic: bool) -> ChangePa
     """
     loaded = load_spec_file(spec_path)  # step 2
     pair = load_pair(loaded.spec, None)  # steps 3-6; the spec's paths are already absolute
+    # step 7 for the claim and reference series, before measure_pair's step-8 empty-range rule
+    require_common_grid(
+        pair.a.series, pair.b.series, pair.a.reference_series, pair.b.reference_series
+    )
     inputs = _measured_inputs(pair, loaded.thresholds)  # step 7's grid rule holds here (U)
     diagnostics = measure_diagnostics(  # reference series on the pair's grid (§5.5 (a), U)
         pair.a.series,
