@@ -241,7 +241,7 @@ def _load_json(path: Path) -> Any:
     refusal on this path has to arrive as a sentence about their file.
     """
     try:
-        return json.loads(path.read_text())
+        return json.loads(path.read_text(encoding="utf-8-sig"))
     except (OSError, ValueError) as e:
         raise ContractError(f"{path}: could not be read as JSON ({e})") from e
 
@@ -256,7 +256,7 @@ def _rows_from_csv(path: Path) -> list[dict[str, str]]:
 
 
 def _csv_rows(path: Path) -> list[dict[str, str]]:
-    with open(path, newline="") as f:
+    with open(path, newline="", encoding="utf-8-sig") as f:
         reader = csv.DictReader(f)
         if reader.fieldnames is None:
             raise ContractError(f"{path}: mapping file is empty")

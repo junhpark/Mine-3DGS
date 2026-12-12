@@ -165,7 +165,7 @@ class RcloneStore(RemoteStore):
     def upload_files(self, src_root: Path, files: list[str], dest_rel: str) -> None:
         with tempfile.TemporaryDirectory() as td:
             lst = Path(td) / "files.txt"
-            lst.write_text("".join(_rel(f) + "\n" for f in files))
+            lst.write_text("".join(_rel(f) + "\n" for f in files), encoding="utf-8")
             self._run(
                 "copy", "--checksum", "--files-from", str(lst), str(src_root), self._url(dest_rel)
             )

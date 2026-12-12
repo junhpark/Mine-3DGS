@@ -173,7 +173,7 @@ def _fmt(v: float) -> str:
 def write_model(model: ColmapModel, sparse_dir: str | Path) -> Path:
     d = Path(sparse_dir)
     d.mkdir(parents=True, exist_ok=True)
-    with open(d / "cameras.txt", "w") as f:
+    with open(d / "cameras.txt", "w", encoding="utf-8") as f:
         f.write(
             "# Camera list with one line of data per camera:\n#   CAMERA_ID, MODEL, WIDTH, HEIGHT, PARAMS[]\n"
         )
@@ -182,7 +182,7 @@ def write_model(model: ColmapModel, sparse_dir: str | Path) -> Path:
             f.write(
                 f"{c.id} {c.model} {c.width} {c.height} {' '.join(_fmt(p) for p in c.params)}\n"
             )
-    with open(d / "images.txt", "w") as f:
+    with open(d / "images.txt", "w", encoding="utf-8") as f:
         f.write(
             "# Image list with two lines of data per image:\n#   IMAGE_ID, QW, QX, QY, QZ, TX, TY, TZ, CAMERA_ID, NAME\n#   POINTS2D[] as (X, Y, POINT3D_ID)\n"
         )
@@ -196,7 +196,7 @@ def write_model(model: ColmapModel, sparse_dir: str | Path) -> Path:
                 for (x, y), pid in zip(im.xys, im.point3D_ids, strict=True)
             )
             f.write(pts + "\n")
-    with open(d / "points3D.txt", "w") as f:
+    with open(d / "points3D.txt", "w", encoding="utf-8") as f:
         f.write(
             "# 3D point list with one line of data per point:\n#   POINT3D_ID, X, Y, Z, R, G, B, ERROR, TRACK[] as (IMAGE_ID, POINT2D_IDX)\n"
         )
@@ -220,7 +220,7 @@ def write_rigs(model: ColmapModel, sparse_dir: str | Path) -> None:
     frames.txt: FRAME_ID, RIG_ID, RIG_FROM_WORLD[QW, QX, QY, QZ, TX, TY, TZ], NUM_DATA_IDS, DATA_IDS[] as (SENSOR_TYPE, SENSOR_ID, DATA_ID)
     """
     d = Path(sparse_dir)
-    with open(d / "rigs.txt", "w") as f:
+    with open(d / "rigs.txt", "w", encoding="utf-8") as f:
         f.write(
             "# Rig calib list with one line of data per calib:\n#   RIG_ID, NUM_SENSORS, REF_SENSOR_TYPE, REF_SENSOR_ID, SENSORS[] as (SENSOR_TYPE, SENSOR_ID, HAS_POSE[, QW, QX, QY, QZ, TX, TY, TZ])\n"
         )
@@ -243,7 +243,7 @@ def write_rigs(model: ColmapModel, sparse_dir: str | Path) -> None:
                     *(_fmt(v) for v in t),
                 ]
             f.write(" ".join(parts) + "\n")
-    with open(d / "frames.txt", "w") as f:
+    with open(d / "frames.txt", "w", encoding="utf-8") as f:
         f.write(
             "# Frame list with one line of data per frame:\n#   FRAME_ID, RIG_ID, RIG_FROM_WORLD[QW, QX, QY, QZ, TX, TY, TZ], NUM_DATA_IDS, DATA_IDS[] as (SENSOR_TYPE, SENSOR_ID, DATA_ID)\n"
         )
@@ -268,7 +268,7 @@ def write_rigs(model: ColmapModel, sparse_dir: str | Path) -> None:
 
 def _lines(path: Path) -> list[list[str]]:
     out = []
-    for line in path.read_text().splitlines():
+    for line in path.read_text(encoding="utf-8").splitlines():
         s = line.strip()
         if s and not s.startswith("#"):
             out.append(s.split())
@@ -290,7 +290,7 @@ def read_model(sparse_dir: str | Path) -> ColmapModel:
     images: dict[int, Image] = {}
     raw = [
         line.strip()
-        for line in (d / "images.txt").read_text().splitlines()
+        for line in (d / "images.txt").read_text(encoding="utf-8").splitlines()
         if line.strip() and not line.startswith("#")
     ]
     i = 0

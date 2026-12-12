@@ -196,6 +196,8 @@ def check_gpu_arch(runner_config: Any | None) -> Check:
             timeout=PROBE_TIMEOUT_S,
             check=False,
             stdin=subprocess.DEVNULL,
+            encoding="utf-8",
+            errors="replace",
         )
     except (OSError, subprocess.SubprocessError) as e:
         return Check(name, UNKNOWN, f"nvidia-smi could not be asked for compute_cap: {e}")
@@ -415,6 +417,8 @@ def _rclone_remote(remote: str) -> Check:
             timeout=PROBE_TIMEOUT_S,
             check=False,
             stdin=subprocess.DEVNULL,
+            encoding="utf-8",
+            errors="replace",
         )
     except (OSError, subprocess.SubprocessError) as e:
         return Check(name, UNKNOWN, f"rclone listremotes could not run: {type(e).__name__}")

@@ -799,7 +799,7 @@ def compare_runs_cmd(
         return rec
 
     def maybe(path: Path | None):
-        return None if path is None else _json.loads(Path(path).read_text())
+        return None if path is None else _json.loads(Path(path).read_text(encoding="utf-8"))
 
     def go() -> None:
         explicit = _ranges(ranges)

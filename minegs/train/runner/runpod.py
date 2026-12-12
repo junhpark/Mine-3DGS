@@ -135,7 +135,7 @@ class RemoteExecutionRecord(VersionedModel):
 def _write_remote(rem: RemoteExecutionRecord, run_dir: Path) -> None:
     data = rem.model_copy(update={"updated_at": _now()}).model_dump(mode="json")
     tmp = run_dir / f".{REMOTE_FILE}.partial"
-    tmp.write_text(redact(json.dumps(data, indent=2)))
+    tmp.write_text(redact(json.dumps(data, indent=2)), encoding="utf-8")
     os.replace(tmp, run_dir / REMOTE_FILE)
 
 
@@ -663,7 +663,7 @@ class RunPodHandle(RunHandle):
     def logs(self, tail: int | None = None) -> str:
         local = self.run_dir / "log" / "train.log"
         if local.is_file():
-            text = local.read_text(errors="replace")
+            text = local.read_text(errors="replace", encoding="utf-8")
         else:
             raw = self._store.read_bytes(f"{self._layout.run(self.run_id)}/log/train.log")
             if raw is None:

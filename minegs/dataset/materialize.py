@@ -467,7 +467,7 @@ def owned_relpaths(out: Path) -> set[str]:
     rig files, whether it wrote a camera convention — and every guess that errs generous is a
     user's file inside the tree ``--overwrite`` deletes.
     """
-    cfg = json.loads((out / BUILD_CONFIG_FILE).read_text())
+    cfg = json.loads((out / BUILD_CONFIG_FILE).read_text(encoding="utf-8"))
     outputs = cfg.get("outputs")
     if not isinstance(outputs, list) or not outputs or not all(isinstance(x, str) for x in outputs):
         raise ContractError(
@@ -697,7 +697,9 @@ def _build_into(
         if cfg.camera.convention_file is not None:
             shutil.copy2(cfg.camera.convention_file, conv_path)
         else:
-            conv_path.write_text(json.dumps(convention.model_dump(mode="json"), indent=2) + "\n")
+            conv_path.write_text(
+                json.dumps(convention.model_dump(mode="json"), indent=2) + "\n", encoding="utf-8"
+            )
     resolved = {
         "config": cfg.model_dump(mode="json"),
         "frames": chain.to_record(),
@@ -731,7 +733,7 @@ def _build_into(
         {str(p.relative_to(ds)) for p in ds.rglob("*") if p.is_file()}
         | {"manifest.json", BUILD_CONFIG_FILE}
     )
-    (ds / BUILD_CONFIG_FILE).write_text(json.dumps(resolved, indent=2) + "\n")
+    (ds / BUILD_CONFIG_FILE).write_text(json.dumps(resolved, indent=2) + "\n", encoding="utf-8")
 
     assets = _source_assets(
         tree, stations, init_groups, cfg, conv_path if convention else None, ds, config_path

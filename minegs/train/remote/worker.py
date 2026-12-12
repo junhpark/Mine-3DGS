@@ -89,7 +89,7 @@ class _Job:
         self.status = JobStatus(run_id=run_id, state=JobState.STARTING, started_at=now())
 
     def log(self, msg: str) -> None:
-        with open(self.dir / WORKER_LOG, "a") as f:
+        with open(self.dir / WORKER_LOG, "a", encoding="utf-8") as f:
             f.write(f"{now()} {redact(msg)}\n")
 
     def write(self, **update: Any) -> None:

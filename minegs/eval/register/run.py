@@ -242,7 +242,7 @@ def register_sfm(
     check_registration(record, rec_sfm.model_sha256)
     # One copy of the verdict, inside the record that rests on it. A second file beside it
     # would be a verdict nothing re-derives and nothing compares.
-    (out / REGISTRATION_FILE).write_text(record.model_dump_json(indent=2))
+    (out / REGISTRATION_FILE).write_text(record.model_dump_json(indent=2), encoding="utf-8")
     return record, out
 
 

@@ -475,7 +475,7 @@ def build_frameset(
         ),
     )
     check_frameset(record, out)
-    (out / FRAMESET_FILE).write_text(record.model_dump_json(indent=2))
+    (out / FRAMESET_FILE).write_text(record.model_dump_json(indent=2), encoding="utf-8")
     return record, out
 
 

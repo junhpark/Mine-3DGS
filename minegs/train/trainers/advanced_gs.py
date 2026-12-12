@@ -142,7 +142,7 @@ def load_supervision(path: str | Path, expected_sha256: str) -> SupervisionTable
             f"depth supervision at {art} hashes to {got[:12]}, the run recorded "
             f"{expected_sha256[:12]}: these are not the samples that were verified"
         )
-    rec = json.loads((art / RECORD_FILE).read_text())
+    rec = json.loads((art / RECORD_FILE).read_text(encoding="utf-8"))
     for k, want in (
         ("frame", FRAME),
         ("depth_unit", DEPTH_UNIT),
@@ -526,7 +526,7 @@ def run(argv: list[str]) -> dict[str, Any]:
         }
     out = Path(ns.evidence)
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(evidence, indent=2) + "\n")
+    out.write_text(json.dumps(evidence, indent=2) + "\n", encoding="utf-8")
     return evidence
 
 

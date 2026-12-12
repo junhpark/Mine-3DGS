@@ -497,7 +497,8 @@ def _write_sfm_provenance(
             },
             indent=2,
         )
-        + "\n"
+        + "\n",
+        encoding="utf-8",
     )
 
 
@@ -521,7 +522,7 @@ def check_image_only_dataset(dataset_dir: str | Path) -> None:
             f"{ds}: an image-derived dataset with no {PROVENANCE_DIR}/init_provenance.json. "
             "Nothing ties its initialisation to a reconstruction, so `sfm_sparse` is a word."
         )
-    prov = json.loads(prov_file.read_text())
+    prov = json.loads(prov_file.read_text(encoding="utf-8"))
     if manifest.initialization.source != "sfm_sparse":
         raise ContractError(
             f"{ds}: source is {manifest.source} but initialization.source is "
@@ -623,7 +624,7 @@ def _same_value(a: Any, b: Any) -> bool:
 
 
 def _init_voxel_m(ds: Path) -> float | None:
-    prov = json.loads((ds / PROVENANCE_DIR / "init_provenance.json").read_text())
+    prov = json.loads((ds / PROVENANCE_DIR / "init_provenance.json").read_text(encoding="utf-8"))
     v = prov.get("init_voxel_m")
     return float(v) if v else None
 

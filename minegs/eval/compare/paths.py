@@ -128,11 +128,11 @@ def path_context(
     execution: dict[str, bool] = {}
     prov_file = ds / "provenance" / "phase3" / "init_provenance.json"
     if prov_file.is_file():
-        prov = json.loads(prov_file.read_text())
+        prov = json.loads(prov_file.read_text(encoding="utf-8"))
         execution["real_sfm_execution"] = bool(prov.get("real_sfm_execution"))
         execution["real_frame_extraction"] = bool(prov.get("frame_extraction_real"))
     if e2e_report is not None:
-        rep = json.loads(Path(e2e_report).read_text())
+        rep = json.loads(Path(e2e_report).read_text(encoding="utf-8"))
         execution["real_gpu_execution"] = bool(rep.get("training", {}).get("real_gpu_execution"))
         execution["real_renderer_execution"] = bool(
             rep.get("reconstruction", {}).get("real_renderer_execution")
