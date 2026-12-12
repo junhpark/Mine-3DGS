@@ -2397,7 +2397,7 @@ base):
 * C4 는 G1 테스트가 지나는 제품 코드 (`pair.py`·`pair_records.py`·`pair_measure.py`·`pair_eval.py`·`eval_cmd.py`,
   §12.4 A1–A6) 를 바꿨다. 그래서 이 줄은 C4 PR head 의 CI 5 job 도 green 이어야 선다. 그 확인은 push 뒤에 한다
   (§12.5 C4 마지막 항목). green 이 아니면 §12.6 과 `docs/PHASE7_ACCEPTANCE.md` §9 의 G1 줄을 CI 결과 대기 문구로
-  바꾼다.
+  바꾼다. C4 commit `10ac7ef` (PR #28) 의 CI 두 실행에서 5 job 이 모두 green 이었으므로 G1 줄은 그대로 둔다.
 * "COMPLETE (C1–C4)" 는 C1–C4 의 구현을 말한다. PR 의 merge 는 PO 가 한다 (지시서 §7.2).
 
 **`docs/PHASE7_ACCEPTANCE.md` 의 구성.**
@@ -2950,8 +2950,15 @@ import 해 돌렸고, 작업 트리는 고치지 않았다. 각 항목 끝의 �
   `docs/PHASE7_ACCEPTANCE.md` 하나이고 C4 commit 에 넣어야 한다 (README·ROADMAP·이 계약이 링크한다).
 * 계약 freeze: §0–§11, §12.1, §12.3, §13 은 `9cfcf18` 과 글자 그대로 같다. 바뀐 곳은 §12.2·§12.4·§12.5·§12.6 이다.
 * 성숙도 블록: §12.6 과 `docs/PHASE7_ACCEPTANCE.md` §9 의 블록이 지시서 §7.2 의 블록과 글자 그대로 같다.
-* C4 PR 의 CI 5 job: 이 단계에서 확인하지 않았다. C4 branch 는 아직 push 되지 않았고, push 와 CI 확인은
-  orchestrator 가 한다. green 이 아니면 §12.2 C4 "성숙도 블록의 위치" 대로 G1 줄을 고친다.
+* commit 직전, 같은 작업 트리에서 다시 돌렸다. `pytest -m "not viz"` (같은 옵션): 1762 passed, 1 skipped, 3
+  deselected, rc 0, 14 분 20 초. EncodingWarning 391 줄, `minegs/` 를 가리키는 줄 0. ci.yml "CLI smoke" 재생: rc 0,
+  "smoke ok" 19 줄.
+* C4 PR (#28) 의 CI 5 job: 마감 단계는 push 전이라 확인하지 않았고, push 뒤에 확인했다. C4 commit `10ac7ef` 의 두
+  실행 (push, pull_request) 에서 5 job (test 3.10·3.11·3.12, viz, dockerfiles) 이 모두 success 다. test job 은
+  여섯 모두 1762 passed, 1 skipped, 3 deselected 다. 그래서 §12.6 의 G1 줄은 고치지 않는다.
+  * https://github.com/junhpark/Mine-3DGS/actions/runs/49004192687
+  * https://github.com/junhpark/Mine-3DGS/actions/runs/49004214066
+  * 이 항목을 적은 문서만의 후속 commit 의 CI 는 PR #28 에서 확인한다.
 
 ### 12.6 한계와 미룬 것
 
@@ -3069,8 +3076,8 @@ C1–C4 의 기록 (§12.2·§12.4), §1 non-goals, §13 에서 모았다. 여�
   단언하므로 C4 는 고치지 않았다 (범위 밖). 괄호를 빼거나 바꾸는 Phase 8 계약 개정은 PO 결정이다.
 
 **C4 시점의 성숙도.** §11 의 블록은 C0 시점의 기록이다 (§0–§11 은 고치지 않는다). C4 뒤의 성숙도는 다음과 같다.
-"Phase 7 G1" 줄의 근거는 §12.5 C4 의 CI 기록이다 (C3 head 의 CI. C4 head 의 CI 는 push 뒤에 확인하고, green 이
-아니면 이 줄을 고친다, §12.2 C4). G2·G3 줄은 PO 의 수용만 바꾼다.
+"Phase 7 G1" 줄의 근거는 §12.5 C4 의 CI 기록이다 (C3 head `9cfcf18` 과 C4 commit `10ac7ef` 의 CI, 둘 다 5 job
+green, §12.2 C4). G2·G3 줄은 PO 의 수용만 바꾼다.
 
 ```
 Phase 7 contract:                   FROZEN
