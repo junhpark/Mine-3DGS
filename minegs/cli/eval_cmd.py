@@ -635,12 +635,189 @@ def change(
         )
         console.print(
             "[yellow]diagnostic only:[/] these epoch-pair conditions are NOT checked here; only "
-            "the epoch-pair evaluator `minegs eval change-pair` (the claim path, not implemented "
-            "yet) checks them (docs/PHASE7_CONTRACT.md §6, §7):"
+            "the epoch-pair evaluator `minegs eval change-pair` (the claim path) checks them "
+            "(docs/PHASE7_CONTRACT.md §6, §7):"
         )
         for group, names in UNCHECKED_PAIR_CONDITIONS:
             console.print(f"  {group}: {', '.join(names)}")
         dump_json(rep, out)
+
+    run_guarded(go)
+
+
+#: docs/PHASE7_CONTRACT.md §6: the one file `eval change-pair` writes, under ``--out``.
+CHANGE_PAIR_FILE = "change_pair.json"
+
+
+def _record_exists(target: Path):
+    """§6 step 1 (``output_write_once``, U) for *target*."""
+    from minegs.eval.change.pair import u_refusal
+
+    return u_refusal(
+        "output_write_once",
+        f"{target} already exists; a change record is written once and never overwritten "
+        "(docs/PHASE7_CONTRACT.md §6). Give --out a directory that holds none",
+    )
+
+
+def _out_blocker(out: Path) -> Path | None:
+    """The existing path that keeps *out* from being (or becoming) a directory, if any.
+
+    That is *out* itself or its nearest existing ancestor, when it is not a directory: a regular
+    file, a dangling link, anything else ``mkdir`` cannot descend through. ``None`` when the
+    nearest existing component is a directory (a link to one included), so the rest can be made.
+    """
+    import os
+
+    p = out
+    while not os.path.lexists(p) and p.parent != p:
+        p = p.parent
+    return p if os.path.lexists(p) and not p.is_dir() else None
+
+
+def _not_a_directory(out: Path, blocker: Path):
+    from minegs.core.errors import ContractError
+
+    return ContractError(
+        f"--out {out}: {blocker} exists and is not a directory, so {CHANGE_PAIR_FILE} cannot be "
+        "written there; nothing was evaluated. Give --out a directory, or a path where one can "
+        "be made"
+    )
+
+
+def _write_once(target: Path, text: str) -> None:
+    """Publish *text* (UTF-8) at *target* in one step, refusing if anything is already there.
+
+    The bytes are written and flushed to a temporary file beside *target*, then hard-linked into
+    place: ``os.link`` never replaces an existing name, and *target* appears complete or not at
+    all, so an interrupted run leaves no partial record behind. Where the filesystem cannot
+    hard-link (FAT/exFAT, some network shares) the file is created exclusively instead
+    (``open(target, "xb")``): still never an overwrite, and removed again if writing it fails.
+    ``dump_json`` is not used for this file because it overwrites (docs/PHASE7_CONTRACT.md §6).
+
+    A directory that cannot be made or a file that cannot be written (``OSError``: a path
+    component that turned into a file while the pair was evaluated, no permission, a full disk)
+    is a ``ContractError`` naming the path, not a traceback, and leaves neither a record nor a
+    temporary file behind.
+    """
+    import contextlib
+    import os
+    import secrets
+
+    from minegs.core.errors import ContractError
+
+    data = text.encode("utf-8")
+    try:
+        target.parent.mkdir(parents=True, exist_ok=True)
+    except OSError as e:
+        raise ContractError(f"cannot create {target.parent}: {e}; nothing was written") from e
+    tmp = target.parent / f".{target.name}.{secrets.token_hex(8)}.partial"
+    try:
+        # 0o666 under the umask, like any file this CLI writes (mkstemp's 0o600 would make the
+        # record readable by its writer only).
+        flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0)
+        fd = os.open(tmp, flags, 0o666)
+    except OSError as e:
+        raise ContractError(f"cannot write in {target.parent}: {e}; nothing was written") from e
+    try:
+        try:
+            with os.fdopen(fd, "wb") as f:
+                f.write(data)
+                f.flush()
+                os.fsync(f.fileno())
+        except OSError as e:
+            raise ContractError(f"cannot write {tmp}: {e}; nothing was written") from e
+        try:
+            os.link(tmp, target)
+            return
+        except OSError:
+            # The name exists, or this filesystem has no hard links: the exclusive create below
+            # decides, and refuses an existing name either way.
+            pass
+        try:
+            fh = open(target, "xb")  # noqa: SIM115 -- closed below; removed if the write fails
+        except FileExistsError:
+            raise _record_exists(target) from None
+        except OSError as e:
+            raise ContractError(f"cannot write {target}: {e}; nothing was written") from e
+        try:
+            with fh:
+                fh.write(data)
+                fh.flush()
+                os.fsync(fh.fileno())
+        except BaseException as e:
+            with contextlib.suppress(OSError):
+                target.unlink()
+            if isinstance(e, OSError):
+                raise ContractError(f"cannot write {target}: {e}; nothing was written") from e
+            raise
+    finally:
+        with contextlib.suppress(OSError):
+            os.unlink(tmp)
+
+
+@app.command("change-pair")
+def change_pair(
+    spec: Path = typer.Argument(
+        ...,
+        help="the epoch-pair spec (YAML or JSON, UTF-8; relative paths are the spec file's)",
+    ),
+    out: Path = typer.Option(
+        ...,
+        "--out",
+        help=f"directory for {CHANGE_PAIR_FILE}, written once and never overwritten",
+    ),
+    diagnostic: bool = typer.Option(
+        False,
+        "--diagnostic",
+        help="write the geometry_diagnostic record when the pair is refused at an evidence, "
+        "claim or chunk check, instead of exiting with that refusal",
+    ),
+) -> None:
+    """Evaluate the epoch pair SPEC declares and write DIR/change_pair.json (Phase 7 §6).
+
+    Identity, compatibility, binding and spec refusals exit 2 with no record, --diagnostic
+    included. Otherwise the first refused check decides the exit (2 evidence, 3 no claim, 4 chunk
+    epoch) and --diagnostic writes the geometry_diagnostic record instead. Every pair on this path
+    ends geometry_diagnostic: the significance gate is undecidable throughout Phase 7, so
+    change_volume cannot be granted. The record goes to the file only; the console gets the claim,
+    the refusals, the maturity line and where the record was written.
+    """
+    import json
+    import os
+
+    from rich.markup import escape
+
+    from minegs.eval.change.pair_eval import evaluate_change_pair
+
+    def epoch(side) -> str:
+        ce = side.capture_epoch
+        return f"{escape(ce.id if ce is not None else '(none)')} ({escape(side.dataset_id)})"
+
+    def go() -> None:
+        target = out / CHANGE_PAIR_FILE
+        # §6 step 1, before the spec is even read: an existing record -- or anything else by
+        # that name, a dangling link included -- is never replaced.
+        if os.path.lexists(target):
+            raise _record_exists(target)
+        # Still before step 2: an --out that cannot hold the record (a file, a dangling link, a
+        # path under a file) is refused before the pair is evaluated, not by a traceback after.
+        blocker = _out_blocker(out)
+        if blocker is not None:
+            raise _not_a_directory(out, blocker)
+        record = evaluate_change_pair(spec, diagnostic=diagnostic)  # §6 steps 2-21
+        # VersionedModel.save's serialisation, published without overwriting.
+        text = json.dumps(record.model_dump(mode="json"), indent=2, ensure_ascii=False) + "\n"
+        _write_once(target, text)
+        console.print(
+            f"change pair [bold]{escape(record.change_id)}[/]: claim [bold]{record.claim}[/]; "
+            f"epoch a {epoch(record.epoch_a)}, epoch b {epoch(record.epoch_b)}, "
+            f"order {record.order_basis}"
+        )
+        for line in record.judgement.refusals:
+            console.print(f"  [yellow]refused:[/] {escape(line)}")
+        console.print(f"[bold]{escape(record.maturity)}[/]")
+        console.print(f"wrote {escape(str(target))}")
 
     run_guarded(go)
 

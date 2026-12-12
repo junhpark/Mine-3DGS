@@ -612,7 +612,7 @@ area     10  10   -  10  10      →  V = 10 + 10 = 20 m³   (40 이 아니다)
   `DepthManifest` 와 같은 경계 — 사고를 막는 경계이지 서명이 아니다.
 * `minegs eval change` 는 dataset 을 인자로 받지 않으므로 대부분을 대조하지 않는다. 그래서
   결과는 영구히 `geometry_diagnostic` 이다 (claim 경로는 Phase 7 pair evaluator `eval change-pair`,
-  CLI 는 아직 없다). dataset 없이 확인하는 것은 이것뿐이다: 두 epoch label 이 다름 (같은 파일 두
+  아래 "Epoch pair 평가 CLI" 절). dataset 없이 확인하는 것은 이것뿐이다: 두 epoch label 이 다름 (같은 파일 두
   번은 받는다), `interval_m`·`thickness_m`·`angle_bins`·series `frame` 이 같음, 각 series 에 중복
   station 이나 같은 짝짓기 key 의 station 이 없음, 공통 station ≥ 2, 그리고 두 입력이 모두
   `SectionRecord` 일 때 두 record 의 `reference_axis` 문자열과 `reference_axis_sha256` 이 같음
@@ -775,6 +775,45 @@ renderer** — 이고 전부 기록된다. T1–T30 이 거부를 고정한다.
 > Real-data scientific validation remains NOT VALIDATED.
 > Phase 3 G2 remains PENDING.
 
+
+## Epoch pair 평가 CLI (Phase 7)
+
+두 epoch 를 비교하는 claim 경로는 pair evaluator `minegs eval change-pair` 하나다
+([Phase 7 계약](docs/PHASE7_CONTRACT.md) §6). 입력은 결과를 보기 전에 선언한 spec 파일 (YAML 또는 JSON) 하나이고,
+spec 은 두 epoch 의 dataset·section record (선택: reference section, e2e report), change·stability·datum support
+구간, datum 선언문, 선택한 threshold 파일 경로를 담는다 (계약 §4.1).
+
+```bash
+# spec 안의 상대 경로는 spec 파일 디렉터리 기준이다 (cwd 가 아니다)
+minegs eval change-pair surveys/pair_01.yaml --out results/pair_01 --diagnostic
+# → results/pair_01/change_pair.json
+```
+
+* 결과는 `--out` 디렉터리 아래 고정 이름 `change_pair.json` 하나다. `--out` 은 필수다.
+* write-once: 그 파일이 이미 있으면 spec 을 읽기 전에 `output_write_once` (U) 로 거부한다 (exit 2). 평가 중에
+  같은 이름이 생겨도 덮어쓰지 않고 같은 이름으로 거부한다.
+* `--out` 이 디렉터리가 될 수 없으면 (파일, dangling link, 파일 아래의 경로) 역시 spec 을 읽기 전에 `ContractError`
+  (exit 2) 로 거부한다. 계약 §6 이 이 경우의 check 이름을 정하지 않으므로 거부에 check 이름은 없다. 쓰는 중의 OS
+  오류 (디렉터리를 만들 수 없음, 권한, 디스크) 도 traceback 이 아니라 `ContractError` (exit 2) 이고 record 도
+  임시 파일도 남기지 않는다.
+* JSON 은 파일에만 쓴다. console 에는 claim, 거부된 check 목록, 성숙도 줄, 쓴 경로만 나온다.
+* exit code 는 `run_guarded` 그대로다. U (identity·호환·결속·spec) 거부는 2 이고 `--diagnostic` 에서도 record 가
+  없다. U 가 모두 통과하면 계약 §6 순서에서 처음 거부된 check 의 class 로 끝난다: E (증거·coverage·축 입력 증인)
+  2, P (claim 미부여) 3, N (chunk 에 묶인 run) 4. N 의 메시지는 §5.7 고정 문구이므로 다른 거부는 `--diagnostic`
+  record 의 `judgement.refusals` 에서 본다.
+* 예외 (계약 §6 "run 이 없는 epoch"): 한쪽 epoch 라도 run 에 닿지 못하면 (`raw_cloud` section, surface 부재.
+  `compute` 가 null) run 의존 check `chunked`·`method_identity`·`real_execution` 은 record 에 refused 로 남지만
+  class 를 정하지 않는다. 그런 pair 는 14 단계 `section_evidence` (E) 가 반드시 거부하므로, 그 앞에 다른 거부가
+  없으면 exit 2 다.
+* `--diagnostic` 은 E·P·N 거부에서 `geometry_diagnostic` record 를 쓰고 exit 0 이다. 선언한 change range 어디에도
+  차분된 segment 가 없으면 `--diagnostic` 에서도 record 없이 exit 2 다 (§5.5).
+* 유의성 gate 는 Phase 7 내내 undecidable 이다. 그래서 이 경로의 모든 pair 는 `geometry_diagnostic` 으로 끝나고,
+  `--diagnostic` 없이 실행하면 record 없이 거부된다. `change_volume` 은 Phase 7 에서 부여되지 않는다.
+* frame gate threshold 의 값은 정해지지 않았다 (§13 #1). threshold 파일은 저장소에 두지 않고, spec 의
+  `thresholds` 가 이름 붙인 파일만 읽는다.
+* spec·threshold 파일은 UTF-8 로 저장한다 (BOM 허용). UTF-8 이 아니면 (예: cp949) `spec_file`·`thresholds_file`
+  (U) 로 거부하고 UTF-8 로 저장하라고 안내한다.
+* 기록된 record 의 재검사 `check_change_record` 는 library 함수다. CLI 는 없다 (§13 #12).
 
 ## 시각화 · export (Phase 8)
 

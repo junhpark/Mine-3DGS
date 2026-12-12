@@ -11,11 +11,20 @@ related to the COLMAP camera by a *known* axis convention (``spec.R_e57cam_from_
 Matterport-like by default), image names carry a cube-face number that means nothing, and
 the wall colour varies asymmetrically in every axis so a wrong rotation projects points onto
 pixels of the wrong colour.
+
+A known change (Phase 7, ``docs/PHASE7_CONTRACT.md`` §10) goes in through
+``StagingSpec.wall_changes``: each ``WallChange`` moves the wall points of one chainage × angle
+patch to radius ``radius_m + delta_r_m`` at the point where ``sample_wall`` sets the radius, and
+``StagingResult.known_change`` carries the truth of every patch. The random draws are the same
+draws in the same order either way, so with the default ``wall_changes=()`` the points and the
+scan PLY files are byte for byte what this generator wrote before the patches existed.
 """
 
 from __future__ import annotations
 
 import hashlib
+import math
+import numbers
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Literal
@@ -52,6 +61,166 @@ MATTERPORT_LIKE = ((1.0, 0.0, 0.0), (0.0, -1.0, 0.0), (0.0, 0.0, -1.0))
 
 ImageMode = Literal["pinhole_cube", "spherical"]
 
+#: One full turn of the section angle: the bound the sampler draws θ below
+#: (``rng.uniform(0, 2 * np.pi)``) and the last bin edge of the section cutter.
+FULL_TURN = 2 * np.pi
+
+
+@dataclass(frozen=True)
+class WallChange:
+    """A known wall displacement over one chainage × angle patch (Phase 7 §10).
+
+    A wall point whose drawn chainage ``s`` and drawn angle ``θ`` satisfy
+    ``s_lo <= s < s_hi`` and ``theta_lo <= θ < theta_hi`` is placed at radius
+    ``radius_m + delta_r_m``; every other point keeps ``radius_m`` and its bytes. A positive
+    ``delta_r_m`` moves the wall outward (excavation), a negative one inward (convergence).
+    ``theta_lo = 0`` and ``theta_hi = FULL_TURN`` is the full circle; anything narrower is a
+    sector. Both ranges are half-open, so two patches that meet at a bound never claim the same
+    point.
+
+    ``s`` is chainage on ``make_centerline(spec)`` (arc length in metres from its first vertex,
+    the same chainage the sampler draws and the section cutter projects onto).
+
+    **θ origin.** θ is the angle in the (y, z) plane of the centerline frame whose columns are
+    ``[t, y, z]``: ``t`` the tangent, ``y = up × t`` (horizontal, to the left looking towards
+    increasing chainage), ``z = t × y`` (up). The generator builds that frame with
+    ``Centerline.frames_at`` at each point's chainage; the section cutter
+    (``eval/sections/sections.py``) builds the same frame with its scalar form
+    ``Centerline.frame_at`` at the station. θ = 0 is +y, θ = π/2 is +z (the crown), θ = π is −y,
+    θ = 3π/2 the floor: θ = ``arctan2(z, y)`` mod 2π, the angle the cutter bins (bin ``k`` of
+    ``n`` starts at the edge ``np.linspace(0, 2π, n + 1)[k]``). Sharing that origin is what lets
+    a sector's bounds sit on the cutter's bin boundaries.
+
+    Construction refuses non-finite or non-real values, ``s_lo >= s_hi`` and any θ range
+    outside ``0 <= theta_lo < theta_hi <= FULL_TURN``. A sector across θ = 0 cannot be given:
+    not as one patch (its bounds would leave that range), and not as two patches split at
+    θ = 0 either, because two patches over the same chainage that meet at the 2π/0 bound are
+    refused like any two that meet at a θ bound (below). What depends on the scene or on the
+    other patches (``radius_m + delta_r_m > 0``, the patch inside the centerline's chainage, no
+    two patches overlapping or, where their chainage overlaps, meeting at a θ bound) is checked
+    when the patch is used (``_checked_wall_changes``).
+    """
+
+    s_lo: float
+    s_hi: float
+    theta_lo: float
+    theta_hi: float
+    delta_r_m: float
+
+    def __post_init__(self) -> None:
+        for name in ("s_lo", "s_hi", "theta_lo", "theta_hi", "delta_r_m"):
+            value = getattr(self, name)
+            if isinstance(value, bool) or not isinstance(value, numbers.Real):
+                raise ValueError(f"WallChange.{name} must be a real number, got {value!r}")
+            value = float(value)
+            if not math.isfinite(value):
+                raise ValueError(f"WallChange.{name} must be finite, got {value!r}")
+            object.__setattr__(self, name, value)
+        if not self.s_lo < self.s_hi:
+            raise ValueError(f"WallChange needs s_lo < s_hi, got [{self.s_lo}, {self.s_hi})")
+        if not 0.0 <= self.theta_lo < self.theta_hi <= FULL_TURN:
+            raise ValueError(
+                f"WallChange needs 0 <= theta_lo < theta_hi <= 2π, got "
+                f"[{self.theta_lo}, {self.theta_hi}); a sector across θ = 0 is not supported "
+                "(split at θ = 0 its two patches would meet at the 2π/0 bound, which "
+                "wall_changes refuses: their n-gon truths would not add up)"
+            )
+
+    @property
+    def full_circle(self) -> bool:
+        return self.theta_lo == 0.0 and self.theta_hi == FULL_TURN
+
+
+@dataclass(frozen=True)
+class KnownChange:
+    """The truth one ``WallChange`` writes into a staging tree (Phase 7 §10).
+
+    With ``r = radius_m``, ``Δr = change.delta_r_m``, ``φ = theta_hi − theta_lo`` and
+    ``L = s_hi − s_lo``:
+
+    * continuous truth: ``ΔA = (φ/2)((r+Δr)² − r²)`` at a station inside the patch and
+      ``ΔV = ΔA·L``. For the full circle ``φ/2`` is π (``FULL_TURN / 2`` is exactly ``np.pi``),
+      so ``ΔV = π((r+Δr)² − r²)L``.
+    * n-gon discrete truth: what ``polygon_area`` (``eval/sections/sections.py``) gives for the
+      bin radii — ``r+Δr`` on the bins the patch covers, ``r`` on the others — minus what it
+      gives for ``r`` on every bin. ``polygon_area`` puts vertex ``k`` at the bin centre, so the
+      polygon is ``½·sin(2π/n)·Σ_k ρ_k·ρ_{k+1}`` and the closed forms are
+      ``ΔA_n = (n/2)·sin(2π/n)·((r+Δr)² − r²)`` for the full circle (the continuous ΔA times
+      ``(n/2π)·sin(2π/n)``, 0.998731 at n = 72) and, for a sector over ``m`` bins,
+      ``ΔA_n = ½·sin(2π/n)·((m − 1)((r+Δr)² − r²) + 2·r·Δr)`` (``m − 1`` polygon edges inside
+      the patch, two edges from ``r+Δr`` to ``r``). ``ΔV_n = ΔA_n·L``, which is what the
+      trapezoid integral gives when the patch bounds sit at station midpoints (§10 G1a).
+
+    A sector is exact only when both θ bounds sit on the cutter's bin boundaries, i.e. equal an
+    entry of ``np.linspace(0, 2π, n + 1)`` exactly; otherwise a bin is partly covered and its
+    median radius depends on how the points fell. ``discrete_area_m2`` refuses that case rather
+    than guess; ``on_bin_boundaries`` says whether it applies. The full circle always does.
+    """
+
+    change: WallChange
+    radius_m: float
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.change, WallChange):
+            raise ValueError(f"KnownChange.change must be a WallChange, got {self.change!r}")
+        r = self.radius_m
+        if isinstance(r, bool) or not isinstance(r, numbers.Real) or not math.isfinite(r):
+            raise ValueError(f"KnownChange.radius_m must be a finite real number, got {r!r}")
+        object.__setattr__(self, "radius_m", float(r))
+        if not self.radius_m > 0.0 or not self.radius_m + self.change.delta_r_m > 0.0:
+            raise ValueError(
+                f"wall radius {self.radius_m} m moved by {self.change.delta_r_m} m is not a "
+                "positive radius"
+            )
+
+    @property
+    def length_m(self) -> float:
+        return self.change.s_hi - self.change.s_lo
+
+    @property
+    def continuous_area_m2(self) -> float:
+        c, r = self.change, self.radius_m
+        return ((c.theta_hi - c.theta_lo) / 2) * ((r + c.delta_r_m) ** 2 - r**2)
+
+    @property
+    def continuous_volume_m3(self) -> float:
+        return self.continuous_area_m2 * self.length_m
+
+    def on_bin_boundaries(self, angle_bins: int) -> bool:
+        edges = _bin_edges(angle_bins)
+        return bool(np.any(edges == self.change.theta_lo) and np.any(edges == self.change.theta_hi))
+
+    def discrete_area_m2(self, angle_bins: int) -> float:
+        c, r, n = self.change, self.radius_m, angle_bins
+        edges = _bin_edges(n)
+        lo = np.flatnonzero(edges == c.theta_lo)
+        hi = np.flatnonzero(edges == c.theta_hi)
+        if len(lo) == 0 or len(hi) == 0:
+            raise ValueError(
+                f"sector [{c.theta_lo}, {c.theta_hi}) does not sit on the bin boundaries of "
+                f"{n} angle bins (np.linspace(0, 2π, {n + 1})); its n-gon truth would depend on "
+                "how the points fell in the partly covered bins"
+            )
+        m = int(hi[0]) - int(lo[0])
+        annulus = (r + c.delta_r_m) ** 2 - r**2
+        if m == n:
+            return (n / 2) * math.sin(FULL_TURN / n) * annulus
+        return 0.5 * math.sin(FULL_TURN / n) * ((m - 1) * annulus + 2 * r * c.delta_r_m)
+
+    def discrete_volume_m3(self, angle_bins: int) -> float:
+        return self.discrete_area_m2(angle_bins) * self.length_m
+
+
+def _bin_edges(angle_bins: int) -> np.ndarray:
+    """The section cutter's angle-bin edges (``eval/sections/sections.py``, ``extract_sections``)."""
+    if (
+        isinstance(angle_bins, bool)
+        or not isinstance(angle_bins, numbers.Integral)
+        or angle_bins < 3
+    ):
+        raise ValueError(f"angle_bins must be an integer >= 3, got {angle_bins!r}")
+    return np.linspace(0, 2 * np.pi, int(angle_bins) + 1)
+
 
 @dataclass
 class StagingSpec:
@@ -75,6 +244,8 @@ class StagingSpec:
     pixel_width_m: float = 2.0e-6  # focalLength = fx * pixel_width (a real-looking sensor)
     seed: int = 0
     file_name: str = "synthetic_survey.e57"
+    #: Known wall displacement patches (Phase 7 §10). Empty: the pre-patch scene, byte for byte.
+    wall_changes: tuple[WallChange, ...] = ()
 
 
 @dataclass
@@ -89,6 +260,7 @@ class StagingResult:
     image_poses_cam: dict[str, SE3]  # image_id -> T_source_from_cam (COLMAP camera)
     R_e57cam_from_cam: np.ndarray
     spec: StagingSpec
+    known_change: tuple[KnownChange, ...]  # one per spec.wall_changes entry, in that order
 
 
 # ------------------------------------------------------------------------------ scene
@@ -115,16 +287,86 @@ def wall_colour(xyz_source: np.ndarray) -> np.ndarray:
 
 
 def sample_wall(cl: Centerline, spec: StagingSpec, rng: np.random.Generator):
+    changes = _checked_wall_changes(spec, cl)
     n = int(spec.length_m * spec.points_per_m)
     s = rng.uniform(cl.s_start, cl.s_end, n)
     theta = rng.uniform(0, 2 * np.pi, n)
     R, origin = cl.frames_at(s)
-    local = np.column_stack(
-        [np.zeros(n), spec.radius_m * np.cos(theta), spec.radius_m * np.sin(theta)]
-    )
+    radius = _wall_radius(spec.radius_m, changes, s, theta)
+    local = np.column_stack([np.zeros(n), radius * np.cos(theta), radius * np.sin(theta)])
     pts = origin + np.einsum("nij,nj->ni", R, local)
     pts += rng.normal(0, spec.noise_m, pts.shape)
     return pts, s
+
+
+def _wall_radius(
+    radius_m: float, changes: tuple[WallChange, ...], s: np.ndarray, theta: np.ndarray
+) -> float | np.ndarray:
+    """Per-point wall radius. No patch: the scalar ``radius_m`` itself, the pre-patch product.
+
+    With patches every point outside them still multiplies by the same ``radius_m`` (an
+    element of a float64 array holds the same value), so only the patched points change.
+    """
+    if not changes:
+        return radius_m
+    radius = np.full(len(s), radius_m, dtype=np.float64)
+    for wc in changes:
+        inside = (wc.s_lo <= s) & (s < wc.s_hi) & (wc.theta_lo <= theta) & (theta < wc.theta_hi)
+        radius[inside] = radius_m + wc.delta_r_m
+    return radius
+
+
+def _checked_wall_changes(spec: StagingSpec, cl: Centerline) -> tuple[WallChange, ...]:
+    """``spec.wall_changes`` after the checks that need the scene; refuses with ``ValueError``.
+
+    * every entry is a ``WallChange`` and ``radius_m + delta_r_m > 0``;
+    * every patch lies inside the centerline's chainage, where the sampler draws (a patch past
+      the end would carry truth for wall that is never sampled);
+    * no two patches overlap (the moved radius would be ambiguous);
+    * no two patches whose chainage ranges overlap share a θ bound (``theta_hi`` of one equal to
+      ``theta_lo`` of the other, or one ending at 2π and the other starting at 0). Such a pair
+      shares a polygon edge in every section that cuts both, so the section's n-gon ΔA is not
+      the sum of the two per-patch discrete truths; ``known_change`` refuses rather than carry
+      a truth that does not add up.
+    """
+    if not isinstance(spec.wall_changes, (tuple, list)):
+        raise ValueError(
+            f"StagingSpec.wall_changes must be a tuple of WallChange, got {spec.wall_changes!r}"
+        )
+    changes = tuple(spec.wall_changes)
+    for i, wc in enumerate(changes):
+        if not isinstance(wc, WallChange):
+            raise ValueError(f"wall_changes[{i}] is not a WallChange: {wc!r}")
+        if not spec.radius_m + wc.delta_r_m > 0:
+            raise ValueError(
+                f"wall_changes[{i}] moves the {spec.radius_m} m wall by {wc.delta_r_m} m, which "
+                "is not a positive radius"
+            )
+        if wc.s_lo < cl.s_start or wc.s_hi > cl.s_end:
+            raise ValueError(
+                f"wall_changes[{i}] spans chainage [{wc.s_lo}, {wc.s_hi}) m, outside the "
+                f"centerline's [{cl.s_start}, {cl.s_end}] m where the wall is sampled"
+            )
+    for i, a in enumerate(changes):
+        for j in range(i + 1, len(changes)):
+            b = changes[j]
+            if not (a.s_lo < b.s_hi and b.s_lo < a.s_hi):
+                continue
+            if a.theta_lo < b.theta_hi and b.theta_lo < a.theta_hi:
+                raise ValueError(f"wall_changes[{i}] and wall_changes[{j}] overlap")
+            touching = (
+                a.theta_hi == b.theta_lo
+                or b.theta_hi == a.theta_lo
+                or (a.theta_hi == FULL_TURN and b.theta_lo == 0.0)
+                or (b.theta_hi == FULL_TURN and a.theta_lo == 0.0)
+            )
+            if touching:
+                raise ValueError(
+                    f"wall_changes[{i}] and wall_changes[{j}] overlap in chainage and meet at a θ "
+                    "bound: their sections share a polygon edge, so the per-patch n-gon truths "
+                    "would not add up"
+                )
+    return changes
 
 
 def cube_face_rotations() -> list[np.ndarray]:
@@ -194,6 +436,9 @@ def render_equirect(
 
 def generate_staging(root: str | Path, spec: StagingSpec | None = None) -> StagingResult:
     spec = spec or StagingSpec()
+    cl = make_centerline(spec)
+    # Refuse a bad patch before anything is written.
+    known_change = tuple(KnownChange(wc, spec.radius_m) for wc in _checked_wall_changes(spec, cl))
     rng = np.random.default_rng(spec.seed)
     root = Path(root)
     staging = root / "staging"
@@ -208,7 +453,6 @@ def generate_staging(root: str | Path, spec: StagingSpec | None = None) -> Stagi
     src_sha = sha256_file(src)
     R_conv = np.asarray(spec.R_e57cam_from_cam, dtype=np.float64)
 
-    cl = make_centerline(spec)
     pts, s_pts = sample_wall(cl, spec, rng)
     rgb = wall_colour(pts)
     station_s = np.arange(spec.station_spacing_m / 2, spec.length_m, spec.station_spacing_m)
@@ -408,6 +652,7 @@ def generate_staging(root: str | Path, spec: StagingSpec | None = None) -> Stagi
         image_poses_cam=image_poses,
         R_e57cam_from_cam=R_conv,
         spec=spec,
+        known_change=known_change,
     )
 
 
@@ -500,4 +745,12 @@ def _pose_json(scan_id: str, index: int, guid: str, T: list[list[float]]) -> str
     )
 
 
-__all__ = ["StagingResult", "StagingSpec", "colmap_io", "generate_staging"]
+__all__ = [
+    "FULL_TURN",
+    "KnownChange",
+    "StagingResult",
+    "StagingSpec",
+    "WallChange",
+    "colmap_io",
+    "generate_staging",
+]
