@@ -1308,8 +1308,8 @@ PO 결정이 필요하다.
   reviewer 가 읽는 것을 그 값과 비교한다. 확인하는 것:
   * 네 export 의 `verify-export`. `h1_sample.json` 과 `H1_SAMPLE.md` 파일 표의 id·sha256·개수·SH degree·형식·version
     (표의 칸은 모두 파일에서 만든 값과 같아야 한다), 파일 수 문장.
-  * 무늬 (PLY 와 `.spz` SH stream). 색·축 key 는 JSON key, `H1_SAMPLE.md` key 표와 길이 순서 문장, ACCEPTANCE H1.2 표와
-    길이 순서 문장 모두를 decode 한 위치·DC·scale 에서 만든 값과 비교한다. SH 변형의 읽는 법 ("−z 쪽에서 더 빨갛다")
+  * 무늬 (PLY 와 `.spz` SH stream). 색·축 key 는 JSON key, `H1_SAMPLE.md` key 표와 길이 순서 문장, ACCEPTANCE H1.2 표
+    (모양 칸의 σ 포함) 와 길이 순서·원점 간격 문장 모두를 decode 한 위치·DC·scale 에서 만든 값과 비교한다. SH 변형의 읽는 법 ("−z 쪽에서 더 빨갛다")
     은 decode 한 계수로 3DGS reference 식을 계산해 JSON·`H1_SAMPLE.md`·ACCEPTANCE (예시 값 포함) 와 비교한다.
   * label: backend·runner·profile 전체, provenance 문장과 fixture 문장 여섯 개를 글자 그대로, 비어 있는 실행 필드,
     만들지 않은 파일과 이유, manifest 의 git commit = run 의 commit.
@@ -1324,8 +1324,8 @@ PO 결정이 필요하다.
   * 거부 경로 (모두 아무것도 쓰지 않음): 비어 있지 않은 `<OUT>`; checkout 안 (절대 경로, checkout 에서 실행한 상대 경로
     `h1`·`data/h1`·`elsewhere/../h1`·`.`); link 로 닿는 checkout (다른 디스크로 가는 `data/` link, 그 실제 위치, 밖에서
     `data/` 로 가는 link, 아직 없는 이름으로 가는 link, link 뒤의 `..`); 경로 해석이 link 를 따르지 않는 다른 이름
-    (모의. checkout 과 `data/` 아래의 있는 디렉터리를 지나는 경로 포함. 대소문자를 가리지 않는 volume 이면 실제
-    대소문자도); 일반 파일 아래의 경로; 만들 수 없는 `<OUT>` (그때 만든 parent 만 지움); link loop; numpy·minegs 없음
+    (모의. checkout 과 `data/` 아래의 있는 디렉터리를 지나는 경로, 다른 디스크에 있는 `data/` 의 실제 위치를
+    checkout 을 지나지 않는 다른 이름으로 가리키는 경로 포함. 대소문자를 가리지 않는 volume 이면 실제 대소문자도); 일반 파일 아래의 경로; 만들 수 없는 `<OUT>` (그때 만든 parent 만 지움); link loop; numpy·minegs 없음
     (stub module 로 가린 subprocess); 다른 checkout 의 minegs; zstandard 없음; 비 UTF-8 locale. checkout 검사는
     stand-in checkout 으로만 한다.
   * 쓰기 시작한 뒤: 다시 읽히지 않는 export (exit 2), 예기치 않은 오류 (두 번째 export 의 `OSError`, preflight 의
@@ -1336,8 +1336,10 @@ PO 결정이 필요하다.
   * Phase 8 문서의 주장 guard (줄 단위): README·ROADMAP 의 Phase 8 절과 status 행, ARCHITECTURE §12, ACCEPTANCE (기록한
     표의 줄은 빼고), 이 절. 허용 구절을 지운 나머지에서 영어 claim 단어는 어디서나, 도구 이름이 있으면 영어 동사·판정
     말 (부정이어도) 과 한국어 claim 동사 (어간마다 같은 어미 묶음, 같은 절에 부정이 없을 때) 를 잡는다. G2·G3 이
-    판정의 주어인 줄 (`GATE_CLAIM` 의 말, 같은 절에 부정이 없을 때) 도 잡는다. 놓치면 안 되는 줄 (probe) 과 잡으면
-    안 되는 줄을 함께 시험한다.
+    판정의 주어인 줄 (`GATE_CLAIM` 의 말, 같은 절에 부정이 없을 때) 도 잡는다. 도구 이름과 G2·G3 은 바로 뒤에 붙은
+    한국어 조사 (`SuperSplat에서`, `G2는`) 가 있어도 찾는다. 절은 `;`·`:`·`,`·괄호·문장 끝·대조 어미 (`지만` 등) 에서
+    나눈다. 놓치면 안 되는 줄 (probe, 절 나누기가 있어야 잡히는 줄 포함) 과 잡으면 안 되는 줄을 함께 시험하고, guard
+    가 빼는 줄이 기록한 표의 줄뿐인지도 본다.
 * **고정한 `.ply` digest (pattern version 1).** `h1_axes_sh0.ply` `93016d22…`, `h1_axes_sh3.ply` `df85114f…` (전체 값은
   테스트에 있다). 바뀌면 이전 기록이 다른 바이트를 인용하게 되므로 `PATTERN_VERSION` 을 올리고 ACCEPTANCE 에 적는다.
 * **검증 (2026-12-13, Python 3.11, 로컬).** `ruff check .`·`ruff format --check .` 통과. 아래는 모두
@@ -1348,17 +1350,12 @@ PO 결정이 필요하다.
   생성기를 ASCII 경로와 공백·한글 경로에 실행했다: 둘 다 exit 0, 네 export 모두 `minegs viz verify-export` exit 0,
   두 `.ply` 의 sha256 은 위 고정값과 같다. site-packages 없이 실행하면 exit 2 이고 "numpy is not importable …
   Nothing was written" 이라고 말한다. 이 문서의 §0–§11·§13 은 `a40e6ca` 와 바이트가 같다.
-* **review 이력.** review 는 두 번 했고, 반영은 그때마다 다시 검증했다. 첫 review (`e8589f6` 뒤) 는 테스트가
-  `h1_sample.json` 만 보고 reviewer 가 읽는 `H1_SAMPLE.md` 표·label 전체·도구 이름·상대 경로 거부를 보지 않는 것을
-  찾았다 (변이 22 개 중 21 개가 살아남았다. 반영 뒤 모두 잡혔다). 두 번째 review (`3d01283` 뒤) 는 link 로 닿는
-  `data/`, 모듈 import 때의 numpy, 시험되지 않은 crash 분기, 만들 수 없는 `<OUT>`, 문서 guard 의 범위·어형·부정 처리,
-  기록 PR 의 목록과 "PO 확인" 표시의 누락을 찾았다. 그 반영의 검증은 가장 가까운 디렉터리만 비교해도 잡히지 않는
-  변이, 고정되지 않은 status·viewer block, status 문장으로 절을 찾던 문서 guard (H1.0 대로 한 기록 PR 이 실패했다),
-  G2 목록의 누락, 두 기록 PR 이 함께 고정하던 ROADMAP 문장을 찾았다. 모두 반영했다. 지금의 테스트는 두 review 와 그
-  검증의 변이 (생성기 42 개, 문서·guard 25 개) 를 동등 변이 5 개만 빼고 모두 잡는다. 그 5 개는 inode 번호가
-  0 인 file system 에서만 다른 것 (Linux 에는 없다), 입력한 경로와 link 를 따라간 경로 중 한쪽만 보아도 결과가 같은
-  것 셋, 기록한 표의 줄이 아직 없어 차이가 없는 것이다. 잡지 말아야 할 줄 (`비정상`, `not shown`, `()` 로 옮긴 오류
-  메시지) 은 걸리지 않는다. H1.0 대로 한 H1 기록 PR 과 G2 기록 PR 을 사본에 흉내 내면 28 개에 실패가 없다.
+* **review 이력.** 구현 뒤 review 를 세 번 했다 (`e8589f6`·`3d01283` 뒤, 그리고 그 반영의 검증). 찾은 것은 reviewer 가
+  읽는 `H1_SAMPLE.md` 를 보지 않던 테스트, link 로 닿는 `data/`, import 때의 numpy, 시험되지 않은 crash 분기, 문서
+  guard 의 범위·어형·조사·부정 처리, 기록 PR 목록과 "PO 확인" 표시의 누락이다. 모두 반영했고, review 와 검증이 만든
+  변이는 동등 변이 5 개 (inode 번호가 0 인 file system 에서만 다른 것, 입력한 경로와 해석한 경로 중 한쪽만 보아도
+  같은 것 셋, 아직 없는 기록 줄에서만 다른 것) 를 빼고 모두 테스트가 잡는다. H1.0 대로 한 H1 기록 PR 과 G2 기록 PR 을
+  사본에 흉내 내면 테스트가 모두 통과한다.
 
 한계:
 

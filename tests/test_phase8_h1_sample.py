@@ -69,10 +69,13 @@ OVERCLAIM = re.compile(
     r"\b(observed|verified|validated?|validation|compatible|compatibility|passed)\b", re.I
 )
 #: External tools, by name or by the contract's words for them (§9, §13 #6). The record PR adds
-#: the PO-designated names that are missing (ACCEPTANCE H1.0).
+#: the PO-designated names that are missing (ACCEPTANCE H1.0). The name ends at any character
+#: that is not an ASCII letter, digit or underscore: a Korean particle written straight after it
+#: ("SuperSplat에서") is not a word character to stop at, as \b would treat it.
 TOOL = re.compile(
-    r"\b(SuperSplat|antimatter15|PlayCanvas|Polycam|Luma|Scaniverse|Niantic|CloudCompare|MeshLab"
-    r"|Blender|SIBR|Postshot|Spark|three\.js|Babylon|GaussianSplats3D)\b|spz reference"
+    r"(?<![A-Za-z0-9_])(SuperSplat|antimatter15|PlayCanvas|Polycam|Luma|Scaniverse|Niantic"
+    r"|CloudCompare|MeshLab|Blender|SIBR|Postshot|Spark|three\.js|Babylon|GaussianSplats3D)"
+    r"(?![A-Za-z0-9_])|spz reference"
     r"|reference loader|외부 도구|external[- ]tool",
     re.I,
 )
@@ -460,9 +463,23 @@ def test_the_pattern_is_the_documented_key(bundle):
     key_table = table_after(md, "## Colour and axis key")
     assert key_table[0] == ["part", "colour", "Gaussians", "stored position (m)", "shape"]
     assert key_table[1:] == md_key
-    assert [row[:4] for row in table_after(acc_doc(), "### H1.2")[1:]] == [
+    h12 = table_after(acc_doc(), "### H1.2")[1:]
+    assert [row[:4] for row in h12] == [
         ["원점", "(0, 0, 0)", COLOUR_KO["white"], "1"], *acc_key,
     ]  # fmt: skip
+    # the shape column and the spacing sentence, from the decoded scales (the last arm's beads and
+    # tip; every arm has the same, asserted above and by the H1_SAMPLE.md key table)
+    o_ls, b_ls = float(ls[origin][0, 0]), float(ls[on & ~tip][0, 0])
+    long_ratio = math.exp(float(tip_ls[0]) - float(tip_ls[1]))
+    assert [row[4] for row in h12] == [
+        f"둥글다 (σ {sigma(o_ls)} m)",
+        f"둥근 구슬 (σ {sigma(b_ls)} m). 끝은 팔 방향으로 길쭉하다 (σ {sigma(tip_ls[0])} × "
+        f"{sigma(tip_ls[1])} m, 약 {long_ratio:.1f} : 1)",
+        "같다",
+        "같다",
+    ]
+    gap = 0.125 / math.exp(o_ls)
+    assert f"원점 (σ {sigma(o_ls)} m) 과 첫 구슬 (0.125 m) 사이는 약 {gap:.1f}σ 다." in acc
     arms.sort()
     beads = [b for _, _, b in arms]
     assert (
@@ -930,6 +947,16 @@ def test_another_name_for_the_checkout_is_refused(tmp_path, monkeypatch):
         with pytest.raises(ContractError, match="inside the repository checkout"):
             gen.check_out_dir(out, fake)
     assert gen.check_out_dir(tmp_path / "elsewhere", fake) == tmp_path / "elsewhere"
+    # data/ on another disk, reached by another name that never passes through the checkout: only
+    # the identity comparison with data/ itself (not with the checkout) finds it
+    fake2 = stand_in_checkout(tmp_path / "second", data=False)
+    disk = tmp_path / "bigdisk"
+    (disk / "minegs-data").mkdir(parents=True)
+    link_or_skip(fake2 / "data", disk / "minegs-data")
+    link_or_skip(tmp_path / "disk_alias", disk)
+    with pytest.raises(ContractError, match="inside the repository checkout"):
+        gen.check_out_dir(tmp_path / "disk_alias" / "minegs-data" / "h1", fake2)
+    assert gen.check_out_dir(tmp_path / "disk_alias" / "other", fake2)
     monkeypatch.undo()
     swapped = Path(str(fake / "data").swapcase())
     if os.path.exists(swapped):  # a case-insensitive volume (macOS, Windows): the real case
@@ -1221,12 +1248,12 @@ TOOL_VERB_EN = re.compile(
 )
 #: Korean claim verbs, on a line naming a tool; one inflection group per stem
 CLAIM_KO = re.compile(
-    r"(관찰|검증|확인|표시|로드)(했|됐|됨|된|되었|한다|된다)"
+    r"(관찰|검증|확인|표시|로드)(했|됐|됨|된|되었|되어|한다|된다|함|하였)"
     r"|호환|열린다|열렸|열림|통과|문제\s*없|보였|보인다|보임|불러왔|불러온다|불러와"
     r"|읽힌다|읽혔|읽었|(?<!비)정상|지원|연다|동작|작동|성공|그려졌|나타났"
 )
-#: G2 and G3 as the subject of a verdict
-GATE = re.compile(r"\bG[23]\b")
+#: G2 and G3 as the subject of a verdict, a Korean particle attached or not ("G2는")
+GATE = re.compile(r"(?<![A-Za-z0-9_])G[23](?![A-Za-z0-9_])")
 GATE_CLAIM = re.compile(r"통과|\b(passed|performed)\b", re.I)
 #: Korean negation, read in the clause it stands in, after the ALLOWED phrases are removed
 NEGATED = re.compile(r"않았다|않는다|아니다|전에는|뒤에만|미지정|하지 않")
@@ -1273,10 +1300,22 @@ PROBES = (
     "SuperSplat 2.3 에서 관찰됐다.",
     "외부 도구에서 검증됐다.",
     "SuperSplat 2.3 에서 확인된 형식: `.ply`, `.splat`.",
+    "SuperSplat 2.3 에서 로드 확인함.",
+    "SuperSplat 2.3 에서 확인하였다.",
+    "SuperSplat 에서 검증되어 있다.",
+    "SuperSplat 2.3 에서 관찰함.",
+    # a Korean particle written straight after the tool or the gate
+    "SuperSplat에서 `.splat` 이 열린다.",
+    "PlayCanvas에서 `.spz` v4 가 정상으로 보였다.",
+    "G2는 통과했다 (2026-12-20).",
+    "G3를 통과했다.",
     # a negation counts only in its own clause, after the allowed phrases are removed
     "외부 도구 호환은 NOT VERIFIED 였으나 SuperSplat 에서 `.splat` 이 열린다.",
     "SuperSplat 2.3 에서 `.splat` 이 열린다 (2.2 전에는 미확인).",
     "`.ply` observed loading in SuperSplat 2.3.0; 다른 파일과 도구는 NOT VERIFIED. SuperSplat 에서 `.spz` 도 정상 표시됨.",
+    # ... split at a sentence end, and at a contrast ending
+    "SuperSplat 은 아직 미지정이다. SuperSplat 2.3 에서 `.splat` 이 열린다.",
+    "SuperSplat 2.2 는 확인하지 않았지만 SuperSplat 2.3 에서 `.splat` 이 열린다.",
     # the wider word lists and tool names
     "Tested with SuperSplat 2.3: all seven files.",
     "Confirmed in SuperSplat 2.3 (.spz v4).",
@@ -1350,6 +1389,15 @@ def test_the_phase8_docs_claim_no_tool():
     for probe in PROBES:
         assert claim_lines(probe) == [" ".join(probe.split())], probe
     assert [ln for s in SPARED for ln in claim_lines(s)] == []
+    # the record rows are the only lines the guard skips
+    acc_lines = (DOCS / "PHASE8_ACCEPTANCE.md").read_text(encoding="utf-8").splitlines()
+    record_rows = {
+        r for h in (H1_HEADER, G2_HEADER, USABILITY_HEADER) for r in table_data_rows(acc_lines, h)
+    }
+    kept = without_record_rows("\n".join(acc_lines)).splitlines()
+    assert set(acc_lines) - set(kept) <= record_rows
+    assert all(h in kept for h in (H1_HEADER, G2_HEADER, USABILITY_HEADER))
+    assert any(ln.startswith("| 4 | zstandard") for ln in kept)  # another table's row stays
     sections = phase8_doc_sections()
     assert "| 8 Viewer" in sections["README status row"]
     assert "| 8 | Viewer" in sections["ROADMAP status row"]
