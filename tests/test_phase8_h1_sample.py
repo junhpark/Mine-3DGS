@@ -457,7 +457,9 @@ def test_the_pattern_is_the_documented_key(bundle):
             COLOUR_KO[colour(dc[on])], f"구슬 {len(along) - 1} + 끝 1",
         ])  # fmt: skip
         arms.append((end, colour(dc[on]), len(along) - 1))
-    assert table_after(md, "## Colour and axis key")[1:] == md_key
+    key_table = table_after(md, "## Colour and axis key")
+    assert key_table[0] == ["part", "colour", "Gaussians", "stored position (m)", "shape"]
+    assert key_table[1:] == md_key
     assert [row[:4] for row in table_after(acc_doc(), "### H1.2")[1:]] == [
         ["원점", "(0, 0, 0)", COLOUR_KO["white"], "1"], *acc_key,
     ]  # fmt: skip
@@ -584,9 +586,11 @@ def test_the_labels_say_nothing_was_trained(bundle):
 
 
 def test_nothing_claims_compatibility(bundle):
-    """No claim word anywhere; a tool named only in BUNDLE_TOOL_MENTIONS; the coordinates and the
-    viewer's scope word for word. A sentence about an unnamed tool ("the usual viewers") is not
-    caught here: test_the_bundle_prose_is_pinned pins every prose line of H1_SAMPLE.md."""
+    """No claim word anywhere; a tool named only in BUNDLE_TOOL_MENTIONS; the status block, the
+    coordinates and the viewer's scope word for word. A sentence about an unnamed tool ("the usual
+    viewers") is not caught by the word lists: every line of H1_SAMPLE.md is pinned instead (the
+    prose by test_the_bundle_prose_is_pinned, each table and fenced block by the test that
+    checks it, the status block here)."""
     out, m, _ = bundle
     assert m["status"] == {"h1": STATUS[0], "g2": STATUS[1]}
     texts = {
@@ -596,6 +600,7 @@ def test_nothing_claims_compatibility(bundle):
     }
     md = texts["H1_SAMPLE.md"]
     assert md.count(STATUS[0]) == 1 and md.count(STATUS[1]) == 1
+    assert fenced_block_after(md, "# minegs Phase 8 H1 sample") == list(STATUS)
     for name, t in texts.items():
         for s in STATUS:
             t = t.replace(s, "")
@@ -626,13 +631,24 @@ def test_nothing_claims_compatibility(bundle):
 def bundle_prose(md: str) -> list[str]:
     """H1_SAMPLE.md's lines outside fenced blocks and tables, blank lines dropped, with what
     changes from run to run (time, commit, minegs version, export ids, digests) replaced by a
-    name."""
-    out, fenced = [], False
+    name. Each fenced block and each table stands as one marker line (`<block>`, `<table>`), so
+    the number and the places of the blocks and tables are pinned too."""
+    out, fenced, in_table = [], False, False
     for ln in md.splitlines():
         if ln.startswith("```"):
+            if not fenced:
+                out.append("<block>")
             fenced = not fenced
             continue
-        if fenced or not ln.strip() or ln.startswith("|"):
+        if fenced:
+            continue
+        if ln.startswith("|"):
+            if not in_table:
+                out.append("<table>")
+            in_table = True
+            continue
+        in_table = False
+        if not ln.strip():
             continue
         ln = re.sub(r"generated \S+ by", "generated <time> by", ln)
         ln = re.sub(r"at commit `[^`]*` \(minegs [^)]*\)", "at commit `<commit>` (minegs <v>)", ln)
@@ -641,9 +657,12 @@ def bundle_prose(md: str) -> list[str]:
     return out
 
 
-#: Every prose line of H1_SAMPLE.md, in order (the tables and blocks are checked elsewhere)
+#: Every prose line of H1_SAMPLE.md, in order, and where each block and table stands (their lines
+#: are pinned by the tests that check them: status block, file table, key table, re-check block,
+#: viewer block, row block)
 BUNDLE_PROSE = [
     "# minegs Phase 8 H1 sample",
+    "<block>",
     "Pattern version 1, generated <time> by `scripts/phase8_h1_sample.py` at commit `<commit>` "
     "(minegs <v>).",
     PROVENANCE,
@@ -652,11 +671,13 @@ BUNDLE_PROSE = [
     *[f"* {x}" for x in FIXTURE_NOTES],
     "## Files to open in a tool",
     f"Open only these 7 files, {N} Gaussians in each.",
+    "<table>",
     "Not exported:",
     "* h1_axes_sh3 as .splat: " + NOT_EXPORTED[0]["why"],
     "## Colour and axis key (stored coordinates)",
     f"Frame {COORDINATES['frame']}, unit {COORDINATES['unit']}, {COORDINATES['stored']}. "
     f"{COORDINATES['assumed_up']}. Record {COORDINATES['reviewer_records']}.",
+    "<table>",
     "Arms exist on the positive side only. An arm can be named by its colour, by its bead count "
     "(8, 16 or 24 beads, which no projection alters) or by its length order (red shortest, blue "
     "longest).",
@@ -669,31 +690,37 @@ BUNDLE_PROSE = [
     "## Re-check every export (run from `<OUT>`, the directory holding this file)",
     "Each must exit 0. Then compute the sha256 of the file you open and compare it with the table "
     "above.",
+    "<block>",
     "## minegs viewer (usability only, not G2)",
     "Run from `<OUT>` with the viz extra installed. The first command writes a new scene "
     "description: replace `{YYYYMMDD}` with the date (an existing file is refused). The second "
     "serves the same scene on 127.0.0.1:8080 until Ctrl-C. " + VIEWER_SENTENCE,
+    "<block>",
     "## Rows for the H1 table in docs/PHASE8_ACCEPTANCE.md",
     "One row per file and tool version, cells in the order of that table (contract §4.4). "
     "export_id, file sha256 and format are filled in; fill every `{...}` cell (a row with a "
     "`{...}` left is not a record). Keep `|` out of the cells and separate note items with `;`.",
+    "<block>",
 ]
 
 
 def test_the_bundle_prose_is_pinned(bundle):
-    """What the reviewer reads in H1_SAMPLE.md outside its tables and command blocks is exactly
-    BUNDLE_PROSE: a new sentence (about a tool, named or not) fails here."""
+    """What the reviewer reads in H1_SAMPLE.md outside its tables and fenced blocks is exactly
+    BUNDLE_PROSE, with each table and block where BUNDLE_PROSE has its marker: a new sentence
+    (about a tool, named or not), table or block fails here. The lines inside the tables and
+    blocks are pinned by the tests that check them."""
     out, _, _ = bundle
     assert bundle_prose((out / "H1_SAMPLE.md").read_text(encoding="utf-8")) == BUNDLE_PROSE
 
 
 def test_the_bundle_viewer_command_runs(bundle, monkeypatch):
     """The describe command H1_SAMPLE.md prints, run as printed from the bundle directory; the
-    ACCEPTANCE command blocks start as the bundle's do (cd "<OUT>", quoted)."""
+    bundle's viewer and re-check blocks line for line; the ACCEPTANCE command blocks start as the
+    bundle's do (cd "<OUT>", quoted)."""
     out, m, _ = bundle
     md = (out / "H1_SAMPLE.md").read_text(encoding="utf-8")
     block = fenced_block_after(md, "## minegs viewer (usability only, not G2)")
-    assert block[0] == 'cd "<OUT>"'
+    assert block == ['cd "<OUT>"', m["viewer"]["describe_command"], m["viewer"]["serve_command"]]
     # H1.3 step 1 points at the bundle's re-check block by its heading
     recheck = fenced_block_after(md, "## Re-check every export")
     assert recheck == [block[0], *(f"minegs viz verify-export {e['dir']}" for e in m["exports"])]
@@ -702,9 +729,7 @@ def test_the_bundle_viewer_command_runs(bundle, monkeypatch):
     step1 = h13[h13.index("```bash\n") + len("```bash\n") :]
     step1 = [ln.strip() for ln in step1[: step1.index("```")].splitlines() if ln.strip()]
     assert step1 == [recheck[0], 'minegs viz verify-export "export/<export_id>"']
-    describe = next(ln for ln in block if "--describe" in ln)
-    serve = next(ln for ln in block if ln.startswith("minegs viz view") and "--describe" not in ln)
-    assert describe == m["viewer"]["describe_command"] and serve == m["viewer"]["serve_command"]
+    _, describe, serve = block
     assert describe.startswith(serve + " --describe ") and "not G2" in m["viewer"]["use"]
     # ACCEPTANCE's walk-through runs these two lines as printed, one placeholder spelling
     usability = _section(acc_doc(), "## usability only", r"^## ")
@@ -896,7 +921,12 @@ def test_another_name_for_the_checkout_is_refused(tmp_path, monkeypatch):
     fake = stand_in_checkout(tmp_path)
     link_or_skip(tmp_path / "alias", fake)
     monkeypatch.setattr(gen, "_real", gen._abs)  # resolution sees no link
-    for out in (tmp_path / "alias" / "data" / "h1", tmp_path / "alias" / "docs" / "h1"):
+    # existing directories below the checkout and below data/: the nearest existing directory on
+    # OUT's way up is then not the checkout or data/ itself, so every one up the chain is compared
+    (fake / "docs").mkdir()
+    (fake / "data" / "e57").mkdir()
+    alias = tmp_path / "alias"
+    for out in (alias / "data" / "h1", alias / "docs" / "h1", alias / "data" / "e57" / "h1"):
         with pytest.raises(ContractError, match="inside the repository checkout"):
             gen.check_out_dir(out, fake)
     assert gen.check_out_dir(tmp_path / "elsewhere", fake) == tmp_path / "elsewhere"
@@ -910,7 +940,8 @@ def test_another_name_for_the_checkout_is_refused(tmp_path, monkeypatch):
 def test_an_out_dir_that_cannot_be_made_is_refused_before_writing(tmp_path, monkeypatch, capsys):
     """A path under a regular file, and a directory the file system refuses to make (here a
     simulated PermissionError after a parent was made): exit 2, nothing written, no advice to
-    delete a directory that does not exist."""
+    delete a directory that does not exist. Only the directories the run made are removed: an
+    empty directory that was there before stays."""
     gen = load_generator()
     afile = tmp_path / "afile"
     afile.write_text("x", encoding="utf-8")
@@ -919,7 +950,8 @@ def test_an_out_dir_that_cannot_be_made_is_refused_before_writing(tmp_path, monk
         err = capsys.readouterr().err
         assert "is not a directory" in err and "Nothing was written" in err
         assert "delete" not in err
-    target, real_mkdir = tmp_path / "new" / "out", Path.mkdir
+    (tmp_path / "was_there").mkdir()  # existing and empty
+    target, real_mkdir = tmp_path / "was_there" / "new" / "out", Path.mkdir
 
     def refuse(self, *a, **kw):
         if self == target:
@@ -931,7 +963,8 @@ def test_an_out_dir_that_cannot_be_made_is_refused_before_writing(tmp_path, monk
     assert gen.main([str(target)]) == 2
     err = capsys.readouterr().err
     assert "cannot be created" in err and "Nothing was written" in err and "delete" not in err
-    assert sorted(p.name for p in tmp_path.iterdir()) == ["afile"]  # the made parent is gone
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["afile", "was_there"]
+    assert list((tmp_path / "was_there").iterdir()) == []  # the made parent is gone
     assert afile.read_text(encoding="utf-8") == "x"
 
 
@@ -1050,7 +1083,8 @@ def test_an_unexpected_error_while_writing_is_exit_1_with_the_delete_advice(
 ):
     """The generic branch: an error that is not a minegs refusal, raised once writing has begun
     (the second export, or the viewer preflight after all exports), ends with exit 1, says so,
-    and says to delete the unfinished OUT; the manifests are never written."""
+    and says to delete the unfinished OUT by its resolved path (OUT is given relative here); the
+    manifests are never written."""
     module_name, name = where.split(":")
     module = importlib.import_module(module_name)
     real, calls = getattr(module, name), []
@@ -1062,8 +1096,9 @@ def test_an_unexpected_error_while_writing_is_exit_1_with_the_delete_advice(
         return real(*a, **kw)
 
     monkeypatch.setattr(module, name, fail_later)
+    monkeypatch.chdir(tmp_path)
     out = tmp_path / "o"
-    assert load_generator().main([str(out)]) == 1
+    assert load_generator().main(["o"]) == 1
     err = " ".join(capsys.readouterr().err.split())
     assert "unexpected error" in err and f"delete {out.resolve()} before running again" in err
     assert type(error).__name__ in err  # the traceback is printed
@@ -1318,13 +1353,17 @@ def test_the_phase8_docs_claim_no_tool():
     sections = phase8_doc_sections()
     assert "| 8 Viewer" in sections["README status row"]
     assert "| 8 | Viewer" in sections["ROADMAP status row"]
-    assert "외부 도구 호환은 H1 관찰 전까지" in " ".join(sections["ARCHITECTURE 12"].split())
+    # status-neutral anchors: a record PR rewrites the status sentences, never these
+    arch = " ".join(sections["ARCHITECTURE 12"].split())
+    assert "minegs 의 어떤 평가도 export 를 읽지 않는다" in arch
     for name, text in sections.items():
         assert claim_lines(text) == [], name
 
 
-#: Every sentence that a record PR makes false (ACCEPTANCE H1.0, item 2), whitespace folded: the
-#: record PR rewrites each of them here and in its file. G2's sentences are the second group.
+#: Every doc sentence that a record PR makes false (ACCEPTANCE H1.0, item 2; the generator's line
+#: is STATUS), whitespace folded: the record PR rewrites each of them here and in its file. G2's
+#: sentences are the second group; no H1 entry overlaps a G2 entry, so each record PR touches only
+#: its own group.
 H1_STATUS_SENTENCES = {
     "docs/PHASE8_ACCEPTANCE.md": ["External-tool compatibility (H1): NOT VERIFIED (H1 not performed)"],
     "README.md": [
@@ -1334,7 +1373,7 @@ H1_STATUS_SENTENCES = {
     ],
     "docs/ROADMAP.md": [
         "**external-tool compatibility: NOT VERIFIED (H1 not performed)**",
-        "external-tool compatibility NOT VERIFIED (H1 not performed), human review NOT PERFORMED",
+        "external-tool compatibility NOT VERIFIED (H1 not performed)",
         "H1 은 수행되지 않았다",
     ],
     "docs/ARCHITECTURE.md": ["외부 도구 호환은 H1 관찰 전까지 NOT VERIFIED."],
@@ -1342,9 +1381,13 @@ H1_STATUS_SENTENCES = {
 G2_STATUS_SENTENCES = {
     "docs/PHASE8_ACCEPTANCE.md": [
         "Human review (G2): NOT PERFORMED (real data not available; 0C G2 DEFERRED)",
+        "실데이터가 있어야 하므로 막혀 있다 (0C G2 DEFERRED, Phase 2 real E57 G2 NOT RUN)",
     ],
-    "README.md": ["**human review: NOT PERFORMED**"],
-    "docs/ROADMAP.md": ["**human review (G2): NOT PERFORMED**", "human review NOT PERFORMED, real data NOT USED"],
+    "README.md": ["**human review: NOT PERFORMED**, **real data: NOT USED**"],
+    "docs/ROADMAP.md": [
+        "**human review (G2): NOT PERFORMED**, **real data: NOT USED**",
+        "human review NOT PERFORMED, real data NOT USED",
+    ],
 }  # fmt: skip
 
 

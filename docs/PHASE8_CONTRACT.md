@@ -1202,13 +1202,17 @@ PO 결정이 필요하다.
 2. 손으로 쓴 run 의 status `SUCCEEDED` 는 export binding 의 전제 (AD-3) 이고, 이 기록에서는 "기록이 끝났고 final model
    이 있다" 는 뜻이다. 학습했다는 뜻이 아니다 (backend·runner·profile label 이 그렇게 말한다).
 3. §9 의 "상태 문구는 기록을 더하는 PR 에서만 바뀐다" 를 기록 PR 이 함께 바꾸는 목록으로 읽는다 (ACCEPTANCE H1.0):
-   (1) H1 표의 줄. (2) 기록 뒤에 틀린 말이 되는 문장 모두 (테스트의 `H1_STATUS_SENTENCES` 와 같은 목록):
-   ACCEPTANCE 첫머리의 H1 줄, README 의 Phase 8 status 행과 Phase 8 절의 외부 도구 NOT VERIFIED 문장과 "H1 준비"
+   (1) H1 표의 줄. (2) 기록 뒤에 틀린 말이 되는 문장 모두 (테스트의 `H1_STATUS_SENTENCES` 와 `STATUS` 가 고정한
+   목록): ACCEPTANCE 첫머리의 H1 줄, README 의 Phase 8 status 행과 Phase 8 절의 외부 도구 NOT VERIFIED 문장과 "H1 준비"
    문단의 "H1 은 수행되지 않았다", ROADMAP 의 Phase 8 status 행과 Phase 8 절의 외부 도구 NOT VERIFIED 문장과
    "H1 준비" 문장의 "H1 은 수행되지 않았다", ARCHITECTURE §12 의 외부 도구 NOT VERIFIED 문장, 생성기의 `STATUS_H1`.
    (3) status 테스트와 문서 guard 를 ACCEPTANCE H1.0 의 방법으로만 고치는 것 (새 status 문장을 글자 그대로 허용
    목록에, 지정된 도구 이름을 도구 목록에 더하고, 검사 범위를 줄이거나 테스트를 지우지 않는다). §12 의 날짜가 붙은
-   기록은 고치지 않는다. G2 기록 PR 도 G2 의 문장 (`G2_STATUS_SENTENCES`, `STATUS_G2`) 으로 같은 일을 한다.
+   기록은 고치지 않는다. G2 기록 PR 도 같은 일을 한다. 그 문장은 ACCEPTANCE 첫머리의 G2 줄과 G2 절의 "실데이터가
+   있어야 하므로 막혀 있다", README·ROADMAP 의 Phase 8 status 행의 human review·real data 문구, ROADMAP Phase 8 절의
+   "human review NOT PERFORMED, real data NOT USED", 생성기의 `STATUS_G2` 다 (테스트의 `G2_STATUS_SENTENCES` 와
+   `STATUS`). 이 목록은 Phase 8 문서 안의 것이고, G2 기록이 다른 Phase 의 기록 (0C G2 DEFERRED 등) 까지 바꾸는지는
+   G2 를 시작할 수 있게 될 때 PO 가 정한다.
 4. 도구 목록·reviewer 의 지정 (§13 #6) 은 기록 PR 이 아니라 그보다 먼저 merge 되는 PR 이 적는다. §13 이 결정은
    "계약 개정과 ARCHITECTURE §14 기록으로만" 바뀐다고 하기 때문이다. ACCEPTANCE 첫머리의 "PO 미지정" 줄, H1.0 의
    "지금은 미지정이다", ROADMAP 의 같은 말도 그 PR 에서 바뀐다. H1 관찰은 그 지정이 있어야 시작한다 (H1.0 시작 조건).
@@ -1309,9 +1313,10 @@ PO 결정이 필요하다.
     은 decode 한 계수로 3DGS reference 식을 계산해 JSON·`H1_SAMPLE.md`·ACCEPTANCE (예시 값 포함) 와 비교한다.
   * label: backend·runner·profile 전체, provenance 문장과 fixture 문장 여섯 개를 글자 그대로, 비어 있는 실행 필드,
     만들지 않은 파일과 이유, manifest 의 git commit = run 의 commit.
-  * bundle 의 글: `H1_SAMPLE.md` 의 표와 명령 block 밖의 줄을 모두 글자 그대로 고정한다 (시각·commit·version 만 이름으로
-    바꿔 비교). bundle 은 도구를 세 고정 문자열 (status 줄, `antimatter15 32-byte`, `axes.reader_assumption` fixture
-    문장) 에서만 부른다.
+  * bundle 의 글: `H1_SAMPLE.md` 의 줄을 모두 고정한다. 표와 fenced block 밖의 줄은 글자 그대로 (시각·commit·
+    version·export_id·sha256 만 이름으로 바꿔 비교), 표와 block 은 그 수와 자리를 함께 본다. status block 과 두 명령
+    block 은 줄마다 같아야 하고, 파일 표·key 표·줄 틀 block 은 파일에서 만든 값과 같아야 한다. bundle 은 도구를 세
+    고정 문자열 (status 줄, `antimatter15 32-byte`, `axes.reader_assumption` fixture 문장) 에서만 부른다.
   * bundle 이 출력하는 viewer 명령의 실행. ACCEPTANCE 의 명령 block 이 bundle 과 같은 `cd "<OUT>"` 로 시작하고 H1.3 이
     "Re-check every export" 절을 가리킴. walk-through 가 적은 장면 (layer 목록, 벽 거리, centerline, 가까운 frustum)
     이 `build_scene` 결과와 같음.
@@ -1319,11 +1324,12 @@ PO 결정이 필요하다.
   * 거부 경로 (모두 아무것도 쓰지 않음): 비어 있지 않은 `<OUT>`; checkout 안 (절대 경로, checkout 에서 실행한 상대 경로
     `h1`·`data/h1`·`elsewhere/../h1`·`.`); link 로 닿는 checkout (다른 디스크로 가는 `data/` link, 그 실제 위치, 밖에서
     `data/` 로 가는 link, 아직 없는 이름으로 가는 link, link 뒤의 `..`); 경로 해석이 link 를 따르지 않는 다른 이름
-    (모의. 대소문자를 가리지 않는 volume 이면 실제 대소문자도); 일반 파일 아래의 경로; 만들 수 없는 `<OUT>` (만든
-    parent 를 지움); link loop; numpy·minegs 없음 (stub module 로 가린 subprocess); 다른 checkout 의 minegs;
-    zstandard 없음; 비 UTF-8 locale. checkout 검사는 stand-in checkout 으로만 한다.
+    (모의. checkout 과 `data/` 아래의 있는 디렉터리를 지나는 경로 포함. 대소문자를 가리지 않는 volume 이면 실제
+    대소문자도); 일반 파일 아래의 경로; 만들 수 없는 `<OUT>` (그때 만든 parent 만 지움); link loop; numpy·minegs 없음
+    (stub module 로 가린 subprocess); 다른 checkout 의 minegs; zstandard 없음; 비 UTF-8 locale. checkout 검사는
+    stand-in checkout 으로만 한다.
   * 쓰기 시작한 뒤: 다시 읽히지 않는 export (exit 2), 예기치 않은 오류 (두 번째 export 의 `OSError`, preflight 의
-    `RuntimeError`: exit 1, "unexpected error", `<OUT>` 을 지우라는 문장, manifest 없음).
+    `RuntimeError`: exit 1, "unexpected error", 상대 경로로 준 `<OUT>` 을 절대 경로로 지우라는 문장, manifest 없음).
   * encoding·shell 정적 검사, §4.4 열, ACCEPTANCE 세 표의 줄 완결성 (오류 메시지는 `{}`·`<>` 를 `()` 로 옮기면 받는다).
   * status: 기록 PR 이 바꾸는 문장 (PO 확인 3 의 목록과 G2 의 문장) 을 모두 고정한다. 이 절의 status block 은 날짜가
     붙은 기록으로 따로 고정한다 (기록 PR 이 고치지 않는다).
@@ -1335,21 +1341,24 @@ PO 결정이 필요하다.
 * **고정한 `.ply` digest (pattern version 1).** `h1_axes_sh0.ply` `93016d22…`, `h1_axes_sh3.ply` `df85114f…` (전체 값은
   테스트에 있다). 바뀌면 이전 기록이 다른 바이트를 인용하게 되므로 `PATTERN_VERSION` 을 올리고 ACCEPTANCE 에 적는다.
 * **검증 (2026-12-13, Python 3.11, 로컬).** `ruff check .`·`ruff format --check .` 통과. 아래는 모두
-  minegs 를 그 사본에서 import 하는 scratch 사본에서 돌렸다. 새 테스트 28 개가 약 6 s 에 통과한다 (Python 3.10·3.12
+  minegs 를 그 사본에서 import 하는 scratch 사본에서 돌렸다. 새 테스트 28 개가 약 7 s 에 통과한다 (Python 3.10·3.12
   에서도 28 개). `tests/test_phase8_*.py`·`tests/test_text_encoding.py`·`tests/test_gate_prep.py` 는 210 개 통과
   (viz 표시 3 개 포함, viser 1.1.1). core `pytest -m "not viz"` 는 1836 개 통과, 1 개 skip (live RunPod opt-in),
   3 개 deselect. `pytest -m viz` 는 3 개 통과. 수집 수는 `a40e6ca` 1812 개, 작업 트리 1840 개 (+28, 새 테스트 파일).
   생성기를 ASCII 경로와 공백·한글 경로에 실행했다: 둘 다 exit 0, 네 export 모두 `minegs viz verify-export` exit 0,
   두 `.ply` 의 sha256 은 위 고정값과 같다. site-packages 없이 실행하면 exit 2 이고 "numpy is not importable …
   Nothing was written" 이라고 말한다. 이 문서의 §0–§11·§13 은 `a40e6ca` 와 바이트가 같다.
-* **review 이력.** review 는 두 번 했다. 첫 review (`e8589f6` 뒤) 는 테스트가 `h1_sample.json` 만 보고
-  reviewer 가 읽는 `H1_SAMPLE.md` 표·label 전체·도구 이름·상대 경로 거부를 보지 않는 것을 찾았다 (변이 22 개 중 21 개가
-  살아남았다. 반영 뒤 모두 잡혔다). 두 번째 review (`3d01283` 뒤) 는 link 로 닿는 `data/`, 모듈 import 때의 numpy,
-  시험되지 않은 crash 분기, 만들 수 없는 `<OUT>`, 문서 guard 의 범위·어형·부정 처리, 기록 PR 의 목록과 "PO 확인"
-  표시의 누락을 찾았다. 그 review 의 생성기 변이 (M1·M2·M4·M15·M16 은 새 코드의 같은 자리로 옮겨, M5 와 bundle 에
-  문장을 더한 변이는 그대로) 와 확인된 지적의 guard probe 줄 (놓친 주장) 은 이제 모두 테스트가 잡고, 잡지 말아야 할
-  `비정상`·`not shown` 줄은 통과한다. 반영한 코드에 대한 변이 16 개와 문서 변이 8 개도 하나씩 넣었고 모두 테스트가
-  잡았다. H1.0 의 방법을 따르는 기록 PR 을 사본에 흉내 내면 28 개가 모두 통과한다.
+* **review 이력.** review 는 두 번 했고, 반영은 그때마다 다시 검증했다. 첫 review (`e8589f6` 뒤) 는 테스트가
+  `h1_sample.json` 만 보고 reviewer 가 읽는 `H1_SAMPLE.md` 표·label 전체·도구 이름·상대 경로 거부를 보지 않는 것을
+  찾았다 (변이 22 개 중 21 개가 살아남았다. 반영 뒤 모두 잡혔다). 두 번째 review (`3d01283` 뒤) 는 link 로 닿는
+  `data/`, 모듈 import 때의 numpy, 시험되지 않은 crash 분기, 만들 수 없는 `<OUT>`, 문서 guard 의 범위·어형·부정 처리,
+  기록 PR 의 목록과 "PO 확인" 표시의 누락을 찾았다. 그 반영의 검증은 가장 가까운 디렉터리만 비교해도 잡히지 않는
+  변이, 고정되지 않은 status·viewer block, status 문장으로 절을 찾던 문서 guard (H1.0 대로 한 기록 PR 이 실패했다),
+  G2 목록의 누락, 두 기록 PR 이 함께 고정하던 ROADMAP 문장을 찾았다. 모두 반영했다. 지금의 테스트는 두 review 와 그
+  검증의 변이 (생성기 42 개, 문서·guard 25 개) 를 동등 변이 5 개만 빼고 모두 잡는다. 그 5 개는 inode 번호가
+  0 인 file system 에서만 다른 것 (Linux 에는 없다), 입력한 경로와 link 를 따라간 경로 중 한쪽만 보아도 결과가 같은
+  것 셋, 기록한 표의 줄이 아직 없어 차이가 없는 것이다. 잡지 말아야 할 줄 (`비정상`, `not shown`, `()` 로 옮긴 오류
+  메시지) 은 걸리지 않는다. H1.0 대로 한 H1 기록 PR 과 G2 기록 PR 을 사본에 흉내 내면 28 개에 실패가 없다.
 
 한계:
 

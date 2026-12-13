@@ -41,8 +41,8 @@ H1 도구 목록·reviewer: **PO 미지정** (계약 §13 #6). 이 줄은 기록
 줄은 이 PR 에서만 바뀌고, reviewer 나 구현 담당자가 따로 바꾸지 않는다. H1 기록 PR 은 다음을 함께 바꾼다:
 
 1. 아래 H1 표의 줄 (H1.3).
-2. 기록 뒤에 틀린 말이 되는 문장 모두. `tests/test_phase8_h1_sample.py` 의 `H1_STATUS_SENTENCES` 가 고정한 문장과
-   같은 목록이다:
+2. 기록 뒤에 틀린 말이 되는 문장 모두. `tests/test_phase8_h1_sample.py` 의 `H1_STATUS_SENTENCES` 와 `STATUS` 가
+   고정한 문장과 같은 목록이다:
    * 이 파일 첫머리 block 의 H1 줄 (첫 줄).
    * README: Phase 8 status 행 (`| 8 Viewer`), "시각화 · export (Phase 8)" 절의 문장
      "외부 도구 (SuperSplat 등) 호환은 **NOT VERIFIED** …", 같은 절 "H1 준비" 문단의 "H1 은 수행되지 않았다".
@@ -58,19 +58,24 @@ H1 도구 목록·reviewer: **PO 미지정** (계약 §13 #6). 이 줄은 기록
    는 "H1 기록이 아직 없다" 를 지키므로 2 를 바꾸면 실패한다. 고치는 방법은 다음뿐이다:
    * 옛 status 문장이 있는 곳 (`STATUS`, `BUNDLE_TOOL_MENTIONS`, `H1_STATUS_SENTENCES`, status 테스트 안의 문장,
      `test_nothing_claims_compatibility` 의 생성기 줄) 을 새 문장으로 바꾼다. `STATUS_AT_PREPARATION` 은 계약 §12.7 의
-     날짜가 붙은 기록이므로 그대로 둔다.
+     날짜가 붙은 기록이므로 그대로 둔다. status 테스트는 고정한 문장이 그 파일에 한 번만 있는지 본다. 새 문장이 한 파일에
+     두 번 나오면 (예: ROADMAP 의 status 행과 Phase 8 절) 앞뒤 글자를 조금 더해 한 곳만 가리키게 한다.
    * 새 status 문장을 글자 그대로 guard 의 `ALLOWED` 에 더한다 (긴 것이 앞). 낱말 하나 같은 넓은 조각은 더하지 않는다.
    * PO 가 지정한 도구 이름이 `TOOL` 에 없으면 더한다.
-   * `phase8_doc_sections()` 에서 절을 빼지 않고, 테스트를 지우거나 skip 하지 않는다.
+   * `phase8_doc_sections()` 에서 절을 빼지 않고, 테스트를 지우거나 skip 하지 않는다. 문서 guard 가 절을 찾는 데
+     쓰는 문자열 (절 제목, status 행의 첫 칸, ARCHITECTURE 의 "minegs 의 어떤 평가도 export 를 읽지 않는다") 은 status
+     문장이 아니므로 그대로 둔다.
    * 정당한 문장이 영어 claim 단어 (`CLAIM_EN`) 때문에 걸리면 먼저 다른 말로 고쳐 쓴다. 꼭 그 말이어야 하면 그 구절을
      글자 그대로 `ALLOWED` 에 더하고 이유를 PR 설명에 적는다.
    * H1·G2·usability 표의 data 줄은 guard 가 읽지 않는다. 줄의 모양은 `test_acceptance_rows_are_complete` 가 본다.
 
    무엇을 왜 고쳤는지 PR 설명에 적는다.
 
-G2 를 기록하는 PR 도 같은 방식이다. 바꾸는 문장은 `G2_STATUS_SENTENCES` 의 목록 (첫머리의 G2 줄, README·ROADMAP
-Phase 8 행의 human review 문구, ROADMAP Phase 8 절의 "human review NOT PERFORMED") 과 `STATUS_G2` 이고, 같은 두
-테스트를 같은 방법으로 고친다.
+G2 를 기록하는 PR 도 같은 방식이다. 바꾸는 문장은 `G2_STATUS_SENTENCES` 의 목록 (첫머리의 G2 줄, 이 파일 G2 절의
+"실데이터가 있어야 하므로 막혀 있다 …", README·ROADMAP Phase 8 행의 human review·real data 문구, ROADMAP Phase 8 절의
+"human review NOT PERFORMED, real data NOT USED") 과 `STATUS_G2` 이고, 같은 두 테스트를 같은 방법으로 고친다. 이
+목록은 Phase 8 문서 안의 것이다. G2 기록이 다른 Phase 의 기록 (0C G2 DEFERRED 등) 까지 바꾸는지는 G2 를 시작할 수
+있게 될 때 PO 가 정한다 (PO 확인 3).
 
 * 절차 메모 (계약 문구가 아니다): 기록 PR 을 merge 할지는 다른 PR 과 같이 PO 가 정한다.
 * **표의 한 줄과 status 문구 (PO 확인 5).** 표의 한 줄은 파일 하나 × 도구 version 하나다 (기록 규칙). 한 줄이 말하는
