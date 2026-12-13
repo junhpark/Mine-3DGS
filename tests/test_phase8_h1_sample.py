@@ -59,6 +59,12 @@ STATUS = (
     "External-tool compatibility (H1): NOT VERIFIED (H1 not performed)",
     "Human review (G2): NOT PERFORMED",
 )
+#: The status contract §12.7 records for the day of the H1 preparation: a dated record, which a
+#: record PR does not rewrite (ACCEPTANCE H1.0), unlike STATUS.
+STATUS_AT_PREPARATION = (
+    "External-tool compatibility (H1): NOT VERIFIED (H1 not performed)",
+    "Human review (G2): NOT PERFORMED",
+)
 OVERCLAIM = re.compile(
     r"\b(observed|verified|validated?|validation|compatible|compatibility|passed)\b", re.I
 )
@@ -578,8 +584,9 @@ def test_the_labels_say_nothing_was_trained(bundle):
 
 
 def test_nothing_claims_compatibility(bundle):
-    """No claim word anywhere; a tool named only in BUNDLE_TOOL_MENTIONS (so no sentence says what
-    a tool loads, shows or takes as up); the coordinates and the viewer's scope word for word."""
+    """No claim word anywhere; a tool named only in BUNDLE_TOOL_MENTIONS; the coordinates and the
+    viewer's scope word for word. A sentence about an unnamed tool ("the usual viewers") is not
+    caught here: test_the_bundle_prose_is_pinned pins every prose line of H1_SAMPLE.md."""
     out, m, _ = bundle
     assert m["status"] == {"h1": STATUS[0], "g2": STATUS[1]}
     texts = {
@@ -616,12 +623,85 @@ def test_nothing_claims_compatibility(bundle):
     assert VIEWER_SENTENCE in viewer[: viewer.index("```")]
 
 
+def bundle_prose(md: str) -> list[str]:
+    """H1_SAMPLE.md's lines outside fenced blocks and tables, blank lines dropped, with what
+    changes from run to run (time, commit, minegs version, export ids, digests) replaced by a
+    name."""
+    out, fenced = [], False
+    for ln in md.splitlines():
+        if ln.startswith("```"):
+            fenced = not fenced
+            continue
+        if fenced or not ln.strip() or ln.startswith("|"):
+            continue
+        ln = re.sub(r"generated \S+ by", "generated <time> by", ln)
+        ln = re.sub(r"at commit `[^`]*` \(minegs [^)]*\)", "at commit `<commit>` (minegs <v>)", ln)
+        ln = re.sub(r"export_\d{8}_[0-9a-f]{6}", "<export_id>", ln)
+        out.append(re.sub(r"\b[0-9a-f]{64}\b", "<sha256>", ln))
+    return out
+
+
+#: Every prose line of H1_SAMPLE.md, in order (the tables and blocks are checked elsewhere)
+BUNDLE_PROSE = [
+    "# minegs Phase 8 H1 sample",
+    "Pattern version 1, generated <time> by `scripts/phase8_h1_sample.py` at commit `<commit>` "
+    "(minegs <v>).",
+    PROVENANCE,
+    "Recording procedure: docs/PHASE8_ACCEPTANCE.md, section H1, in the minegs repository.",
+    "Values in this bundle that are fixture values, not claims:",
+    *[f"* {x}" for x in FIXTURE_NOTES],
+    "## Files to open in a tool",
+    f"Open only these 7 files, {N} Gaussians in each.",
+    "Not exported:",
+    "* h1_axes_sh3 as .splat: " + NOT_EXPORTED[0]["why"],
+    "## Colour and axis key (stored coordinates)",
+    f"Frame {COORDINATES['frame']}, unit {COORDINATES['unit']}, {COORDINATES['stored']}. "
+    f"{COORDINATES['assumed_up']}. Record {COORDINATES['reviewer_records']}.",
+    "Arms exist on the positive side only. An arm can be named by its colour, by its bead count "
+    "(8, 16 or 24 beads, which no projection alters) or by its length order (red shortest, blue "
+    "longest).",
+    "SH degree 3 files (h1_axes_sh3): f_rest_1 = 0.5 on every Gaussian (red channel, the "
+    "degree-1 coefficient multiplied by the z component of the camera-to-Gaussian direction); "
+    "the other 44 f_rest values are 0; positions and DC as in h1_axes_sh0. Read as stored values, "
+    "under the 3DGS reference evaluation (0.5 + C0*dc - C1*y*sh1 + C1*z*sh2 - C1*x*sh3) the red "
+    "channel rises when seen from the stored -z side, falls when seen from +z and stays the same "
+    "when seen from the side; this describes the stored values, not any tool.",
+    "## Re-check every export (run from `<OUT>`, the directory holding this file)",
+    "Each must exit 0. Then compute the sha256 of the file you open and compare it with the table "
+    "above.",
+    "## minegs viewer (usability only, not G2)",
+    "Run from `<OUT>` with the viz extra installed. The first command writes a new scene "
+    "description: replace `{YYYYMMDD}` with the date (an existing file is refused). The second "
+    "serves the same scene on 127.0.0.1:8080 until Ctrl-C. " + VIEWER_SENTENCE,
+    "## Rows for the H1 table in docs/PHASE8_ACCEPTANCE.md",
+    "One row per file and tool version, cells in the order of that table (contract §4.4). "
+    "export_id, file sha256 and format are filled in; fill every `{...}` cell (a row with a "
+    "`{...}` left is not a record). Keep `|` out of the cells and separate note items with `;`.",
+]
+
+
+def test_the_bundle_prose_is_pinned(bundle):
+    """What the reviewer reads in H1_SAMPLE.md outside its tables and command blocks is exactly
+    BUNDLE_PROSE: a new sentence (about a tool, named or not) fails here."""
+    out, _, _ = bundle
+    assert bundle_prose((out / "H1_SAMPLE.md").read_text(encoding="utf-8")) == BUNDLE_PROSE
+
+
 def test_the_bundle_viewer_command_runs(bundle, monkeypatch):
-    """The describe command H1_SAMPLE.md prints, run as printed from the bundle directory."""
+    """The describe command H1_SAMPLE.md prints, run as printed from the bundle directory; the
+    ACCEPTANCE command blocks start as the bundle's do (cd "<OUT>", quoted)."""
     out, m, _ = bundle
     md = (out / "H1_SAMPLE.md").read_text(encoding="utf-8")
     block = fenced_block_after(md, "## minegs viewer (usability only, not G2)")
     assert block[0] == 'cd "<OUT>"'
+    # H1.3 step 1 points at the bundle's re-check block by its heading
+    recheck = fenced_block_after(md, "## Re-check every export")
+    assert recheck == [block[0], *(f"minegs viz verify-export {e['dir']}" for e in m["exports"])]
+    h13 = _section(acc_doc(), "### H1.3", r"^##+ ")
+    assert '"Re-check every export"' in h13
+    step1 = h13[h13.index("```bash\n") + len("```bash\n") :]
+    step1 = [ln.strip() for ln in step1[: step1.index("```")].splitlines() if ln.strip()]
+    assert step1 == [recheck[0], 'minegs viz verify-export "export/<export_id>"']
     describe = next(ln for ln in block if "--describe" in ln)
     serve = next(ln for ln in block if ln.startswith("minegs viz view") and "--describe" not in ln)
     assert describe == m["viewer"]["describe_command"] and serve == m["viewer"]["serve_command"]
@@ -630,6 +710,7 @@ def test_the_bundle_viewer_command_runs(bundle, monkeypatch):
     usability = _section(acc_doc(), "## usability only", r"^## ")
     start = usability.index("```bash\n") + len("```bash\n")
     walk = usability[start : usability.index("```", start)].splitlines()
+    assert walk[0] == block[0]
     assert [ln for ln in walk if ln.startswith("minegs ")] == [describe, serve]
     assert "{YYYYMMDD}" in describe and "<YYYYMMDD>" not in acc_doc()
     stamp = date.today().strftime("%Y%m%d")
@@ -693,7 +774,9 @@ def test_the_viewer_walkthrough_matches_the_scene(bundle):
 def test_the_exported_ply_bytes_are_the_pattern_version(bundle):
     """The .ply payload is exact float32 values, so its bytes are the pattern. If these digests
     move, earlier H1 records cite other bytes: bump PATTERN_VERSION and say so in
-    docs/PHASE8_ACCEPTANCE.md. (.splat and .spz bytes depend on numpy and zstd/zlib builds.)"""
+    docs/PHASE8_ACCEPTANCE.md. (.splat and .spz bytes can differ with numpy, zstandard, zlib, the
+    Python version and the OS: the .spz v3 gzip header records an OS byte, which Python 3.10 and
+    3.11 write differently.)"""
     _, m, _ = bundle
     got = {
         PurePosixPath(f["path"]).name: f["sha256"] for _, f in files_of(m) if f["format"] == "ply"
@@ -717,13 +800,27 @@ def test_a_non_empty_out_dir_is_refused(tmp_path, capsys):
     assert sorted(p.name for p in tmp_path.iterdir()) == ["keep.txt"]
 
 
+def stand_in_checkout(root: Path, data: bool = True) -> Path:
+    fake = root / "checkout"
+    fake.mkdir(parents=True)
+    (fake / "pyproject.toml").write_text("[project]\n", encoding="utf-8")
+    if data:
+        (fake / "data").mkdir()
+    return fake
+
+
+def link_or_skip(link: Path, target: Path) -> None:
+    try:
+        link.symlink_to(target, target_is_directory=True)
+    except (OSError, NotImplementedError) as e:  # Windows without the symlink privilege
+        pytest.skip(f"cannot create a symlink here: {e}")
+
+
 def test_an_out_dir_inside_the_checkout_is_refused(tmp_path, monkeypatch, capsys):
     """Against a stand-in checkout only, so a regression writes into tmp, never into this one.
     data/ holds original data: a hand-made sample is refused there too."""
     gen = load_generator()
-    fake = tmp_path / "checkout"
-    (fake / "data").mkdir(parents=True)
-    (fake / "pyproject.toml").write_text("[project]\n", encoding="utf-8")
+    fake = stand_in_checkout(tmp_path)
     for inside in (fake, fake / "docs" / "h1", fake / "data", fake / "data" / "h1"):
         with pytest.raises(ContractError, match="inside the repository checkout"):
             gen.check_out_dir(inside, fake)
@@ -747,6 +844,135 @@ def test_an_out_dir_inside_the_checkout_is_refused(tmp_path, monkeypatch, capsys
         assert gen.main([rel]) == 2
         assert "inside the repository checkout" in capsys.readouterr().err
     assert sorted(p.name for p in fake.rglob("*")) == ["data", "pyproject.toml"]
+
+
+def test_the_checkout_reached_through_a_link_is_refused(tmp_path, monkeypatch, capsys):
+    """data/ can be a link (or a junction) to another disk, and a link elsewhere can lead into
+    the checkout: OUT is compared as typed and as resolved, with the checkout and data/ as given
+    and as resolved. Against a stand-in checkout only."""
+    gen = load_generator()
+    fake = stand_in_checkout(tmp_path, data=False)
+    bigdisk = tmp_path / "bigdisk" / "minegs-data"
+    bigdisk.mkdir(parents=True)
+    link_or_skip(fake / "data", bigdisk)  # data/ on another disk
+    link_or_skip(tmp_path / "to_data", fake / "data")  # an outside link into the checkout
+    link_or_skip(tmp_path / "to_new", fake / "docs" / "h1")  # the same, to a name not made yet
+    link_or_skip(fake / "out_link", tmp_path / "outside" / "sub")  # leads out of the checkout
+    (tmp_path / "outside" / "sub").mkdir(parents=True)
+    refused = [
+        fake / "data" / "h1",  # typed inside; resolved on the other disk
+        bigdisk / "h1",  # data/'s real place, by that name
+        tmp_path / "to_data" / "h1",  # typed outside; resolved inside data/
+        tmp_path / "to_new",  # a link that leads nowhere yet, into the checkout
+        fake / "out_link" / ".." / "h1",  # typed inside; '..' after the link lands outside
+    ]
+    for out in refused:
+        with pytest.raises(ContractError, match="inside the repository checkout"):
+            gen.check_out_dir(out, fake)
+    monkeypatch.chdir(fake)
+    with pytest.raises(ContractError, match="inside the repository checkout"):
+        gen.check_out_dir(Path("data/h1"), fake)
+    # through main, which refuses before it writes anything
+    monkeypatch.setattr(gen, "REPO", fake)
+    monkeypatch.setattr(gen, "check_minegs_checkout", lambda repo=None: None)
+    for out in ("data/h1", *map(str, refused)):
+        assert gen.main([out]) == 2, out
+        err = capsys.readouterr().err
+        assert "inside the repository checkout" in err and "Nothing was written" in err
+    assert list(bigdisk.iterdir()) == [] and not (fake / "docs").exists()
+    assert list((tmp_path / "outside").iterdir()) == [tmp_path / "outside" / "sub"]
+    # data/'s disk not mounted: the link leads nowhere, and its target is still data/
+    bigdisk.rmdir()
+    with pytest.raises(ContractError, match="inside the repository checkout"):
+        gen.check_out_dir(bigdisk / "h1", fake)
+
+
+def test_another_name_for_the_checkout_is_refused(tmp_path, monkeypatch):
+    """Another name for the same directory that path resolution does not unify (another spelling
+    on a case-insensitive volume, a bind mount) is found by identity: every existing directory on
+    OUT's way up is compared with the checkout and data/ (os.path.samefile). Simulated here by a
+    link that resolution is told not to follow; on a case-insensitive volume, also for real."""
+    gen = load_generator()
+    fake = stand_in_checkout(tmp_path)
+    link_or_skip(tmp_path / "alias", fake)
+    monkeypatch.setattr(gen, "_real", gen._abs)  # resolution sees no link
+    for out in (tmp_path / "alias" / "data" / "h1", tmp_path / "alias" / "docs" / "h1"):
+        with pytest.raises(ContractError, match="inside the repository checkout"):
+            gen.check_out_dir(out, fake)
+    assert gen.check_out_dir(tmp_path / "elsewhere", fake) == tmp_path / "elsewhere"
+    monkeypatch.undo()
+    swapped = Path(str(fake / "data").swapcase())
+    if os.path.exists(swapped):  # a case-insensitive volume (macOS, Windows): the real case
+        with pytest.raises(ContractError, match="inside the repository checkout"):
+            gen.check_out_dir(swapped / "h1", fake)
+
+
+def test_an_out_dir_that_cannot_be_made_is_refused_before_writing(tmp_path, monkeypatch, capsys):
+    """A path under a regular file, and a directory the file system refuses to make (here a
+    simulated PermissionError after a parent was made): exit 2, nothing written, no advice to
+    delete a directory that does not exist."""
+    gen = load_generator()
+    afile = tmp_path / "afile"
+    afile.write_text("x", encoding="utf-8")
+    for out in (afile / "sub", afile / "sub" / "deeper"):
+        assert gen.main([str(out)]) == 2
+        err = capsys.readouterr().err
+        assert "is not a directory" in err and "Nothing was written" in err
+        assert "delete" not in err
+    target, real_mkdir = tmp_path / "new" / "out", Path.mkdir
+
+    def refuse(self, *a, **kw):
+        if self == target:
+            real_mkdir(self.parent)  # a parent is made, then the file system refuses
+            raise PermissionError(13, "Permission denied", str(self))
+        return real_mkdir(self, *a, **kw)
+
+    monkeypatch.setattr(Path, "mkdir", refuse)
+    assert gen.main([str(target)]) == 2
+    err = capsys.readouterr().err
+    assert "cannot be created" in err and "Nothing was written" in err and "delete" not in err
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["afile"]  # the made parent is gone
+    assert afile.read_text(encoding="utf-8") == "x"
+
+
+def test_a_link_loop_is_refused_before_writing(tmp_path, monkeypatch, capsys):
+    """A link loop on the way to OUT fails resolution (Python up to 3.12) or leads nowhere (3.13
+    resolves it without an error): exit 2, nothing written. A resolution error of either kind is
+    a refusal."""
+    gen = load_generator()
+    link_or_skip(tmp_path / "loopA", tmp_path / "loopB")
+    link_or_skip(tmp_path / "loopB", tmp_path / "loopA")
+    for out in (tmp_path / "loopA" / "out", tmp_path / "loopA"):
+        assert gen.main([str(out)]) == 2, out
+        err = capsys.readouterr().err
+        assert err.startswith("refused: ") and "Nothing was written" in err, err
+        assert "Traceback" not in err
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["loopA", "loopB"]
+    for error in (RuntimeError("Symlink loop from 'x'"), OSError(40, "Too many levels of links")):
+
+        def failing(p, error=error):
+            raise error
+
+        monkeypatch.setattr(gen, "_real", failing)
+        with pytest.raises(ContractError, match="cannot be resolved"):
+            gen.check_out_dir(tmp_path / "x", tmp_path)
+
+
+@pytest.mark.parametrize("hidden", ["numpy", "minegs"])
+def test_a_missing_numpy_or_minegs_is_a_refusal(tmp_path, hidden):
+    """Only the standard library is imported before the argument is read: without numpy or
+    minegs (a stub that raises ImportError stands first on PYTHONPATH), exit 2, OUT not made."""
+    stub = tmp_path / "stub"
+    stub.mkdir()
+    (stub / f"{hidden}.py").write_text(f"raise ImportError('{hidden} hidden')\n", encoding="utf-8")
+    path = [str(stub), *filter(None, [os.environ.get("PYTHONPATH")])]
+    out = tmp_path / "o"
+    proc = run_script(out, env={**os.environ, "PYTHONPATH": os.pathsep.join(path)})
+    err = proc.stderr.decode("utf-8", "replace")
+    assert proc.returncode == 2, err
+    assert f"refused: {hidden} is not importable" in err and "Nothing was written" in err
+    assert 'pip install -e ".[export]"' in err and "Traceback" not in err
+    assert not out.exists()
 
 
 def test_a_minegs_from_another_checkout_is_refused(tmp_path, monkeypatch, capsys):
@@ -814,8 +1040,50 @@ def test_an_export_that_does_not_read_back_stops_the_bundle(tmp_path, monkeypatc
     assert not (out / "h1_sample.json").exists() and not (out / "H1_SAMPLE.md").exists()
 
 
+@pytest.mark.parametrize(
+    "where, error",
+    [("minegs.viz.export:export_run", OSError(28, "No space left on device")),
+     ("minegs.viz.scene:build_scene", RuntimeError("simulated failure"))],
+)  # fmt: skip
+def test_an_unexpected_error_while_writing_is_exit_1_with_the_delete_advice(
+    tmp_path, monkeypatch, capsys, where, error
+):
+    """The generic branch: an error that is not a minegs refusal, raised once writing has begun
+    (the second export, or the viewer preflight after all exports), ends with exit 1, says so,
+    and says to delete the unfinished OUT; the manifests are never written."""
+    module_name, name = where.split(":")
+    module = importlib.import_module(module_name)
+    real, calls = getattr(module, name), []
+
+    def fail_later(*a, **kw):
+        calls.append(name)
+        if name == "build_scene" or len(calls) == 2:
+            raise error
+        return real(*a, **kw)
+
+    monkeypatch.setattr(module, name, fail_later)
+    out = tmp_path / "o"
+    assert load_generator().main([str(out)]) == 1
+    err = " ".join(capsys.readouterr().err.split())
+    assert "unexpected error" in err and f"delete {out.resolve()} before running again" in err
+    assert type(error).__name__ in err  # the traceback is printed
+    assert out.is_dir() and not (out / "h1_sample.json").exists()
+    assert not (out / "H1_SAMPLE.md").exists()
+
+
 @needs_posix
 def test_a_non_utf8_locale_refuses_an_unwritable_path_and_writes_an_ascii_one(tmp_path):
+    """A non-UTF-8 locale that Python does not coerce (EUC-KR, for example) cannot name a path
+    whose bytes it cannot decode. Plain LC_ALL=C does not show this: under C and POSIX, Python
+    3.10+ uses UTF-8 (PEP 538 locale coercion, PEP 540 UTF-8 mode), so the test also disables
+    both (_ascii_locale_env) to stand in for such a locale. The refusal advises an ASCII path or a UTF-8 locale."""
+    coerced = {k: v for k, v in _ascii_locale_env().items() if not k.startswith("PYTHON")}
+    probe = subprocess.run(
+        [sys.executable, "-c", "import sys; print(sys.getfilesystemencoding())"],
+        env=coerced,
+        capture_output=True,
+    )
+    assert probe.stdout.decode("ascii", "replace").strip().lower() == "utf-8"
     env = _ascii_locale_env()
     probe = subprocess.run(
         [sys.executable, "-c", "import sys; print(sys.getfilesystemencoding())"],
@@ -828,7 +1096,8 @@ def test_a_non_utf8_locale_refuses_an_unwritable_path_and_writes_an_ascii_one(tm
     bad = tmp_path / "한글"
     proc = run_script(bad, env=env)
     assert proc.returncode == 2, proc.stderr.decode("utf-8", "replace")
-    assert b"PYTHONUTF8=1" in proc.stderr and not bad.exists()
+    assert b"choose an ASCII path, or switch the terminal to a UTF-8 locale" in proc.stderr
+    assert b"Nothing was written" in proc.stderr and not bad.exists()
     ok = tmp_path / "with space" / "out"
     proc = run_script(ok, env=env)
     assert proc.returncode == 0, proc.stderr.decode("utf-8", "replace")
@@ -870,14 +1139,39 @@ def _section(text: str, start: str, stop: str) -> str:
     return text[i : m.start() if m else len(text)]
 
 
+def _line(text: str, prefix: str) -> str:
+    (row,) = [ln for ln in text.splitlines() if ln.startswith(prefix)]
+    return row
+
+
+def table_data_rows(lines: list[str], header: str) -> list[str]:
+    """The rows under *header* and its separator line."""
+    i = lines.index(header)
+    return list(itertools.takewhile(lambda ln: ln.startswith("|"), lines[i + 2 :]))
+
+
+def without_record_rows(text: str) -> str:
+    """ACCEPTANCE without the data rows of the H1, G2 and usability tables: a recorded cell
+    (`not shown`, a copied error message, a pressed button) is data, and its shape is checked by
+    test_acceptance_rows_are_complete, not by the claim guard."""
+    lines = text.splitlines()
+    rows = {r for h in (H1_HEADER, G2_HEADER, USABILITY_HEADER) for r in table_data_rows(lines, h)}
+    return "\n".join(ln for ln in lines if ln not in rows)
+
+
 def phase8_doc_sections() -> dict[str, str]:
     readme = (REPO / "README.md").read_text(encoding="utf-8")
     roadmap = (DOCS / "ROADMAP.md").read_text(encoding="utf-8")
+    arch = (DOCS / "ARCHITECTURE.md").read_text(encoding="utf-8")
     contract = (DOCS / "PHASE8_CONTRACT.md").read_text(encoding="utf-8")
+    acc = (DOCS / "PHASE8_ACCEPTANCE.md").read_text(encoding="utf-8")
     return {
         "README Phase 8": _section(readme, "## 시각화 · export (Phase 8)", r"^## "),
+        "README status row": _line(readme, "| 8 Viewer"),
         "ROADMAP Phase 8": _section(roadmap, "### Phase 8 — Viewer", r"^##+ "),
-        "PHASE8_ACCEPTANCE": (DOCS / "PHASE8_ACCEPTANCE.md").read_text(encoding="utf-8"),
+        "ROADMAP status row": _line(roadmap, "| 8 | Viewer"),
+        "ARCHITECTURE 12": _section(arch, "## 12. 시각화", r"^## "),
+        "PHASE8_ACCEPTANCE": without_record_rows(acc),
         "PHASE8_CONTRACT 12.7": _section(contract, "### 12.7 H1 준비", r"^##+ "),
     }
 
@@ -886,28 +1180,43 @@ CLAIM_EN = re.compile(r"\b(compatib\w*|verified|validated|observed|passed)\b", r
 #: English verbs and verdicts that, on a line naming a tool, say what the tool did with a file
 TOOL_VERB_EN = re.compile(
     r"\b(load|open|show|display|render|work|accept|support|import|view|read)(s|ed|ing|n)?\b"
+    r"|\b(tested|confirmed|checked|handles|handled|parses|parsed)\b"
     r"|\b(success\w*|correct(ly)?|fine|ok)\b",
     re.I,
 )
+#: Korean claim verbs, on a line naming a tool; one inflection group per stem
 CLAIM_KO = re.compile(
-    r"호환|열린다|열렸|열림|표시됨|표시된다|표시됐|관찰(했|됨|된|되었)|검증(했|됨|된|되었)"
-    r"|확인(했|됨|되었)|통과|문제\s*없|보였|보인다|보임|불러왔|불러온다|불러와|로드(됨|된|했|한다)"
-    r"|읽힌다|읽혔|읽었|정상"
+    r"(관찰|검증|확인|표시|로드)(했|됐|됨|된|되었|한다|된다)"
+    r"|호환|열린다|열렸|열림|통과|문제\s*없|보였|보인다|보임|불러왔|불러온다|불러와"
+    r"|읽힌다|읽혔|읽었|(?<!비)정상|지원|연다|동작|작동|성공|그려졌|나타났"
 )
-NEGATED = re.compile(r"NOT VERIFIED|않았다|않는다|아니다|전에는|뒤에만|미지정|하지 않")
+#: G2 and G3 as the subject of a verdict
+GATE = re.compile(r"\bG[23]\b")
+GATE_CLAIM = re.compile(r"통과|\b(passed|performed)\b", re.I)
+#: Korean negation, read in the clause it stands in, after the ALLOWED phrases are removed
+NEGATED = re.compile(r"않았다|않는다|아니다|전에는|뒤에만|미지정|하지 않")
+CLAUSE = re.compile(r"[;:,()\[\]]|\.\s|\s[—–]\s|(?:였으나|이지만|지만|으나)\s")
 #: Exact phrases whose claim word is negated, a template or a column name; longest first. Only
-#: the phrase is removed: a claim elsewhere on the same line is still found.
+#: the phrase is removed: a claim elsewhere on the same line is still found. The record PR adds
+#: its new status sentence here verbatim (ACCEPTANCE H1.0).
 ALLOWED = (
+    "외부 도구 (SuperSplat 등) 호환은 **NOT VERIFIED**",
     "External-tool compatibility (H1): NOT VERIFIED",
     "external-tool compatibility: NOT VERIFIED",
     "external-tool compatibility NOT VERIFIED",
     '상태 문구는 기록을 더하는 PR 에서만 "observed"·"validated" 로 바뀐다',  # contract §9, quoted
     "<format> observed loading in <tool> <version>",
+    "외부 도구 호환은 H1 관찰 전까지",
     "외부 도구 호환은 H1 관찰 기록",
-    "observed up axis",
+    "(H1 not performed)",
+    "| observed up axis |",  # the column name, in the header or in backticks only
+    "`observed up axis`",
+    "NOT PERFORMED",
     "NOT_VERIFIED",
     "NOT VERIFIED",
     "NOT VALIDATED",
+    "`not shown`",
+    "not shown",
 )
 #: Lines that must be flagged: Korean claims, and claims hidden next to an allowed phrase.
 PROBES = (
@@ -918,12 +1227,60 @@ PROBES = (
     "SuperSplat 에서 관찰했다: 파일이 잘 열린다.",
     "observed up axis -y; .splat observed loading in SuperSplat 2.3",
     "`.splat` observed loading in SuperSplat 2.3 (see observed up axis column)",
+    "SuperSplat 2.3 observed up axis +z, 52 splats.",
     "External-tool compatibility (H1): NOT VERIFIED for spz; SuperSplat compatible for .splat",
     "* SuperSplat 2.3 loads the `.splat` file and shows 52 splats with +z up.",
     "* SuperSplat 2.3 에서 `.spz` v4 를 불러왔고 52 개가 정상으로 보였다.",
     "The spz reference loader reads both versions; PlayCanvas renders the .ply fine.",
     "| 2026-12-20 | r | export_x | ab12 | spz v4 (a.spz) | SuperSplat 2.3.0 | Y | 52 | +z | a.png | 처음 화면에서 바로 열림 |",
+    # every inflection of a listed stem
+    "SuperSplat 2.3 에서 `.splat` 로드가 확인됐다.",
+    "SuperSplat 2.3 에서 관찰됐다.",
+    "외부 도구에서 검증됐다.",
+    "SuperSplat 2.3 에서 확인된 형식: `.ply`, `.splat`.",
+    # a negation counts only in its own clause, after the allowed phrases are removed
+    "외부 도구 호환은 NOT VERIFIED 였으나 SuperSplat 에서 `.splat` 이 열린다.",
+    "SuperSplat 2.3 에서 `.splat` 이 열린다 (2.2 전에는 미확인).",
+    "`.ply` observed loading in SuperSplat 2.3.0; 다른 파일과 도구는 NOT VERIFIED. SuperSplat 에서 `.spz` 도 정상 표시됨.",
+    # the wider word lists and tool names
+    "Tested with SuperSplat 2.3: all seven files.",
+    "Confirmed in SuperSplat 2.3 (.spz v4).",
+    "SuperSplat handles .spz v4 and v3.",
+    "SuperSplat parses the v3 header.",
+    "SuperSplat 은 `.spz` v4 를 지원한다.",
+    "SuperSplat 에서 `.splat` 을 연다.",
+    "SuperSplat 2.3 에서 52 개 모두 그려졌다.",
+    "SuperSplat 2.3 에서 잘 동작한다.",
+    "SuperSplat 2.3 에서 작동한다.",
+    "SuperSplat 로드 성공 (2026-12-20).",
+    "SuperSplat 에서 무늬가 나타났다.",
+    "SIBR viewer 에서 `.ply` 가 열린다.",
+    "Postshot loads the `.ply` and shows 52 splats.",
+    "Babylon.js 에서 `.splat` 이 정상 표시됨.",
+    "three.js 에서 `.splat` 이 열린다.",
+    "Spark 에서 `.spz` 가 열린다.",
+    "GaussianSplats3D 에서 `.ply` 가 열린다.",
+    # G2 and G3 as the subject of a verdict
+    "G2 통과 (2026-12-20).",
+    "Human review (G2): PERFORMED (2026-12-20).",
+    "G3 passed on the synthetic tunnel.",
+    "human review (G2): NOT PERFORMED; G2 performed 2026-12-20",
 )
+#: Neutral lines that must not be flagged.
+SPARED = (
+    "External-tool compatibility (H1):     NOT VERIFIED (H1 not performed)",
+    "Human review (G2):                    NOT PERFORMED (real data not available; 0C G2 DEFERRED)",
+    H1_HEADER,
+    G2_HEADER,
+    '기록 뒤에만 문서가 "<format> observed loading in <tool> <version>" 이라고 쓸',
+    "SuperSplat 에서 비정상 종료되면 메시지를 notes 에 옮긴다.",
+    "SuperSplat 의 화면에 보이는 개수를 적는다 (보이지 않으면 not shown).",
+    "G2 는 실데이터가 있어야 하므로 막혀 있다 (G2 아님).",
+)
+
+
+def unnegated(claim: re.Pattern, clauses: list[str]) -> bool:
+    return any(claim.search(c) and not NEGATED.search(c) for c in clauses)
 
 
 def claim_lines(text: str) -> list[str]:
@@ -933,41 +1290,76 @@ def claim_lines(text: str) -> list[str]:
         rest = line
         for phrase in ALLOWED:
             rest = rest.replace(phrase, " ")
-        tool = TOOL.search(line)
+        clauses = CLAUSE.split(rest)
+        tool = TOOL.search(rest)
         english = tool and TOOL_VERB_EN.search(rest)
-        korean = tool and CLAIM_KO.search(rest) and not NEGATED.search(line)
-        if CLAIM_EN.search(rest) or english or korean:
+        korean = tool and unnegated(CLAIM_KO, clauses)
+        gate = GATE.search(rest) and unnegated(GATE_CLAIM, clauses)
+        if CLAIM_EN.search(rest) or english or korean or gate:
             bad.append(line)
     return bad
 
 
 def test_the_phase8_docs_claim_no_tool():
-    """A line guard over the Phase 8 doc sections (README and ROADMAP Phase 8, ACCEPTANCE,
-    contract §12.7). After the ALLOWED phrases are removed from a line, it is flagged when it has
-    an English claim word (CLAIM_EN) anywhere, or, when the line names a tool (TOOL), an English
-    verb or verdict of what the tool did (TOOL_VERB_EN, negated or not) or a Korean claim verb
-    (CLAIM_KO) without a Korean negation on the line (NEGATED). It knows only these word lists:
-    a claim in other words, about an unnamed tool, or split across lines passes (contract §12.7,
-    limits). Contract §9: records come from a PO-designated reviewer using PO-designated tools,
-    and status wording changes only in the PR that adds records; that PR edits this guard and
-    the status test on purpose (ACCEPTANCE H1.0): its status wording ("observed") trips both."""
+    """A line guard over the Phase 8 doc sections (README and ROADMAP Phase 8 sections and status
+    rows, ARCHITECTURE §12, ACCEPTANCE without its recorded rows, contract §12.7). The ALLOWED
+    phrases are removed from a line first; what remains is flagged when it has an English claim
+    word (CLAIM_EN) anywhere, or, when it names a tool (TOOL), an English verb or verdict of what
+    the tool did (TOOL_VERB_EN, negated or not) or a Korean claim verb (CLAIM_KO) in a clause
+    without a Korean negation (NEGATED), or, when it names G2 or G3, a verdict (GATE_CLAIM) in a
+    clause without a negation. It knows only these word lists: a claim in other words, about an
+    unnamed tool, in a recorded table cell or split across lines passes (contract §12.7, limits).
+    Contract §9: records come from a PO-designated reviewer using PO-designated tools, and status
+    wording changes only in the PR that adds records; that PR edits this guard and the status
+    test as ACCEPTANCE H1.0 prescribes (its new status sentence goes into ALLOWED verbatim)."""
     for probe in PROBES:
         assert claim_lines(probe) == [" ".join(probe.split())], probe
-    spared = (
-        "External-tool compatibility (H1):     NOT VERIFIED (H1 not performed)",
-        H1_HEADER,
-        '기록 뒤에만 문서가 "<format> observed loading in <tool> <version>" 이라고 쓸',
-    )
-    assert [ln for s in spared for ln in claim_lines(s)] == []
-    for name, text in phase8_doc_sections().items():
+    assert [ln for s in SPARED for ln in claim_lines(s)] == []
+    sections = phase8_doc_sections()
+    assert "| 8 Viewer" in sections["README status row"]
+    assert "| 8 | Viewer" in sections["ROADMAP status row"]
+    assert "외부 도구 호환은 H1 관찰 전까지" in " ".join(sections["ARCHITECTURE 12"].split())
+    for name, text in sections.items():
         assert claim_lines(text) == [], name
 
 
+#: Every sentence that a record PR makes false (ACCEPTANCE H1.0, item 2), whitespace folded: the
+#: record PR rewrites each of them here and in its file. G2's sentences are the second group.
+H1_STATUS_SENTENCES = {
+    "docs/PHASE8_ACCEPTANCE.md": ["External-tool compatibility (H1): NOT VERIFIED (H1 not performed)"],
+    "README.md": [
+        "**external-tool compatibility: NOT VERIFIED**",
+        "외부 도구 (SuperSplat 등) 호환은 **NOT VERIFIED** — H1 관찰 기록",
+        "H1 은 수행되지 않았다.",
+    ],
+    "docs/ROADMAP.md": [
+        "**external-tool compatibility: NOT VERIFIED (H1 not performed)**",
+        "external-tool compatibility NOT VERIFIED (H1 not performed), human review NOT PERFORMED",
+        "H1 은 수행되지 않았다",
+    ],
+    "docs/ARCHITECTURE.md": ["외부 도구 호환은 H1 관찰 전까지 NOT VERIFIED."],
+}  # fmt: skip
+G2_STATUS_SENTENCES = {
+    "docs/PHASE8_ACCEPTANCE.md": [
+        "Human review (G2): NOT PERFORMED (real data not available; 0C G2 DEFERRED)",
+    ],
+    "README.md": ["**human review: NOT PERFORMED**"],
+    "docs/ROADMAP.md": ["**human review (G2): NOT PERFORMED**", "human review NOT PERFORMED, real data NOT USED"],
+}  # fmt: skip
+
+
 def test_h1_preparation_keeps_the_status_and_the_contract_columns():
+    """The status the record PRs change (ACCEPTANCE H1.0): every sentence in
+    H1_STATUS_SENTENCES and G2_STATUS_SENTENCES, the generator's two status lines (STATUS), the
+    contract's columns, and the walk-through's place."""
+    for group in (H1_STATUS_SENTENCES, G2_STATUS_SENTENCES):
+        for rel, sentences in group.items():
+            flat = " ".join((REPO / rel).read_text(encoding="utf-8").split())
+            for sentence in sentences:
+                assert flat.count(sentence) == 1, (rel, sentence)
     acc = (DOCS / "PHASE8_ACCEPTANCE.md").read_text(encoding="utf-8")
-    flat = " ".join(acc.split())
-    assert "External-tool compatibility (H1): NOT VERIFIED (H1 not performed)" in flat
-    assert "Human review (G2): NOT PERFORMED (real data not available; 0C G2 DEFERRED)" in flat
+    head = acc[: acc.index("## H1")]
+    assert all(s in " ".join(head.split()) for s in STATUS)
     lines = acc.splitlines()
     assert H1_HEADER in lines and G2_HEADER in lines and USABILITY_HEADER in lines
     assert "python scripts/phase8_h1_sample.py" in acc and "minegs viz verify-export" in acc
@@ -978,27 +1370,42 @@ def test_h1_preparation_keeps_the_status_and_the_contract_columns():
     contract = (DOCS / "PHASE8_CONTRACT.md").read_text(encoding="utf-8")
     s127 = _section(contract, "### 12.7 H1 준비", r"^##+ ")
     assert contract.index("### 12.6") < contract.index("### 12.7") < contract.index("## 13.")
-    assert all(s in " ".join(s127.split()) for s in STATUS)
-    road = (DOCS / "ROADMAP.md").read_text(encoding="utf-8").splitlines()
-    row = next(ln for ln in road if ln.startswith("| 8 | Viewer"))
+    assert all(s in " ".join(s127.split()) for s in STATUS_AT_PREPARATION)
+    road = (DOCS / "ROADMAP.md").read_text(encoding="utf-8")
+    row = _line(road, "| 8 | Viewer")
     assert "external-tool compatibility: NOT VERIFIED (H1 not performed)" in row
     assert "human review (G2): NOT PERFORMED" in row
-    readme = (REPO / "README.md").read_text(encoding="utf-8").splitlines()
-    row = next(ln for ln in readme if ln.startswith("| 8 Viewer"))
+    row = _line((REPO / "README.md").read_text(encoding="utf-8"), "| 8 Viewer")
     assert (
         "external-tool compatibility: NOT VERIFIED" in row and "human review: NOT PERFORMED" in row
     )
 
 
+def incomplete(row: str, width: int) -> bool:
+    """A table row that is not a record: the wrong number of cells, or a placeholder left ({...}
+    from H1_SAMPLE.md, or <...>, which a renderer may hide)."""
+    return len(cells(row)) != width or bool(re.search(r"\{[^{}]*\}|<[^<>]*>", row))
+
+
 def test_acceptance_rows_are_complete():
     """Every data row of the H1, G2 and usability tables has the header's cells and no
-    placeholder left ({...} from H1_SAMPLE.md, or <...>, which a renderer may hide)."""
+    placeholder left. A copied error message keeps its words with {} and <> written as ()
+    (ACCEPTANCE H1.3, step 5)."""
+    filled = (
+        "| 2026-12-20 | r | export_x | ab12 | spz v3 (a.spz) | Tool 1.0 | N | not shown | n/a | "
+        "a.png https://github.com/user-attachments/assets/x | Error: bad header (version: 3) at "
+        "(anonymous):1:1 |"
+    )
+    width = len(cells(H1_HEADER))
+    assert not incomplete(filled, width)
+    for raw, written in (("{version: 3}", "(version: 3)"), ("<anonymous>", "(anonymous)")):
+        assert incomplete(filled.replace(written, raw), width), raw
+    assert incomplete(filled.replace("| N |", "| {Y/N} |"), width)
+    assert incomplete(filled.replace("| N |", "|"), width)
     lines = (DOCS / "PHASE8_ACCEPTANCE.md").read_text(encoding="utf-8").splitlines()
     for header in (H1_HEADER, G2_HEADER, USABILITY_HEADER):
         assert lines.count(header) == 1, header
-        i = lines.index(header)
         width = len(cells(header))
-        assert lines[i + 1] == "|" + "---|" * width
-        for row in itertools.takewhile(lambda ln: ln.startswith("|"), lines[i + 2 :]):
-            assert len(cells(row)) == width, row
-            assert not re.search(r"\{[^{}]*\}|<[^<>]*>", row), row
+        assert lines[lines.index(header) + 1] == "|" + "---|" * width
+        for row in table_data_rows(lines, header):
+            assert not incomplete(row, width), row

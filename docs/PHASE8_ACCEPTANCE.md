@@ -3,13 +3,18 @@
 계약: [PHASE8_CONTRACT.md](PHASE8_CONTRACT.md) §4.4, §9. 이 파일은 **사람이 PR 로만** 채운다. minegs 는 여기에
 아무것도 쓰지 않고, 어떤 코드도 이 파일을 읽어 status 를 정하지 않는다.
 
-현재 상태 (H1·G2 기록을 더하는 PR 에서만 바뀐다, H1.0):
+현재 상태. 아래 두 줄은 H1·G2 기록을 더하는 PR 에서만 바뀐다 (H1.0):
 
 ```
 External-tool compatibility (H1):     NOT VERIFIED (H1 not performed)
 Human review (G2):                    NOT PERFORMED (real data not available; 0C G2 DEFERRED)
-H1 도구 목록·reviewer:                 PO 미지정 (계약 §13 #6)
 ```
+
+H1 도구 목록·reviewer: **PO 미지정** (계약 §13 #6). 이 줄은 기록 PR 이 아니라 PO 결정을 기록하는 PR (계약 §13 #6
+개정과 ARCHITECTURE §14 기록) 에서 바뀐다 (H1.0, PO 확인 4).
+
+"PO 확인 n" 은 계약 문구를 이 절차가 읽은 방식이다. 목록과 이유는 계약 §12.7 "PO 확인 항목" 에 있고, 바꾸려면 PO
+결정이 필요하다.
 
 ## H1 — 형식 관찰 (실데이터 불필요)
 
@@ -25,21 +30,54 @@ H1 도구 목록·reviewer:                 PO 미지정 (계약 §13 #6)
 >
 > 상태 문구는 기록을 더하는 PR 에서만 "observed"·"validated" 로 바뀐다.
 
-* 도구 목록과 reviewer 는 PO 가 정한다 (계약 §13 #6). 지금은 미지정이다. 그 결정 전에 누가 sample 을 열어 보아도
-  그것은 H1 기록이 아니고 아래 H1 표에 넣지 않는다.
-* 이 파일 첫머리의 status 는 H1 표에 기록을 더하는 그 PR 에서만 바뀐다. reviewer 나 구현 담당자가 따로 바꾸지 않는다.
-* 기록 PR 은 다음 셋을 함께 바꾼다:
-  1. 아래 H1 표의 줄 (H1.3).
-  2. status 문구: 이 파일 첫머리, README·ROADMAP 의 Phase 8 status 행, 그리고 README·ROADMAP·ARCHITECTURE 의 Phase 8
-     문장 가운데 외부 도구 호환을 NOT VERIFIED 로 적은 곳. 바뀐 문구는 기록이 말하는 파일·도구 version 을 넘지 않는다
-     (아래 "표의 한 줄").
-  3. `tests/test_phase8_h1_sample.py` 의 문서 guard (`test_the_phase8_docs_claim_no_tool`) 와 status 테스트
-     (`test_h1_preparation_keeps_the_status_and_the_contract_columns`). 둘은 "H1 기록이 아직 없다" 를 지키는 테스트다.
-     2 의 새 status 문구는 두 테스트를 모두 실패시키고, 도구 이름과 같은 줄의 판정하는 말 (영어 동사, 한국어 동사) 은
-     문서 guard 를 실패시킨다 (계약 §12.7 한계). 기록 PR 이 의도적으로 고치고, 무엇을 왜 고쳤는지 PR 설명에 적는다.
+**시작 조건 (PO 확인 4).** 관찰을 시작하기 전에 계약 §13 #6 이 H1 도구 목록과 reviewer 를 지정했는지 본다. 지금은
+미지정이다. 계약 §13 은 PO 결정이 "계약 개정과 ARCHITECTURE §14 기록으로만" 바뀐다고 하므로, 지정은 기록 PR 보다
+먼저 merge 되는 별도 PR 이 적는다. 그 PR 은 계약 §13 #6, ARCHITECTURE §14, 이 파일 첫머리의 "H1 도구 목록·reviewer"
+줄, 이 문단의 "지금은 미지정이다", ROADMAP "H1 준비" 문장의 "도구 목록·reviewer 는 PO 미지정" 을 함께 바꾼다. 지정
+전에 누가 sample 을 열어 보아도 그것은 H1 기록이 아니고 아래 H1 표에 넣지 않는다. 기록 PR 은 설명에 그 지정 PR 을
+인용한다.
+
+**기록 PR 의 범위 (PO 확인 3).** 계약 §9 의 "기록을 더하는 PR 에서만" 을 아래 목록으로 읽는다. 첫머리의 H1·G2 두
+줄은 이 PR 에서만 바뀌고, reviewer 나 구현 담당자가 따로 바꾸지 않는다. H1 기록 PR 은 다음을 함께 바꾼다:
+
+1. 아래 H1 표의 줄 (H1.3).
+2. 기록 뒤에 틀린 말이 되는 문장 모두. `tests/test_phase8_h1_sample.py` 의 `H1_STATUS_SENTENCES` 가 고정한 문장과
+   같은 목록이다:
+   * 이 파일 첫머리 block 의 H1 줄 (첫 줄).
+   * README: Phase 8 status 행 (`| 8 Viewer`), "시각화 · export (Phase 8)" 절의 문장
+     "외부 도구 (SuperSplat 등) 호환은 **NOT VERIFIED** …", 같은 절 "H1 준비" 문단의 "H1 은 수행되지 않았다".
+   * ROADMAP: Phase 8 status 행 (`| 8 | Viewer`), Phase 8 절의 문장
+     "external-tool compatibility NOT VERIFIED (H1 not performed)", "H1 준비" 문장의 "H1 은 수행되지 않았다".
+   * ARCHITECTURE §12 의 "외부 도구 호환은 H1 관찰 전까지 NOT VERIFIED".
+   * `scripts/phase8_h1_sample.py` 의 `STATUS_H1`. 첫머리의 새 H1 줄과 같은 문장으로 바꾼다 (PO 확인 10).
+
+   새 문구는 아래 "표의 한 줄과 status 문구" 를 따른다. 계약 §12 의 날짜가 붙은 기록 (§12.7 포함) 은 그 시점의
+   기록이므로 고치지 않는다.
+3. `tests/test_phase8_h1_sample.py` 의 두 테스트. status 테스트
+   (`test_h1_preparation_keeps_the_status_and_the_contract_columns`) 와 문서 guard (`test_the_phase8_docs_claim_no_tool`)
+   는 "H1 기록이 아직 없다" 를 지키므로 2 를 바꾸면 실패한다. 고치는 방법은 다음뿐이다:
+   * 옛 status 문장이 있는 곳 (`STATUS`, `BUNDLE_TOOL_MENTIONS`, `H1_STATUS_SENTENCES`, status 테스트 안의 문장,
+     `test_nothing_claims_compatibility` 의 생성기 줄) 을 새 문장으로 바꾼다. `STATUS_AT_PREPARATION` 은 계약 §12.7 의
+     날짜가 붙은 기록이므로 그대로 둔다.
+   * 새 status 문장을 글자 그대로 guard 의 `ALLOWED` 에 더한다 (긴 것이 앞). 낱말 하나 같은 넓은 조각은 더하지 않는다.
+   * PO 가 지정한 도구 이름이 `TOOL` 에 없으면 더한다.
+   * `phase8_doc_sections()` 에서 절을 빼지 않고, 테스트를 지우거나 skip 하지 않는다.
+   * 정당한 문장이 영어 claim 단어 (`CLAIM_EN`) 때문에 걸리면 먼저 다른 말로 고쳐 쓴다. 꼭 그 말이어야 하면 그 구절을
+     글자 그대로 `ALLOWED` 에 더하고 이유를 PR 설명에 적는다.
+   * H1·G2·usability 표의 data 줄은 guard 가 읽지 않는다. 줄의 모양은 `test_acceptance_rows_are_complete` 가 본다.
+
+   무엇을 왜 고쳤는지 PR 설명에 적는다.
+
+G2 를 기록하는 PR 도 같은 방식이다. 바꾸는 문장은 `G2_STATUS_SENTENCES` 의 목록 (첫머리의 G2 줄, README·ROADMAP
+Phase 8 행의 human review 문구, ROADMAP Phase 8 절의 "human review NOT PERFORMED") 과 `STATUS_G2` 이고, 같은 두
+테스트를 같은 방법으로 고친다.
+
 * 절차 메모 (계약 문구가 아니다): 기록 PR 을 merge 할지는 다른 PR 과 같이 PO 가 정한다.
-* 표의 한 줄은 파일 하나 × 도구 version 하나다. 한 줄이 말하는 것은 "그 파일이 그 도구 version 에서 그렇게 보였다"
-  뿐이고, 다른 version·다른 파일·다른 형식으로 넓히지 않는다. 계약 §11 의 금지 문구는 기록 뒤에도 쓰지 않는다.
+* **표의 한 줄과 status 문구 (PO 확인 5).** 표의 한 줄은 파일 하나 × 도구 version 하나다 (기록 규칙). 한 줄이 말하는
+  것은 "그 파일이 그 도구 version 에서 그렇게 보였다" 뿐이다. 기록 뒤의 status 문구는 계약 §9 가 허락하는
+  "<format> observed loading in <tool> <version>" 이고, 기록된 형식·도구·version 을 넘지 않는다. `<format>` 은 표의
+  `format` 칸처럼 적는다 (예: `spz v4`. v4 의 기록으로 v3 를 말하지 않는다). 기록되지 않은 형식·도구·version 은
+  NOT VERIFIED 로 남는다. 계약 §11 의 금지 문구는 기록 뒤에도 쓰지 않는다.
 * H1 이 적는 것: 열리는지, 도구가 보이는 개수, 화면에서 위로 보이는 축, screenshot, 그리고 아래 key (H1.2) 와 다르게
   보이는 것. H1 이 판정하지 않는 것: 렌더링 품질, 측정, 과학적 타당성, G2.
 
@@ -47,17 +85,20 @@ H1 도구 목록·reviewer:                 PO 미지정 (계약 §13 #6)
 
 H1 에는 실데이터가 필요 없다. 저장소의 생성기 `scripts/phase8_h1_sample.py` 가 손으로 만든 Gaussian 무늬를 minegs 의
 export 경로로 내보낸 sample 을 만든다. 생성기는 minegs 명령이 아니고 (계약 §6 그대로) 설치되는 패키지에도 들어가지
-않는다. 학습·gsplat·GPU·실데이터·실제 갱도는 관여하지 않는다. sample 은 reviewer 의 컴퓨터에서 만들고 commit 하지
-않는다 (생성된 `.ply`·`.splat`·`.spz` 는 저장소에 넣지 않는다).
+않는다 (PO 확인 1). 학습·gsplat·GPU·실데이터·실제 갱도는 관여하지 않는다. sample 은 reviewer 의 컴퓨터에서 만들고
+commit 하지 않는다 (생성된 `.ply`·`.splat`·`.spz` 는 저장소에 넣지 않는다).
 
 이 checkout 을 설치한 가상환경에서, checkout 디렉터리에서 실행한다:
 
 ```bash
 pip install -e ".[export]"                  # 이 checkout 을 설치한다 (.spz v4 는 zstandard 가 필요하다)
-python scripts/phase8_h1_sample.py <OUT>    # <OUT>: 새 (또는 빈) 디렉터리, checkout 밖
+python scripts/phase8_h1_sample.py "<OUT>"  # <OUT>: 새 (또는 빈) 디렉터리, checkout 밖
 ```
 
-Windows PowerShell 은 가상환경을 켠 뒤 checkout 에서 실행한다. 경로에 공백·한글이 있으면 따옴표로 감싼다:
+이 파일의 명령에 있는 자리 표시 (`<OUT>`, `<export_id>`, `<file>`, `{YYYYMMDD}`) 는 실행 전에 모두 실제 값으로 바꾼다.
+경로에는 공백·한글이 있을 수 있으므로 bash 에서도 PowerShell 에서도 따옴표 안에 둔다.
+
+Windows PowerShell 은 가상환경을 켠 뒤 checkout 에서 실행한다:
 
 ```powershell
 python scripts\phase8_h1_sample.py "D:\검토\H1 sample"
@@ -67,25 +108,28 @@ $LASTEXITCODE                               # 0 이어야 한다
 | exit | 뜻 |
 |---|---|
 | 0 | 끝까지 만들었다. `<OUT>` 에 `H1_SAMPLE.md` 가 있다 |
-| 2 | 거부. 쓰기 전의 거부 (`<OUT>` 이 비어 있지 않음, checkout 안, UTF-8 로 쓸 수 없는 경로, 이 checkout 이 아니거나 import 되지 않는 minegs) 는 아무것도 쓰지 않는다. 쓰는 중의 거부는 `<OUT>` 을 지우고 다시 실행하라고 말한다 |
+| 2 | 거부. 쓰기 전의 거부 (`<OUT>` 이 비어 있지 않음, checkout 안, 만들 수 없는 `<OUT>`, UTF-8 로 쓸 수 없는 경로, 이 checkout 이 아니거나 import 되지 않는 minegs, import 되지 않는 numpy) 는 아무것도 쓰지 않고 "Nothing was written" 이라고 말한다. 쓰는 중의 거부는 `<OUT>` 을 지우고 다시 실행하라고 말한다 |
 | 4 | zstandard 가 없다 (`pip install -e ".[export]"`). 아무것도 쓰지 않는다 |
 | 1 | 버그, 또는 파일 시스템이 쓰기를 거부했다 (동기화 폴더·백신 등). `<OUT>` 을 지우고 다시 실행한다 |
 
 `<OUT>` 규칙:
 
 * 새 디렉터리이거나 빈 디렉터리여야 한다.
-* checkout 밖이어야 한다. `data/` 도 checkout 안이므로 거부한다. `data/` 는 원본 실데이터의 자리이고, 손으로 만든
-  sample 을 거기 두지 않는다.
+* checkout 밖이어야 한다. `data/` 도 checkout 안이므로 거부한다. `data/` 가 다른 디스크로 가는 link·junction 이어도,
+  checkout 밖의 link 가 그 안으로 이어져도 거부한다. `data/` 는 원본 실데이터의 자리이고, 손으로 만든 sample 을 거기
+  두지 않는다.
 * 짧은 로컬 경로를 쓴다. OneDrive·Dropbox 같은 동기화 폴더는 피한다: export 는 `.partial` 디렉터리를 rename 해서
   끝나는데, 동기화·백신 프로그램이 그 rename 을 막으면 exit 1 이 된다. 실행이 어떤 이유로든 멈추면 `<OUT>` 을 지우고
   다시 실행한다.
-* POSIX 에서 locale 이 UTF-8 이 아니면 비 ASCII 경로는 거부된다 (exit 2). `PYTHONUTF8=1` 로 실행하거나 ASCII 경로를
-  쓴다.
+* POSIX 에서 Python 이 UTF-8 로 바꾸지 않는 비 UTF-8 locale (예: EUC-KR) 이면, 그 locale 로 읽을 수 없는 비 ASCII
+  경로는 거부된다 (exit 2). C·POSIX locale 은 Python 3.10 이상이 UTF-8 로 다루므로 해당하지 않는다. 거부되면 ASCII
+  경로를 쓰거나 terminal 의 locale 을 UTF-8 로 바꾼다.
 
 `h1_sample.json` 과 `H1_SAMPLE.md` 는 네 export 를 모두 `verify-export` 로 다시 읽은 뒤 맨 마지막에 쓴다. 둘이 없으면
 만들다 만 sample 이다. `.ply` 바이트는 pattern version 이 같으면 다시 만들어도 같다 (테스트가 두 `.ply` 의 sha256 을
-고정한다). `.splat`·`.spz` 바이트는 numpy·zstandard·zlib build 에 따라 달라질 수 있고, `export_id` 와 `export.json` 은
-매번 다르다. 그래서 기록은 언제나 자기가 연 파일의 sha256 을 적는다.
+고정한다). `.splat`·`.spz` 바이트는 numpy, zstandard, zlib, Python version 과 OS 에 따라 달라질 수 있다 (`.spz` v3
+의 gzip header 는 OS byte 를 담고, 그 값은 Python version 에 따라 다르다. 예: 3.10 과 3.11). `export_id` 와
+`export.json` 은 매번 다르다. 그래서 기록은 언제나 자기가 연 파일의 sha256 을 적는다.
 
 `<OUT>` 의 내용:
 
@@ -108,7 +152,11 @@ export 네 개, 파일 일곱 개, 파일마다 Gaussian 52 개:
 `h1_axes_sh3` 의 `.splat` 은 만들지 않는다. `.splat` 은 SH 를 담지 못하므로 (`f_rest` 를 버린다, 계약 §5.4.3)
 `h1_axes_sh0.splat` 과 바이트가 같다.
 
-이 sample 이 아닌 다른 기록된 export 로 H1 을 해도 된다 (계약 §9 는 "기록된 export" 를 말한다). 그때는
+**기록된 export (PO 확인 11).** 계약 §9 의 "기록된 export" 는 `export.json` 이 있고 `minegs viz verify-export` 가
+exit 0 인 export 로 읽는다. 기록은 그것을 export_id 와 파일 sha256 으로 인용하고, `export.json` 을 첨부하지 않는다
+(H1.3 6). commit 하지 않는 이 sample 의 export 도 이렇게 인용한다.
+
+이 sample 이 아닌 다른 기록된 export 로 H1 을 해도 된다. 그때는
 `minegs viz export RUN_DIR --dataset DS --format ply --format splat --format spz` (필요하면 `--spz-version 3`) 로 만들고
 `minegs viz verify-export EXPORT_DIR` 가 exit 0 인 것을 본 뒤 H1.3 을 따른다. 그 장면에는 H1.2 key 가 없으므로
 `observed up axis` 를 무엇으로 정했는지 notes 에 적는다.
@@ -117,7 +165,7 @@ export 네 개, 파일 일곱 개, 파일마다 Gaussian 52 개:
 `handwritten_no_execution`, profile `h1_handmade_not_trained`. `command`·`runtime`·`trainer_config` 는 비어 있고, 실행
 필드 (image, 시작·끝 시각, checkpoint, GPU 메모리 등) 는 모두 null 이다. `export.json` 의 `run.real_gpu_training` 은
 false 다. run 의 status `succeeded` 는 export binding 의 전제 (계약 AD-3) 이고, 여기서는 "기록이 끝났고 final model 이
-있다" 는 뜻일 뿐 학습했다는 뜻이 아니다.
+있다" 는 뜻일 뿐 학습했다는 뜻이 아니다 (PO 확인 2).
 
 **fixture 값은 주장이 아니다.** bundle 안에는 출처처럼 읽힐 수 있는 값이 있다. 모두 minegs 의 기존 코드가 쓰는
 값이고 (이 작업은 하나도 바꾸지 않았다), 이 sample 에 대해 아무것도 주장하지 않는다 (`H1_SAMPLE.md` 에도 같은 목록이
@@ -169,30 +217,32 @@ viewer 의 가정일 뿐 frame 계약에 없다 (계약 §13 #1). 그래서 이 
 1. 열기 전에 네 export 를 모두 다시 확인한다. 각각 exit 0 이어야 한다. 하나라도 아니면 그 sample 로 기록하지 않는다.
    `H1_SAMPLE.md` 의 "Re-check every export" 에 `<OUT>` 에서 실행할 명령이 있다:
    ```bash
-   cd <OUT>
-   minegs viz verify-export export/<export_id>
+   cd "<OUT>"
+   minegs viz verify-export "export/<export_id>"
    ```
    PowerShell 은 명령마다 그 뒤에 `$LASTEXITCODE` 가 0 인지 본다.
-2. 열 파일의 sha256 을 계산해 `H1_SAMPLE.md` 의 값과 같은지 본다: `sha256sum <file>`, PowerShell 은
-   `Get-FileHash -Algorithm SHA256 <file>` (대문자 hex 로 나온다. 대소문자는 표기 차이다).
+2. 열 파일의 sha256 을 계산해 `H1_SAMPLE.md` 의 값과 같은지 본다: `sha256sum "<file>"`, PowerShell 은
+   `Get-FileHash -Algorithm SHA256 "<file>"` (대문자 hex 로 나온다. 대소문자는 표기 차이다).
 3. 도구를 적는다: 이름, version 또는 commit SHA, 웹 도구면 URL 과 화면에 보이는 version, 날짜, OS, browser 와 그
    version. spz reference loader 는 build 한 commit SHA 와 build·실행 옵션 (좌표계 옵션을 바꿨다면 그 값) 을 적는다.
 4. 파일을 연다. 도구가 처음 보이는 화면을 screenshot 한다. "view reset"·"frame all" 같은 도구 기능을 썼으면 그 뒤의
    화면도 찍고, 무엇을 눌렀는지 notes 에 적는다. 무늬가 작게 보이면 확대한다.
 5. 아래 H1 표에 한 줄을 더한다. 칸은 계약 §4.4 그대로다. `H1_SAMPLE.md` 끝의 "Rows for the H1 table" 에서 연 파일의
-   줄을 복사해 `{…}` 칸을 모두 채운다. `{…}` 가 남은 줄은 기록이 아니다. 칸 안에서는 `|` 를 쓰지 않는다 (칸이 나뉜다).
+   줄을 복사해 `{…}` 칸을 모두 채운다. `{…}` 나 `<…>` 가 남은 줄은 기록이 아니다 (`test_acceptance_rows_are_complete`).
+   칸 안에서는 `|` 를 쓰지 않는다 (칸이 나뉜다). 오류 메시지를 옮길 때는 낱말은 그대로 두고 `{`·`}`·`<`·`>` 만 `(`·`)`
+   로 바꾼다 (예: `at <anonymous>:1:1` 은 `at (anonymous):1:1`).
    * `date`: `YYYY-MM-DD`. `reviewer`: PO 가 정한 사람.
    * `export_id`·`file sha256`·`format`: 줄 틀에 이미 있다. 2 에서 계산한 값과 같아야 한다.
    * `tool + version/commit/URL`: 3 의 기록.
-   * `loads (Y/N)`: Y 는 오류 없이 Gaussian 이 화면에 그려진 것이다 (화면이 없는 loader 는 오류 없이 개수를 돌려준 것).
-     오류 메시지·빈 화면·멈춤은 N 이고, 메시지를 notes 에 그대로 옮긴다. 도구에 그 형식을 여는 메뉴 자체가 없으면 N 이고
-     notes 에 `format not offered` 라고 적는다.
-   * `count shown`: 도구 자신이 보이는 개수. 보이지 않으면 `not shown`. manifest 의 52 를 옮겨 적지 않는다.
-   * `observed up axis`: 화면 위쪽을 향하는 팔의 저장 축, 또는 화면 아래쪽을 향하는 팔의 음의 축이다 (예: 초록 팔이
+   * `loads (Y/N)` (PO 확인 6): Y 는 오류 없이 Gaussian 이 화면에 그려진 것이다 (화면이 없는 loader 는 오류 없이 개수를
+     돌려준 것). 오류 메시지·빈 화면·멈춤은 N 이고, 메시지를 notes 에 옮긴다. 도구에 그 형식을 여는 메뉴 자체가 없으면
+     N 이고 notes 에 `format not offered` 라고 적는다.
+   * `count shown` (PO 확인 6): 도구 자신이 보이는 개수. 보이지 않으면 `not shown`. manifest 의 52 를 옮겨 적지 않는다.
+   * `observed up axis` (PO 확인 7): 화면 위쪽을 향하는 팔의 저장 축, 또는 화면 아래쪽을 향하는 팔의 음의 축이다 (예: 초록 팔이
      아래를 향하면 `-y`). 도구가 좌우로 도는 turntable 궤도를 쓰면, 좌우로 돌려도 수직으로 남는 축이다. 어느 팔도 수직에서
      약 30° 안에 없으면 `none` 이고 notes 에 모양을 적는다. 화면이 없는 loader 는 `n/a`. 도구에 up 설정이 있으면 그 값을
      notes 에 적는다.
-   * `screenshots`: PR 대화에 첨부한 파일의 이름과 그 첨부 URL (계약 §4.4 의 "screenshot paths"). URL 은 GitHub 가
+   * `screenshots` (PO 확인 8): PR 대화에 첨부한 파일의 이름과 그 첨부 URL (계약 §4.4 의 "screenshot paths"). URL 은 GitHub 가
      첨부할 때 만드는 주소를 그대로 적고 `<…>` 로 감싸지 않는다. 예: `h1_20261220_toolname_h1_axes_sh0_spz4.png
      https://github.com/user-attachments/assets/…`. 파일 이름만으로는 commit 된 줄에서 그림을 찾을 수 없다.
    * `notes`: 줄 틀의 항목을 채운다. `colours=key` 또는 `colours=other(무엇)`, `arm order by length/beads=Y/N` (구슬
@@ -201,7 +251,7 @@ viewer 의 가정일 뿐 frame 계약에 없다 (계약 §13 #1). 그래서 이 
      그 밖에 본 것은 `;` 로 이어 적는다.
    * 판정은 `loads`·`count shown`·`observed up axis` 칸과 notes 의 `=` 항목에만 적는다. 나머지 notes 에는 화면에 무엇이
      있었는지 (메시지, 모양, 누른 기능) 를 적고 판정하는 말을 더하지 않는다.
-6. screenshot 은 PR 대화 (conversation) 에 첨부하고 commit 하지 않는다 (표에는 5 의 이름과 URL 만). 기록 PR 은 파일을
+6. screenshot 은 PR 대화 (conversation) 에 첨부하고 commit 하지 않는다 (표에는 5 의 이름과 URL 만, PO 확인 8). 기록 PR 은 파일을
    하나도 더하지 않는다: screenshot, `<OUT>` 의 어떤 파일 (`.ply`·`.splat`·`.spz`·`export.json`·`H1_SAMPLE.md` 등)
    도 commit 하지 않는다. 기록 PR 이 고치는 문서·테스트는 H1.0 에 있다. `export.json` 은 run 디렉터리의 절대 경로
    (`run.run_dir`) 와 컴퓨터 이름 (`provenance.host`) 을 담으므로 첨부하지 않고, export_id 와 sha256 으로 인용한다.
@@ -227,15 +277,17 @@ viewer 의 가정일 뿐 frame 계약에 없다 (계약 §13 #1). 그래서 이 
 
 ## usability only — H1 sample 로 minegs viewer 써 보기 (G2 아님)
 
-계약 §9 그대로: "합성 데이터로 한 walk-through 는 "usability only" 로 기록하고 G2 가 아니다." 이 절의 기록은 H1·G2
-status 를 바꾸지 않고, 위의 H1 표나 G2 표에 넣지 않는다. minegs viewer 에서 본 것은 다른 도구에 대해 아무것도 말하지
+계약 §9 그대로: "합성 데이터로 한 walk-through 는 "usability only" 로 기록하고 G2 가 아니다." 그 기록을 이 절 끝의
+별도 표에 남긴다 (§4.4 의 두 표와 열이 다르다, PO 확인 9). 이 절의 기록은 H1·G2 status 를 바꾸지 않고, 위의 H1 표나
+G2 표에 넣지 않는다. minegs viewer 에서 본 것은 다른 도구에 대해 아무것도 말하지
 않고 (H1 아님), 갱도나 측정에 대해서도 말하지 않는다 (G2 아님).
 
 viewer 는 `viz` extra (viser) 가 필요하다: `pip install -e ".[viz]"`. `<OUT>` 으로 옮겨 (cd) `H1_SAMPLE.md` 의
-"minegs viewer" 절 명령을 실행한다. 명령은 아래와 같고, `{YYYYMMDD}` 만 날짜 (예: `20261220`) 로 바꾼다:
+"minegs viewer" 절 명령을 실행한다. 명령은 아래와 같다. `<OUT>` 은 sample 디렉터리로, `{YYYYMMDD}` 는 날짜 (예:
+`20261220`) 로 바꾼다:
 
 ```bash
-cd <OUT>
+cd "<OUT>"
 # viser 없이 장면을 만들어 description 을 새 파일로 쓴다 (exit 0). 이미 있는 파일 이름은 거부된다 (exit 2)
 minegs viz view dataset --run runs/h1_axes_sh0 --describe review/scene_{YYYYMMDD}.json
 # 같은 인자로 띄운다: 127.0.0.1:8080, Ctrl-C 로 끝낸다

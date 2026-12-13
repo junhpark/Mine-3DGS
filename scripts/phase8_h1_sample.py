@@ -252,8 +252,10 @@ def _abs(p: Path) -> Path:
 
 
 def _real(p: Path) -> Path:
-    """Absolute, with every link (and junction) followed."""
-    return Path(os.path.realpath(p))
+    """Absolute, with every link (and junction) followed. A link loop raises RuntimeError up to
+    Python 3.12, which check_out_dir refuses; 3.13 returns a path that leads nowhere, which
+    check_out_dir or make_out_dir refuses."""
+    return p.resolve()
 
 
 def _existing_ancestors(p: Path) -> list[Path]:
