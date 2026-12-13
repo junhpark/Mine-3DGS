@@ -6,7 +6,8 @@ docs/PHASE8_CONTRACT.md §9 (H1) and §12.7; the recording procedure is docs/PHA
 
     python scripts/phase8_h1_sample.py OUT_DIR
 
-OUT_DIR must be a new or empty directory outside this checkout (``data/`` included): the bundle
+OUT_DIR must be a new or empty directory outside this checkout (``data/`` included, also when
+it is reached through a link, a junction or another spelling of the same directory): the bundle
 is generated where the reviewer works and is never committed. This script is not a minegs
 command or option (contract §6 is unchanged) and is not part of the installed package. Each step
 calls, in process, the function a minegs command wraps:
@@ -33,26 +34,30 @@ beads every 0.125 m, each arm ending in one elongated tip whose rotation lays it
 +z is the minegs viewer's assumed up, which the frame contract does not fix (contract §13 #1);
 the reviewer records what a tool shows as up.
 
-Exit codes: 0 written; 2 refused (nothing written when the refusal comes before writing);
-4 zstandard missing (``pip install -e ".[export]"``), nothing written; 1 a bug.
+Exit codes: 0 written; 2 refused (nothing written when the refusal comes before writing, which
+includes numpy or minegs not importable and an OUT_DIR that cannot be created); 4 zstandard
+missing (``pip install -e ".[export]"``), nothing written; 1 a bug. Only the standard library is
+imported before the argument is read, so a missing numpy or minegs is a refusal, not a traceback.
 """
 
 from __future__ import annotations
 
 import argparse
+import contextlib
+import importlib
 import json
 import math
 import os
+import struct
 import sys
 import traceback
 from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath
 
-import numpy as np
-
 REPO = Path(__file__).resolve().parents[1]
 GENERATOR = "scripts/phase8_h1_sample.py"
 INSTALL = 'pip install -e ".[export]"'
+LOCALE_HINT = "choose an ASCII path, or switch the terminal to a UTF-8 locale"
 PATTERN_VERSION = "1"
 DATASET_ID = "h1_sample_synthetic_v001"
 FINAL_MODEL = "point_cloud/h1_axes.ply"
@@ -79,7 +84,7 @@ STATUS_G2 = "Human review (G2): NOT PERFORMED"
 
 STEP_M = 0.125  # exact in binary and on the .spz 1/4096 m position grid
 HI, LO = 1.6, -1.6  # f_dc: 0.5 + SH_C0 * f = 0.951 / 0.049
-_S = float(np.float32(math.sqrt(0.5)))
+_S = struct.unpack("<f", struct.pack("<f", math.sqrt(0.5)))[0]  # sqrt(0.5) as float32, no numpy
 #: axis, colour, DC, bead count, tip quaternion (w, x, y, z) laying the tip's local +x along it
 ARMS = (
     ("+x", "red", (HI, LO, LO), 8, (1.0, 0.0, 0.0, 0.0)),
@@ -150,6 +155,7 @@ SERVE_COMMAND = f"minegs viz view dataset --run runs/{VIEWER_RUN}"
 
 def pattern(sh_degree: int):
     """The hand-made model: 1 origin + (8 + 16 + 24) beads + 3 tips = 52 Gaussians."""
+    import numpy as np
     from minegs.core.pointcloud import PointCloud
 
     ident = (1.0, 0.0, 0.0, 0.0)
@@ -240,24 +246,75 @@ def check_minegs_checkout(repo: Path | None = None) -> None:
         )
 
 
+def _abs(p: Path) -> Path:
+    """Absolute, with '..' folded as text: the path as typed, before any link is followed."""
+    return Path(os.path.abspath(p))
+
+
+def _real(p: Path) -> Path:
+    """Absolute, with every link (and junction) followed."""
+    return Path(os.path.realpath(p))
+
+
+def _existing_ancestors(p: Path) -> list[Path]:
+    """p's nearest existing ancestor (p itself when it exists; a link counts) and all above it."""
+    chain = [p, *p.parents]
+    for i, q in enumerate(chain):
+        if os.path.lexists(q):
+            return chain[i:]
+    return []
+
+
+def _same_dir(a: Path, b: Path) -> bool:
+    """os.path.samefile, False when either cannot be read. A zero file id (a file system that
+    has none) never matches, so such a volume cannot make every directory look the same."""
+    try:
+        sa, sb = os.stat(a), os.stat(b)
+    except (OSError, ValueError):
+        return False
+    return sa.st_ino != 0 and os.path.samestat(sa, sb)
+
+
 def check_out_dir(out: Path, repo: Path) -> Path:
-    """The resolved output directory, or a refusal. Nothing is written here."""
+    """The resolved output directory, or a refusal. Nothing is written here.
+
+    The checkout and its data/ are refused however OUT reaches them (data/ may be a link or a
+    junction to another disk). OUT as typed and OUT resolved are compared with the checkout and
+    data/, each as given and resolved; then every existing directory on OUT's way up is compared
+    with them by identity (os.path.samefile), which also sees another spelling of the same
+    directory on a case-insensitive volume, or a bind mount."""
     from minegs.core.errors import ContractError
 
     try:
-        resolved = out.resolve()
-        str(resolved).encode("utf-8")
+        typed, resolved = _abs(out), _real(out)
+        for p in (typed, resolved):
+            str(p).encode("utf-8")
+        roots = [repo, repo / "data"]
+        root_forms = {form(r) for r in roots for form in (_abs, _real)}
     except UnicodeEncodeError:
         raise ContractError(
-            f"{out!s}: this path cannot be written as UTF-8 under the current locale; run with "
-            "PYTHONUTF8=1 (a UTF-8 locale) or choose an ASCII path"
+            f"{out!s}: this path cannot be written as UTF-8 under the current locale; {LOCALE_HINT}"
         ) from None
-    repo = repo.resolve()
-    if (repo / "pyproject.toml").is_file() and _inside(resolved, repo):
+    except (OSError, RuntimeError, ValueError) as e:
+        raise ContractError(f"{out!s}: cannot be resolved ({e})") from None
+    shown = f"{typed}" if typed == resolved else f"{typed} (resolved: {resolved})"
+    if (repo / "pyproject.toml").is_file():
+        forms = (typed, resolved)
+        inside = any(_inside(p, r) for p in forms for r in root_forms) or any(
+            _same_dir(a, r) for p in forms for a in _existing_ancestors(p) for r in roots
+        )
+        if inside:
+            raise ContractError(
+                f"{shown} is inside the repository checkout {repo} (data/ included, also through "
+                "a link or another name for it): generated files are never committed and data/ "
+                "holds original data only. Choose a directory outside the checkout"
+            )
+    up = _existing_ancestors(resolved)
+    if not up or (up[0] != resolved and not os.path.isdir(up[0])):
+        where = up[0] if up else resolved
         raise ContractError(
-            f"{resolved} is inside the repository checkout {repo} (data/ included): generated "
-            "files are never committed and data/ holds original data only. Choose a directory "
-            "outside the checkout"
+            f"{shown}: {where} is not a directory, nor a link that leads to one, so the output "
+            "directory cannot be created there"
         )
     try:
         occupied = resolved.exists() and (not resolved.is_dir() or any(resolved.iterdir()))
@@ -271,8 +328,25 @@ def check_out_dir(out: Path, repo: Path) -> Path:
     return resolved
 
 
+def make_out_dir(out: Path) -> None:
+    """Create OUT and its missing parents, the last step before writing. On failure, remove the
+    directories this call made (never one that existed), so the refusal can say nothing was
+    written."""
+    from minegs.core.errors import ContractError
+
+    made = [q for q in (out, *out.parents) if not os.path.lexists(q)]  # deepest first
+    try:
+        out.mkdir(parents=True, exist_ok=True)
+    except OSError as e:
+        for q in made:
+            with contextlib.suppress(OSError):
+                q.rmdir()
+        raise ContractError(f"{out}: cannot be created ({e})") from e
+
+
 def write_run(ds: Path, run_dir: Path, run_id: str, sh_degree: int):
     """A run record around the hand-made model. Nothing executed, so nothing else is recorded."""
+    import numpy as np
     from minegs.core.manifest import Manifest
     from minegs.core.pointcloud import write_ply
     from minegs.core.provenance import SourceAsset, sha256_file, sha256_tree, stamp
@@ -596,11 +670,17 @@ def main(argv: list[str] | None = None) -> int:
     # minegs's own hint names the package; this script needs this checkout installed (exit 4 in
     # docs/PHASE8_ACCEPTANCE.md H1.1).
     install_hint = f"In this checkout ({REPO}) run {INSTALL}"
-    try:
-        from minegs.core.errors import MinegsError, MissingDependencyError
-    except ImportError:
-        _say(f"refused: minegs is not importable; {INSTALL} (in {REPO}). Nothing was written.")
-        return 2
+    for module in ("numpy", "minegs.core.errors"):  # the first imports beyond the standard library
+        try:
+            importlib.import_module(module)
+        except ImportError as e:
+            name = module.split(".")[0]
+            _say(
+                f"refused: {name} is not importable ({e}); {INSTALL} (in {REPO}). "
+                "Nothing was written."
+            )
+            return 2
+    from minegs.core.errors import MinegsError, MissingDependencyError
 
     try:
         check_minegs_checkout()
@@ -608,6 +688,7 @@ def main(argv: list[str] | None = None) -> int:
         from minegs.viz.formats.spz import require_zstandard
 
         require_zstandard()  # .spz version 4 needs minegs[export]; refuse before writing
+        make_out_dir(out)  # the last check: a directory that cannot be made is a refusal
     except MissingDependencyError as e:
         _say(f"missing dependency: {e}. {install_hint}. Nothing was written.")
         return 4
@@ -617,7 +698,6 @@ def main(argv: list[str] | None = None) -> int:
 
     unfinished = f"{out} is unfinished: delete {out} before running again"
     try:
-        out.mkdir(parents=True, exist_ok=True)
         manifest = build(out)
         write_manifest(out, manifest)
     except MissingDependencyError as e:

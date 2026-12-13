@@ -7,10 +7,14 @@ files are decoded here from the format definitions (not with the writers), and w
 reads is compared with them: h1_sample.json and the H1_SAMPLE.md file table (ids, digests,
 counts, SH degrees, spz versions), the colour/axis key in H1_SAMPLE.md, h1_sample.json and the
 ACCEPTANCE H1.2 table, and the SH-variant reading (a reference SH evaluation of the decoded
-coefficients). The labels and provenance sentences are pinned word for word; the viewer command
-the bundle prints runs and the ACCEPTANCE walk-through matches the scene it builds; the bundle
-names a tool only in three fixed strings; and the Phase 8 docs carry no tool claim from the
-word lists below (a line guard, not a proof: see test_the_phase8_docs_claim_no_tool).
+coefficients). The labels and provenance sentences, and every prose line of H1_SAMPLE.md, are
+pinned word for word; the viewer command the bundle prints runs and the ACCEPTANCE walk-through
+matches the scene it builds; the bundle names a tool only in three fixed strings. The refusals
+(checkout and data/ however reached, an OUT that cannot be made, numpy or minegs missing,
+zstandard missing, a non-UTF-8 locale) write nothing, and an unexpected error ends with exit 1
+and the delete advice. The Phase 8 docs carry no tool claim from the word lists below (a line
+guard, not a proof: see test_the_phase8_docs_claim_no_tool), and the status test pins every
+sentence the record PR rewrites (ACCEPTANCE H1.0).
 """
 
 from __future__ import annotations
@@ -58,10 +62,12 @@ STATUS = (
 OVERCLAIM = re.compile(
     r"\b(observed|verified|validated?|validation|compatible|compatibility|passed)\b", re.I
 )
-#: External tools, by name or by the contract's words for them (§9, §13 #6)
+#: External tools, by name or by the contract's words for them (§9, §13 #6). The record PR adds
+#: the PO-designated names that are missing (ACCEPTANCE H1.0).
 TOOL = re.compile(
     r"\b(SuperSplat|antimatter15|PlayCanvas|Polycam|Luma|Scaniverse|Niantic|CloudCompare|MeshLab"
-    r"|Blender)\b|spz reference|reference loader|외부 도구|external[- ]tool",
+    r"|Blender|SIBR|Postshot|Spark|three\.js|Babylon|GaussianSplats3D)\b|spz reference"
+    r"|reference loader|외부 도구|external[- ]tool",
     re.I,
 )
 #: The only places the bundle names a tool: the status line, the .splat format_version that
