@@ -422,7 +422,7 @@ section ring · `backend_out/` PLY · `points3D` (COLMAP pose 는 `read_model` �
 * 예외는 `viz/wording.py` 의 고정 부정 상수뿐이고, C4 hostile review 가 그 목록을 확인한다. 제안 문구 (C4 에서
   고정):
   * `DISPLAY_ONLY` = "Display only: nothing shown here is a measurement or an accuracy claim, and no change between
-    captures is shown (Phase 7 is not implemented)."
+    captures is shown (the viewer does not show change)." (PO 결정 2026-12-13)
   * `CHUNK_OVERLAP` = "K chunk models are shown as separate layers; their support regions overlap, so an
     overlapping stretch shows two reconstructions. Nothing is merged, deduplicated or cropped (Phase 5 AD-6)."
   * `SAME_DATASET_RUNS` = "Separate runs of one dataset, side by side. No comparison verdict."

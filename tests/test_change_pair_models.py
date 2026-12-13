@@ -10,6 +10,7 @@ import statistics
 import typing
 from datetime import date, datetime
 
+import numpy as np
 import pytest
 from minegs.core.errors import ContractError
 from minegs.eval.change.pair import (
@@ -215,6 +216,68 @@ def test_spec_refuses_a_repeated_change_range_id():
         first["range_id"],
         first["range_id"] + "b",
     ]
+
+
+def _with_bound(where: str, bound: object, slot: int) -> dict:
+    """``spec_dict()`` with one range bound (``slot`` 0 = lo, 1 = hi) replaced by *bound*."""
+    d = spec_dict()
+    if where == "change":
+        r = list(d["change_ranges"][0]["range_m"])
+        r[slot] = bound
+        d["change_ranges"][0]["range_m"] = r
+    else:
+        key = {"stability": "stability_ranges_m", "datum support": "datum_support_ranges_m"}[where]
+        r = list(d[key][0])
+        r[slot] = bound
+        d[key] = [r, *d[key][1:]]
+    return d
+
+
+# Each bound but nan keeps lo < hi as the number it used to read as, so before the decision the
+# spec parsed: true as lo 1.0, false as lo 0.0, "99" as hi 99.0, inf as hi, -inf as lo. nan was
+# already refused at spec_file (lo < hi is false), by another message.
+_NOT_FINITE_NUMBERS = [
+    (True, 0, "true"),
+    (False, 0, "false"),
+    ("99", 1, "a string"),
+    (float("inf"), 1, "inf"),
+    (float("-inf"), 0, "-inf"),
+    (float("nan"), 1, "nan"),
+    # a library caller's numpy boolean: pydantic's strict float alone would read it as 1.0
+    (np.bool_(True), 0, "numpy bool"),
+]
+
+
+@pytest.mark.parametrize("where", ["change", "stability", "datum support"])
+@pytest.mark.parametrize(
+    "bound, slot",
+    [(b, s) for b, s, _ in _NOT_FINITE_NUMBERS],
+    ids=[i for *_, i in _NOT_FINITE_NUMBERS],
+)
+def test_spec_refuses_a_range_bound_that_is_not_a_finite_number(where, bound, slot):
+    """PO decision 2026-12-13 (§4.1): a change, stability or datum support range bound is a
+    finite number. A boolean, a string and an infinite bound are ``spec_file`` refusals (U).
+
+    Before the decision ``true`` read as 1.0, ``"24"`` as 24.0, and an infinite bound passed step
+    2 (an infinite datum support bound was written to the record as ``-Infinity``)."""
+    d = _with_bound(where, bound, slot)
+    with pytest.raises(
+        ContractError,
+        match=r"(?s)check spec_file \(U\).*(finite number|valid number|boolean is not a range bound)",
+    ):
+        parse_spec(d)
+
+
+@pytest.mark.parametrize("where", ["change", "stability", "datum support"])
+def test_spec_keeps_an_integer_range_bound_as_a_number(where):
+    """An integer is a finite number: ``[20, 24]`` reads as ``(20.0, 24.0)``."""
+    spec = parse_spec(_with_bound(where, -1_000_000, 0))
+    got = {
+        "change": spec.change_ranges[0].range_m,
+        "stability": spec.stability_ranges_m[0],
+        "datum support": spec.datum_support_ranges_m[0],
+    }[where]
+    assert got[0] == -1_000_000.0 and isinstance(got[0], float)
 
 
 def test_spec_refuses_no_change_range_and_empty_declaration():
@@ -657,6 +720,29 @@ def test_change_judgement_claims_follow_the_checks():
     checks[0]["status"] = "refused"
     with pytest.raises(ValidationError, match="every U check"):
         ChangeJudgement.model_validate(d | {"checks": checks})
+
+
+def test_a_record_whose_spec_holds_an_infinite_bound_does_not_load():
+    """PO decision 2026-12-13 (§4.1, §12.2 "C4 이후"): ``ChangePairRecord.spec`` is the same
+    model, so a record written before the decision with an infinite datum support bound (the C4
+    A7 ``-Infinity``) is refused on load instead of being read back. Before the decision it
+    loaded."""
+    import json
+
+    rec = make_record(product_pair())
+    lo, hi = rec.spec.datum_support_ranges_m[0]
+
+    def swap(o):
+        if isinstance(o, dict):
+            return {k: swap(v) for k, v in o.items()}
+        if isinstance(o, list):
+            return [float("-inf"), hi] if o == [lo, hi] else [swap(v) for v in o]
+        return o
+
+    text = json.dumps(swap(rec.model_dump(mode="json")))
+    assert "-Infinity" in text
+    with pytest.raises(ValidationError, match="finite number"):
+        ChangePairRecord.model_validate_json(text)
 
 
 def test_record_round_trips_and_carries_the_derived_lines():

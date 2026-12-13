@@ -782,7 +782,9 @@ renderer** — 이고 전부 기록된다. T1–T30 이 거부를 고정한다.
 두 epoch 를 비교하는 claim 경로는 pair evaluator `minegs eval change-pair` 하나다
 ([Phase 7 계약](docs/PHASE7_CONTRACT.md) §6). 입력은 결과를 보기 전에 선언한 spec 파일 (YAML 또는 JSON) 하나이고,
 spec 은 두 epoch 의 dataset·section record (선택: reference section, e2e report), change·stability·datum support
-구간, datum 선언문, 선택한 threshold 파일 경로를 담는다 (계약 §4.1).
+구간, datum 선언문, 선택한 threshold 파일 경로를 담는다 (계약 §4.1). range 경계는 유한한 숫자만 받는다.
+`true`·`false`, `'24'` 같은 문자열, `.inf` 는 `spec_file` (U) 로 거부한다 (exit 2, PO 결정 2026-12-13). YAML 1.1 은
+`1e1` 처럼 점이 없거나 부호 없는 지수를 문자열로 읽으므로 `24.0`·`2.4e+1` 처럼 쓴다.
 
 두 epoch 는 TLS 빌더 (`minegs dataset from-e57`) 의 dataset 이다. 각 build config 의 `capture_epoch` 에 id 와
 날짜를 적는다. `minegs dataset build-config-example` 의 예도 날짜가 있다.
@@ -869,7 +871,10 @@ minegs viz verify-export data/x/export/export_20261209_abcdef
   비교이므로, `capture_epoch` 가 있어도 `judge()` 는 `Protocol.CHANGE` 도 `Claim.CHANGE_VOLUME` 도 부여하지 않는다.
   `minegs eval change` 는 두 단면 시계열의 산술 차이이며 `geometry_diagnostic` 으로 표시된다 (epoch label,
   격자 매개변수·series `frame`, 중복·같은 짝짓기 key station, 공통 station ≥ 2 와, 두 입력이 모두 section
-  record 일 때 축 문자열·digest 만 확인한다). epoch 호환성 (프레임·scale basis·reference axis·누수
+  record 일 때 축 문자열·digest 만 확인한다). `--out` 의 파일 이름이 change-pair record 의 이름 `change_pair.json`
+  이면 입력을 읽기 전에 거부한다 (exit 2, PO 결정 2026-12-13). 대소문자, Windows 가 버리는 끝의 점·공백, NTFS
+  stream 표기를 무시하고 link 는 가리키는 이름도 보는 것은 구현의 해석이다 (PO 확인, 계약 §12.2 "C4 이후"). epoch
+  호환성 (프레임·scale basis·reference axis·누수
   구간)을 검증하는 pair evaluator 는 Phase 7 의 `minegs eval change-pair` 다 (위 "Epoch pair 평가 CLI" 절, 계약
   [docs/PHASE7_CONTRACT.md](docs/PHASE7_CONTRACT.md)). 유의성 gate 가 Phase 7 내내 undecidable 이므로 그 경로도
   `change_volume` 을 부여하지 않고, 모든 pair 는 `geometry_diagnostic` 으로 끝난다.
