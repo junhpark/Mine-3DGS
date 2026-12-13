@@ -1208,7 +1208,8 @@ Human review (G2): NOT PERFORMED
   않는다. minegs provenance stamp 가 git 과 colmap·ffmpeg·pdal·rclone 에 version 을 묻는 것은 기존 동작이다. 텍스트
   쓰기는 모두 `encoding="utf-8"`, `newline="\n"` 이다. exit code 는 0 (완료), 2 (거부), 4 (zstandard 없음), 1 (버그) 이다.
   쓰기 전의 거부는 아무것도 쓰지 않고 그렇게 말한다. 쓰기 시작한 뒤의 거부와 crash 는 `<OUT>` 을 지우고 다시 실행하라는
-  문장으로 끝난다.
+  문장으로 끝난다. exit 4 는 minegs 의 일반 안내 (`pip install 'minegs[export]'`) 뒤에 ACCEPTANCE 의 exit 표와 같은 이
+  checkout 의 설치 (`In this checkout (<checkout>) run pip install -e ".[export]"`) 를 덧붙인다.
 * **label (schema 변경 없음).** `backend = {name: handmade_h1_sample, version: "1", generator:
   scripts/phase8_h1_sample.py, trained: "no", note: "Gaussian parameters written by hand; no training run, no GPU, no real
   data"}`, `runner = handwritten_no_execution`, `profile = {name: h1_handmade_not_trained, sh_degree: 0 | 3, note: …}`,
@@ -1242,21 +1243,45 @@ Human review (G2): NOT PERFORMED
   `T_tls_from_local` (`core/synthetic.py` 의 float32 시험용 offset 318300, 4012300, 120 에 갱도 중심을 더한 값, 위치가
   아님), `provenance.tool_versions` (설치된 package 목록, 쓰였다는 뜻 아님), status succeeded (AD-3 전제), antialiased
   고정 문구, `axes.reader_assumption` (계약이 spz reference 를 읽은 내용, §5.4.5). 이 값들은 하나도 바꾸지 않았다.
-  `scene.json` 은 쓰지 않는다. viewer 명령은 reviewer 가 날짜를 넣은 새 파일 이름 (`review/scene_<YYYYMMDD>.json`) 으로
-  쓴다.
+  `scene.json` 은 쓰지 않는다. viewer 명령은 reviewer 가 날짜를 넣은 새 파일 이름 (`review/scene_{YYYYMMDD}.json`) 으로
+  쓴다. 날짜 자리 표시는 생성기·ACCEPTANCE·이 절 모두 `{YYYYMMDD}` 한 가지다 (`<…>` 는 shell 에서 redirect 로 읽힌다).
+  `H1_SAMPLE.md` 의 파일 수 문장은 파일 목록에서 만든다 ("Open only these 7 files, 52 Gaussians in each.").
 * **출력 위치.** `<OUT>` 은 새 (또는 빈) 디렉터리이고, 해석한 경로가 checkout 밖이어야 한다. `data/` 를 포함해 checkout
   안 전체를 거부한다 (`data/` 는 원본 실데이터의 자리다). UTF-8 로 쓸 수 없는 경로 (POSIX 비 UTF-8 locale 의 비 ASCII
   경로) 와 zstandard 없음 (exit 4) 은 아무것도 쓰기 전에 거부한다.
 * **ACCEPTANCE.** H1 절차를 H1.0 (시작 조건과 범위) · H1.1 (sample 만들기) · H1.2 (key) · H1.3 (기록 규칙) 으로 다시
   썼다. §4.4 의 H1·G2 표의 열은 바꾸지 않았다. §9 의 "usability only" walk-through 는 맨 끝의 별도 절과 표에 적는다
-  (minegs viewer 로 sample 을 보는 법, H1·G2 status 를 바꾸지 않음).
+  (minegs viewer 로 sample 을 보는 법, H1·G2 status 를 바꾸지 않음). 기록 PR 의 범위 (H1.0): H1 표의 줄, status 줄
+  (ACCEPTANCE 첫머리·README·ROADMAP 의 Phase 8 행), 그리고 의도적으로 문서 guard 와 status 테스트. 기록 PR 은
+  screenshot 과 `<OUT>` 의 파일을 commit 하지 않는다. 첫머리 status block 의 이름은 "H1·G2 기록을 더하는 PR 에서만
+  바뀐다" 로 바꿨다 (전에는 "이 파일이 처음 만들어진 시점"). H1 표의 `screenshots` 칸은 첨부 파일 이름과 첨부 URL 이다
+  (§4.4 의 "screenshot paths": 이름만으로는 commit 된 줄에서 그림을 찾을 수 없다). walk-through 는 bundle 로
+  `build_scene` 을 돌려 본 장면을 적는다: 합성 갱도 벽 (init) 이 원점에서 약 2.5 m 부터라서 +z 팔의 끝 쪽은 벽에
+  걸치거나 벽 밖에 있고, 노란 centerline 이 원점 약 0.03 m 옆을 +x 팔과 거의 나란히 지나고, 파랑 train frustum 둘이 약
+  1.3 m 에 있다. 무늬만 보려면 `init`·`centerline`·`holdout`·`cameras` 를 모두 끈다 (`--no-init` 는 init 만 뺀다).
 * **테스트.** `tests/test_phase8_h1_sample.py` (core job, ci.yml 변경 없음). 생성기를 공백·한글 경로와 한글을 못 쓰는
-  stdout (`PYTHONIOENCODING=ascii`) 으로 끝까지 실행한다. 확인하는 것: 네 export 의 `verify-export`, manifest 의 id·
-  sha256·개수·SH degree·spz version (독립 decoder), 무늬 (PLY 와 `.spz` SH stream 을 정의에서 decode), label 과 비어 있는
-  실행 필드, bundle·생성기에 도구 주장이 없음, bundle 이 출력하는 viewer 명령의 실행, `.ply` 두 파일의 sha256, 거부 경로
-  (비어 있지 않은 `<OUT>`, checkout 안 — stand-in checkout 으로만, 다른 checkout 의 minegs, zstandard 없음, 다시 읽히지
-  않는 export, 비 UTF-8 locale), encoding·shell 정적 검사, Phase 8 문서 절의 주장 guard (영어 claim 단어, 그리고 도구
-  이름과 같은 줄의 한국어 긍정 동사), status 와 §4.4 열, ACCEPTANCE 세 표의 줄 완결성.
+  stdout (`PYTHONIOENCODING=ascii`) 으로 끝까지 실행한다. 파일은 형식 정의로 decode 하고 (writer 를 쓰지 않는다),
+  reviewer 가 읽는 것을 그 값과 비교한다. 확인하는 것:
+  * 네 export 의 `verify-export`.
+  * `h1_sample.json` 과 `H1_SAMPLE.md` 파일 표의 id·sha256·개수·SH degree·형식·version (표의 칸은 모두 파일에서 만든
+    값과 같아야 한다), 파일 수 문장.
+  * 무늬 (PLY 와 `.spz` SH stream). 색·축 key 는 JSON key, `H1_SAMPLE.md` key 표와 길이 순서 문장, ACCEPTANCE H1.2 표와
+    길이 순서 문장 모두를 decode 한 위치·DC·scale 에서 만든 값과 비교한다. SH 변형의 읽는 법 ("−z 쪽에서 더 빨갛다")
+    은 decode 한 계수로 3DGS reference 식을 계산해 JSON·`H1_SAMPLE.md`·ACCEPTANCE (예시 값 포함) 와 비교한다.
+  * label: backend·runner·profile 전체, provenance 문장과 fixture 문장 여섯 개를 글자 그대로 (JSON 과 `H1_SAMPLE.md`),
+    비어 있는 실행 필드, 만들지 않은 파일 (`h1_axes_sh3` `.splat`) 과 이유, manifest 의 git commit = run 의 commit.
+  * 도구 주장 없음: bundle 은 도구를 세 고정 문자열 (status 줄, `antimatter15 32-byte`, `axes.reader_assumption`
+    fixture 문장) 에서만 부르고, 좌표 설명 (`+z` 는 minegs viewer 의 가정) 과 viewer 범위 문장은 글자 그대로다.
+  * bundle 이 출력하는 viewer 명령의 실행, ACCEPTANCE walk-through 의 명령이 그것과 같음, walk-through 가 적은 장면
+    (layer 목록, 벽 거리, centerline, 가까운 frustum) 이 `build_scene` 결과와 같음.
+  * `.ply` 두 파일의 sha256. manifest 를 JSON 다음 Markdown 순서로 쓰고, 다시 쓰면 바이트가 같음.
+  * 거부 경로: 비어 있지 않은 `<OUT>`, checkout 안 (절대 경로와 checkout 에서 실행한 상대 경로 `h1`·`data/h1`·
+    `elsewhere/../h1`·`.`, stand-in checkout 으로만), 다른 checkout 의 minegs, zstandard 없음 (이 checkout 의 설치
+    안내), 다시 읽히지 않는 export, 비 UTF-8 locale.
+  * encoding·shell 정적 검사, status 와 §4.4 열, ACCEPTANCE 세 표의 줄 완결성.
+  * Phase 8 문서 절의 주장 guard (줄 단위): 영어 claim 단어는 어디서나. 도구 이름이 있는 줄에서는 영어 동사·판정 말
+    (load·open·show·render·work·read 등, 부정이어도) 과 한국어 긍정 동사 (열림·표시됨·통과·보였·불러왔·로드됨·정상
+    등, 한국어 부정이 없을 때).
 * **고정한 `.ply` digest (pattern version 1).** `h1_axes_sh0.ply` `93016d22…`, `h1_axes_sh3.ply` `df85114f…` (전체 값은
   테스트에 있다). 바뀌면 이전 기록이 다른 바이트를 인용하게 되므로 `PATTERN_VERSION` 을 올리고 ACCEPTANCE 에 적는다.
 * **검증 (로컬, Python 3.11).** `ruff check .`·`ruff format --check .` 통과. 새 테스트 17 개가 약 5 s 에 통과하고,
@@ -1268,6 +1293,33 @@ Human review (G2): NOT PERFORMED
   command·model 이름·실행 필드, manifest 의 sha·개수·절대 경로, v3 export 누락·sh3 `.splat` 추가, `verify_export` 빠짐,
   `scene.json` 회귀, `data/` 허용, checkout·zstandard·encoding 검사 빠짐, 줄 틀의 열 순서, 쓰기 전 거부의 삭제 안내,
   문서의 영어·한국어 주장. CI 는 실행하지 않았다 (push 하지 않았다).
+* **review 반영 (2026-12-13).** 위 검증 뒤의 review 가 변이 22 개 중 21 개가 살아남는 것을 보였다. 위 요약의 "manifest 의
+  sha·개수" 는 `h1_sample.json` 만 다뤘고 reviewer 가 sha256 을 비교하는 `H1_SAMPLE.md` 표는 다루지 않았다. "학습처럼
+  보이는 profile" 은 profile 이름만 고정했다. 그래서 위 "테스트" 의 비교를 더했다 (`H1_SAMPLE.md` 표·key·SH 읽는 법,
+  label 전체, 도구 이름 allowlist, 영어 tool+동사 guard 와 한국어 동사 확장, 상대 경로 거부, manifest 쓰기 순서·
+  `not_exported`·git commit). 생성기 출력에서 바뀐 것은 파일 수 문장, viewer 문단의 날짜 안내, H1 줄 틀의
+  `screenshots` 칸, exit 4 의 설치 안내다. 무늬와 `.ply` 바이트는 그대로다 (pattern version 1). 문서에서 바뀐 것:
+  ACCEPTANCE H1.0 (기록 PR 의 범위), H1.3 5·6 (screenshot 이름 + URL, 판정은 칸에만, commit 하지 않는 파일), 첫머리
+  status block 의 이름, walk-through (실제 장면, `{YYYYMMDD}`), ROADMAP 의 H1 준비 문장. 새 테스트는 19 개다 (Python
+  3.11, 약 5 s). parent `a40e6ca` 에 새 테스트 파일만 얹으면 19 개가 모두 실패하거나 error 다 (실패 10, error 9). review
+  전 commit `e8589f6` 에 얹으면 4 개가 실패한다 (파일 수 문장·줄 틀의 `screenshots` 칸, ACCEPTANCE 의 날짜 자리 표시,
+  walk-through 문장, exit 4 안내). scratch 사본 (minegs 를 그 사본에서 import, viser 차단) 에 review 의 변이 22 개 (R19
+  는 다시 감싼 문자열에 맞춤), 대조 변이 2 개, 새 검사에 대한 변이 20 개를 하나씩 넣었고, 모두 테스트 하나 이상이
+  잡았다. 각 review 변이는 그 지적을 위해 더한 검사가 잡는다. 변이를 넣지 않은 사본은 통과했다. `ruff check .`·`ruff
+  format --check .` 통과, `tests/test_phase8_*.py`·`tests/test_text_encoding.py`·`tests/test_gate_prep.py` 201 개 통과
+  (viz 표시 3 개 포함, viser 가 설치된 환경), core `pytest -m "not viz"` 1827 개 통과, 1 개 skip (live RunPod opt-in),
+  3 개 deselect. CI 는 실행하지 않았다. GitHub 첨부 URL 이 누구에게 열리는지는 여기서 확인하지 않았다 (network·PR 필요).
+* **마지막 확인 (2026-12-13, commit 전 작업 트리, Python 3.11, 로컬).** `ruff check .`·`ruff format --check .` 통과.
+  `PYTHONWARNDEFAULTENCODING=1 pytest -m "not viz" -W default::EncodingWarning` 은 1827 개 통과, 1 개 skip (live RunPod
+  opt-in), 3 개 deselect 이고, EncodingWarning 391 줄은 모두 기존 `tests/` 파일이다 (`minegs/`·`scripts/`·새 테스트 0).
+  `pytest -m viz` 3 개 통과 (viser 1.1.1). 수집 수는 `a40e6ca` 1812 개, 작업 트리 1831 개 (+19, 새 테스트 파일). ci.yml
+  의 "CLI smoke" 블록을 `/tmp` 경로만 scratch 디렉터리로 바꿔 `bash -e` 로 실행하면 exit 0, "smoke ok" 19 줄이다. 생성기를
+  ASCII 경로와 공백·한글이 든 경로에 실제로 실행했다 (둘 다 exit 0). 여덟 export 모두 `minegs viz verify-export` exit 0,
+  manifest 의 sha256·개수 (파일 7 개 × 52) 는 파일과 같고, 두 실행의 파일 sha256 은 일곱 개 모두 같았다 (같은 컴퓨터.
+  `.splat`·`.spz` 가 다른 build 에서 다를 수 있다는 아래 한계는 그대로다). bundle 의 describe 명령은 exit 0, 같은 파일
+  이름으로 다시 실행하면 exit 2 다. scratch 사본에 생성기 변이 8 개 (구슬 수, tip rotation, 학습처럼 보이는 runner, v3
+  export 누락, `verify_export` 대신 writer 의 기록, `H1_SAMPLE.md` sha256 칸, SH 계수 위치, +z 를 도구의 위로 단정하는
+  좌표 문장) 를 하나씩 넣었고 모두 테스트가 잡았다. 이 문서의 §0–§11·§13 은 `a40e6ca` 와 바이트가 같다.
 
 한계:
 
@@ -1281,8 +1333,11 @@ Human review (G2): NOT PERFORMED
   ASCII locale·ascii stdout 실행뿐이다. OneDrive·백신이 export 의 `.partial` 디렉터리 rename 을 막으면 exit 1 이 날 수
   있다 (export 는 바꾸지 않았다). ACCEPTANCE 는 짧은 로컬·비동기화 폴더를 쓰고, 멈추면 `<OUT>` 을 지우고 다시 만들라고
   적는다.
-* 문서 guard 는 줄 단위다. 부정 표현이 있는 줄의 한국어 문장은 걸러 내지 못한다. H1 을 기록하는 PR 은 status 문구와
-  함께 이 guard 와 status 테스트를 의도적으로 고친다.
+* 문서 guard 는 줄 단위이고 단어 목록만 안다. 부정 표현이 있는 줄의 한국어 문장, 목록에 없는 말이나 이름 없는 도구에
+  대한 주장, 여러 줄에 나뉜 주장은 걸러 내지 못한다. H1 을 기록하는 PR 은 status 문구와 함께 이 guard 와 status 테스트를
+  의도적으로 고친다 (ACCEPTANCE H1.0).
+* walk-through 의 장면 설명 (벽 거리, centerline, frustum) 은 합성 fixture (`core/synthetic.py`) 의 값이다. fixture 가
+  바뀌면 테스트가 실패하고 ACCEPTANCE 를 고쳐야 한다.
 
 ## 13. PO 결정이 필요한 항목
 

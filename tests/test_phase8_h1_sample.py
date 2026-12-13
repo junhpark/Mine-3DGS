@@ -2,11 +2,15 @@
 
 docs/PHASE8_CONTRACT.md §9 (H1) and §12.7; docs/PHASE8_ACCEPTANCE.md (H1 and the usability-only
 section). The generator runs end to end in a temporary directory whose path has spaces and
-Korean in it, under a console that cannot show Korean. Every export passes verify-export; the
-manifest's ids, digests, counts, SH degrees and spz versions are the files' (decoded here from
-the format definitions, not with the writers); the pattern is the documented key; the labels say
-nothing was trained; the viewer command the bundle prints runs; and nothing claims external-tool
-compatibility, in the bundle or in the Phase 8 docs.
+Korean in it, under a console that cannot show Korean. Every export passes verify-export. The
+files are decoded here from the format definitions (not with the writers), and what the reviewer
+reads is compared with them: h1_sample.json and the H1_SAMPLE.md file table (ids, digests,
+counts, SH degrees, spz versions), the colour/axis key in H1_SAMPLE.md, h1_sample.json and the
+ACCEPTANCE H1.2 table, and the SH-variant reading (a reference SH evaluation of the decoded
+coefficients). The labels and provenance sentences are pinned word for word; the viewer command
+the bundle prints runs and the ACCEPTANCE walk-through matches the scene it builds; the bundle
+names a tool only in three fixed strings; and the Phase 8 docs carry no tool claim from the
+word lists below (a line guard, not a proof: see test_the_phase8_docs_claim_no_tool).
 """
 
 from __future__ import annotations
@@ -16,6 +20,7 @@ import gzip
 import importlib.util
 import itertools
 import json
+import math
 import os
 import re
 import struct
@@ -53,6 +58,63 @@ STATUS = (
 OVERCLAIM = re.compile(
     r"\b(observed|verified|validated?|validation|compatible|compatibility|passed)\b", re.I
 )
+#: External tools, by name or by the contract's words for them (§9, §13 #6)
+TOOL = re.compile(
+    r"\b(SuperSplat|antimatter15|PlayCanvas|Polycam|Luma|Scaniverse|Niantic|CloudCompare|MeshLab"
+    r"|Blender)\b|spz reference|reference loader|외부 도구|external[- ]tool",
+    re.I,
+)
+#: The only places the bundle names a tool: the status line, the .splat format_version that
+#: export.json records, and the fixture note on axes.reader_assumption.
+BUNDLE_TOOL_MENTIONS = (
+    "External-tool compatibility (H1): NOT VERIFIED (H1 not performed)",
+    "antimatter15 32-byte",
+    "the contract's reading of the spz reference (contract §5.4.5), not a record of any tool",
+)
+PROVENANCE = (
+    "Hand-made Gaussian pattern. No training run, no gsplat, no GPU, no real dataset and no real "
+    "tunnel produced it. The dataset is the minegs synthetic fixture, present only because an "
+    "export binds a run to a dataset."
+)
+FIXTURE_NOTES = [
+    "dataset/manifest.json is the minegs synthetic fixture (core/synthetic.py, the function behind "
+    "`minegs dataset synthetic`): its source 'tls', pano_convention source 'E57Embedded', "
+    "capture_epoch and scale basis are fixture constants, not a scan, a camera or a survey.",
+    "export.json T_tls_from_local is that manifest's transform: core/synthetic.py's float32 stress "
+    "offset (318300, 4012300, 120) plus the fixture tunnel's centroid. It is not a location.",
+    "provenance.tool_versions in run.json and export.json lists packages installed on the "
+    "generating machine (torch, for example, whenever it is installed); being listed there does "
+    "not say that a package was used.",
+    "run.json status 'succeeded' is the export binding's precondition (contract AD-3). Here it "
+    "means the record is complete and its final model exists, not that anything was trained.",
+    "export.json notes carry the fixed sentences every export carries about the antialiased flag; "
+    "they do not say that gsplat produced this model.",
+    "export.json axes.reader_assumption is the contract's reading of the spz reference (contract "
+    "§5.4.5), not a record of any tool.",
+]
+COORDINATES = {
+    "frame": "LOCAL_METRIC",
+    "unit": "m",
+    "stored": "as written; no axis conversion (export.json axes.conversion: none)",
+    "assumed_up": "+z is the minegs viewer's assumption; the frame contract does not fix an up "
+    "axis (contract §13 #1)",
+    "reviewer_records": "the stored axis (+x, -x, +y, -y, +z, -z), 'none' or 'n/a' a tool shows "
+    "as up",
+}
+VIEWER_SENTENCE = (
+    "What this shows is usability only: it is not G2 (contract §9) and says nothing about any "
+    "other tool."
+)
+NOT_EXPORTED = [
+    {
+        "what": "h1_axes_sh3 as .splat",
+        "why": ".splat cannot carry SH (f_rest is dropped, contract §5.4.3); the file would be "
+        "byte-identical to h1_axes_sh0.splat",
+    }
+]
+COLOUR = {(1, 1, 1): "white", (1, 0, 0): "red", (0, 1, 0): "green", (0, 0, 1): "blue"}
+COLOUR_KO = {"white": "흰색", "red": "빨강", "green": "초록", "blue": "파랑"}
+SH_C0, SH_C1 = 0.28209479177387814, 0.4886025119029199  # the 3DGS reference constants
 UP_NOTE = "+z up assumed (not part of the frame contract)"
 H1_HEADER = (
     "| date | reviewer | export_id | file sha256 | format | tool + version/commit/URL | "
@@ -102,6 +164,10 @@ def bundle(tmp_path_factory):
 
 def files_of(m):
     return [(e, f) for e in m["exports"] for f in e["files"]]
+
+
+def acc_doc() -> str:
+    return (DOCS / "PHASE8_ACCEPTANCE.md").read_text(encoding="utf-8")
 
 
 def file_named(m, name: str, fmt_version=None) -> str:
@@ -177,6 +243,28 @@ def cells(row: str) -> list[str]:
     return [c.strip() for c in row.split("|")[1:-1]]
 
 
+def table_after(md: str, heading: str) -> list[list[str]]:
+    """The first Markdown table after *heading*: header cells, then each row's cells."""
+    lines = md[md.index(heading) :].splitlines()
+    start = next(i for i, ln in enumerate(lines) if ln.startswith("| "))
+    rows = list(itertools.takewhile(lambda ln: ln.startswith("|"), lines[start:]))
+    assert set(rows[1]) <= set("|-"), rows[1]
+    return [cells(rows[0]), *(cells(r) for r in rows[2:])]
+
+
+def reference_red(r, campos) -> np.ndarray:
+    """The red channel of the 3DGS reference SH evaluation through degree 1, from a decoded PLY:
+    0.5 + C0*dc - C1*y*sh1 + C1*z*sh2 - C1*x*sh3, (x, y, z) the unit camera-to-Gaussian
+    direction, clipped at 0. f_rest is channel-major, so red's degree-1 coefficients are
+    f_rest_0..2 (the caller asserts that every higher one is zero)."""
+    xyz = np.stack([r["x"], r["y"], r["z"]], 1).astype(np.float64)
+    d = xyz - campos
+    x, y, z = (d / np.linalg.norm(d, axis=1, keepdims=True)).T
+    dc, *sh = (r[k].astype(np.float64) for k in ("f_dc_0", "f_rest_0", "f_rest_1", "f_rest_2"))
+    red = 0.5 + SH_C0 * dc - SH_C1 * y * sh[0] + SH_C1 * z * sh[1] - SH_C1 * x * sh[2]
+    return np.maximum(red, 0.0)
+
+
 def expected_row(e, f) -> list[str]:
     """The contract §4.4 columns in order, written out here rather than taken from the script."""
     name = PurePosixPath(f["path"]).name
@@ -191,7 +279,7 @@ def expected_row(e, f) -> list[str]:
         "{Y/N}",
         "{count or 'not shown'}",
         "{+x/-x/+y/-y/+z/-z/none/n/a}",
-        "{screenshot attachment name}",
+        "{screenshot name + attachment URL}",
         NOTES + (NOTES_SH if f["sh_degree_written"] else ""),
     ]
 
@@ -227,28 +315,38 @@ def test_the_manifest_is_the_files(bundle):
     on_disk = {p.relative_to(out).as_posix() for p in (out / "export").rglob("*") if p.is_file()}
     listed = {f["path"] for _, f in files_of(m)} | {f"{e['dir']}/export.json" for e in m["exports"]}
     assert on_disk == listed
-    seen = set()
-    for e, f in files_of(m):
+    seen, table = set(), []
+    for i, (e, f) in enumerate(files_of(m), 1):
         p = out / f["path"]
         rec = ExportRecord.load(out / e["dir"] / "export.json")
         assert rec.export_id == e["export_id"] == PurePosixPath(e["dir"]).name
         entry = next(x for x in rec.files if x.path == p.name)
-        assert f["sha256"] == sha256_file(p) == entry.sha256
+        digest = sha256_file(p)
+        assert f["sha256"] == digest == entry.sha256
         assert f["size_bytes"] == p.stat().st_size == entry.size_bytes
         run_sh = {"h1_axes_sh0": 0, "h1_axes_sh3": 3}[e["run_id"]]
-        if f["format"] == "ply":
-            n, names, _ = ply_decode(p)
+        fmt = p.suffix[1:]
+        if fmt == "ply":
+            n, names, _ = ply_decode(p)  # asserts the header's format line
+            version = "binary_little_endian 1.0"
             deg = {0: 0, 45: 3}[sum(k.startswith("f_rest_") for k in names)]
-        elif f["format"] == "splat":
+        elif fmt == "splat":
             assert p.stat().st_size % 32 == 0
+            version = "antimatter15 32-byte"  # header-less: the contract's name (§5.4.3)
             n, deg = len(np.frombuffer(p.read_bytes(), SPLAT)), 0
         else:
             version, n, deg, streams = spz_decode(p)
-            assert version == e["spz_version"] == f["format_version"]
+            assert version == e["spz_version"]
             assert len(streams) == (6 if deg else 5)
+        assert fmt == f["format"] and version == f["format_version"]
         assert n == N == f["gaussian_count"] == entry.gaussian_count
         assert deg == f["sh_degree_written"] == (0 if f["format"] == "splat" else run_sh)
         seen.add((e["run_id"], f["format"], f["format_version"]))
+        # H1_SAMPLE.md's file table, the one the reviewer compares digests with (ACCEPTANCE
+        # H1.3 step 2): every cell from the file on disk, none from h1_sample.json
+        rel = p.relative_to(out).as_posix()
+        table.append([str(i), f"`{rel}`", fmt, str(version), str(deg), str(n), f"`{digest}`",
+                      f"`{p.parent.name}`"])  # fmt: skip
     assert seen == {
         ("h1_axes_sh0", "ply", "binary_little_endian 1.0"), ("h1_axes_sh0", "splat", "antimatter15 32-byte"),
         ("h1_axes_sh0", "spz", 4), ("h1_axes_sh0", "spz", 3),
@@ -262,8 +360,18 @@ def test_the_manifest_is_the_files(bundle):
         assert r["final_model_sha256"] == sha256_file(run_dir / r["final_model"])
         assert r["run_json_sha256"] == sha256_file(run_dir / "run.json")
     md = (out / "H1_SAMPLE.md").read_text(encoding="utf-8")
-    for e, f in files_of(m):
-        assert f"`{f['path']}`" in md and f["sha256"] in md and e["export_id"] in md
+    file_table = table_after(md, "## Files to open in a tool")
+    assert file_table[0] == [
+        "#", "file", "format", "version", "SH degree", "Gaussians", "sha256", "export_id",
+    ]  # fmt: skip
+    assert file_table[1:] == table
+    model_files = sorted(p for p in on_disk if not p.endswith("/export.json"))
+    assert len(table) == len(model_files) == 7
+    counts = {int(row[5]) for row in table}
+    assert len(counts) == 1
+    assert f"Open only these {len(model_files)} files, {counts.pop()} Gaussians in each." in (
+        md.splitlines()
+    )
     for e in m["exports"]:
         assert f"minegs viz verify-export {e['dir']}" in md
     # the row templates: one per file, every cell where the ACCEPTANCE H1 table has it
@@ -274,11 +382,20 @@ def test_the_manifest_is_the_files(bundle):
     assert all(len(cells(r)) == len(cells(H1_HEADER)) for r in rows)
 
 
+def sigma(log_scale) -> str:
+    return f"{math.exp(float(log_scale)):.3f}"
+
+
 def test_the_pattern_is_the_documented_key(bundle):
     """Decoded from the exported PLY: positive-only arms +x red (8 beads), +y green (16), +z blue
     (24), beads every 0.125 m, a white origin, tips laid along their arms; the SH 3 variant holds
-    f_rest_1 = 0.5 and nothing else, in the .ply and (re-ordered) in both .spz versions."""
+    f_rest_1 = 0.5 and nothing else, in the .ply and (re-ordered) in both .spz versions. What the
+    reviewer reads (the key in h1_sample.json, the H1_SAMPLE.md key table and sentences, the
+    ACCEPTANCE H1.2 table and SH reading) is built here from the decoded values and compared."""
     out, m, _ = bundle
+    md = (out / "H1_SAMPLE.md").read_text(encoding="utf-8")
+    md_lines = md.splitlines()
+    acc = " ".join((DOCS / "PHASE8_ACCEPTANCE.md").read_text(encoding="utf-8").split())
     n, _, r = ply_decode(out / file_named(m, "h1_axes_sh0.ply"))
     assert n == N
     xyz = np.stack([r["x"], r["y"], r["z"]], 1).astype(np.float64)
@@ -286,27 +403,61 @@ def test_the_pattern_is_the_documented_key(bundle):
     ls = np.stack([r[f"scale_{c}"] for c in range(3)], 1)
     assert (xyz >= 0).all()  # positive side only: the sign of every axis is readable
     assert (r["opacity"] == 3.0).all()
+    assert set(np.abs(dc).ravel().tolist()) == {float(np.float32(1.6))}  # 0.951 or 0.049
+
+    def colour(rows) -> str:
+        (lit,) = {tuple(int(v) for v in row > 0) for row in rows}  # one colour per part
+        return COLOUR[lit]
+
     origin = np.all(xyz == 0, axis=1)
     assert origin.sum() == 1
-    assert (dc[origin] == np.float32(1.6)).all() and (ls[origin] == -3.25).all()  # white
-    key = {k["part"]: k for k in m["key"]}
-    assert key["origin"]["colour"] == "white" and key["origin"]["gaussians"] == 1
-    for i, (axis, colour, beads) in enumerate([("+x", "red", 8), ("+y", "green", 16), ("+z", "blue", 24)]):  # fmt: skip
+    assert colour(dc[origin]) == "white" and (ls[origin] == -3.25).all()
+    md_key = [["origin", "white", "1", "(0, 0, 0)", f"round, sigma {sigma(ls[origin][0, 0])} m"]]
+    acc_key = []
+    arms = []  # (length, colour, beads)
+    for i, (axis, colour_name, beads) in enumerate([("+x", "red", 8), ("+y", "green", 16), ("+z", "blue", 24)]):  # fmt: skip
         on = (xyz[:, i] > 0) & np.all(np.delete(xyz, i, axis=1) == 0, axis=1)
         assert on.sum() == beads + 1
-        assert np.array_equal(np.sort(xyz[on, i]) / 0.125, np.arange(1, beads + 2))
-        want_dc = np.full(3, np.float32(-1.6))
-        want_dc[i] = np.float32(1.6)
-        assert (dc[on] == want_dc).all()
-        tip = on & (xyz[:, i] == (beads + 1) * 0.125)
+        along = np.sort(xyz[on, i])
+        assert np.array_equal(along / 0.125, np.arange(1, beads + 2))
+        assert colour(dc[on]) == colour_name
+        tip = on & (xyz[:, i] == along[-1])
         assert (ls[on & ~tip] == -3.75).all()
         assert ls[tip].tolist() == [[-3.0, -4.5, -4.5]]
         w, x, y, z = (float(r[f"rot_{k}"][tip][0]) for k in range(4))
         long_axis = [1 - 2 * (y * y + z * z), 2 * (x * y + w * z), 2 * (x * z - w * y)]
         assert np.allclose(long_axis, np.eye(3)[i], atol=1e-6)
-        k = key[f"{axis} arm"]
-        assert (k["colour"], k["beads"], k["gaussians"]) == (colour, beads, beads + 1)
+        k = next(k for k in m["key"] if k["part"] == f"{axis} arm")
+        assert (k["colour"], k["beads"], k["gaussians"]) == (colour_name, beads, beads + 1)
         assert k["tip_at_m"] == (beads + 1) * 0.125
+        # the reader's key, from the decoded arm
+        first, last, end = (float(v) for v in (along[0], along[-2], along[-1]))
+        step = float(np.diff(along)[0])
+        tip_ls = ls[tip][0]
+        md_key.append([
+            f"{axis} arm", colour(dc[on]), str(int(on.sum())),
+            f"{len(along) - 1} beads from {first} to {last} every {step}, tip at {end}",
+            f"round beads, sigma {sigma(ls[on & ~tip][0, 0])} m; one tip, sigma "
+            f"{sigma(tip_ls[0])} x {sigma(tip_ls[1])} m, laid along the arm by its rotation",
+        ])  # fmt: skip
+        acc_key.append([
+            f"{axis} 팔", f"{axis[1]} = {first} … {last} ({step} 간격), 끝 {end}",
+            COLOUR_KO[colour(dc[on])], f"구슬 {len(along) - 1} + 끝 1",
+        ])  # fmt: skip
+        arms.append((end, colour(dc[on]), len(along) - 1))
+    assert table_after(md, "## Colour and axis key")[1:] == md_key
+    assert [row[:4] for row in table_after(acc_doc(), "### H1.2")[1:]] == [
+        ["원점", "(0, 0, 0)", COLOUR_KO["white"], "1"], *acc_key,
+    ]  # fmt: skip
+    arms.sort()
+    beads = [b for _, _, b in arms]
+    assert (
+        "Arms exist on the positive side only. An arm can be named by its colour, by its bead "
+        f"count ({beads[0]}, {beads[1]} or {beads[2]} beads, which no projection alters) or by its "
+        f"length order ({arms[0][1]} shortest, {arms[-1][1]} longest)."
+    ) in md_lines
+    ko = {c: COLOUR_KO[c] for _, c, _ in arms}
+    assert f"길이 순서로 ({ko[arms[0][1]]}이 가장 짧고 {ko[arms[-1][1]]}이 가장 길다)" in acc
 
     n3, names3, r3 = ply_decode(out / file_named(m, "h1_axes_sh3.ply"))
     assert n3 == N
@@ -325,15 +476,62 @@ def test_the_pattern_is_the_documented_key(bundle):
         assert (v, n, deg) == (version, N, 3)
         assert np.array_equal(np.frombuffer(streams[5], np.uint8).reshape(N, 15, 3), want)
 
+    # The SH reading the bundle and ACCEPTANCE give, from a reference evaluation of the decoded
+    # coefficients: a camera far below (-z), far above (+z), and beside each Gaussian (z = 0).
+    dc_only = np.maximum(0.5 + SH_C0 * r3["f_dc_0"].astype(np.float64), 0.0)
+    xyz3 = np.stack([r3["x"], r3["y"], r3["z"]], 1).astype(np.float64)
+    seen = {
+        "-z": reference_red(r3, np.array([0.0, 0.0, -100.0])),
+        "+z": reference_red(r3, np.array([0.0, 0.0, 100.0])),
+    }
+    (rises,) = [s for s, red in seen.items() if (red > dc_only).all()]
+    (falls,) = [s for s, red in seen.items() if (red < dc_only).all()]
+    beside = xyz3 + np.array([100.0, 0.0, 0.0])  # level with each Gaussian
+    assert np.array_equal(reference_red(r3, beside), dc_only)
+    reading = (
+        f"the red channel rises when seen from the stored {rises} side, falls when seen from "
+        f"{falls} and stays the same when seen from the side"
+    )
+    assert reading in m["sh_variant"]["reference_evaluation"] and reading in md
+    rest = [k for k in names3 if k.startswith("f_rest_")]
+    (nonzero,) = [k for k in rest if (r3[k] != 0).any()]
+    (value,) = set(r3[nonzero].tolist())
+    j = int(nonzero.removeprefix("f_rest_"))
+    channel, component = ("red", "green", "blue")[j // 15], ("y", "z", "x")[j % 15]
+    assert m["sh_variant"]["stored"] == (
+        f"f_rest_{j} = {value} on every Gaussian ({channel} channel, the degree-1 coefficient "
+        f"multiplied by the {component} component of the camera-to-Gaussian direction); the other "
+        f"{len(rest) - 1} f_rest values are 0; positions and DC as in h1_axes_sh0"
+    )
+    assert f"SH degree 3 files ({m['sh_variant']['run_id']}): {m['sh_variant']['stored']}." in md
+    blue = (xyz3[:, 2] > 0) & (xyz3[:, 2] < 3.125)  # blue beads, under the camera on -z
+    below = reference_red(r3, xyz3 - np.array([0.0, 0.0, 100.0]))[blue]
+    (base,), (below_red,) = set(np.round(dc_only[blue], 3)), set(np.round(below, 2))
+    minus = rises.replace("-", "−")
+    assert (
+        f"저장 좌표의 {minus} 쪽에서 볼 때 더 빨갛고, {falls.replace('-', '−')} 쪽에서 볼 때 덜 "
+        f"빨갛고, 옆에서 (z 성분 0) 볼 때 그대로다. 예: 파랑 구슬의 빨강 값은 {base} 에서 {minus} "
+        f"쪽 정면이면 약 {below_red}, "
+    ) in acc
+
 
 def test_the_labels_say_nothing_was_trained(bundle):
+    """backend, runner, profile, the provenance sentence and the fixture notes word for word, in
+    run.json, h1_sample.json and H1_SAMPLE.md; every execution field empty."""
     out, m, _ = bundle
+    md_lines = (out / "H1_SAMPLE.md").read_text(encoding="utf-8").splitlines()
     for r in m["runs"]:
         rec = RunRecord.load(out / r["path"] / "run.json")
         assert rec.backend == BACKEND == r["backend"]
         assert rec.runner == RUNNER == r["runner"]
-        assert rec.profile["name"] == PROFILE == r["profile"]["name"]
-        assert rec.profile["sh_degree"] == r["sh_degree"]
+        profile = {
+            "name": PROFILE,
+            "sh_degree": r["sh_degree"],
+            "note": "not a training profile; the hand-made H1 pattern",
+        }
+        assert rec.profile == r["profile"] == profile
+        # the manifest names the commit the run records (one tree, check_minegs_checkout)
+        assert m["git_commit"] == rec.provenance.git_commit
         labels = json.dumps([rec.backend, rec.runner, rec.profile]).lower()
         assert "gsplat" not in labels and "6999" not in labels and "light" not in labels
         assert rec.status is RunStatus.SUCCEEDED and r["status"] == "succeeded"
@@ -361,11 +559,21 @@ def test_the_labels_say_nothing_was_trained(bundle):
         assert rec.run.real_gpu_training is False and rec.claims == []
         assert rec.run.final_model == "point_cloud/h1_axes.ply"
         assert set(rec.compatibility.values()) == {"NOT_VERIFIED"}
-    assert m["provenance"].startswith("Hand-made Gaussian pattern. No training run, no gsplat")
-    assert len(m["fixture_values_not_claims"]) == 6
+    assert m["provenance"] == PROVENANCE and PROVENANCE in md_lines
+    assert m["fixture_values_not_claims"] == FIXTURE_NOTES
+    notes_at = md_lines.index("Values in this bundle that are fixture values, not claims:")
+    assert md_lines[notes_at + 2 : notes_at + 2 + len(FIXTURE_NOTES)] == [
+        f"* {x}" for x in FIXTURE_NOTES
+    ]
+    # why h1_axes_sh3 has no .splat (and none exists: test_the_manifest_is_the_files)
+    assert m["not_exported"] == NOT_EXPORTED
+    assert "* h1_axes_sh3 as .splat: " + NOT_EXPORTED[0]["why"] in md_lines
+    assert f"at commit `{m['git_commit']}` " in " ".join(md_lines)
 
 
 def test_nothing_claims_compatibility(bundle):
+    """No claim word anywhere; a tool named only in BUNDLE_TOOL_MENTIONS (so no sentence says what
+    a tool loads, shows or takes as up); the coordinates and the viewer's scope word for word."""
     out, m, _ = bundle
     assert m["status"] == {"h1": STATUS[0], "g2": STATUS[1]}
     texts = {
@@ -381,6 +589,25 @@ def test_nothing_claims_compatibility(bundle):
         assert not OVERCLAIM.search(t), (name, OVERCLAIM.search(t))
         if name != "generator":  # the bundle's own words keep to the viewer's guard (§5.3.4)
             assert not wording.FORBIDDEN.search(t), (name, wording.FORBIDDEN.search(t))
+            for s in BUNDLE_TOOL_MENTIONS:
+                t = t.replace(s, "")
+            assert not TOOL.search(t), (name, t[TOOL.search(t).start() - 80 :][:200])
+    # the generator's source names a tool on two lines only (the status constant, the note)
+    assert [ln.strip() for ln in texts["generator"].splitlines() if TOOL.search(ln)] == [
+        f'STATUS_H1 = "{STATUS[0]}"',
+        "\"export.json axes.reader_assumption is the contract's reading of the spz reference "
+        '(contract "',
+    ]
+    # what the stored coordinates are, never a tool's convention (contract §13 #1)
+    assert m["coordinates"] == COORDINATES
+    c = COORDINATES
+    assert (
+        f"Frame {c['frame']}, unit {c['unit']}, {c['stored']}. {c['assumed_up']}. Record "
+        f"{c['reviewer_records']}."
+    ) in md.splitlines()
+    assert m["viewer"]["use"] == "usability only; not G2 (PHASE8 §9)"
+    viewer = md[md.index("## minegs viewer (usability only, not G2)") :]
+    assert VIEWER_SENTENCE in viewer[: viewer.index("```")]
 
 
 def test_the_bundle_viewer_command_runs(bundle, monkeypatch):
@@ -393,6 +620,12 @@ def test_the_bundle_viewer_command_runs(bundle, monkeypatch):
     serve = next(ln for ln in block if ln.startswith("minegs viz view") and "--describe" not in ln)
     assert describe == m["viewer"]["describe_command"] and serve == m["viewer"]["serve_command"]
     assert describe.startswith(serve + " --describe ") and "not G2" in m["viewer"]["use"]
+    # ACCEPTANCE's walk-through runs these two lines as printed, one placeholder spelling
+    usability = _section(acc_doc(), "## usability only", r"^## ")
+    start = usability.index("```bash\n") + len("```bash\n")
+    walk = usability[start : usability.index("```", start)].splitlines()
+    assert [ln for ln in walk if ln.startswith("minegs ")] == [describe, serve]
+    assert "{YYYYMMDD}" in describe and "<YYYYMMDD>" not in acc_doc()
     stamp = date.today().strftime("%Y%m%d")
     argv = describe.replace("{YYYYMMDD}", stamp).split()
     assert argv[:3] == ["minegs", "viz", "view"]
@@ -412,6 +645,43 @@ def test_the_bundle_viewer_command_runs(bundle, monkeypatch):
             p.unlink()
         if (out / "review").exists():
             (out / "review").rmdir()
+
+
+def test_the_viewer_walkthrough_matches_the_scene(bundle):
+    """What ACCEPTANCE says the minegs viewer draws around the pattern (usability only), from the
+    scene build_scene makes for the bundle: the layers, the synthetic tunnel wall between the +y
+    and +z tips, the yellow centreline beside the +x arm, two blue frustums about 1.3 m away."""
+    from minegs.viz.scene import build_scene
+
+    out, _, _ = bundle
+    walk = " ".join(_section(acc_doc(), "## usability only", r"^## ").split())
+    scene = build_scene(out / "dataset", runs=[out / "runs" / "h1_axes_sh0"])
+    layers = {ly.name: ly for ly in scene.layers}
+    assert list(layers) == ["centerline", "holdout", "cameras", "init", "runs/h1_axes_sh0"]
+    assert "layers 목록: `centerline`·`holdout`·`cameras`·`init`·`runs/h1_axes_sh0`" in walk
+    assert "`init`·`centerline`·`holdout`·`cameras` checkbox 를 모두 끈다" in walk
+    init = layers["init"].arrays["points"].astype(np.float64)
+    wall = np.linalg.norm(init, axis=1).min()
+    assert 2.125 < wall < 3.125  # past the +x and +y tips, short of the +z tip
+    on_z = init[(np.abs(init[:, 0]) < 0.2) & (np.abs(init[:, 1]) < 0.2) & (init[:, 2] > 0), 2]
+    assert 2.125 < on_z.min() < 3.0  # the wall crosses the +z arm before its last bead
+    assert f"원점에서 약 {wall:.1f} m 부터" in walk and "+z 팔 (끝 3.125 m)" in walk
+    centreline = layers["centerline"].arrays["segments"].astype(np.float64)
+    a, b = centreline[:, 0], centreline[:, 1]
+    t = np.clip(np.einsum("ij,ij->i", -a, b - a) / np.einsum("ij,ij->i", b - a, b - a), 0, 1)
+    gap = np.linalg.norm(a + t[:, None] * (b - a), axis=1)
+    near = int(gap.argmin())
+    direction = (b - a)[near] / np.linalg.norm((b - a)[near])
+    assert gap[near] < 0.05 and direction[0] > math.cos(math.radians(15))  # along +x
+    assert tuple(layers["centerline"].arrays["colour"].tolist()) == (255, 200, 0)  # yellow
+    assert f"원점에서 약 {gap[near]:.2f} m 옆을 지나" in walk
+    cams = layers["cameras"]
+    dist = np.linalg.norm(cams.arrays["positions"].astype(np.float64), axis=1)
+    close = np.flatnonzero(dist < 2.0)
+    assert len(close) == 2 and set(np.round(dist[close], 1)) == {1.3}
+    assert {cams.meta["roles"][i] for i in close} == {"train"}
+    assert {tuple(cams.arrays["colours"][i].tolist()) for i in close} == {(80, 160, 255)}
+    assert "파랑 train camera frustum 둘이 원점에서 약 1.3 m" in walk
 
 
 def test_the_exported_ply_bytes_are_the_pattern_version(bundle):
@@ -461,6 +731,16 @@ def test_an_out_dir_inside_the_checkout_is_refused(tmp_path, monkeypatch, capsys
         assert gen.main([str(inside)]) == 2
         assert "inside the repository checkout" in capsys.readouterr().err
     assert sorted(p.name for p in fake.rglob("*")) == ["data", "pyproject.toml"]
+    # relative OUT, as in the documented `python scripts/phase8_h1_sample.py <OUT>` run from the
+    # checkout: resolved before the check (data/ is git-ignored, the rest of the checkout is not)
+    monkeypatch.chdir(fake)
+    for rel in ("h1", "data/h1", "elsewhere/../h1", "."):
+        with pytest.raises(ContractError, match="inside the repository checkout"):
+            gen.check_out_dir(Path(rel), fake)
+    for rel in ("data/h1", "h1"):
+        assert gen.main([rel]) == 2
+        assert "inside the repository checkout" in capsys.readouterr().err
+    assert sorted(p.name for p in fake.rglob("*")) == ["data", "pyproject.toml"]
 
 
 def test_a_minegs_from_another_checkout_is_refused(tmp_path, monkeypatch, capsys):
@@ -478,7 +758,27 @@ def test_without_zstandard_nothing_is_written(tmp_path, monkeypatch, capsys):
     monkeypatch.setitem(sys.modules, "zstandard", None)
     out = tmp_path / "o"
     assert gen.main([str(out)]) == 4
-    assert "minegs[export]" in capsys.readouterr().err and not out.exists()
+    err = capsys.readouterr().err
+    # the install ACCEPTANCE's exit table names: this checkout, editable
+    assert f'In this checkout ({gen.REPO}) run pip install -e ".[export]"' in err
+    assert "Nothing was written" in err and not out.exists()
+
+
+def test_the_manifest_is_written_json_first_markdown_last(bundle, tmp_path, monkeypatch):
+    """H1_SAMPLE.md is the completion marker (ACCEPTANCE H1.1, exit 0), so it is written after
+    h1_sample.json; written again from the parsed JSON, both files come out byte-identical."""
+    out, m, _ = bundle
+    order, real = [], Path.write_text
+
+    def recording(self, *a, **kw):
+        order.append(self.name)
+        return real(self, *a, **kw)
+
+    monkeypatch.setattr(Path, "write_text", recording)
+    load_generator().write_manifest(tmp_path, m)
+    assert order == ["h1_sample.json", "H1_SAMPLE.md"]
+    for name in order:
+        assert (tmp_path / name).read_bytes() == (out / name).read_bytes(), name
 
 
 def test_an_export_that_does_not_read_back_stops_the_bundle(tmp_path, monkeypatch, capsys):
@@ -577,12 +877,16 @@ def phase8_doc_sections() -> dict[str, str]:
 
 
 CLAIM_EN = re.compile(r"\b(compatib\w*|verified|validated|observed|passed)\b", re.I)
-TOOL = re.compile(
-    r"SuperSplat|antimatter15|spz reference|reference loader|외부 도구|external[- ]tool", re.I
+#: English verbs and verdicts that, on a line naming a tool, say what the tool did with a file
+TOOL_VERB_EN = re.compile(
+    r"\b(load|open|show|display|render|work|accept|support|import|view|read)(s|ed|ing|n)?\b"
+    r"|\b(success\w*|correct(ly)?|fine|ok)\b",
+    re.I,
 )
 CLAIM_KO = re.compile(
     r"호환|열린다|열렸|열림|표시됨|표시된다|표시됐|관찰(했|됨|된|되었)|검증(했|됨|된|되었)"
-    r"|확인(했|됨|되었)|통과|문제\s*없"
+    r"|확인(했|됨|되었)|통과|문제\s*없|보였|보인다|보임|불러왔|불러온다|불러와|로드(됨|된|했|한다)"
+    r"|읽힌다|읽혔|읽었|정상"
 )
 NEGATED = re.compile(r"NOT VERIFIED|않았다|않는다|아니다|전에는|뒤에만|미지정|하지 않")
 #: Exact phrases whose claim word is negated, a template or a column name; longest first. Only
@@ -609,6 +913,10 @@ PROBES = (
     "observed up axis -y; .splat observed loading in SuperSplat 2.3",
     "`.splat` observed loading in SuperSplat 2.3 (see observed up axis column)",
     "External-tool compatibility (H1): NOT VERIFIED for spz; SuperSplat compatible for .splat",
+    "* SuperSplat 2.3 loads the `.splat` file and shows 52 splats with +z up.",
+    "* SuperSplat 2.3 에서 `.spz` v4 를 불러왔고 52 개가 정상으로 보였다.",
+    "The spz reference loader reads both versions; PlayCanvas renders the .ply fine.",
+    "| 2026-12-20 | r | export_x | ab12 | spz v4 (a.spz) | SuperSplat 2.3.0 | Y | 52 | +z | a.png | 처음 화면에서 바로 열림 |",
 )
 
 
@@ -619,17 +927,24 @@ def claim_lines(text: str) -> list[str]:
         rest = line
         for phrase in ALLOWED:
             rest = rest.replace(phrase, " ")
-        korean = TOOL.search(line) and CLAIM_KO.search(rest) and not NEGATED.search(line)
-        if CLAIM_EN.search(rest) or korean:
+        tool = TOOL.search(line)
+        english = tool and TOOL_VERB_EN.search(rest)
+        korean = tool and CLAIM_KO.search(rest) and not NEGATED.search(line)
+        if CLAIM_EN.search(rest) or english or korean:
             bad.append(line)
     return bad
 
 
 def test_the_phase8_docs_claim_no_tool():
-    """Until H1 rows exist, no Phase 8 doc section says a tool opens, shows or accepts a file, in
-    English or in Korean. Contract §9: records come from a PO-designated reviewer using
-    PO-designated tools, and status wording changes only in the PR that adds records; that PR
-    changes this guard together with the status lines."""
+    """A line guard over the Phase 8 doc sections (README and ROADMAP Phase 8, ACCEPTANCE,
+    contract §12.7). After the ALLOWED phrases are removed from a line, it is flagged when it has
+    an English claim word (CLAIM_EN) anywhere, or, when the line names a tool (TOOL), an English
+    verb or verdict of what the tool did (TOOL_VERB_EN, negated or not) or a Korean claim verb
+    (CLAIM_KO) without a Korean negation on the line (NEGATED). It knows only these word lists:
+    a claim in other words, about an unnamed tool, or split across lines passes (contract §12.7,
+    limits). Contract §9: records come from a PO-designated reviewer using PO-designated tools,
+    and status wording changes only in the PR that adds records; that PR edits this guard and
+    the status test on purpose (ACCEPTANCE H1.0): its status wording ("observed") trips both."""
     for probe in PROBES:
         assert claim_lines(probe) == [" ".join(probe.split())], probe
     spared = (

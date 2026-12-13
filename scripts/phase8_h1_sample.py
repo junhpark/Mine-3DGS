@@ -135,7 +135,7 @@ CELL_TOOL = "{tool + version/commit/URL}"
 CELL_LOADS = "{Y/N}"
 CELL_COUNT = "{count or 'not shown'}"
 CELL_UP = "{+x/-x/+y/-y/+z/-z/none/n/a}"
-CELL_SCREENSHOTS = "{screenshot attachment name}"
+CELL_SCREENSHOTS = "{screenshot name + attachment URL}"  # contract §4.4 "screenshot paths"
 NOTES = (
     "colours={key/other(...)}; arm order by length/beads={Y/N}; "
     "xy-turn from +z tip={ccw/cw/unsure}; tips along arms={Y/N}"
@@ -492,7 +492,7 @@ def markdown(m: dict) -> str:
         "",
         "## Files to open in a tool",
         "",
-        f"Seven files, {m['gaussians_per_file']} Gaussians in each. Open only these.",
+        f"Open only these {len(files)} files, {m['gaussians_per_file']} Gaussians in each.",
         "",
         "| # | file | format | version | SH degree | Gaussians | sha256 | export_id |",
         "|---|---|---|---|---|---|---|---|",
@@ -548,9 +548,9 @@ def markdown(m: dict) -> str:
         "## minegs viewer (usability only, not G2)",
         "",
         "Run from `<OUT>` with the viz extra installed. The first command writes a new scene "
-        "description (put the date in its name; an existing file is refused), the second serves "
-        "the same scene on 127.0.0.1:8080 until Ctrl-C. What this shows is usability only: it is "
-        "not G2 (contract §9) and says nothing about any other tool.",
+        "description: replace `{YYYYMMDD}` with the date (an existing file is refused). The "
+        "second serves the same scene on 127.0.0.1:8080 until Ctrl-C. What this shows is "
+        "usability only: it is not G2 (contract §9) and says nothing about any other tool.",
         "",
         "```",
         'cd "<OUT>"',
@@ -593,6 +593,9 @@ def main(argv: list[str] | None = None) -> int:
     )
     p.add_argument("out_dir", type=Path, help="a new or empty directory outside this checkout")
     args = p.parse_args(argv)
+    # minegs's own hint names the package; this script needs this checkout installed (exit 4 in
+    # docs/PHASE8_ACCEPTANCE.md H1.1).
+    install_hint = f"In this checkout ({REPO}) run {INSTALL}"
     try:
         from minegs.core.errors import MinegsError, MissingDependencyError
     except ImportError:
@@ -606,7 +609,7 @@ def main(argv: list[str] | None = None) -> int:
 
         require_zstandard()  # .spz version 4 needs minegs[export]; refuse before writing
     except MissingDependencyError as e:
-        _say(f"missing dependency: {e}. Nothing was written.")
+        _say(f"missing dependency: {e}. {install_hint}. Nothing was written.")
         return 4
     except MinegsError as e:
         _say(f"refused: {e}. Nothing was written.")
@@ -618,7 +621,7 @@ def main(argv: list[str] | None = None) -> int:
         manifest = build(out)
         write_manifest(out, manifest)
     except MissingDependencyError as e:
-        _say(f"missing dependency: {e}. {unfinished}")
+        _say(f"missing dependency: {e}. {install_hint}. {unfinished}")
         return 4
     except MinegsError as e:
         _say(f"refused: {e}. {unfinished}")

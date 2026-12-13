@@ -3,7 +3,7 @@
 계약: [PHASE8_CONTRACT.md](PHASE8_CONTRACT.md) §4.4, §9. 이 파일은 **사람이 PR 로만** 채운다. minegs 는 여기에
 아무것도 쓰지 않고, 어떤 코드도 이 파일을 읽어 status 를 정하지 않는다.
 
-현재 상태 (이 파일이 처음 만들어진 시점):
+현재 상태 (H1·G2 기록을 더하는 PR 에서만 바뀐다, H1.0):
 
 ```
 External-tool compatibility (H1):     NOT VERIFIED (H1 not performed)
@@ -28,6 +28,15 @@ H1 도구 목록·reviewer:                 PO 미지정 (계약 §13 #6)
 * 도구 목록과 reviewer 는 PO 가 정한다 (계약 §13 #6). 지금은 미지정이다. 그 결정 전에 누가 sample 을 열어 보아도
   그것은 H1 기록이 아니고 아래 H1 표에 넣지 않는다.
 * 이 파일 첫머리의 status 는 H1 표에 기록을 더하는 그 PR 에서만 바뀐다. reviewer 나 구현 담당자가 따로 바꾸지 않는다.
+* 기록 PR 은 다음 셋을 함께 바꾼다:
+  1. 아래 H1 표의 줄 (H1.3).
+  2. status 문구: 이 파일 첫머리, README·ROADMAP 의 Phase 8 status 행, 그리고 README·ROADMAP·ARCHITECTURE 의 Phase 8
+     문장 가운데 외부 도구 호환을 NOT VERIFIED 로 적은 곳. 바뀐 문구는 기록이 말하는 파일·도구 version 을 넘지 않는다
+     (아래 "표의 한 줄").
+  3. `tests/test_phase8_h1_sample.py` 의 문서 guard (`test_the_phase8_docs_claim_no_tool`) 와 status 테스트
+     (`test_h1_preparation_keeps_the_status_and_the_contract_columns`). 둘은 "H1 기록이 아직 없다" 를 지키는 테스트다.
+     2 의 새 status 문구는 두 테스트를 모두 실패시키고, 도구 이름과 같은 줄의 판정하는 말 (영어 동사, 한국어 동사) 은
+     문서 guard 를 실패시킨다 (계약 §12.7 한계). 기록 PR 이 의도적으로 고치고, 무엇을 왜 고쳤는지 PR 설명에 적는다.
 * 절차 메모 (계약 문구가 아니다): 기록 PR 을 merge 할지는 다른 PR 과 같이 PO 가 정한다.
 * 표의 한 줄은 파일 하나 × 도구 version 하나다. 한 줄이 말하는 것은 "그 파일이 그 도구 version 에서 그렇게 보였다"
   뿐이고, 다른 version·다른 파일·다른 형식으로 넓히지 않는다. 계약 §11 의 금지 문구는 기록 뒤에도 쓰지 않는다.
@@ -58,7 +67,7 @@ $LASTEXITCODE                               # 0 이어야 한다
 | exit | 뜻 |
 |---|---|
 | 0 | 끝까지 만들었다. `<OUT>` 에 `H1_SAMPLE.md` 가 있다 |
-| 2 | 거부. 쓰기 전의 거부 (`<OUT>` 이 비어 있지 않음, checkout 안, UTF-8 로 쓸 수 없는 경로, 이 checkout 이 아닌 minegs) 는 아무것도 쓰지 않는다. 쓰는 중의 거부는 `<OUT>` 을 지우고 다시 실행하라고 말한다 |
+| 2 | 거부. 쓰기 전의 거부 (`<OUT>` 이 비어 있지 않음, checkout 안, UTF-8 로 쓸 수 없는 경로, 이 checkout 이 아니거나 import 되지 않는 minegs) 는 아무것도 쓰지 않는다. 쓰는 중의 거부는 `<OUT>` 을 지우고 다시 실행하라고 말한다 |
 | 4 | zstandard 가 없다 (`pip install -e ".[export]"`). 아무것도 쓰지 않는다 |
 | 1 | 버그, 또는 파일 시스템이 쓰기를 거부했다 (동기화 폴더·백신 등). `<OUT>` 을 지우고 다시 실행한다 |
 
@@ -183,15 +192,20 @@ viewer 의 가정일 뿐 frame 계약에 없다 (계약 §13 #1). 그래서 이 
      아래를 향하면 `-y`). 도구가 좌우로 도는 turntable 궤도를 쓰면, 좌우로 돌려도 수직으로 남는 축이다. 어느 팔도 수직에서
      약 30° 안에 없으면 `none` 이고 notes 에 모양을 적는다. 화면이 없는 loader 는 `n/a`. 도구에 up 설정이 있으면 그 값을
      notes 에 적는다.
-   * `screenshots`: PR 대화에 첨부한 파일의 이름 (예: `h1_20261220_toolname_h1_axes_sh0_spz4.png`).
+   * `screenshots`: PR 대화에 첨부한 파일의 이름과 그 첨부 URL (계약 §4.4 의 "screenshot paths"). URL 은 GitHub 가
+     첨부할 때 만드는 주소를 그대로 적고 `<…>` 로 감싸지 않는다. 예: `h1_20261220_toolname_h1_axes_sh0_spz4.png
+     https://github.com/user-attachments/assets/…`. 파일 이름만으로는 commit 된 줄에서 그림을 찾을 수 없다.
    * `notes`: 줄 틀의 항목을 채운다. `colours=key` 또는 `colours=other(무엇)`, `arm order by length/beads=Y/N` (구슬
      개수나 길이 순서가 key 와 같은가. 필요하면 궤도를 돌려 본다), `xy-turn from +z tip=ccw/cw/unsure` (H1.2),
      `tips along arms=Y/N`, SH 3 파일이면 `sh: from -z side=redder/less red/same/other(…)` (−z 쪽에서 볼 때 빨강, H1.2).
      그 밖에 본 것은 `;` 로 이어 적는다.
-6. screenshot 은 PR 대화 (conversation) 에 첨부하고 commit 하지 않는다. 표의 `screenshots` 칸에는 첨부한 파일 이름만
-   적는다. commit 하는 것은 이 파일의 표 줄뿐이다. `<OUT>` 의 파일도 commit 하지 않는다. `export.json` 은 run 디렉터리의
-   절대 경로 (`run.run_dir`) 와 컴퓨터 이름 (`provenance.host`) 을 담으므로 첨부하지 않고, export_id 와 sha256 으로
-   인용한다. screenshot 에 개인 정보 (사용자 이름이 든 경로 등) 가 보이면 가린다.
+   * 판정은 `loads`·`count shown`·`observed up axis` 칸과 notes 의 `=` 항목에만 적는다. 나머지 notes 에는 화면에 무엇이
+     있었는지 (메시지, 모양, 누른 기능) 를 적고 판정하는 말을 더하지 않는다.
+6. screenshot 은 PR 대화 (conversation) 에 첨부하고 commit 하지 않는다 (표에는 5 의 이름과 URL 만). 기록 PR 은 파일을
+   하나도 더하지 않는다: screenshot, `<OUT>` 의 어떤 파일 (`.ply`·`.splat`·`.spz`·`export.json`·`H1_SAMPLE.md` 등)
+   도 commit 하지 않는다. 기록 PR 이 고치는 문서·테스트는 H1.0 에 있다. `export.json` 은 run 디렉터리의 절대 경로
+   (`run.run_dir`) 와 컴퓨터 이름 (`provenance.host`) 을 담으므로 첨부하지 않고, export_id 와 sha256 으로 인용한다.
+   screenshot 에 개인 정보 (사용자 이름이 든 경로 등) 가 보이면 가린다.
 
 | date | reviewer | export_id | file sha256 | format | tool + version/commit/URL | loads (Y/N) | count shown | observed up axis | screenshots | notes |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -218,12 +232,12 @@ status 를 바꾸지 않고, 위의 H1 표나 G2 표에 넣지 않는다. minegs
 않고 (H1 아님), 갱도나 측정에 대해서도 말하지 않는다 (G2 아님).
 
 viewer 는 `viz` extra (viser) 가 필요하다: `pip install -e ".[viz]"`. `<OUT>` 으로 옮겨 (cd) `H1_SAMPLE.md` 의
-"minegs viewer" 절 명령을 그대로 실행한다. `<YYYYMMDD>` 에는 날짜를 넣는다:
+"minegs viewer" 절 명령을 실행한다. 명령은 아래와 같고, `{YYYYMMDD}` 만 날짜 (예: `20261220`) 로 바꾼다:
 
 ```bash
 cd <OUT>
 # viser 없이 장면을 만들어 description 을 새 파일로 쓴다 (exit 0). 이미 있는 파일 이름은 거부된다 (exit 2)
-minegs viz view dataset --run runs/h1_axes_sh0 --describe review/scene_<YYYYMMDD>.json
+minegs viz view dataset --run runs/h1_axes_sh0 --describe review/scene_{YYYYMMDD}.json
 # 같은 인자로 띄운다: 127.0.0.1:8080, Ctrl-C 로 끝낸다
 minegs viz view dataset --run runs/h1_axes_sh0
 ```
@@ -234,8 +248,12 @@ minegs viz view dataset --run runs/h1_axes_sh0
   * layers 목록: `centerline`·`holdout`·`cameras`·`init`·`runs/h1_axes_sh0`.
   * run layer 의 `52 of 52 shown`, `profile h1_handmade_not_trained`, `Gaussian splats, not a surface; view-independent
     DC colour`.
-* 무늬는 합성 갱도의 init 점 안쪽, `LOCAL_METRIC` 원점에 있다. layers 의 `init` checkbox 를 끄면 무늬만 보인다. 또는
-  `--no-init` 를 붙여 띄운다 (그때는 describe 도 같은 인자로 쓴다).
+* 무늬는 `LOCAL_METRIC` 원점에 있고, 합성 갱도의 벽 (init 점) 은 원점에서 약 2.5 m 부터 있다. 그래서 +x·+y 팔은 벽
+  안쪽에 있지만 +z 팔 (끝 3.125 m) 의 마지막 구슬 몇 개와 끝은 벽에 걸치거나 벽 밖에 있다.
+* 원점 둘레에는 무늬가 아닌 것도 그려진다. 노란 centerline 이 원점에서 약 0.03 m 옆을 지나 +x 팔 (빨강) 과 거의
+  나란히 뻗는다. 파랑 train camera frustum 둘이 원점에서 약 1.3 m 에 있다 (+z 팔의 파랑과 비슷한 색).
+* 무늬만 보려면 layers 에서 `init`·`centerline`·`holdout`·`cameras` checkbox 를 모두 끈다. `--no-init` 로 띄우면 init
+  만 빠지고 centerline·holdout·cameras 는 그대로 그려진다 (그때는 describe 도 같은 인자로 쓴다).
 * viewer 는 DC 색만 그린다. 그래서 `h1_axes_sh3` 의 SH 계수는 여기서 보이지 않는다. `--run runs/h1_axes_sh3` 을 더하면
   같은 모양이 겹쳐 보인다.
 * 표에는 자기가 쓴 describe 파일의 sha256 과 실행한 명령을 그대로 적는다.
