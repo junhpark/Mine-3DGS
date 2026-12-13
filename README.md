@@ -77,6 +77,7 @@ minegs/
   viz/       scene(바인딩·검증된 장면) · viser_adapter(Viser, 127.0.0.1) · overlay(파노라마 PanoConvention 추정 보조, 0C golden gate 아님) · export(.ply/.splat/.spz + export.json)
   cli/       ingest / dataset / train / eval / viz / sync
 docker/      Dockerfile.gpu · Dockerfile.cpu · entrypoint.sh
+scripts/     phase8_h1_sample.py (H1 sample 생성기, 패키지 밖. 출력은 commit 하지 않는다)
 configs/     dataset/{e57,video,video360}.yaml · eval/geometry_holdout.yaml · runner/{local,runpod}.yaml
 docs/        ARCHITECTURE.md(invariant) · ROADMAP.md(Phase·Gate·DoD)
 data/        (git 제외) <dataset_id>/{raw,dataset,runs,eval,export/<export_id>}
@@ -861,6 +862,11 @@ minegs viz verify-export data/x/export/export_20261209_abcdef
 `.spz` 는 native v4 (zstd) 또는 v3 (gzip) 이다. 축은 `LOCAL_METRIC` 그대로이고 `export.json` 이 선언한다.
 외부 도구 (SuperSplat 등) 호환은 **NOT VERIFIED** — H1 관찰 기록 ([docs/PHASE8_ACCEPTANCE.md](docs/PHASE8_ACCEPTANCE.md))
 전까지 그렇게 쓴다. ±2048 m 밖의 Gaussian 이 있으면 `.spz` 는 거부된다 (형식 한계, `.ply`·`.splat` 은 가능).
+
+H1 준비: `python scripts/phase8_h1_sample.py <OUT>` 이 손으로 만든 축 무늬 (학습 없음, Gaussian 52 개) 를 위
+export 경로로 내보낸 sample 을 저장소 밖 `<OUT>` 에 만든다 (export 4 개, 파일 7 개: `.ply`·`.splat`·`.spz` v4·v3,
+SH degree 0 과 3, manifest `H1_SAMPLE.md`). sample 은 commit 하지 않는다. 기록 절차와 minegs viewer walk-through
+(usability only, G2 아님) 는 [docs/PHASE8_ACCEPTANCE.md](docs/PHASE8_ACCEPTANCE.md). H1 은 수행되지 않았다.
 
 ## 평가 주장 게이트 (§5)
 

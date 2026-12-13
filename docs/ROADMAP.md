@@ -998,6 +998,9 @@ viewer 는 표시 전용이고 dataset 에 **바인딩된** 산출물만 하나�
 에 그린다. export 는 바인딩된 run 하나의 final model 을 `export/<export_id>/export.json` provenance 와 함께
 내보낸다. external-tool compatibility NOT VERIFIED (H1 not performed), human review NOT PERFORMED, real data NOT
 USED, NOT VALIDATED. 사람 기록은 [docs/PHASE8_ACCEPTANCE.md](PHASE8_ACCEPTANCE.md) 에 PR 로만 남는다.
+H1 준비 (2026-12-13, 계약 §12.7): 손으로 만든 합성 sample 생성기 `scripts/phase8_h1_sample.py` 와 기록 절차·
+viewer walk-through (usability only) 를 ACCEPTANCE 에 두었다. H1 은 수행되지 않았다 (도구 목록·reviewer 는 PO
+미지정, 계약 §13 #6).
 
 **범위**: Viser 뷰어 개선, TLS/GS/surface 토글 (mesh 는 mesh artifact 가 생길 때까지 없음), 단면 슬라이더,
 chainage 스크러버, 히트맵 (검증된 surface 에서만), epoch 간 비교는 Phase 7 이후 (같은 dataset 의 run 은 별도

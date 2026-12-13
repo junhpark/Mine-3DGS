@@ -1184,6 +1184,106 @@ reference 구현과의 교차 검증 (빌드·실행하지 않았다. 읽기만 
 * mesh layer 없음 (mesh producer 없음). epoch before/after 없음 (Phase 7 미구현). FastAPI 계획 없음.
 * chunk set 단위 export 는 미룸 (§13 #12). ±2048 m 밖 Gaussian 의 `.spz` 는 거부 (§13 #4).
 
+### 12.7 H1 준비 (2026-12-13)
+
+PO 결정 (2026-12-13): "Phase 8 개발" 은 H1 준비다. 이 절은 그 작업 (base `main @ a40e6ca`) 이 정한
+것을 적는다. §0–§11·§13 은 바꾸지 않았다. H1 은 수행하지 않았고, 도구 목록·reviewer 는 여전히 PO 미지정이다
+(§13 #6). status 는 그대로다:
+
+```
+External-tool compatibility (H1): NOT VERIFIED (H1 not performed)
+Human review (G2): NOT PERFORMED
+```
+
+계약이 비어 있던 곳에서 정한 것:
+
+* **생성기의 위치.** `scripts/phase8_h1_sample.py`, 패키지 밖이다 (`pyproject.toml` 은 `minegs*` 만 담으므로 wheel 에
+  들어가지 않는다). `python scripts/phase8_h1_sample.py <OUT>` 로 실행한다. `minegs` 명령·옵션은 더하지 않았다 (§6
+  그대로). 설치되는 패키지에 "손으로 쓴 SUCCEEDED run" 을 만드는 함수를 두지 않으려는 것이다. import 된 minegs 가 이
+  checkout 이 아니면 거부한다 (exit 2, `pip install -e ".[export]"` 안내). run 에 적히는 git commit 과 생성기 sha256 이 같은
+  tree 를 가리키게 하려는 것이다.
+* **재사용한 code path.** 생성기는 CLI 가 감싸는 함수를 process 안에서 그대로 부른다: `core.synthetic.generate`
+  (`dataset synthetic`), `viz.export.export_run` (`viz export`), `viz.export.verify_export` (`viz verify-export`),
+  `viz.scene.build_scene` (`viz view --describe`, 파일을 쓰지 않는 preflight). 생성기 자신은 subprocess 를 시작하지
+  않는다. minegs provenance stamp 가 git 과 colmap·ffmpeg·pdal·rclone 에 version 을 묻는 것은 기존 동작이다. 텍스트
+  쓰기는 모두 `encoding="utf-8"`, `newline="\n"` 이다. exit code 는 0 (완료), 2 (거부), 4 (zstandard 없음), 1 (버그) 이다.
+  쓰기 전의 거부는 아무것도 쓰지 않고 그렇게 말한다. 쓰기 시작한 뒤의 거부와 crash 는 `<OUT>` 을 지우고 다시 실행하라는
+  문장으로 끝난다.
+* **label (schema 변경 없음).** `backend = {name: handmade_h1_sample, version: "1", generator:
+  scripts/phase8_h1_sample.py, trained: "no", note: "Gaussian parameters written by hand; no training run, no GPU, no real
+  data"}`, `runner = handwritten_no_execution`, `profile = {name: h1_handmade_not_trained, sh_degree: 0 | 3, note: …}`,
+  `command = []`, `runtime = {}`, `trainer_config = {}`, 나머지 실행 필드는 모두 null 이다. `final_model =
+  point_cloud/h1_axes.ply` (step 번호 없음). `T_local_from_internal` 은 항등이다: model 을 `LOCAL_METRIC` 미터로 직접
+  썼다. provenance 는 parent 로 dataset_id 를, source asset 으로 생성기 파일 (POSIX 상대 경로와 sha256) 을 담는다.
+  export 경로가 이 label 을 받는지는 코드와 scratch 실행으로 보았다. `check_run_binding`·`load_bound_run` 은
+  backend·runner·profile 을 읽지 않고, `export.json` 은 `run.runner` 와 `run.profile` (name) 을 옮기며
+  `run.real_gpu_training` 을 false 로 적는다. 정직한 label 을 거부하는 곳이 없으므로 학습 기록을 꾸밀 일이 없었다.
+  status `SUCCEEDED` 는 binding 의 전제 (AD-3) 이고, 이 기록에서는 "기록이 끝났고 final model 이 있다" 는 뜻이다.
+  학습했다는 뜻이 아니다 (생성기 주석, ACCEPTANCE H1.1).
+* **dataset.** `SyntheticSpec(dataset_id="h1_sample_synthetic_v001", length_m=60, station_spacing_m=15,
+  image_size=32)`. export 가 run 을 dataset 에 묶기 때문에만 있다. 그 갱도는 Gaussian 의 출처가 아니다.
+* **무늬 (pattern version 1).** `LOCAL_METRIC` 미터, 저장 그대로 (변환 없음). 흰 원점 1 개 (log scale −3.25, σ 0.039 m),
+  양의 방향 팔 셋에 0.125 m 간격 구슬 (log scale −3.75): +x 빨강 8 개, +y 초록 16 개, +z 파랑 24 개. 팔마다 끝 1 개가
+  (n+1)·0.125 m 에 있고 log scale (−3.0, −4.5, −4.5) 이며 rotation 으로 팔 방향에 눕혀 있다. 합계 52. DC ±1.6, opacity
+  logit 3.0. 위치는 1/4096 m, log scale 은 1/16 격자 위라서 `.spz` 의 위치·scale decode 오차가 0 이다. SH 3 변형
+  `h1_axes_sh3` 은 위치·DC 가 같고 `f_rest_1` = +0.5 만 0 이 아니다 (빨강 channel, 카메라→Gaussian 방향의 z 성분에
+  곱해지는 degree 1 계수). 0.5 는 `.spz` 의 degree 1 격자 위 (byte 192) 라서 SH decode 오차도 0 이다 (v4·v3). 3DGS
+  reference 식으로 계산하면 −z 쪽에서 볼 때 더 빨갛고 +z 쪽에서 볼 때 덜 빨갛다. 저장 값의 계산이고 도구에 대한 주장이
+  아니다. +z 는 viewer 의 가정일 뿐이고 (§13 #1) 도구가 위로 보이는 축은 reviewer 가 적는다.
+* **export.** export 4 개, 파일 7 개, 파일마다 52 개: `h1_axes_sh0` 의 `ply`·`splat`·`spz` v4 와 `spz` v3,
+  `h1_axes_sh3` 의 `ply`·`spz` v4 와 `spz` v3. SH 를 담는 형식은 코드에서 정했다: `.ply`·`.spz` 는 담고 `.splat` 은
+  `f_rest` 를 버린다 (§5.4.3). 그래서 `h1_axes_sh3.splat` 은 만들지 않는다. sh0 의 `.splat` 과 바이트가 같기 때문이다.
+* **manifest.** `h1_sample.json` 다음 `H1_SAMPLE.md` (영어, 생성물) 를 네 export 를 모두 `verify_export` 로 다시 읽은
+  뒤 맨 마지막에 쓴다 (UTF-8, BOM 없음, LF, POSIX 상대 경로만). 내용: status 두 줄, provenance 문장, export_id, 파일
+  경로·형식·version·sha256·크기·개수·SH degree, 만들지 않은 파일과 이유, 색·축 key, 파일 기록에서 끌어낸 Gaussian 수,
+  `fixture_values_not_claims` 목록, `<OUT>` 에서 실행할 `verify-export` 명령과 viewer 명령, ACCEPTANCE H1 표에 옮길 줄의
+  틀 7 개 (fenced code block, §4.4 열 순서, HTML 로 읽히지 않는 `{…}` 자리 표시). fixture 목록은 출처처럼 읽힐 수 있는
+  값이 주장이 아님을 적는다: 합성 manifest 의 source `tls`·pano_convention `E57Embedded`·`capture_epoch`·scale basis,
+  `T_tls_from_local` (`core/synthetic.py` 의 float32 시험용 offset 318300, 4012300, 120 에 갱도 중심을 더한 값, 위치가
+  아님), `provenance.tool_versions` (설치된 package 목록, 쓰였다는 뜻 아님), status succeeded (AD-3 전제), antialiased
+  고정 문구, `axes.reader_assumption` (계약이 spz reference 를 읽은 내용, §5.4.5). 이 값들은 하나도 바꾸지 않았다.
+  `scene.json` 은 쓰지 않는다. viewer 명령은 reviewer 가 날짜를 넣은 새 파일 이름 (`review/scene_<YYYYMMDD>.json`) 으로
+  쓴다.
+* **출력 위치.** `<OUT>` 은 새 (또는 빈) 디렉터리이고, 해석한 경로가 checkout 밖이어야 한다. `data/` 를 포함해 checkout
+  안 전체를 거부한다 (`data/` 는 원본 실데이터의 자리다). UTF-8 로 쓸 수 없는 경로 (POSIX 비 UTF-8 locale 의 비 ASCII
+  경로) 와 zstandard 없음 (exit 4) 은 아무것도 쓰기 전에 거부한다.
+* **ACCEPTANCE.** H1 절차를 H1.0 (시작 조건과 범위) · H1.1 (sample 만들기) · H1.2 (key) · H1.3 (기록 규칙) 으로 다시
+  썼다. §4.4 의 H1·G2 표의 열은 바꾸지 않았다. §9 의 "usability only" walk-through 는 맨 끝의 별도 절과 표에 적는다
+  (minegs viewer 로 sample 을 보는 법, H1·G2 status 를 바꾸지 않음).
+* **테스트.** `tests/test_phase8_h1_sample.py` (core job, ci.yml 변경 없음). 생성기를 공백·한글 경로와 한글을 못 쓰는
+  stdout (`PYTHONIOENCODING=ascii`) 으로 끝까지 실행한다. 확인하는 것: 네 export 의 `verify-export`, manifest 의 id·
+  sha256·개수·SH degree·spz version (독립 decoder), 무늬 (PLY 와 `.spz` SH stream 을 정의에서 decode), label 과 비어 있는
+  실행 필드, bundle·생성기에 도구 주장이 없음, bundle 이 출력하는 viewer 명령의 실행, `.ply` 두 파일의 sha256, 거부 경로
+  (비어 있지 않은 `<OUT>`, checkout 안 — stand-in checkout 으로만, 다른 checkout 의 minegs, zstandard 없음, 다시 읽히지
+  않는 export, 비 UTF-8 locale), encoding·shell 정적 검사, Phase 8 문서 절의 주장 guard (영어 claim 단어, 그리고 도구
+  이름과 같은 줄의 한국어 긍정 동사), status 와 §4.4 열, ACCEPTANCE 세 표의 줄 완결성.
+* **고정한 `.ply` digest (pattern version 1).** `h1_axes_sh0.ply` `93016d22…`, `h1_axes_sh3.ply` `df85114f…` (전체 값은
+  테스트에 있다). 바뀌면 이전 기록이 다른 바이트를 인용하게 되므로 `PATTERN_VERSION` 을 올리고 ACCEPTANCE 에 적는다.
+* **검증 (로컬, Python 3.11).** `ruff check .`·`ruff format --check .` 통과. 새 테스트 17 개가 약 5 s 에 통과하고,
+  `tests/test_phase8_*.py`·`tests/test_text_encoding.py`·`tests/test_gate_prep.py` 와 함께 199 개가 통과한다. core
+  `pytest -m "not viz"` 는 1825 개 통과, 1 개 skip (live RunPod opt-in), 3 개 deselect. parent `a40e6ca` 의 `minegs`·
+  `tests`·`pyproject.toml` 에 새 테스트 파일만 얹어 (minegs 가 그 사본에서 import 되는 것을 확인) 돌리면 새 테스트 17 개가
+  모두 실패하거나 error 다. scratch 사본에 변이 44 개 (생성기 28, 문서 8, 문서 guard probe 8) 를 하나씩 넣었고, 모두
+  테스트 하나 이상이 잡았다: 색·tip rotation·구슬 수·음의 팔·SH 계수 위치, 학습처럼 보이는 backend·runner·profile·
+  command·model 이름·실행 필드, manifest 의 sha·개수·절대 경로, v3 export 누락·sh3 `.splat` 추가, `verify_export` 빠짐,
+  `scene.json` 회귀, `data/` 허용, checkout·zstandard·encoding 검사 빠짐, 줄 틀의 열 순서, 쓰기 전 거부의 삭제 안내,
+  문서의 영어·한국어 주장. CI 는 실행하지 않았다 (push 하지 않았다).
+
+한계:
+
+* `export.json` 은 `run.run_dir` 절대 경로와 `provenance.host` 를 담는다 (schema 그대로). 그래서 bundle 의 파일은 PR 에
+  첨부하지 않고 export_id 와 sha256 으로 인용한다.
+* POSIX 의 비 UTF-8 locale 에서 비 ASCII 경로로 export 하면 `export.json` 쓰기에서 `UnicodeEncodeError` 가 난다 (기존
+  동작, scratch 에서 재현). 생성기는 그 경로를 미리 거부할 뿐이고 export 자체는 바꾸지 않았다.
+* `.splat`·`.spz` 바이트는 numpy 의 float32 `exp`, zstandard·zlib build 에 따라 다를 수 있어 고정하지 않았다. 기록은
+  연 파일의 sha256 을 적는다.
+* Windows 에서 실행한 기록은 없다 (CI 는 Linux). Windows 대비는 정적 검사 (encoding, shell 없음, POSIX 상대 경로) 와
+  ASCII locale·ascii stdout 실행뿐이다. OneDrive·백신이 export 의 `.partial` 디렉터리 rename 을 막으면 exit 1 이 날 수
+  있다 (export 는 바꾸지 않았다). ACCEPTANCE 는 짧은 로컬·비동기화 폴더를 쓰고, 멈추면 `<OUT>` 을 지우고 다시 만들라고
+  적는다.
+* 문서 guard 는 줄 단위다. 부정 표현이 있는 줄의 한국어 문장은 걸러 내지 못한다. H1 을 기록하는 PR 은 status 문구와
+  함께 이 guard 와 status 테스트를 의도적으로 고친다.
+
 ## 13. PO 결정이 필요한 항목
 
 결정 전에는 오른쪽 기본값이 계약이다. 어느 결정이든 계약 개정과 ARCHITECTURE §14 기록으로만 바뀐다.
