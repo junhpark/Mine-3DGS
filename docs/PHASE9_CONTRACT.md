@@ -14,8 +14,8 @@
 **인용 규칙.**
 * `minegs/` 아래 코드는 패키지 기준 경로다 (`cli/ingest.py:466`). 그 밖은 repo root 기준이다 (`tests/…`,
   `docs/…`, `docker/…`, `.github/…`). 저장소의 줄 번호는 모두 base `359c388` 기준이다. 이 PR 은 `docs/ROADMAP.md`
-  에 행 하나 (35 행) 를, `docs/ARCHITECTURE.md` §14 에 항목 하나 (510–519 행) 를 더한다. 그래서 이 branch 에서는
-  ROADMAP 의 35 행 뒤 줄이 +1, ARCHITECTURE 의 510 행 뒤 줄이 +10 밀린다. 이 문서가 인용하는 ARCHITECTURE 줄은 모두
+  에 행 하나 (35 행) 를, `docs/ARCHITECTURE.md` §14 에 항목 하나 (510–520 행) 를 더한다. 그래서 이 branch 에서는
+  ROADMAP 의 35 행 뒤 줄이 +1, ARCHITECTURE 의 510 행 뒤 줄이 +11 밀린다. 이 문서가 인용하는 ARCHITECTURE 줄은 모두
   510 행 앞이다.
 * upstream 은 읽기 전용 clone 을 아래 tag 에서 읽었다. 접두어로 구분한다.
   * `gsplat:` = nerfstudio-project/gsplat tag `v1.5.3` (`937e299`). `gsplat:examples/simple_trainer.py` 의 sha256
@@ -470,8 +470,9 @@ Windows 브라우저에서 런처에 닿는지와 `/mnt` 경로 속도가 확인
   (`JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`, breakaway 없음) 를 만든다. 런처의 직접 자식은 venv redirector 일 수 있으므로
   (§2.8 P8) 런처의 할당만으로는 경쟁이 닫히지 않는다. 그래서 **자식 minegs 가 스스로 job 에 들어간다**: 런처는 job
   이름을 env `MINEGS_LAUNCHER_JOB` 으로 넘기고, `cli/main.py` 는 Windows 에서 그 변수가 있으면 다른 일 (subprocess
-  포함) 을 하기 전에 그 job 을 열어 자기 프로세스를 할당한다. 열거나 할당하지 못하면 exit 2 로 아무것도 하지 않고
-  끝난다. 변수가 없으면 (터미널에서 부른 CLI) 아무 일도 하지 않는다. 런처도 Popen 직후 직접 자식을 할당한다 (이미
+  포함) 을 하기 전에 그 job 을 열어 자기 프로세스를 할당하고 **그 handle 을 곧바로 닫는다**. 런처의 job handle 은
+  상속되지 않게 만든다. 그래야 마지막 handle 이 런처의 것이고 KILL_ON_JOB_CLOSE 가 런처의 종료에 걸린다 [inferred,
+  Windows 에서 실행하지 않음]. 열거나 할당하지 못하면 exit 2 로 아무것도 하지 않고 끝난다. 변수가 없으면 (터미널에서 부른 CLI) 아무 일도 하지 않는다. 런처도 Popen 직후 직접 자식을 할당한다 (이미
   들어 있으면 그대로). 자식은 `CREATE_NEW_PROCESS_GROUP` 으로 띄운다. 취소는 `CTRL_BREAK_EVENT` → grace →
   `TerminateJobObject` → **job 의 active process 수가 0 인지 확인** (`QueryInformationJobObject`) 순서다. 0 이 아니면
   남은 pid 를 화면에 보인다. 이 hook 은 cli/main.py 의 제품 코드 변경이다 (#30, **PO 확인**). 런처가 끝날 때는 실행
@@ -668,7 +669,9 @@ screenshot, Theta preset 확인 (수평선, 좌우 반전), Windows 취소 확�
 
 시각용 경로는 다음을 쓰지 않는다: `manifest.json`, dataset, `run.json`·`RunRecord`, `registration.json`,
 `surface.json`, `section_id` 키, `export.json`·`ExportRecord`, `phase2_report.json`, golden-gate report, 어떤 status·
-validation 필드. 런처는 상태 파일을 쓰지 않는다. 쓰는 것은 자기가 부른 CLI 명령의 산출물뿐이다 (AD-14).
+validation 필드. 런처는 상태 파일을 쓰지 않는다. 쓰는 것은 자기가 부른 CLI 명령의 산출물뿐이다 (AD-14). record·모델·
+trainer 입력·log 밖에 시각용 문이 더하는 파일은 내용 없는 `.minegs-write.lock` (§4.1) 과 처리된 학습 실패의
+`visual/<id>.failed.log` (§4.2) 뿐이다. 둘 다 상태나 결과로 읽히지 않는다.
 
 ## 5. 규칙
 
@@ -918,7 +921,7 @@ validation 필드. 런처는 상태 파일을 쓰지 않는다. 쓰는 것은 �
    * gate 9 에서 CUDA 없음은 `info` ("CUDA unavailable: training disabled") 다. `missing` 이 아니다. 그래서 GPU 가
      없는 기계도 frameset·SfM 경로에는 ready 다. 기존 `preflight` 의 ready 규칙은 `ok`·`info` 만 받는다
      (`gates/preflight.py:32,56-57`) [read].
-   * 런처의 해석: 이번 호출이 새로 만든 `--out` 파일이 있고 JSON 으로 읽히면, exit 0 이든 2 이든 그 보고를 그린다
+   * 런처의 해석: 호출 직전에 `mkstemp` 로 만든 빈 `--out` 파일이 호출 뒤 비어 있지 않고 JSON 으로 읽히면, exit 0 이든 2 이든 그 보고를 그린다
      (2 는 빨간 항목이 있다는 뜻이다. `cli/gate.py:63-67` 은 JSON 을 쓴 뒤에 거부한다). 파일이 없거나 읽히지 않거나
      exit 가 0·2 가 아니면 점검 자체의 오류로 보인다.
 2. **입력.** 작업 폴더, 입력 종류 (일반 영상 / 360 영상 / 사진 폴더), 파일·폴더 경로, 카메라 preset (Theta, 360 만,
@@ -1031,7 +1034,7 @@ minegs gui [--port P] [--workdir DIR]                                           
   (§2.1 A1). 결정은 #19 이고 **PO 확인** 이다.
 * **`visual run`.** frameset → SfM → train 을 이어서 부른다. 배치는 §4.1 이다. 실행 내내 `WORKDIR` 의 OS 잠금을 잡는다
   (§4.1). 잡지 못하면 아무것도 하지 않고 2 다.
-  * **단계 판정** (AD-14). 단계마다 셋 중 하나다.
+  * **단계 판정** (AD-14). 단계마다 넷 중 하나다.
     * 완료: 최종 이름의 디렉터리가 있고, record 가 검사기를 통과하고, 아래 비교가 같다 → 건너뛴다.
     * 다름: 완료이지만 비교가 다르다 → `ContractError` (2). 다른 입력·설정은 다른 작업 폴더를 쓴다.
     * 손상: 최종 이름의 디렉터리가 있는데 record 가 없거나 잘렸거나 검사기를 통과하지 못한다 → `ContractError` (2).
@@ -1040,7 +1043,8 @@ minegs gui [--port P] [--workdir DIR]                                           
     * 없음 또는 `.partial` 만 있음 → `.partial` 을 지우고 (잠금을 잡았으므로 주인은 죽었다) 그 단계를 돌린다.
   * **비교** (입력 종류에 따라 다르다).
     * 공통: kind, max_frames, preset 값 (`pano_convention`), nadir, SfM 옵션 가운데 결과를 바꾸는 것 (`camera_model`·
-      `fix_intrinsics`·`camera_params`·`matcher`·`extra`).
+      `fix_intrinsics`·`camera_params`·`matcher`·`extra`). SfM 단계는 `frameset_id`·`images_sha256` 결속도 본다
+      (§5.3 1).
     * 실행만 바꾸는 옵션은 비교하지 않는다: `use_gpu` (`--sfm-cpu`). 환경 점검이 L3 와 L4 사이에 바뀌어도 끝난 SfM 이
       거부되지 않는다. `SfmRecord.options` 에는 그대로 남는다 (`ingest/video/sfm/run.py:187-197`).
     * 동영상 파일: `FrameSetRecord.source_sha256` 와 원본 파일의 sha256, `extraction.fps` 와 `--fps`.
@@ -1212,7 +1216,7 @@ allowlist 밖 명령·`shell=True` → V-T38; HOST 변경 → V-T44; 취소 시 
 ## 9. G1 구조 gate 와 사람 gate
 
 **G1 (CI, 합성, CPU).** 아래가 **모두** 통과할 때만 통과다.
-* (a) **core job.** §8 의 V-T1–V-T35, V-T37–V-T43, V-T47–V-T49, V-T51–V-T57 (V-T54 의 viser 부분 제외) 이 정확한 exit
+* (a) **core job.** §8 의 V-T1–V-T35, V-T37–V-T43, V-T47–V-T49, V-T51–V-T57 이 정확한 exit
   code·문구로 통과한다. exit 1 은 없다. pytest 안에서 library API 에 executor 를 주입해 (추출·SfM·trainer 셋 다 대체)
   `visual run` 의 함수 (video·video360·image_set) 가 끝까지 돌고 성공한다. record 는 `real_execution: false`·
   `real_sfm_execution: false`·`real_training_execution: false` 다. CLI 에는 대체를 여는 flag 가 없으므로 이 실행은 CLI
@@ -1225,7 +1229,7 @@ allowlist 밖 명령·`shell=True` → V-T38; HOST 변경 → V-T44; 취소 시 
     렌더는 **`PanoConvention` 을 쓰지 않고 GPano 정의로 독립 구현**한다. 그래야 preset 의 좌우 반전이 아래 6 의 검사로 드러난다
     (§2.6 T6). 장면 텍스처·카메라 경로·프레임 수는 V1 이 처음 정하고 근거를 §12.2 에 적는다 (지시서 §6 의
     "STOP 이 아닌 것").
-  * **실행.** 실제 ffmpeg·COLMAP (CPU, `--no-gpu`) 으로 `visual run --kind video` 와 `visual run --kind video360
+  * **실행.** 실제 ffmpeg·COLMAP (CPU, `--sfm-cpu`) 으로 `visual run --kind video` 와 `visual run --kind video360
     --camera theta` 를 돌린다. trainer 만 대체다.
   * **단언.**
     1. `extraction.method == "ffmpeg"` 이고 `extraction.real_execution` 이 true 다 (image_set 도 true 를 기록하므로
@@ -1377,7 +1381,13 @@ Human review:                             NOT PERFORMED
 ```
 
 "refused by every metric consumer" 는 §5.1 의 모든 입구 (지시서 목록 밖의 `dataset centerline-extract` 포함, #15) 에
-테스트가 있을 때만 쓴다. 다른 Phase 의 상태 줄은 바뀌지 않는다 (지시서 §7.1).
+테스트가 있을 때만 쓴다. 그리고 그 말이 덮는 것은 **minegs 가 쓴 시각용 파일** 이다. metric 소비자는 frame comment
+가 없는 PLY 를 `LOCAL_METRIC` (eval) 이나 `TLS_GLOBAL` (centerline) 로 받는다 (`eval/geometry/evaluate.py:76-79`;
+`cli/dataset.py:230`; §2.3 E2b·E3b·E4a·E5a·E11). 그래서 시각용 모델이 minegs 밖에서 comment 를 잃으면 (외부 도구로 다시
+저장, `.splat`·`.spz` 를 PLY 로 되돌림) 임의 축척 숫자가 m²·m³·m 로 보고된다. #14 가 (i) 만 고르면 V4 의 블록 아래에
+이 잔여 문장을 붙인다: "A PLY whose minegs frame comment was removed outside minegs is accepted as LOCAL_METRIC by the
+diagnostic paths (see PHASE9 #14)." #14 (ii) 나 (ii') 를 고르면 그 문장은 필요 없다. 다른 Phase 의 상태 줄은 바뀌지
+않는다 (지시서 §7.1).
 
 ## 12. 구현 기록 (구현 단계에서 채운다)
 
@@ -1386,9 +1396,9 @@ Human review:                             NOT PERFORMED
 | checkpoint | 내용 | 테스트 | 같은 PR 의 문서 |
 |---|---|---|---|
 | V0 | 이 문서 초안, PO 결정과 리뷰를 반영한 뒤 freeze | — (문서만, CI green) | §10 V0 |
-| V1 | 시각용 학습 문, `visual train`·`visual run`, Theta preset, up 축 추정, metric 소비자 거부, `visual-real` job | V-T1–V-T4, V-T6–V-T10, V-T12–V-T31, V-T50 (V-T7·V-T29 는 record 부분) | §10 V1 |
-| V2 | `viz view-visual`, `viz export-visual`, `VisualExportRecord`, verify-export 확장, 단위 guard | V-T5, V-T7, V-T29, V-T32–V-T36 | §10 V2 |
-| V3 | `minegs gui`, allowlist·validator·취소·상태, gate 9 | V-T11, V-T37–V-T49 | §10 V3 |
+| V1 | 시각용 학습 문, `visual train`·`visual run`, Theta preset, up 축 추정, metric 소비자 거부, `visual-real` job | V-T1–V-T4, V-T6–V-T10, V-T12–V-T31, V-T50–V-T53 (V-T7·V-T29 는 record 부분) | §10 V1 |
+| V2 | `viz view-visual`, `viz export-visual`, `VisualExportRecord`, verify-export 확장, 단위 guard | V-T5, V-T7, V-T29, V-T32–V-T36, V-T54 (verify-export 부분) | §10 V2 |
+| V3 | `minegs gui`, allowlist·validator·취소·상태, gate 9 | V-T11, V-T37–V-T49, V-T54 (런처 부분)–V-T57 | §10 V3 |
 | V4 | hostile review 한 번, `PHASE9_ACCEPTANCE.md`, 문서 마감 | 전체 G1 | §10 V4 |
 
 실제 commit: (구현 단계에서 채운다)
@@ -1396,8 +1406,8 @@ Human review:                             NOT PERFORMED
 ### 12.2 구현하며 정한 것
 
 (구현 단계에서 채운다. 지시서 §6 의 "STOP 이 아닌 것" — 줄 번호만 밀린 인용, 내부 helper 이름, 모듈·테스트 분할, 런처
-배치·문구, 로그 줄 수, 합성 장면, up 축 추정 방식 — 과 이 문서가 V 단계로 넘긴 값 (grace, L, τ, 정확한 정규식, preset
-문자열) 을 근거와 함께 적는다.)
+배치·문구, 로그 줄 수, 합성 장면, up 축 추정 방식 — 과 이 문서가 V 단계로 넘긴 값 (grace, L, τ, τ_rot, 합성 경로의
+특이값 비율 하한, 정확한 정규식, preset 문자열, `trainer/ckpts/` 보존 여부) 을 근거와 함께 적는다.)
 
 ### 12.3 negative test 대응 (§8)
 
@@ -1425,15 +1435,15 @@ Human review:                             NOT PERFORMED
 | # | 결정 | 근거 (감사) | 추천 | 결정 전 기본값 |
 |---|---|---|---|---|
 | 1 | 시각용 결과의 위치와 record | manifest 는 거짓 없이 쓸 수 없다 (`CoordinateFrames` 는 `LOCAL_METRIC`·`m` 만, §2.2 A11). metric 소비자의 거부가 이름 부재에 기댄다 (§2.3 6). Phase 8 export 의 write-once 선례 (`viz/export.py:384-456`) | 지시서 추천 그대로이고 구체는 §4.1–§4.2 다: `WORKDIR/visual/<visual_id>/` 와 `VisualRunRecord`. frameset·SfM id, 원본 digest, trainer 설정과 upstream 출처, 실행 여부, `metric: false`, 모델 sha256, 표시 up 축을 담는다. manifest·`run.json` 은 없고, `.partial` → rename 이다 | 추천과 같다 |
-| 2 | Windows 데스크톱 (RTX 3080, `.venv` Python 3.12) 의 실행 경로 | §2.4 비교표. 공통: 모든 경로에 VS Build Tools + CUDA Toolkit 이 필요하다 (fused-ssim, W4). (a) native 3.12: gsplat cp312 wheel 이 없어 소스·JIT 빌드가 필요하다 (W1–W3). fork 의 native `'L'` 때문에 trainer 가 COLMAP 모델을 못 읽을 가능성이 높다 (A10, 추론). COLMAP 4.0.0 Windows 바이너리는 없다 (W8). (b) native + 학습용 3.10 venv: gsplat wheel 이 있고 A10 은 같다. interpreter 가 둘이다. (c) Docker Desktop: 이미지가 빌드된 적 없고 OpenImageIO·pip 격리·ffmpeg·viser·JIT 문제가 있다 (W13–W16). 런처를 container 안에서 돌리면 loopback 과 충돌한다 (W17) | **감사로 정할 수 없다** (S4, §13.3 O-1). 지시서는 native 를 추천했다. native 의 가장 큰 미확인은 A10 이고, PO 가 Windows 에서 `Parser` 를 한 번 돌리면 확인된다. (c) 는 A10 을 피하지만 이미지 수정과 런처 위치 결정이 따른다. 어느 경로든 설치 순서는 이렇다: torch (CUDA) → gsplat → `pip install --no-build-isolation -r examples/requirements.txt` → minegs extras. 학습 venv 에는 `minegs[video]` 의 공식 pycolmap 을 넣지 않는다 (W5·W6). 순서는 V4 runbook 에 적는다 | 미정. V1 은 native (같은 interpreter, `sys.executable`) 실행만 구현한다. 환경 점검은 그 가정을 화면에 적는다. PO 첫 실행은 #2 결정 뒤에 시작한다. (b)·(c) 를 고르면 trainer interpreter·allowlist 를 계약 개정으로 정한다 |
+| 2 | Windows 데스크톱 (RTX 3080, `.venv` Python 3.12) 의 실행 경로 | §2.4 네 경로 비교표. 공통: fused-ssim 을 CUDA 컴파일러로 빌드해야 한다 (W4). native Windows 는 VS Build Tools + CUDA Toolkit 12.x (torch `cu124` 와 major 가 같아야 하고 12.4 면 경고도 없다) + MSVC 193x (VS 2022) 이고 (W18 [read]+[web]), Docker·WSL2 는 그 Linux 판이다. (a) native 3.12: gsplat cp312 wheel 이 없어 소스·JIT 빌드가 필요하다 (W1–W3). **trainer 가 COLMAP 모델을 읽는 첫 줄에서 반드시 멈춘다** (fork 의 native `'L'`, A10: C ABI 로 정해짐). COLMAP 4.0.0 Windows 바이너리는 없다 (W8). (b) native + 학습용 3.10 venv: gsplat wheel 이 있지만 A10 은 같다. interpreter 가 둘이다. (c) Docker Desktop: 이미지가 빌드된 적 없고 OpenImageIO·pip 격리·ffmpeg·viser·JIT 문제가 있다 (W13–W16). 런처를 container 안에서 돌리면 loopback 과 충돌한다 (W17). (d) WSL2 안에서 native: Linux 라서 A10·W17 이 없고 V1 의 같은 interpreter 구현이 그대로 맞는다. 비용은 Windows 브라우저에서 127.0.0.1 런처에 닿는지 (mirrored mode 는 Windows 11 22H2 이상 [web], NAT 기본 방식은 [inferred]) 와 `/mnt/<drive>` 경로 속도다 [inferred] | **감사로 정할 수 없다** (S4, §13.3 O-1). 지시서는 native 를 추천했지만, native Windows ((a)·(b)) 는 trainer 를 바꾸지 않는 한 학습 단계에서 반드시 멈춘다 (A10). 그래서 감사가 PO 에게 내놓는 후보는 (d) 와 (c) 다. (d) 는 저장소 수정이 가장 적고, PO 가 확인할 것은 브라우저 접속 하나다. (c) 는 이미지 수정과 런처 위치 결정이 따른다. fork 를 고치는 (a) 는 지시서 §1 "기존 trainer 그대로" 안인지 PO 확인이 필요하다. 어느 경로든 설치 순서는 이렇다: torch (CUDA, `cu124`) → CUDA Toolkit·컴파일러 확인 → gsplat → `pip install --no-build-isolation -r examples/requirements.txt` → minegs extras. 학습 venv 에는 `minegs[video]` 의 공식 pycolmap 을 넣지 않는다 (W5·W6). 정확한 버전은 V4 runbook 에 적고 PO 첫 실행이 기록한다 (§4.5) | 미정. V1 은 같은 interpreter (`sys.executable`) 실행만 구현한다. 이것은 (d) 와 Linux 에서는 그대로 맞고, (a) 에서는 첫 학습이 A10 으로 멈출 것으로 예상된다 [C ABI 로 정해짐]. 환경 점검은 그 가정을 화면에 적는다. PO 첫 실행은 #2 결정 뒤에 시작한다. (b)·(c) 를 고르면 trainer interpreter·allowlist 를 계약 개정으로 정한다 |
 | 3 | 표시용 up 축 | `set_up_direction` 은 벡터를 받는다 (`viser/_scene_api.py:579`). `SFM_INTERNAL` 은 임의 회전이다. 측정용 up 축은 계약에 없다 (Phase 8 §13 #1). V/Z1 동영상은 상하 보정이 없을 수 있다 (§2.6 T3) | 지시서 추천 그대로다 (§5.6). 카메라 up 벡터 평균에서 회전만 구해 기록한다. viewer 는 기본으로 적용하고, export 는 `--apply-up-axis` 일 때만 적용하고 기록한다. 모델 파일은 바꾸지 않는다 | 추천과 같다. SH 가 있는 모델의 export 적용은 #29 |
-| 4 | 학습 프로파일 (10 GB VRAM) | §5.7 표 (모두 upstream 줄). 측정 메모리: gsplat-7k 평균 4.3 GB, 30k 평균 5.7 GB, 30k 장면별 최대 10.58 GB (실외), 실내 2.23–3.17 GB (`gsplat:docs/source/tests/eval.rst:7-20,55-67`). RTX 3080 에서는 측정되지 않았다 | preset `default`. preview = 7 000 step (upstream 의 첫 저장 지점), full = 30 000 step (upstream 기본). `data_factor` = 2 (upstream 벤치마크가 실내 장면에 쓰는 값, `gsplat:examples/benchmarks/basic.sh:8-12`). PO 의 촬영 대상이 실내·갱도이고 1200 px crop 이 4 배 축소로는 300 px 가 되기 때문이다. `--packed`·MCMC 는 쓰지 않는다 | preview 7 000 / full 30 000, `default`, `data_factor` = 4 (upstream 기본, `gsplat:examples/simple_trainer.py:57`) |
+| 4 | 학습 프로파일 (10 GB VRAM) | §5.7 표 (모두 upstream 줄). 측정 메모리: gsplat-7k 평균 4.3 GB, 30k 평균 5.7 GB, 30k 장면별 최대 10.58 GB (실외), 실내 2.23–3.17 GB (`gsplat:docs/source/tests/eval.rst:7-20,55-67`). RTX 3080 에서는 측정되지 않았다. upstream 벤치마크의 `data_factor` 2·4 는 장면 이름으로 고른 값이고 이유가 적혀 있지 않다 (`gsplat:examples/benchmarks/basic.sh:1-12`). 그 값을 다른 입력에 옮길 근거는 없다 [inferred]. 입력별 실제 학습 폭은 §5.7 의 표다 (360 crop 1200 → f=4 이면 300 px) | preset `default`. preview = 7 000 step (upstream 의 첫 저장 지점), full = 30 000 step (upstream 기본). `data_factor` 는 하나의 숫자를 옮기지 않고 입력 종류별로 PO 가 §5.7 의 표에서 고른다 (값은 upstream 이 쓰는 1·2·4 중 하나). 추천: video360 은 1 (crop 이 이미 1200 px 이고, upstream 이 학습하는 폭 규모다 [inferred]). video·image_set 은 입력 해상도를 보고 PO 가 2 나 4 를 고른다. PO 의 preview 실행이 VRAM 을 기록한다. `--packed`·MCMC 는 쓰지 않는다 | preview 7 000 / full 30 000, `default`, `data_factor` = 4 (upstream 기본, `gsplat:examples/simple_trainer.py:57`). 이 기본값이면 360 crop 은 300 px 폭으로 학습된다 |
 | 5 | Theta preset | 제조사 문서: 카메라 스티칭 동영상은 equirectangular 이고 (T2), equirect JPEG 에 GPano XMP 가 있고 (T4), 셔터 쪽이 Rear 다 (T5). GPano 중앙 = heading (T5 [web]). 저장소 crop 방향 probe 에서 `az_sign=-1, az_offset=180` 이면 반전이 없다 (T6 [ran]). "중앙 = front" 를 적은 제조사 문장은 없다 | §5.5 의 값 `az_sign=-1, el_flip=false, az_offset_deg=180`, vendor "RICOH THETA". 출처 문자열에 "theta preset" 과 "unverified" 를 넣는다. 입력은 2:1 과 spherical 메타데이터로 검사한다 (#23). PO 의 실제 파일 기록 전에는 "unverified preset" 으로 표시한다 | 추천과 같다 |
 | 6 | 런처 기술 | 필요한 GUI 기능은 viser 1.1.1 에 모두 있다 (§2.7). 빠진 것 (파일 dialog·로그 자동 스크롤·버튼 hint) 은 1.1.x 안에 대안이 있다. 보안 구멍 둘 (share·Origin) 은 private API 로 막힌다 (D2·D3 [ran]) | Viser 1.1.x (`<1.2` 고정) 와 AD-12 의 guard. 새 web framework 는 넣지 않는다 | 추천과 같다 |
 | 7 | 런처 범위 | 지시서 추천은 "시각용 경로 + 기존 run 열기·export" 다. "기존 run" 이 시각용 run 인지 Phase 8 측정용 run 인지는 지시서가 정하지 않았다 (**PO 확인**). 측정용 run 을 넣으면 한 화면에 metric 장면과 NOT METRIC 장면이 함께 오고, 측정용 viewer 를 in-process 로 그려야 한다 | (a) 시각용 경로 + 작업 폴더의 기존 `visual/<id>/` 열기·export·verify. 측정용 run 의 view·export 는 CLI 로 둔다. E57·e2e·RunPod 탭은 없다 | (a) |
 | 8 | 360 crop 기본값과 nadir | pitch 0·FOV 90 crop 은 −44.98° 까지만 본다. `--nadir-el-deg` 가 −60 이나 −45 이면 0% 를 가린다. −40 은 3.42%, −30 은 16.87% 를 모든 crop 에 똑같이 가린다 (T9 [ran]). mask 는 SfM 에만 쓰이고 trainer 는 무시한다 (A6) | crop 은 Phase 3 기본값 그대로다 (yaw 8, FOV 90°, pitch 0, size 1200). `--nadir-el-deg` 의 기본값은 없다. 런처는 360 에서만 선택 입력으로 보이고 값별 비율을 옆에 적는다. "−60 기본 적용" 은 이 crop 에서 아무것도 가리지 않는다. 촬영자 방향 mask 는 새 기능이라 non-goal 이다 | crop 기본값 그대로, nadir 없음 (None) |
 
-### 13.2 감사에서 나온 추가 결정 (#9–#29)
+### 13.2 감사와 리뷰에서 나온 추가 결정 (#9–#31)
 
 | # | 항목 | 근거 | 추천 | 결정 전 기본값 |
 |---|---|---|---|---|
@@ -1442,22 +1452,24 @@ Human review:                             NOT PERFORMED
 | 11 | `visual-real` 의 COLMAP 설치 (S5) | runner apt 는 3.9.1·3.12.x 라서 `global_mapper` 가 없다 (C1·C2). CPU 소스 빌드는 측정됐다 (C3, 약 17 분, 캐시 가능). conda-forge cpu build 는 시험하지 않았다. pycolmap 은 CLI 가 없다 (C6) | 고정 버전의 CPU 소스 빌드 + install prefix 캐시 (§5.10). CLI argv 를 실제로 시험하는 유일한 검증된 길이다. pycolmap API backend 는 기각한다 (Phase 3 §16 #5 를 닫지 못한다) | 추천과 같다 (4.0.0 소스 빌드) |
 | 12 | §5.1 의 기대 문구 | HEAD 에서 rmf 문구는 E9b 에서만 나온다 (§2.3 1) | (a) 입구별 기존 문구 조각을 기대값으로 쓴다. 측정 경로 코드는 불변이다. (b) `eval/geometry/evaluate.py` 의 `to_tls` 가 `SFM_INTERNAL` 에 `require_metric_frame` 을 먼저 부르게 한다. exit 는 2 그대로이고 문구만 바뀐다. 기존 측정용 테스트의 문구 단언을 확인해야 한다 | (a) |
 | 13 | 360 rig 묶음 (crop 이름) | A4. crop 이름에 view 를 넣은 것은 기록된 결정이다 (`docs/ARCHITECTURE.md:459`) | Phase 9 에서는 바꾸지 않는다. rig 제약이 걸리지 않는다는 사실을 `VisualRunRecord` 에 기록한다 (방법은 V1 §12.2). crop 이름 변경은 Phase 3 계약 개정으로 따로 다룬다 | 바꾸지 않음 |
-| 14 | comment 없는 PLY 누수와 시각용 `.ply` header | §2.3 2 (E2b·E3b·E4a·E5a). 외부 도구가 PLY comment 를 받는지는 NOT VERIFIED 다 (Phase 8 §2 Q15) | (i) 시각용 모델·시각용 `.ply` export 에 `comment minegs frame=SFM_INTERNAL` 을 넣는다 (Phase 8 §5.4.2 와 다른 header, §14 R4). (ii) `to_tls` 가 `UNKNOWN` 을 거부하게 하는 것은 측정 경로 판정 변경이고 S9 위험이 있다 (`tests/test_phase4_depth.py:417`, `tests/test_phase8_viewer.py:943`). 그래서 이번에는 하지 않는다 | (i) |
+| 14 | comment 없는 PLY 누수와 시각용 `.ply` header | §2.3 2 (E2b·E3b·E4a·E5a). 외부 도구가 PLY comment 를 받는지는 NOT VERIFIED 다 (Phase 8 §2 Q15). (i) 만으로는 minegs 밖에서 comment 를 잃은 시각용 PLY 를 막지 못한다 (§11). 기존 테스트 영향: `tests/test_phase4_depth.py:417` 과 `tests/test_phase8_viewer.py:943` 은 `to_tls` 를 부르지 않는다 (각각 `build_tls_projection` 과 viewer `--tls` 의 거부를 이미 단언한다) [read]. `to_tls` 가 `UNKNOWN` 을 거부하게 바꾼 scratch 변종으로 `pytest -m "not viz"` 전체 (1836 passed, 1 skipped, base 와 같음) 를 돌렸고, `UNKNOWN` 분기에 닿은 in-process 호출은 0 번이었다 [ran]. subprocess 로 CLI 를 부르는 테스트는 이 변종을 거치지 않았다. "assuming LOCAL_METRIC" 문구를 단언하는 테스트도 없다 (grep) [read]. 그래서 S9 위험은 기존 테스트가 아니라 사용자 동작 쪽이다: 오늘 comment 없는 PLY (Phase 8 `.ply` export, upstream raw PLY) 를 diagnostic 으로 넣는 사용자는 거부를 받게 된다 | (i) 시각용 모델·시각용 `.ply` export 에 `comment minegs frame=SFM_INTERNAL` 을 넣고 (Phase 8 §5.4.2 와 다른 header, §14 R4), 시각용 트리에 comment 없는 PLY 를 남기지 않는다 (§4.2). (ii) `to_tls` 가 `UNKNOWN` 을 모두 거부한다: diagnostic 경로의 판정 변경이고 위 사용자 동작이 바뀐다. (ii') 더 좁게: raw PLY diagnostic 경로 (`eval geometry --diagnostic`·`eval sections`·`dataset centerline-extract`) 가 frame 이 `UNKNOWN` 이면서 3DGS property (`f_dc_0`·`opacity`·`scale_0`·`rot_0`) 를 가진 PLY 를 거부한다. 그런 파일은 스캐너 점군이 아니라 학습된 Gaussian 이다 [inferred]. 측정용 Phase 8 export 의 diagnostic 입력도 여기 걸린다. 추천은 (i) + (ii') 다. §11 의 "refused by every metric consumer" 를 잔여 문장 없이 쓸 수 있는 가장 좁은 변경이다. (ii)·(ii') 를 고르면 §14 에 그 코드 행 (`eval/geometry/evaluate.py:73-82`, `cli/dataset.py:228-231`) 을 개정으로 더한다. 결정은 PO 다 | (i) (§11 의 잔여 문장을 붙인다) |
 | 15 | `dataset centerline-extract` | E11: `SFM_INTERNAL` 을 받아 "length=… m" 을 출력한다 | `SFM_INTERNAL` 이면 `require_metric_frame` 으로 거부한다. 거부를 더할 뿐이므로 측정용 입력의 바이트·판정은 불변이다. `UNKNOWN` → `TLS_GLOBAL` 동작은 그대로다 (§14 R9) | 추천과 같다 (fail-closed) |
 | 16 | 시각용 export 명령 모양 | 지시서의 `viz export --visual` 은 frozen Phase 8 §6 의 필수 인자 (`cli/viz.py:121-124`) 와 충돌한다 | `viz export-visual VISUAL_DIR`. Phase 8 §6 은 불변이다 | 추천과 같다 |
-| 17 | 시각용 export record | `ExportRecord` 1.0 은 `LOCAL_METRIC`·`m`·`run` 필수다 (`viz/export.py:88-108`) | 별도 `VisualExportRecord` (§4.3). `ExportRecord` 1.1 (frame 을 union 으로) 은 측정용 record 의 Literal 을 약하게 하므로 기각한다 | 추천과 같다 |
+| 17 | 시각용 export record | `ExportRecord` 1.0 은 `run`·`dataset` 이 필수다 (`viz/export.py:96-97`). `frame`·`unit` 은 Literal 이 아니라 기본값 있는 `str` 이다 (`:99-100`) [read] | 별도 `VisualExportRecord` (§4.3). 이유: `ExportRecord` 를 쓰려면 `run` 을 선택 필드로 풀어야 하고, 시각용 export 가 모든 `export.json` 경로 (`verify_export` 등 Phase 8 소비자) 에 들어간다. 별도 record 면 둘 다 필요 없다. `ExportRecord` 1.1 은 기각한다 | 추천과 같다 |
 | 18 | Phase 3 단계의 반쯤 쓴 출력 | 지시서 V3 의 "기존 규칙 (.partial, write-once)" 은 Phase 3 frameset·sfm 에 없다 (P4, S1 O-12) | `visual run` 이 frameset·SfM 단계를 `<stage>.partial/` → rename 으로 감싼다. 런처는 단계마다 `visual run … --stop-after <단계>` 를 부른다 (§15.1). Phase 3 코드는 불변이다. **PO 확인**: 지시서 V1 의 "기존 ingest video frameset·ingest video sfm 을 그대로 쓰고" 를 "같은 library 함수를 바꾸지 않고 부른다" 로 해석했다. 대안: 런처가 `ingest video frameset`·`sfm` 을 직접 부르고, 잔여물은 "미완료" 로 보이며, 유효 record 가 없을 때만 `--overwrite` 로 다시 돌린다 | 추천과 같다 |
 | 19 | `visual train` 서명 | `SfmRecord` 에 frame set 경로가 없다 (A1) | `visual train FRAMESET_DIR SFM_DIR OUT_ROOT` (`dataset from-sfm` 과 같은 순서). 관례로 형제 디렉터리를 찾는 방식은 기각한다 | 추천과 같다 |
-| 20 | ffmpeg 버전 기록 | `_cli_version` 은 ffmpeg 에서 버전이 아닌 문장을 기록한다 (§2.9). 그 함수는 모든 record 의 `tool_versions` 가 쓴다 | 시각용 문이 `ffmpeg -version` 첫 줄을 `VisualRunRecord` 에 따로 적는다 (§5.9). `_cli_version` 수정은 Phase 9 밖의 작은 PR 로 한다 | 추천과 같다 |
-| 21 | 개정 표시 위치 | 지시서 §1 은 "§0–§11·§13 을 고치지 않는다" 와 "그 계약 문서에도 한 줄 개정 표시" 를 함께 요구한다. 선례는 본문 안 한 줄이다 (`docs/PHASE8_CONTRACT.md:424-425`). Phase 3 은 스스로 §1–§16 을 freeze 한다 (`docs/PHASE3_CONTRACT.md:760`) | Phase 8 은 §12 에 새 소절 §12.8, Phase 3 은 §17 에 새 소절 §17.7 을 둔다. 각 소절은 §14 의 해당 행을 한 줄씩 인용한다. freeze PR 에서 넣는다. 본문 줄은 건드리지 않는다 | 추천과 같다 |
-| 22 | 환경 점검 명령 | 점검 함수가 이미 있다 (`gates/preflight.py:228-372`; `minegs gate preflight --out`) | `gate preflight --gate 9` 를 subprocess 로 부르고 `--out` 은 OS 임시 파일로 한다 (읽고 지운다). "런처만의 처리 없음" 을 글자 그대로 지킨다. 대안: 같은 함수를 in-process 로 부르고 재현 명령을 보인다 | 추천과 같다 |
-| 23 | Theta 입력의 투영 증거 | 2:1 로는 dual fisheye 를 못 거른다. 스티칭된 MP4 에만 spherical v1 uuid 가 있다 (T4). 앱으로 내보낸 파일이 그것을 지키는지는 확인하지 않았다 | 반대 증거 (equirect 아님·stitched 아님) 면 거부한다. 증거가 없으면 `projection_evidence: "absent"` 로 기록하고 진행한다. 2:1 이 아니면 거부한다 | 추천과 같다 |
+| 20 | ffmpeg 버전 기록 | `_cli_version` 은 ffmpeg 에서 버전이 아닌 문장을 기록한다 (§2.9; 이 세션에서 실행 [ran]). 그 함수는 모든 record 의 `tool_versions` 가 쓰고, `stamp()` 가 부를 때마다 probe 한다 (`core/provenance.py:182-187`) | 시각용 문이 `ffmpeg -version` 첫 줄을 `VisualRunRecord.source.ffmpeg_version_probe` 에 적고, 같은 값을 `stamp(…, tools={"ffmpeg": …})` 로 넘겨 `provenance.tool_versions.ffmpeg` 도 덮는다 (§5.9, V-T28). `_cli_version` 수정은 Phase 9 밖의 작은 PR 로 한다 | 추천과 같다 |
+| 21 | 개정 표시 위치 | 지시서 §1 은 "§0–§11·§13 을 고치지 않는다" 와 "그 계약 문서에도 한 줄 개정 표시" 를 함께 요구한다. 선례는 본문 안 한 줄이다 (`docs/PHASE8_CONTRACT.md:424-425`). Phase 3 은 스스로 §1–§16 을 freeze 한다 (`docs/PHASE3_CONTRACT.md:760`) | Phase 8 은 §12 에 새 소절 §12.8, Phase 3 은 §17 에 새 소절 §17.7 을 둔다. 각 소절은 §14 의 해당 행을 한 줄씩 인용한다. 별도 PR 이 아니라 freeze 직전의 같은 `claude/phase9-v0` PR 에 넣는다 (§10). 본문 줄은 건드리지 않는다 | 추천과 같다 |
+| 22 | 환경 점검 명령 | 점검 함수가 이미 있다 (`gates/preflight.py:228-372`; `minegs gate preflight --out`). 하나라도 ready 가 아니면 JSON 을 쓴 뒤 exit 2 다 (`cli/gate.py:63-67`) | `gate preflight --gate 9` 를 subprocess 로 부르고 `--out` 은 OS 임시 파일로 한다 (읽고 지운다). gate 9 에서 CUDA 없음은 `info` 라서 GPU 없는 기계도 ready 다. 런처는 exit 2 + 유효 JSON 을 "빨간 항목" 으로 읽는다 (§5.8). "런처만의 처리 없음" 을 글자 그대로 지킨다. 대안: 같은 함수를 in-process 로 부르고 재현 명령을 보인다 | 추천과 같다 |
+| 23 | Theta 입력의 투영 증거 | 2:1 로는 dual fisheye 를 못 거른다. 스티칭된 MP4 에만 spherical v1 uuid 가 있다 (T4). ffprobe 는 긍정 증거만 준다 (`mov.c:6233-6258`). 반대 증거는 `udta/RMKN` Image Type 뿐이다. 앱으로 내보낸 파일이 uuid·RMKN 을 지키는지는 확인하지 않았다 | 시각용 문이 MP4 box 를 직접 읽는다 (ffprobe 를 쓰지 않는다, 새 의존성 없음). RMKN Image Type 이 1 이 아니거나 spherical v1 XML 이 stitched·equirectangular 가 아니면 거부한다. 증거가 없으면 `projection_evidence: "absent"` 로 기록하고 진행한다 (이때 dual fisheye 를 못 거른다는 사실을 화면과 record 에 남긴다). 2:1 이 아니면 거부한다 (§5.5) | 추천과 같다 |
 | 24 | sequential + vocab tree 옵션 이름 | C4: `colmap_incremental.py:42-48` 은 실제 4.0.0 이 거부한다. Phase 3 §16 #5 는 "계약이 아니라 명령을 고친다" (`docs/PHASE3_CONTRACT.md:754`) 이고, 지시서 §1 은 Phase 3 동작을 바꾸지 않는다고 한다. 시각용 경로는 vocab tree 를 쓰지 않는다 | Phase 9 밖의 작은 PR 로 고친다 (Phase 3 §16 #5 근거) | 고치지 않음. 범위 밖 발견으로 기록 |
 | 25 | 기존 Phase 8 viewer 의 share 버튼·Origin (S8) | D2·D3 [ran]. Phase 8 non-goal "share URL" (`docs/PHASE8_CONTRACT.md:59`) 과 AD-9 에 어긋난다. V2 가 같은 파일을 고친다 | V2 에서 측정용 viewer 도 AD-12 의 같은 server 생성 함수를 쓴다. 측정용 장면의 내용·판정은 불변이다. Phase 8 계약을 지키기 위한 수정이다 | 시각용 viewer·런처에만 적용. 측정용 viewer 는 범위 밖 발견으로 보고 |
 | 26 | GPU 없음의 exit | 코드는 `NoGpuError` → 2 다 (`core/errors.py:41`; `train/runner/local.py:173-178`). ROADMAP 은 4 라고 적는다 (`docs/PHASE7_CONTRACT.md:65-66` 이 기록한 불일치) | `NoGpuError` (2). 기존 LocalRunner 와 같다 | 추천과 같다 |
-| 27 | 경로 입력의 따옴표·UNC | Windows 탐색기 "경로로 복사" 는 큰따옴표를 붙인다. UNC (`\\nas\share\a.mp4`) 는 absolute 로 판정된다 [ran] | 바깥 큰따옴표 한 쌍만 벗기고 벗긴 값을 화면에 보인다. UNC 는 기록된 필요가 생길 때까지 거부한다 | 둘 다 거부 |
-| 28 | Windows 취소의 cleanup | CTRL_BREAK 를 받은 Python 자식은 cleanup 없이 끝난다 (P6) | CLI 에 SIGBREAK 처리를 더하지 않는다. 남은 `.partial` 은 다음 `visual run` 이 지운다 (AD-10) | 추천과 같다 |
+| 27 | 경로 입력의 따옴표·UNC | Windows 탐색기 "경로로 복사" 는 큰따옴표를 붙인다. UNC (`\\nas\share\a.mp4`) 는 absolute 로 판정된다 [ran]. Windows 의 `Path.resolve()` 는 연결된 네트워크 드라이브 (`Z:\…`) 를 UNC 로 바꿀 것이다 [inferred, Windows 에서 실행하지 않음] | 바깥 큰따옴표 한 쌍만 벗기고 벗긴 값을 화면에 보인다. UNC 는 기록된 필요가 생길 때까지 거부한다. UNC 판정은 `resolve()` **뒤의** 값에 한다. 그래서 연결된 네트워크 드라이브도 UNC 로 거부되고, 화면은 resolve 한 값과 그 이유를 보인다 (§15.2) | 둘 다 거부 (네트워크 드라이브 포함) |
+| 28 | Windows 취소의 cleanup | CTRL_BREAK 를 받은 Python 자식은 cleanup 없이 끝난다 (P6). 처리된 거부·실패의 `.partial` 은 지운다 (AD-10, Phase 8 규칙) | CLI 에 SIGBREAK 처리를 더하지 않는다. Windows 취소로 남은 `.partial` 은 결과가 아니고, 다음 `visual run` 이 잠금을 잡은 뒤 지운다 (§4.1). 지시서 §4 V3 "반쯤 쓴 출력은 … 남지 않는다" 를 "결과로 남지 않고 다음 실행이 지운다" 로 읽은 것이다 (**PO 확인**). 대안: CLI 에 SIGBREAK handler 를 더해 POSIX 와 같이 지운다 | 추천과 같다 |
 | 29 | `--apply-up-axis` 와 SH | 축 회전에는 SH band 회전이 따른다. Phase 8 §13 #1 은 그것을 미뤘다 | V2 는 SH degree 0 이 아닌 모델에서 `--apply-up-axis` 를 거부한다. SH 회전 구현은 따로 결정한다 | 추천과 같다 |
+| 30 | Windows 취소의 job 할당 경쟁 | `.venv` 의 `python.exe` 는 redirector 라서 진짜 minegs 는 런처의 손자다. 런처의 Popen 뒤 할당으로는 경쟁이 닫히지 않는다 (§2.8 P8 [read]+[web]; 결과 [inferred]) | 자식 CLI 가 시작하자마자 env `MINEGS_LAUNCHER_JOB` 의 job 에 스스로 들어간다 (`cli/main.py` 의 Windows 전용 hook, 제품 코드 변경). 취소 뒤 job 의 active process 0 을 확인한다 (AD-16). 대안: Popen 뒤 Toolhelp32 로 자손을 열거해 할당 (경쟁이 남는다), 또는 `sys._base_executable` 과 `__PYVENV_LAUNCHER__` 로 redirector 를 건너뜀 (private 동작에 기댄다) | 추천과 같다 (V3 에서 구현, PO 첫 실행이 확인) |
+| 31 | CLI 의 잠금 파일과 실패 log 파일 | 지시서 §4 V3 은 "런처는 따로 상태 파일을 만들지 않는다" 와 "반쯤 쓴 출력은 기존 규칙대로 남지 않는다" 를 요구한다. 두 writer 를 막을 장치가 없었다 (리뷰). 학습 실패의 log 는 디버깅에 필요하다 | (i) `.partial` 을 만드는 디렉터리마다 내용 없는 `.minegs-write.lock` 에 OS 잠금 (§4.1). 상태가 아니라 배타 장치이고 CLI 의 것이다. (ii) 처리된 학습 실패는 `.partial` 을 지우고 `visual/<id>.failed.log` 만 남긴다 (§4.2). 둘 다 지시서 문장의 해석이다 (**PO 확인**) | 추천과 같다 |
 
 ### 13.3 지시서 §6 STOP 조건에 닿은 사실 (open items)
 
@@ -1481,7 +1493,7 @@ V0 은 문서 단계이므로 STOP 의 처리는 "근거와 제안을 적고 PO 
 | O-14 | **S1** 지시서의 `viz export --visual` 이 frozen Phase 8 §6 과 충돌한다 | `cli/viz.py:121-124` [read] | #16 (`viz export-visual`) |
 | O-15 | **S8** viser 1.1.1 의 기본 UI 가 공개 share tunnel 을 열 수 있고, 다른 origin 의 페이지가 loopback websocket 에 붙을 수 있다. Docker 경로에서 런처를 container 안에 두면 loopback 을 host 가 볼 수 없다 | D2·D3 [ran]; W17 [inferred] | 런처·시각용 viewer 는 AD-12 로 막는다 (private API, guard 테스트). 기존 viewer 는 #25. Docker 는 #2 |
 | O-16 | **S6 위험** (V1 에서 판정) 저장소 기본 SfM 설정이 합성 일반 영상에서 0 점 재구성을 exit 0 으로 냈다 | A13 [ran, pycolmap] | #9. G1 은 점 수와 Sim(3) 잔차를 단언한다 (§9). 하한 L 을 낮추지 않는다 |
-| O-17 | 확인 필요: [web] 표시 사실 | §2.4 W7·W10–W12, §2.6 T1 (SC2·A1)·T3·T5, §2.8 P5–P9 | freeze 전에 PO 가 각 링크를 한 번 열어 확인한다 |
+| O-17 | 확인 필요: [web] 표시 사실 | §2.4 W7·W10–W12·W18 (CUDA 12.4 의 MSVC 범위)·(d) 의 WSL 네트워크, §2.6 T1 (SC2·A1)·T3·T5, §2.8 P5–P9 | freeze 전에 PO 가 각 링크를 한 번 열어 확인한다. 정확한 설치 버전은 PO 첫 실행이 기록한다 (§4.5) |
 
 **해당하지 않는 STOP.**
 * **S2** 측정 경로의 거부를 약하게 할 필요가 없다. 시각용 문은 manifest 와 무관한 부품만 쓴다 (§2.2 A11).
@@ -1502,13 +1514,16 @@ V0 은 문서 단계이므로 STOP 의 처리는 "근거와 제안을 적고 PO 
 | R2 | Phase 8 AD-5 (`docs/PHASE8_CONTRACT.md:126-127`) | "`SFM_INTERNAL` 은 `require_metric_frame` 의 문구로 거부한다." | 측정용 명령 (`viz view`·`viz export`) 에는 그대로다. 시각용 모드에서는 기대 label 이 `SFM_INTERNAL` 이고, 그 밖의 label 을 거부한다 | 항상 |
 | R3 | Phase 8 §5.1 frame 판정 (`docs/PHASE8_CONTRACT.md:299-300`) | "판정은 `if label != expected: require_metric_frame(label, what); raise FrameError(...)` 순서다" | 측정용 장면에는 그대로다. 시각용 장면의 `expected` 는 `"SFM_INTERNAL"` 이고 dataset 바인딩 대신 `visual.json` 바인딩이다 (§4.2 `check_visual`) | 항상 |
 | R4 | Phase 8 §5.4.2 `.ply` header (`docs/PHASE8_CONTRACT.md:453-454`) | "header 는 `ply` / `format binary_little_endian 1.0` / `element vertex N` / 원본 property 줄을 원본 순서대로 / `end_header`, LF 줄 끝이다. **comment 줄은 없다.**" | 시각용 `.ply` export 에는 `comment minegs frame=SFM_INTERNAL` 이 있다. 측정용 export 는 그대로다 | #14 (i) |
-| R5 | Phase 8 §4.1 `verify-export` (`docs/PHASE8_CONTRACT.md:217`) | "**`minegs viz verify-export DIR`.** export.json 을 load 하고, 모든 파일을 다시 hash 하고, decoder 로 decode" | `visual_export.json` 인 디렉터리도 같은 방식으로 검사한다 (additive). `export.json` 경로는 그대로다 | 항상 |
+| R5 | Phase 8 §4.1 `verify-export` (`docs/PHASE8_CONTRACT.md:217`) | "**`minegs viz verify-export DIR`.** export.json 을 load 하고, 모든 파일을 다시 hash 하고, decoder 로 decode" | `visual_export.json` 인 디렉터리도 같은 방식으로 검사한다 (additive). record 파일은 정확히 하나여야 한다: 둘 다 있으면 `ContractError` (2). `export.json` 만 있는 경로는 그대로다 | 항상 |
 | R6 | Phase 8 §6 (`docs/PHASE8_CONTRACT.md:637-638`) | "minegs viz export RUN_DIR --dataset DATASET_DIR --format {ply,splat,spz} [--format ...]" | 개정 없음 (별도 `viz export-visual`) | #16 이 `--visual` 을 고를 때만 개정 |
 | R7 | Phase 8 §4.1 `ExportRecord` (`docs/PHASE8_CONTRACT.md:180`) | "frame: \"LOCAL_METRIC\", unit: \"m\"," | 개정 없음 (별도 `VisualExportRecord`) | #17 이 1.1 을 고를 때만 개정 |
 | R8 | Phase 3 §1.2 non-goal (`docs/PHASE3_CONTRACT.md:45`) | "viewer/web, multi-epoch, GLUEMAP backend(§14 에서 계속 보류), 임의의 accuracy/coverage 임계값" | 개정 표시: Phase 3 자신의 범위는 그대로다. Phase 8 (viewer) 과 Phase 9 (시각용 viewer·런처) 가 Phase 3 산출물 위에 viewer/web 을 올린다. 그 계약이 각자의 규칙을 정한다 | 항상 |
 | R9 | 기존 명령 `dataset centerline-extract` (`cli/dataset.py:217-234`; 계약 문장 없음) | (코드) `frame=pc.frame if pc.frame != "UNKNOWN" else "TLS_GLOBAL"` | `SFM_INTERNAL` 이면 `require_metric_frame` 으로 거부한다. 그 밖은 그대로다 | #15 |
 | R10 | 기존 Phase 8 viewer server (`viz/viser_adapter.py:166-170`; 계약 `docs/PHASE8_CONTRACT.md:59` 는 그대로) | (코드) `viser.ViserServer(host=HOST, port=bindable_port(port))` | share 버튼 숨김 + handler 제거 + Origin allowlist. Phase 8 non-goal 을 지키는 코드 수정이다 | #25 추천을 고를 때만 |
 | R11 | `eval/geometry/evaluate.py:80-82` (측정 경로 문구) | "cannot evaluate a cloud in frame {pc.frame}; adapters must export LOCAL_METRIC (§3)" | `SFM_INTERNAL` 이면 먼저 `require_metric_frame` 문구. exit 2 그대로 | #12 (b) 일 때만 |
+| R12 | Phase 8 §4.2 `SceneDescription` (`docs/PHASE8_CONTRACT.md:228-229`) | "schema_version \"1.0\", dataset {dataset_id, dataset_hash}, / display {frame: \"LOCAL_METRIC\", offset: [0,0,0], up: …" | 시각용 모드 (`viz view-visual --describe`) 에 한해 `dataset` 대신 `visual {visual_id, visual_json_sha256}` 를 담고 `display.frame` 은 `"SFM_INTERNAL"`, `unit: "arbitrary"`, `metric: false` 다 (§4.4). 측정용 `viz view --describe` 는 그대로다 | 항상 |
+| R13 | Phase 8 §5.3.3 그리지 않는 것 (`docs/PHASE8_CONTRACT.md:408-411`) | "… `backend_out/` PLY · `points3D` (COLMAP pose 는 `read_model` 그대로 읽는다. 더 빠른 pose 전용 parser 는 non-goal)." | 시각용 모드에 한해 SfM `points3D` 를 `sparse_points` layer 로 그린다 (지시서 §3.1 V2·§4 V2 "sparse 점"). 측정용 장면은 그대로 그리지 않는다 | 항상 |
+| R14 | Phase 8 §5.4 export 형식 (`docs/PHASE8_CONTRACT.md:434`) | "공통: 입력은 §5.1 로 바인딩된 run 이다." | 시각용 export (`viz export-visual`) 에 한해 입력은 `check_visual` 을 통과한 `visual/<id>/` 이고, 형식별 writer·decoder·양자화를 재사용한다 (§4.3). 측정용 `viz export` 는 그대로다 | 항상 |
 
 **개정하지 않는다 (인용만).**
 * Phase 3 §7 전체 (`docs/PHASE3_CONTRACT.md:433-489`): "**선언 금지.** `SFM_INTERNAL → TLS_GLOBAL` 은 언제나 측정이다"
@@ -1527,6 +1542,9 @@ V0 은 문서 단계이므로 STOP 의 처리는 "근거와 제안을 적고 PO 
 
 **계약이 아닌 문서·코드 문장 가운데 사실과 다른 것** (범위 밖 발견, 고치지 않음).
 * `viz/formats/ply3dgs.py:7-8` "so a distribution file cannot re-enter evaluation as `LOCAL_METRIC`" (§2.3 2).
+* `ExportRecord.frame`·`unit` 은 기본값 있는 `str` 이고 validator 가 없다 (`viz/export.py:99-100`). Phase 8 계약 문장
+  (`docs/PHASE8_CONTRACT.md:180`) 은 값만 적고 Literal 이라고 하지 않으므로 계약 위반은 아니지만, 측정용 export record 의
+  frame 이 코드로 고정되어 있지 않다 (§4.3).
 * `ingest/video/sfm/base.py:153` "docker/Dockerfile.cpu has the version this project drives" (W16).
 * `train/backends/gsplat.py:11-13` 의 `images_<f>_png` 설명 (A8).
 * `docs/ARCHITECTURE.md:261` `fix_intrinsics: true  # 360 크롭·보정된 카메라` 와 CLI 기본값 false (O-5).
@@ -1551,12 +1569,12 @@ V0 은 문서 단계이므로 STOP 의 처리는 "근거와 제안을 적고 PO 
 
 | # | 단계 | argv template | 값의 출처 |
 |---|---|---|---|
-| L1 | 환경 점검 (#22) | `PY + ["gate", "preflight", "--gate", "9", ("--native",), "--out", TMP]` | `TMP` 는 `tempfile.mkstemp` 로 OS 임시 디렉터리에 만들고, 읽은 뒤 지운다. `--native` 는 #2 결정을 따른다. 사용자 입력은 없다 |
-| L2 | 프레임 추출·선별 | `PY + ["visual", "run", "--kind", KIND, ("--camera", "theta"), "--fps", FPS, ("--max-frames", MAXF), ("--nadir-el-deg", NADIR), ("--no-gpu",), "--stop-after", "frameset", "--", SOURCE, WORKDIR]` | 입력란 (§15.2). `--no-gpu` 는 환경 점검이 CUDA 없는 COLMAP 을 찾았을 때만 붙인다 (§5.4) |
+| L1 | 환경 점검 (#22) | `PY + ["gate", "preflight", "--gate", "9", ("--native",), "--out", TMP]` | `TMP` 는 `tempfile.mkstemp` 로 OS 임시 디렉터리에 만들고, 읽은 뒤 지운다. `--native` 는 #2 결정을 따른다. 사용자 입력은 없다. exit 0·2 + 유효 JSON 은 보고, 그 밖은 점검 오류다 (§5.8) |
+| L2 | 프레임 추출·선별 | `PY + ["visual", "run", "--kind", KIND, ("--camera", "theta"), ("--fps", FPS), ("--max-frames", MAXF), ("--nadir-el-deg", NADIR), ("--sfm-cpu",), "--stop-after", "frameset", "--", SOURCE, WORKDIR]` | 입력란 (§15.2). `--fps` 는 SOURCE 가 파일일 때만, 언제나 명시해서 붙인다 (디렉터리이면 붙이지 않는다, §5.9). `--sfm-cpu` 는 COLMAP banner 가 "with CUDA" 이고 환경 점검이 CUDA device 를 찾은 경우가 **아니면** 붙인다 (§5.4) |
 | L3 | SfM | L2 와 같고 `"--stop-after", "sfm"` | 같음. 이미 끝난 frameset 은 record 를 확인하고 건너뛴다 |
 | L4 | 학습 | L2 와 같고 `"--profile", PROFILE, "--stop-after", "train"` | 같음. 클릭할 때 CUDA 를 서버에서 다시 확인한다 |
 | L5 | export | `PY + ["viz", "export-visual", "--format", F1, ("--format", F2), ("--format", F3), ("--spz-version", SPZV), ("--apply-up-axis",), "--out-root", WORKDIR/"export", "--", VISUAL_DIR]` | `VISUAL_DIR` 은 `WORKDIR/visual/` 아래에서 `check_visual` 을 통과한 디렉터리 목록 (dropdown) 에서 고른다 |
-| L6 | export 검사 | `PY + ["viz", "verify-export", "--", EXPORT_DIR]` | `EXPORT_DIR` 은 L5 가 출력한 디렉터리다 (`WORKDIR/export/` 아래) |
+| L6 | export 검사 | `PY + ["viz", "verify-export", "--", EXPORT_DIR]` | `EXPORT_DIR` 은 자식의 출력에서 파싱하지 않는다 (`cli/viz.py:141` 의 출력은 사람용 문장이고 계약이 아니다). L5 가 끝난 뒤 `WORKDIR/export/` 를 다시 열거해 고른다 (§15.2 파생 경로) |
 | V | 보기 (subprocess 아님) | in-process `build_visual_scene(VISUAL_DIR)` → `draw(server, scene, "/visual")` (AD-17) | 로그에 재현 명령 `minegs viz view-visual VISUAL_DIR` 을 보인다. 이 문자열은 실행하지 않는다 |
 
 * **금지 (만들 수 없음).** `--overwrite`, `--vocab-tree`, `--component`, `--dry-run`, `--backend`, `--mapper`, `--matcher`,
@@ -1568,8 +1586,8 @@ V0 은 문서 단계이므로 STOP 의 처리는 "근거와 제안을 적고 PO 
   고른 값을 다시 검증한 것뿐이다.
 * **프로세스 설정.** `shell=False` (인자를 주지 않거나 False), `stdin=subprocess.DEVNULL`, `stdout=PIPE`,
   `stderr=STDOUT`, `encoding="utf-8"`, `errors="replace"`. env 는 상속 + `PYTHONUTF8=1` + `PYTHONUNBUFFERED=1` 이다.
-  POSIX 는 `start_new_session=True`, Windows 는 `creationflags=CREATE_NEW_PROCESS_GROUP` 와 Job Object 할당이다
-  (AD-16). cwd 는 §5.8 에 따른다.
+  POSIX 는 `start_new_session=True`, Windows 는 `creationflags=CREATE_NEW_PROCESS_GROUP`, env `MINEGS_LAUNCHER_JOB`
+  (자식의 job 자기 할당) 과 Popen 뒤 직접 자식의 Job Object 할당이다 (AD-16). cwd 는 §5.8 에 따른다.
 * **표시.** argv 의 JSON list 와 `list2cmdline` (Windows)·`shlex.join` (POSIX) 한 줄을 보인다. 표시는 실행에 쓰지 않는다.
   `list2cmdline` 은 cmd.exe 의 `&|^` 를 인용하지 않는다. 그래서 "복사해 붙여 넣기" 용 표기가 따로 필요하면 V3 가
   §12.2 에 정한다.
@@ -1582,13 +1600,13 @@ viser 는 값·범위·disabled 를 강제하지 않는다 (§2.7 D4). 그래서
 | 입력 | 규칙 | 실패 시 |
 |---|---|---|
 | 모든 문자열 | `str` 이다. NUL (`\x00`), CR, LF, 그 밖의 제어문자 (< 0x20, 0x7f) 가 있으면 거부한다. 앞뒤 공백도 거부한다 (조용히 자르지 않는다). 바깥 큰따옴표 한 쌍은 #27 을 따른다 (기본: 거부). 세미콜론·`&`·파이프·`$`·백틱·`<`·`>`·괄호는 거부하지 않는다: argv 가 list 이고 shell 이 없어서 의미가 없고, `R&D` 같은 정상 폴더 이름이 있다. 그래서 "명령에 들어가지 않음" 은 거부가 아니라 list argv + `shell=False` + `.exe` argv[0] 로 보장한다 (V-T37·V-T38) | 실행하지 않음, 이유를 화면에 |
-| 경로 공통 | `Path(value).is_absolute()` 여야 한다. Windows 의 `D:foo` (drive 상대) 와 `\foo` (root 상대) 는 absolute 가 아니다 [ran]. 통과하면 `.resolve()` 한 값을 쓴다 (그래서 `-` 로 시작할 수 없다). 한국어·공백·소문자 drive·`/` 구분자는 허용한다 (`D:\KIGAM자료\현장 1\theta 영상.mp4` [ran]). UNC 는 #27 (기본: 거부) | 같음 |
+| 경로 공통 | 순서가 정해져 있다. (1) `Path(value).is_absolute()` 여야 한다. Windows 의 `D:foo` (drive 상대) 와 `\foo` (root 상대) 는 absolute 가 아니다 [ran]. (2) `.resolve()` 한다 (그래서 `-` 로 시작할 수 없다). (3) **resolve 한 값으로** 존재·종류·UNC 규칙을 판정하고, 그 값을 화면에 보이고 argv 에 쓴다. 연결된 네트워크 드라이브는 resolve 뒤 UNC 가 되므로 UNC 규칙에 걸린다 (#27, 기본: 거부) [inferred, Windows 에서 실행하지 않음]. 한국어·공백·소문자 drive·`/` 구분자는 허용한다 (`D:\KIGAM자료\현장 1\theta 영상.mp4` [ran]) | 같음 |
 | 작업 폴더 | 있어야 하고 디렉터리여야 한다. 출력 (`frameset/`·`sfm/`·`visual/`·`export/`) 은 모두 이 아래의 고정 이름이다. 사용자는 출력 경로를 따로 입력하지 않는다 | 같음 |
 | 입력 영상 (video·video360) | 있어야 하고 일반 파일 (`is_file()`) 이어야 한다. 확장자는 안내용이다. 판정은 CLI·ffmpeg 가 한다 | 같음 |
 | 사진 폴더 (image_set) | 있어야 하고 디렉터리여야 하며 이미지가 하나 이상이어야 한다 (`ingest/video/build.py:65` 의 `find_images` 재사용) | 같음 |
 | 입력 종류 | `{"video", "video360", "image_set"}` 중 하나다. dropdown 값도 다시 확인한다 | 같음 |
 | 카메라 preset | `{"none", "theta"}`. `theta` 는 `video360` 일 때만이다 | 같음 |
-| fps | 유한한 float 이고 0 보다 크다. 상한은 두지 않는다 (새 숫자를 만들지 않는다). 비우면 2.0 을 명시해서 넘긴다 (§5.9) | 같음 |
+| fps | 입력이 파일일 때만 보이고 받는다. 유한한 float 이고 0 보다 크다. 상한은 두지 않는다 (새 숫자를 만들지 않는다). 비우면 2.0 을 명시해서 넘긴다. 디렉터리 입력이면 값이 있어도 넘기지 않고, 그 사실을 화면에 적는다 (§5.9) | 같음 |
 | 최대 프레임 | 비어 있거나 1 이상의 정수다. 화면에 "앞에서부터 N 장" 을 적는다 | 같음 |
 | nadir 각 | 비어 있거나 유한한 float 이고 [−90, 90] 안이다 (elevation 의 정의역). `video360` 일 때만 보인다 | 같음 |
 | 학습 프로파일 | `{"preview", "full"}`. 학습 버튼 콜백은 CUDA 를 다시 확인한다 (disabled 만으로는 안 된다) | 같음 |
@@ -1596,6 +1614,7 @@ viser 는 값·범위·disabled 를 강제하지 않는다 (§2.7 D4). 그래서
 | spz version | `{4, 3}` | 같음 |
 | up 축 적용 | bool. SH 가 있는 모델이면 #29 | 같음 |
 | 보기·export 대상 | `WORKDIR/visual/` 아래에서 `check_visual` 을 통과한 디렉터리 중 하나다. 클릭할 때 목록을 다시 만들어 확인한다 | 같음 |
+| 파생 경로 (`VISUAL_DIR`·`EXPORT_DIR`) | 사용자가 입력하지 않고 런처가 디스크에서 다시 열거한다. 둘 다 (1) `WORKDIR/visual/`·`WORKDIR/export/` 의 **직접 자식** 이고 (resolve 한 값의 parent 가 같다), (2) 있고 디렉터리이며, (3) 이름이 `.partial` 로 끝나지 않고, (4) 각각 `visual.json` (그리고 `check_visual` 통과)·`visual_export.json` 을 가진다. `EXPORT_DIR` 은 `export.json` 이 함께 있으면 거부한다 (§14 R5). 자식 프로세스의 stdout 에서 경로를 파싱하지 않는다 (지시서 §1 "경로 입력은 존재·종류를 확인한 뒤에만") | 같음 |
 
 지시서 §5.3 은 "세미콜론·&&·따옴표·줄바꿈이 들어간 입력은 명령에 들어가지 않거나 거부된다" 라고 적는다. 이 문서는 그것을
 이렇게 읽는다 (**PO 확인**). 줄바꿈·제어문자는 거부한다. 세미콜론·`&&`·따옴표는 경로 이름의 일부로 argv 원소 **하나**

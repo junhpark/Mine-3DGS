@@ -513,8 +513,9 @@ end-to-end MVP(v0.1) → **3** 영상·360 독립 재구성 → **4** Advanced G
   arbitrary, 화면 표시 "NOT METRIC"). 시각용 경로는 manifest·dataset·`run.json` 을 만들지 않는다. 측정용으로 가는 길은
   기존 `eval register` → `dataset from-sfm` 하나뿐이고 우회 flag 는 없다. 실행 런처 (`minegs gui`) 는 127.0.0.1 Viser
   화면 하나에 얹은 CLI 껍데기다: 계약의 allowlist 명령만 인자 목록으로 부르고 (shell 없음), 상태는 디스크 record 에서만
-  읽고, 한 번에 한 단계만 돌리고, 취소하면 자식 프로세스 트리 전체를 끝낸다. 기존 계약의 개정 (Phase 8 §5.1 viewer 의
-  `SFM_INTERNAL` 거부를 시각용 모드에 한해 여는 것, Phase 3 §1.2 non-goal "viewer/web" 등) 은 계약 §14 에 적었고
-  **PO freeze 뒤에만 효력이 있다**. Windows 실행 경로는 감사로 정하지 못했다 (PO 결정 #2).
+  읽고, 한 번에 한 단계만 돌리고, 취소하면 자식 프로세스 트리 전체를 끝낸다. 기존 계약의 개정 (시각용 모드에 한해
+  Phase 8 §5.1·AD-5 의 `SFM_INTERNAL` 거부, §4.2 `SceneDescription` 의 frame·dataset, §5.3.3 의 `points3D`, §5.4 의
+  run 바인딩을 여는 것, Phase 3 §1.2 non-goal "viewer/web" 등) 은 계약 §14 에 적었고 **PO freeze 뒤에만 효력이 있다**.
+  Windows 실행 경로는 감사로 정하지 못했다 (PO 결정 #2).
   근거: [docs/PHASE9_CONTRACT.md](PHASE9_CONTRACT.md).
 * 보류 — GLUEMAP: 갱도 조건에 특화되나 의존성 무거움. Phase 2 이후 experimental 백엔드.
