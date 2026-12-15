@@ -507,4 +507,14 @@ end-to-end MVP(v0.1) → **3** 영상·360 독립 재구성 → **4** Advanced G
   A7). (2) Phase 8 viewer 배너 `DISPLAY_ONLY` 의 "(Phase 7 is not implemented)" 를 "(the viewer does not show
   change)" 로 바꾼다. Phase 7 이 구현된 뒤에도 viewer 는 change 를 보이지 않는다 (Phase 8 계약 §5.3.4 한 줄 개정).
   근거: [docs/PHASE7_CONTRACT.md](PHASE7_CONTRACT.md), [docs/PHASE8_CONTRACT.md](PHASE8_CONTRACT.md).
+* 2026-12-15 — Phase 9 V0 계약 초안 (PO freeze 전, 구현 없음): TLS 없이 일반 영상·360 (스티칭된 equirectangular)·
+  사진 묶음에서 3DGS 를 만드는 **시각용 문**을 측정 경로와 따로 둔다. Phase 3 의 frameset·SfM 은 바꾸지 않고 쓴다.
+  그 뒤의 시각용 학습 문이 `visual/<id>/` 에 모델과 `visual.json` 을 쓴다 (`SFM_INTERNAL`, `metric: false`, 단위
+  arbitrary, 화면 표시 "NOT METRIC"). 시각용 경로는 manifest·dataset·`run.json` 을 만들지 않는다. 측정용으로 가는 길은
+  기존 `eval register` → `dataset from-sfm` 하나뿐이고 우회 flag 는 없다. 실행 런처 (`minegs gui`) 는 127.0.0.1 Viser
+  화면 하나에 얹은 CLI 껍데기다: 계약의 allowlist 명령만 인자 목록으로 부르고 (shell 없음), 상태는 디스크 record 에서만
+  읽고, 한 번에 한 단계만 돌리고, 취소하면 자식 프로세스 트리 전체를 끝낸다. 기존 계약의 개정 (Phase 8 §5.1 viewer 의
+  `SFM_INTERNAL` 거부를 시각용 모드에 한해 여는 것, Phase 3 §1.2 non-goal "viewer/web" 등) 은 계약 §14 에 적었고
+  **PO freeze 뒤에만 효력이 있다**. Windows 실행 경로는 감사로 정하지 못했다 (PO 결정 #2).
+  근거: [docs/PHASE9_CONTRACT.md](PHASE9_CONTRACT.md).
 * 보류 — GLUEMAP: 갱도 조건에 특화되나 의존성 무거움. Phase 2 이후 experimental 백엔드.
