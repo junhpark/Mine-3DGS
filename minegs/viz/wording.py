@@ -48,13 +48,111 @@ def violations(strings: Iterable[str]) -> list[str]:
     return [s for s in strings if not is_whitelisted(s) and FORBIDDEN.search(s)]
 
 
+# ---------------------------------------------------------------- Phase 9 visual path (§5.2)
+#
+# docs/PHASE9_CONTRACT.md §5.2: every string the visual path writes or shows (record keys,
+# minegs-authored record values, the visual commands' --help and console lines) is checked
+# against the patterns below *and* against the Phase 8 FORBIDDEN words above. The visual path
+# has no length, area or volume and no unit, and it never calls itself a measurement. Its only
+# exceptions are the two fixed constants in VISUAL_WHITELIST (they say NOT METRIC) and the
+# record key ``metric`` itself (VISUAL_EXEMPT_KEY), whose value is always false. These additions
+# leave the Phase 8 FORBIDDEN, WHITELIST, is_whitelisted and violations above unchanged; the
+# visual constants are not in WHITELIST.
+
+#: Shown as its own console line by every successful ``visual train`` / ``visual run``.
+NOT_METRIC_BANNER = "NOT METRIC — arbitrary scale"
+#: ``VisualRunRecord.purpose`` (docs/PHASE9_CONTRACT.md §4.2, verbatim).
+VISUAL_RUN_PURPOSE = (
+    "visual only; NOT METRIC (SFM_INTERNAL, arbitrary scale); never a dataset; never evaluated"
+)
+
+#: §5.2 patterns, one entry per listed pattern, all case-insensitive: a length, area or volume
+#: unit after a number; the metre spelled out; a unit token standing alone; the measurement
+#: vocabulary (English and Korean). Key tails are VISUAL_KEY_TAIL (keys only).
+VISUAL_UNIT_PATTERNS: tuple[re.Pattern[str], ...] = tuple(
+    re.compile(p, re.IGNORECASE)
+    for p in (
+        r"\d\s*(mm|cm|km|m)\b",
+        r"\d\s*(m²|m³|m\^?[23])",
+        r"\b(metre|meter)s?\b",
+        r"\bm(²|³)?\b",
+        r"\bmetric\b",
+        r"\baccurate\b",
+        r"\baccuracy\b",
+        r"\bvalidat(e|ed|es|ion)\b",
+        r"\bmeasur(e|ed|es|ement|ing)\b",
+        r"측정됨",
+        r"정확",
+        r"검증됨",
+    )
+)
+#: A record key ending like a unit-suffixed name (``span_m``, ``area_m2``, ``volume_m3``).
+VISUAL_KEY_TAIL = re.compile(r"_m$|_m2$|_m3$", re.IGNORECASE)
+#: The only minegs-authored visual strings allowed to contain a pattern (each says NOT METRIC).
+VISUAL_WHITELIST = frozenset({NOT_METRIC_BANNER, VISUAL_RUN_PURPOSE})
+#: The one record key exempt from the key check: ``metric`` (its value is always false).
+VISUAL_EXEMPT_KEY = "metric"
+
+
+def _visual_forms(text: str) -> tuple[str, str]:
+    """The text as written and with ``_`` read as a space.
+
+    A regex word boundary does not separate words joined by an underscore, so ``span_m`` or
+    ``measured_count`` would slip past every pattern above; the second form reads them as
+    ``span m`` and ``measured count``.
+    """
+    return text, text.replace("_", " ")
+
+
+def _visual_unit_hit(text: str) -> bool:
+    return any(p.search(form) for form in _visual_forms(text) for p in VISUAL_UNIT_PATTERNS)
+
+
+def visual_unit_violations(strings: Iterable[str]) -> list[str]:
+    """Visual strings (outside VISUAL_WHITELIST) hit by a §5.2 pattern."""
+    return [s for s in strings if s not in VISUAL_WHITELIST and _visual_unit_hit(s)]
+
+
+def visual_violations(strings: Iterable[str]) -> list[str]:
+    """Visual strings (outside VISUAL_WHITELIST) hit by a §5.2 pattern or a Phase 8 word."""
+    return [
+        s
+        for s in strings
+        if s not in VISUAL_WHITELIST
+        and (_visual_unit_hit(s) or any(FORBIDDEN.search(f) for f in _visual_forms(s)))
+    ]
+
+
+def visual_key_violations(keys: Iterable[str]) -> list[str]:
+    """Record keys hit by a §5.2 pattern, a unit tail or a Phase 8 word (only ``metric`` passes)."""
+    return [
+        k
+        for k in keys
+        if k != VISUAL_EXEMPT_KEY
+        and (
+            _visual_unit_hit(k)
+            or VISUAL_KEY_TAIL.search(k)
+            or any(FORBIDDEN.search(f) for f in _visual_forms(k))
+        )
+    ]
+
+
 __all__ = [
     "CHUNK_OVERLAP",
     "DISPLAY_ONLY",
     "EXPORT_PURPOSE",
     "FORBIDDEN",
+    "NOT_METRIC_BANNER",
     "SAME_DATASET_RUNS",
+    "VISUAL_EXEMPT_KEY",
+    "VISUAL_KEY_TAIL",
+    "VISUAL_RUN_PURPOSE",
+    "VISUAL_UNIT_PATTERNS",
+    "VISUAL_WHITELIST",
     "WHITELIST",
     "is_whitelisted",
     "violations",
+    "visual_key_violations",
+    "visual_unit_violations",
+    "visual_violations",
 ]
