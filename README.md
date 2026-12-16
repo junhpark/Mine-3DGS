@@ -74,7 +74,7 @@ minegs/
   train/remote/  bundle(RunInputBundle) · layout(volume 경로) · store(rclone / mount) · provider(RunPod seam) · worker(pod 쪽) · status(status.json · output manifest)
     profiles/  light.yaml · heavy.yaml (+ heavy-base · heavy-appearance · heavy-depth)
   eval/      protocol · compare(paths · runs) · register(Sim3 → ICP → diagnostics) · surface(render=gsplat depth · depth 역투영 → surface artifact) · geometry(양방향) · sections(A(s) + section artifact) · volume(∫A ds gap-safe, 설계대비, coverage) · change · render(PSNR/SSIM/LPIPS)
-  viz/       scene(바인딩·검증된 장면) · viser_adapter(Viser, 127.0.0.1) · overlay(파노라마 PanoConvention 추정 보조, 0C golden gate 아님) · export(.ply/.splat/.spz + export.json)
+  viz/       scene(바인딩·검증된 장면) · viser_adapter(Viser, 127.0.0.1) · viser_guard(Origin·share 차단) · overlay(파노라마 PanoConvention 추정 보조, 0C golden gate 아님) · export(.ply/.splat/.spz + export.json)
   cli/       ingest / dataset / train / eval / viz / sync
 docker/      Dockerfile.gpu · Dockerfile.cpu · entrypoint.sh
 scripts/     phase8_h1_sample.py (H1 sample 생성기, 패키지 밖. 출력은 commit 하지 않는다)
@@ -841,7 +841,9 @@ minegs eval change-pair surveys/pair_01.yaml --out results/pair_01 --diagnostic
 
 viewer 는 **표시 전용**이다. dataset 에 바인딩된 산출물만 그리고 (SUCCEEDED run·같은 dataset hash·
 `LOCAL_METRIC` final model, 검증된 surface·`SectionRecord`·chunk plan/set, 그 dataset 의 golden gate),
-아무것도 측정·판정하지 않는다. 서버는 127.0.0.1 에만 뜬다 (원격은 SSH port-forward; 검증하지 않음).
+아무것도 측정·판정하지 않는다. 서버는 127.0.0.1 에만 뜬다 (원격은 같은 port 번호로 SSH port-forward,
+예: `ssh -L 8080:127.0.0.1:8080`; 검증하지 않음). Share 버튼은 없고, 그 page 의 Origin 이 아닌 websocket 은 닫힌다
+(`docs/PHASE8_CONTRACT.md` §12.2).
 
 ```bash
 # 장면을 viser 없이 만들고 검증해 description 만 쓴다 (사람 검토 기록이 이 파일의 sha256 을 인용)

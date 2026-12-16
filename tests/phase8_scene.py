@@ -136,7 +136,7 @@ class _Gui(_Api):
 
 def install_recording_viser(monkeypatch) -> SimpleNamespace:
     """Put a recording ``viser`` module in ``sys.modules``; return what it records."""
-    rec = SimpleNamespace(servers=[], calls=[])
+    rec = SimpleNamespace(servers=[], calls=[], hardened=[])
 
     class ViserServer:
         def __init__(self, host="0.0.0.0", port=8080, **kw):
@@ -158,6 +158,16 @@ def install_recording_viser(monkeypatch) -> SimpleNamespace:
     mod.ViserServer = ViserServer
     mod.__version__ = "1.1.1"  # the stand-in presents as the pinned version
     monkeypatch.setitem(sys.modules, "viser", mod)
+    # The stand-in has none of viser's private API, so viz.viser_guard.new_server would refuse it
+    # (fail-closed); the guard itself is tested against real viser in tests/test_viewer_guard.py.
+    import minegs.viz.viser_adapter as adapter
+
+    def new_server(viser, *, host, port):
+        server = viser.ViserServer(host=host, port=port)
+        rec.hardened.append((server, len(rec.calls)))  # with the calls made before it
+        return server
+
+    monkeypatch.setattr(adapter, "new_server", new_server)
     return rec
 
 

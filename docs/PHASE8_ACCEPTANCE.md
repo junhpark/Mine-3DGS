@@ -299,7 +299,9 @@ minegs viz view dataset --run runs/h1_axes_sh0 --describe review/scene_{YYYYMMDD
 minegs viz view dataset --run runs/h1_axes_sh0
 ```
 
-* 다른 컴퓨터에서 보려면 SSH port-forward 를 쓴다 (이 프로젝트가 시험하지 않았다). `--host` 는 없다 (계약 AD-9).
+* 다른 컴퓨터에서 보려면 SSH port-forward 를 쓴다 (이 프로젝트가 시험하지 않았다). 같은 port 번호로 받는다
+  (`ssh -L 8080:127.0.0.1:8080`). 다른 local port 로 받으면 page 의 Origin 이 달라 viewer 가 websocket 을 1008 로
+  닫고 화면이 연결되지 않는다 (계약 §12.2). `--host` 는 없다 (계약 AD-9).
 * 볼 것:
   * info 의 banner (`Display only: …`) 와 `+z up assumed (not part of the frame contract)`.
   * layers 목록: `centerline`·`holdout`·`cameras`·`init`·`runs/h1_axes_sh0`.
