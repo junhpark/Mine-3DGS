@@ -1,0 +1,17 @@
+# Visual-path training profile (docs/PHASE9_CONTRACT.md §5.7, #4). Not a train/profiles profile:
+# `minegs train run --profile full` does not find it. Every value comes from upstream gsplat
+# v1.5.3 examples/simple_trainer.py or the repository's adapter rule; the per-value sources are
+# minegs.visual.profiles.profile_sources. No data_factor key: it depends on the input kind
+# (--data-factor, §5.7) and the visual path sets it on the loaded profile.
+schema_version: "1.0"
+name: full
+description: >-
+  Visual path, full run: upstream preset "default" with upstream's default 30000 steps.
+  Arbitrary scale, display only.
+backend: gsplat
+max_steps: 30000                 # upstream default, simple_trainer.py:80
+backend_args:
+  strategy: default              # preset "default", simple_trainer.py:1206-1212
+  normalize_world_space: false   # train/backends/gsplat.py:428 (AD-4); true is refused
+  save_ply: true                 # simple_trainer.py:86
+  ply_steps: [7000, 30000]       # upstream default, simple_trainer.py:88

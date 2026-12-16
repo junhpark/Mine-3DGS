@@ -70,6 +70,7 @@ include = ["minegs*"]
 
 [tool.setuptools.package-data]
 "minegs.train.profiles" = ["*.yaml"]
+"minegs.visual.profiles" = ["*.yaml"]
 
 [tool.ruff]
 line-length = 100
