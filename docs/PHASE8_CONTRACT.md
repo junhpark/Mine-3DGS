@@ -1087,6 +1087,44 @@ NOT IMPLEMENTED 로 적을 항목은 없다.
   1000 번 실패하면 server thread 가 죽고 CLI 가 멈췄다). 되는 port 가 없으면 거부 (2). viser 가 1.1.x 가 아니면
   `MissingDependencyError` (4) 다. CI 의 core job 도 `timeout-minutes: 60` 이다.
 * **CI viz job.** `pytest -m viz` 를 tree 전체에 돌리고 (core extra·CPU torch 설치), `timeout-minutes: 20` 이다.
+* **viser guard (2026-12-16, PO 결정 Phase 9 #25).** viser 1.1.1 은 기본 UI 에 Share 버튼을 보이고 서버가
+  `ShareUrlRequest` handler 를 무조건 등록해, 버튼 하나로 `share.viser.studio` 공개 tunnel 이 열릴 수 있었다 (§1
+  non-goal "share URL"). websockets 는 Origin 을 보지 않아, 사용자 브라우저에 열린 다른 페이지가
+  `ws://127.0.0.1:<port>` 에 붙어 checkbox·slider·dropdown 값을 바꿀 수 있었다 (AD-9 "loopback 만" 의 빈틈).
+  `serve` 는 server 를 `viz/viser_guard.py` 의 `new_server` 로 만들고, 그 뒤에 그린다. guard 가 걸린 server 를
+  얻는 길은 `new_server` 하나다. 먼저 아무것도 listen 하기 전에 거부한다 (`ContractError`, 2): host 가
+  `127.0.0.1` 이 아닐 때, port 80 일 때 (브라우저는 port 80 page 의 Origin 을 port 없이 `http://127.0.0.1` 로 보내므로
+  어떤 브라우저도 붙을 수 없다), `share` 인자가 있을 때. 그 다음 첫 listen 부터 막는다: class 가
+  `request_share_url` 을 거부하고 (viser 의 share handler 는 실행될 때 이 method 를 찾는다), viser 가 websocket
+  server 를 속성에 넣는 순간 (`start()` 의 listen 전) Origin guard 를 단다. guard 는 websocket Origin 이
+  `http://127.0.0.1:<port>`·`http://localhost:<port>` 와 정확히 같을 때만 받는다. 그 밖과 Origin 없음은 1008 로
+  닫고, 그 client 의 message 는 (닫히기 전에 도착한 것도) 처리하지 않는다. Origin header 가 둘 이상이면 websockets 가
+  handshake 를 400 으로 거부하고, guard 도 Origin 없음으로 본다. viser 는 거부된 client 에도 console 에
+  `Connection opened` 를 찍지만, 그 client 는 바로 닫히고 data 를 받지 않는다. 그 다음 `harden` 을 부른다.
+  `harden` 은 (1) Share 버튼을 숨긴다 (`configure_theme(show_share_button=False)`, 나중의 `configure_theme`
+  호출에도 강제한다. 나머지 theme 값은 viser client 의 기본값과 같고, `show_logo=True` 가 client 의
+  `?hideViserLogo` URL 인자를 덮는 것만 다르다). (2) share handler 둘을 지운다. `harden` 은 `new_server` 가 만들지
+  않은 server 를 거부하고 멈춘다 (`ContractError`). 그런 server 는 constructor 부터 guard 없이 listen 했으므로,
+  `harden` 전에 붙은 client 는 이미 backlog 를 받았고, 그때 보낸 share 요청은 원래의 `request_share_url` 을 쥔 채
+  viser 의 thread pool 에서 기다리다 `harden` 뒤에 tunnel 을 열 수 있다 (server 를 멈춰도 viser 는 pool 에서 기다리는
+  job 을 취소하지 않는다). 그래서 이 모듈을 재사용하는 쪽도 server 를
+  `new_server` 로 만든다 (`harden` 만 부르면 거부된다). constructor 가 websocket server 를 넣은 뒤 예외를 내면
+  `new_server` 는 server 를 멈추고 그 예외를 그대로 낸다. viser private 속성을 쓰므로 `VISER_RANGE` 고정에 더해,
+  속성이 하나라도 없거나 websocket server 가 listen 뒤에 들어오면 theme·share handler 를 건드리기 전에 server 를
+  멈추고 `MissingDependencyError` (4) 로 거부한다 (Origin guard 는 이미 달렸을 수 있지만 server 는 멈춘 상태다).
+  class 가 share 를 거부하는 이름인 viser 의 `request_share_url` 이 base class 에 없으면 server 를 만들기 전에 같은
+  이유 (4) 로 거부한다.
+  거부 문구는 설치된 viser 버전과 guard 를 시험한 버전 (`pip install viser==1.1.1`) 을 적는다. 이 검사는 속성이
+  있는지만 보므로, viser 1.1.x 를 올리면 `pytest -m viz` 를 다시 돌린다 (CI viz job 은 그때 설치된 버전을
+  시험한다). 측정용 장면의 내용·label·판정·`--describe` 출력은 그대로다. 바뀐 사용법 둘: SSH port-forward 는 같은
+  port 번호로 (`ssh -L <port>:127.0.0.1:<port>`) 해야 한다. 다른 local port 로 받으면 page 의 Origin 이 달라 1008 로
+  닫히고 화면이 연결되지 않는다 (allowlist 는 넓히지 않는다). `--port 80` 은 위 이유로 거부된다 (2).
+  남은 것: viser 의 HTTP 응답에는 X-Frame-Options·CSP `frame-ancestors` 가 없어 다른 페이지가 viewer 를 frame 으로
+  띄울 수 있다 (frame 안의 websocket 은 viewer 자신의 Origin 이다). 사용자가 frame 안을 직접 눌러야 하고 viewer 는
+  표시 전용이라 그대로 둔다. 테스트는 `tests/test_viewer_guard.py` 다 (순수 truth table·생성 거부는 core job, 실제
+  viser·websocket 은 viz job). 기존 테스트 함수·assert 는 그대로이고, `tests/phase8_scene.py` 의 recording stand-in
+  에 `new_server` recorder 를 더했다 (stand-in 에는 viser private API 가 없어 guard 가 거부한다). §1·AD-9 의 문장은
+  바꾸지 않았다. 이 수정은 그 문장을 지키는 것이다.
 
 ### 12.3 negative test 대응 (§8)
 
