@@ -15,6 +15,19 @@ not hold it.
 
 A lock is held per open file, not per process: a process must not take the same directory's
 lock twice (the second attempt is refused like any other writer's).
+
+Two limits of the premise above, both open (recorded for §12):
+
+* A child process started under the lock does not hold it. If the holder is killed (SIGKILL,
+  OOM) while a child it started (the native trainer, ffmpeg or COLMAP) keeps writing in a
+  ``.partial``, the next holder sees that ``.partial`` as a dead process's leftover. Tying a
+  long-running child's lifetime to the lock is decided where children are started (the
+  training gate and the stage runners), not here.
+* Deleting ``.minegs-write.lock`` while a writer holds it is not detected: the next writer
+  creates a new file at the same path and locks that one. Comparing the locked descriptor's
+  inode with the path's afterwards does not see it (both name the new file), and locking the
+  directory itself is not what §4.1 names (nor possible with ``msvcrt.locking``). The file is
+  not to be deleted by hand while minegs runs.
 """
 
 from __future__ import annotations

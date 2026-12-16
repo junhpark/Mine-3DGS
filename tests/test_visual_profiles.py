@@ -8,9 +8,11 @@
 
 from __future__ import annotations
 
+import contextlib
 import re
 from importlib import resources
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 import yaml
@@ -325,3 +327,24 @@ def test_the_module_reads_its_yaml_through_package_resources():
     assert visual_profiles.__package__ == "minegs.visual.profiles"
     for name in VISUAL_PROFILES:
         assert (resources.files(visual_profiles.__package__) / f"{name}.yaml").is_file()
+
+
+def test_a_profile_file_that_names_itself_otherwise_is_refused(tmp_path, monkeypatch):
+    """``load_visual_profile(name)`` returns a profile called ``name``: a shipped file whose own
+    ``name`` differs (an edit, a copy under the other name) is refused, not loaded as ``name``."""
+    for name in VISUAL_PROFILES:
+        text = (resources.files(visual_profiles.__package__) / f"{name}.yaml").read_text(
+            encoding="utf-8"
+        )
+        (tmp_path / f"{name}.yaml").write_text(text, encoding="utf-8")
+    fake = SimpleNamespace(files=lambda package: tmp_path, as_file=contextlib.nullcontext)
+    monkeypatch.setattr(visual_profiles, "resources", fake)
+    for name in VISUAL_PROFILES:  # control: the copies as shipped load through the fake
+        assert load_visual_profile(name).name == name
+    text = (tmp_path / "preview.yaml").read_text(encoding="utf-8")
+    assert text.count("\nname: preview\n") == 1
+    (tmp_path / "preview.yaml").write_text(
+        text.replace("\nname: preview\n", "\nname: full\n"), encoding="utf-8"
+    )
+    with pytest.raises(ContractError, match="names itself 'full'"):
+        load_visual_profile("preview")

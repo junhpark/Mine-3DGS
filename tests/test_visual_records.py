@@ -8,6 +8,7 @@ run-level parts come with the training gate). Every tree here is built by hand
 from __future__ import annotations
 
 import copy
+import errno
 import io
 import json
 import os
@@ -34,6 +35,7 @@ from minegs.visual.records import (
     check_visual_tree,
     find_visual_runs,
 )
+from minegs.visual.up_axis import rotation_to_z
 from minegs.viz.gaussians import load_gaussians
 from minegs.viz.wording import VISUAL_RUN_PURPOSE
 from pydantic import BaseModel, ValidationError
@@ -586,3 +588,251 @@ def test_require_sfm_internal_ply_refuses_a_file_read_ply_cannot_read(tmp_path):
     )
     with pytest.raises(ContractError, match="not readable as a PLY"):
         require_sfm_internal_ply(p)
+
+
+# ---------------------------------------------------------------- review fixes (WP1-2 review)
+
+
+@pytest.mark.parametrize("key", ["schema_version", "metric", "frame", "unit", "purpose", "claims"])
+def test_vt21_a_file_without_a_defaulted_key_does_not_load(run_dir, key):
+    """§5.1 3, AD-2: the defaults serve keyword construction only. A ``visual.json`` that has
+    lost ``metric`` (or another constant) is not read as if it still said it."""
+    original = _record_dict(run_dir)
+    d = copy.deepcopy(original)
+    del d[key]
+    with pytest.raises(ContractError, match=f"does not carry {key}"):
+        VisualRunRecord.from_dict(d)
+    (run_dir / VISUAL_FILE).write_text(json.dumps(d), encoding="utf-8")
+    with pytest.raises(ContractError, match=f"does not carry {key}"):
+        check_visual(run_dir)
+    # keyword construction (the training gate's) still fills it, and the dump writes it
+    assert json.loads(VisualRunRecord(**d).model_dump_json()) == original
+
+
+#: Values equal to the recorded constant in Python (``0 == False``, ``4.0 == 4``) but not of its
+#: JSON type; pydantic's lax Literal and bool would read each as the constant.
+NOT_THE_JSON_TYPE = [
+    ("metric", 0),
+    ("metric", 0.0),
+    ("execution.exit_code", 0.0),
+    ("execution.exit_code", False),
+    ("execution.real_training_execution", 0),
+    ("execution.real_training_execution", "false"),
+    ("execution.torch_cuda_available", 0),
+    ("trainer.config_matches_request", 1),
+    ("trainer.viewer_disabled", 1.0),
+    ("trainer.normalize_world_space", 0),
+    ("trainer.masks_used_by_trainer", 0),
+    ("trainer.profile.data_factor", 4.0),
+    ("trainer_input.data_factor", 4.0),
+    ("model.sh_degree", 3.0),
+    ("display.applied_to_model_file", 0),
+    ("source.extraction.real_execution", 0),
+    ("sfm.real_sfm_execution", "false"),
+    ("sfm.options.fix_intrinsics", 0),
+]
+
+
+@pytest.mark.parametrize(
+    "path, value", NOT_THE_JSON_TYPE, ids=[f"{p}={v!r}" for p, v in NOT_THE_JSON_TYPE]
+)
+def test_vt21_a_constant_is_read_with_its_own_json_type(run_dir, path, value):
+    d = _set(_record_dict(run_dir), path, value)
+    with pytest.raises(ValidationError, match="as written"):
+        VisualRunRecord.from_dict(d)
+    (run_dir / VISUAL_FILE).write_text(json.dumps(d), encoding="utf-8")
+    with pytest.raises(ContractError, match="as written"):
+        check_visual(run_dir)
+
+
+def test_vt21_a_bool_of_a_360_convention_is_read_with_its_own_json_type(run_dir):
+    d = _video360(_record_dict(run_dir))
+    VisualRunRecord.from_dict(d)
+    with pytest.raises(ValidationError, match="as written"):
+        VisualRunRecord.from_dict(_set(d, "source.pano_convention.el_flip", 0))
+
+
+def _real_native(run_dir: Path) -> dict:
+    """AD-9's one case of a real training record (as in the cross-check test above)."""
+    real = _set(_record_dict(run_dir), "execution.real_training_execution", True)
+    real["execution"].update(runner="native", torch_cuda_available=True, gpu_model="GPU 0")
+    real["trainer"].update(
+        gsplat_version=PINNED_GSPLAT, upstream_trainer_sha256=UPSTREAM_TRAINER_SHA256
+    )
+    return real
+
+
+def _theta_on(d: dict, kind: str, *, convention: bool) -> dict:
+    d = copy.deepcopy(d)
+    pano = _video360(d)["source"]["pano_convention"] if convention else None
+    d["source"].update(
+        kind=kind, camera_preset="theta", preset_status="unverified", pano_convention=pano
+    )
+    return d
+
+
+def _factor(d: dict, kind: str, f: int) -> dict:
+    d = copy.deepcopy(d)
+    d["source"]["kind"] = kind
+    d["trainer_input"]["data_factor"] = f
+    d["trainer"]["profile"]["data_factor"] = f
+    d["trainer_input"]["downscale"] = (
+        {"mode": "none", "rule": None, "folder": None}
+        if f == 1
+        else {"mode": "minegs_png", "rule": "PIL BICUBIC", "folder": f"images_{f}", "factor": f}
+    )
+    return d
+
+
+def _display(d: dict, rotation, mean_up) -> dict:
+    d = copy.deepcopy(d)
+    d["display"]["up_axis_rotation"] = rotation
+    d["display"]["inputs"]["mean_up"] = mean_up
+    return d
+
+
+I3 = np.eye(3).tolist()
+#: Each case differs from an accepted record by one rule's subject only, and the refusal names
+#: that rule: removing any one of these validators lets its case load.
+ONE_RULE = {
+    "theta on kind video": (
+        lambda d: _theta_on(d, "video", convention=True),
+        "needs kind video360 and a pano_convention",
+    ),
+    "theta on video360 without a convention": (
+        lambda d: _theta_on(_video360(d), "video360", convention=False),
+        "needs kind video360 and a pano_convention",
+    ),
+    "crop drift on kind video": (
+        lambda d: _set(
+            d,
+            "trainer_input.crop_intrinsics_drift",
+            _video360(d)["trainer_input"]["crop_intrinsics_drift"],
+        ),
+        "recorded for video360 only",
+    ),
+    "downscale without a rule": (
+        lambda d: _set(d, "trainer_input.downscale.rule", None),
+        "names its rule and folder",
+    ),
+    "downscale without a folder": (
+        lambda d: _set(d, "trainer_input.downscale.folder", None),
+        "names its rule and folder",
+    ),
+    "video360 at data_factor 4": (
+        lambda d: _factor(_video360(d), "video360", 4),
+        "not allowed for kind video360",
+    ),
+    "image_set at data_factor 1": (
+        lambda d: _factor(d, "image_set", 1),
+        "not allowed for kind image_set",
+    ),
+    "video at data_factor 1": (lambda d: _factor(d, "video", 1), "not allowed for kind video"),
+    "mean_up longer than a mean of unit vectors": (
+        lambda d: _display(d, I3, [0.0, 0.0, 3.0]),
+        "norm in",
+    ),
+    "mean_up zero": (lambda d: _display(d, I3, [0.0, 0.0, 0.0]), "norm in"),
+    "mean_up not finite": (lambda d: _display(d, I3, [0.0, float("nan"), 1.0]), "norm in"),
+    "rotation that does not take mean_up to +z": (
+        lambda d: _display(d, I3, [0.6, 0.0, 0.8]),
+        "does not take inputs.mean_up to",
+    ),
+}
+
+
+@pytest.mark.parametrize("case", list(ONE_RULE))
+def test_record_refuses_each_cross_field_rule_on_its_own(run_dir, case):
+    build, phrase = ONE_RULE[case]
+    with pytest.raises(ValidationError, match=phrase):
+        VisualRunRecord.from_dict(build(_record_dict(run_dir)))
+
+
+def test_record_cross_field_rules_accept_what_they_should(run_dir):
+    """The controls for ``ONE_RULE``: the same edits within the rules load."""
+    d = _record_dict(run_dir)
+    assert d["display"]["inputs"]["mean_up"] == [0.0, 0.0, 1.0]  # three cameras with up +z
+    VisualRunRecord.from_dict(_theta_on(_video360(d), "video360", convention=True))
+    for kind, f in (("video", 2), ("video", 4), ("image_set", 2), ("image_set", 4)):
+        VisualRunRecord.from_dict(_factor(d, kind, f))
+    VisualRunRecord.from_dict(_factor(_video360(d), "video360", 1))
+    up = np.array([0.36, -0.48, 0.6])  # norm 0.85: cameras that do not all agree
+    VisualRunRecord.from_dict(_display(d, rotation_to_z(up / np.linalg.norm(up)).tolist(), up))
+    VisualRunRecord.from_dict(_display(d, [[1.0, 0, 0], [0, -1.0, 0], [0, 0, -1.0]], [0, 0, -1.0]))
+
+
+def test_ad9_a_substituted_runner_never_records_real_training(run_dir):
+    """§5.3 8, AD-9: with the pinned trainer and gsplat on a CUDA device, the runner alone
+    decides; a stand-in that says it trained for real does not load."""
+    real = _real_native(run_dir)
+    VisualRunRecord.from_dict(real)
+    with pytest.raises(ValidationError, match="only for the native runner"):
+        VisualRunRecord.from_dict(_set(real, "execution.runner", "substituted_stand_in_trainer"))
+
+
+def test_vt22_a_partial_directory_is_refused_by_whatever_path_reaches_it(run_dir, monkeypatch):
+    """AD-10: a crash after ``visual.json`` but before the rename leaves a complete-looking
+    ``.partial``; ``.``, ``…/model/..`` or a symlink reach it as surely as its own name."""
+    out = run_dir.parent
+    partial = run_dir.with_name(run_dir.name + ".partial")
+    run_dir.rename(partial)
+    link = out / "latest"
+    link.symlink_to(partial.name, target_is_directory=True)
+    monkeypatch.chdir(partial)
+    for given in (partial, ".", Path("."), f"{partial}/model/..", link, str(link)):
+        with pytest.raises(ContractError, match=r"\.partial directory is an unfinished write"):
+            check_visual(given)
+    assert find_visual_runs(out) == []  # neither the .partial nor the alias is listed
+    monkeypatch.chdir(out)
+    partial.rename(run_dir)  # the same tree under its final name is a result
+    assert check_visual(run_dir).visual_id == VISUAL_ID
+    assert check_visual(f"{run_dir}/model/..").visual_id == VISUAL_ID
+
+
+def test_a_directory_the_walk_cannot_list_is_refused_not_skipped(run_dir, monkeypatch):
+    hidden = run_dir / "trainer" / "ply"
+    hidden.mkdir()
+    write_upstream_ply(hidden / "point_cloud_6999.ply", np.zeros((5, 3)))
+    with pytest.raises(ContractError, match="without the line"):
+        check_visual(run_dir)  # premise: listed, the unlabelled PLY is refused
+    real_scandir = os.scandir
+
+    def scandir(path="."):
+        if os.path.realpath(path) == os.path.realpath(hidden):
+            raise PermissionError(errno.EACCES, "Permission denied", os.fspath(path))
+        return real_scandir(path)
+
+    monkeypatch.setattr(os, "scandir", scandir)
+    with pytest.raises(ContractError, match="cannot read the visual tree") as e:
+        check_visual(run_dir)
+    assert "Permission denied" in str(e.value)
+
+
+def test_a_dangling_file_symlink_is_a_contract_error(run_dir):
+    (run_dir / "trainer" / "point_cloud.ply").symlink_to(run_dir / "trainer" / "gone.ply")
+    with pytest.raises(ContractError, match="cannot read the visual tree"):
+        check_visual(run_dir)
+
+
+@pytest.mark.parametrize(
+    "rel",
+    [
+        "trainer_input/sparse/0/rigs.bin",
+        "trainer_input/sparse/0/frames.bin",
+        "trainer_input/sparse/0/cameras.txt",
+        "trainer_input/sparse/1/cameras.bin",
+        "trainer_input/sparse/points3D.bin",
+    ],
+)
+def test_the_trainer_input_model_is_the_three_bins_and_nothing_else(run_dir, rel):
+    """§5.3 4: ``rigs.bin``, ``frames.bin`` and ``*.txt`` never go into the trainer input, and
+    it has one model directory."""
+    p = run_dir / rel
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_bytes(b"\x00" * 8)
+    with pytest.raises(ContractError, match=r"where the trainer input holds exactly"):
+        check_visual(run_dir)
+    p.unlink()
+    if p.parent.name == "1":
+        p.parent.rmdir()
+    check_visual(run_dir)

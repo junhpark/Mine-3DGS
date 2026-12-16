@@ -11,6 +11,7 @@ kept apart in ``SceneDescription.verbatim`` and are not checked: they are the in
 from __future__ import annotations
 
 import re
+import unicodedata
 from collections.abc import Iterable
 
 FORBIDDEN = re.compile(
@@ -93,19 +94,45 @@ VISUAL_WHITELIST = frozenset({NOT_METRIC_BANNER, VISUAL_RUN_PURPOSE})
 #: The one record key exempt from the key check: ``metric`` (its value is always false).
 VISUAL_EXEMPT_KEY = "metric"
 
+# Python's ``\b`` and ``\w`` are Unicode-aware and count Hangul syllables as word characters,
+# so a unit or a word written directly against Korean text (``5m입니다``, ``metric으로``,
+# ``after로``) has no word boundary and slips past the patterns. Each pattern is also tried with
+# ``re.ASCII``, where Hangul is not a word character; on ASCII text the two agree, so the
+# ASCII variant only adds hits.
+_VISUAL_UNIT_PATTERNS_ASCII = tuple(
+    re.compile(p.pattern, re.IGNORECASE | re.ASCII) for p in VISUAL_UNIT_PATTERNS
+)
+_FORBIDDEN_ASCII = re.compile(FORBIDDEN.pattern, re.IGNORECASE | re.ASCII)
 
-def _visual_forms(text: str) -> tuple[str, str]:
-    """The text as written and with ``_`` read as a space.
+
+def _visual_forms(text: str) -> tuple[str, ...]:
+    """The text as written, with ``_`` read as a space, and both in NFKC form.
 
     A regex word boundary does not separate words joined by an underscore, so ``span_m`` or
     ``measured_count`` would slip past every pattern above; the second form reads them as
-    ``span m`` and ``measured count``.
+    ``span m`` and ``measured count``. NFKC writes a compatibility spelling of a unit the plain
+    way (``5㎡`` as ``5m2``, a fullwidth ``３ｍ`` as ``3m``), which the patterns read.
     """
-    return text, text.replace("_", " ")
+    spaced = text.replace("_", " ")
+    forms = (
+        text,
+        spaced,
+        unicodedata.normalize("NFKC", text),
+        unicodedata.normalize("NFKC", spaced),
+    )
+    return tuple(dict.fromkeys(forms))
+
+
+def _hit(patterns: tuple[re.Pattern[str], ...], text: str) -> bool:
+    return any(p.search(form) for form in _visual_forms(text) for p in patterns)
 
 
 def _visual_unit_hit(text: str) -> bool:
-    return any(p.search(form) for form in _visual_forms(text) for p in VISUAL_UNIT_PATTERNS)
+    return _hit((*VISUAL_UNIT_PATTERNS, *_VISUAL_UNIT_PATTERNS_ASCII), text)
+
+
+def _phase8_hit(text: str) -> bool:
+    return _hit((FORBIDDEN, _FORBIDDEN_ASCII), text)
 
 
 def visual_unit_violations(strings: Iterable[str]) -> list[str]:
@@ -116,10 +143,7 @@ def visual_unit_violations(strings: Iterable[str]) -> list[str]:
 def visual_violations(strings: Iterable[str]) -> list[str]:
     """Visual strings (outside VISUAL_WHITELIST) hit by a §5.2 pattern or a Phase 8 word."""
     return [
-        s
-        for s in strings
-        if s not in VISUAL_WHITELIST
-        and (_visual_unit_hit(s) or any(FORBIDDEN.search(f) for f in _visual_forms(s)))
+        s for s in strings if s not in VISUAL_WHITELIST and (_visual_unit_hit(s) or _phase8_hit(s))
     ]
 
 
@@ -129,11 +153,7 @@ def visual_key_violations(keys: Iterable[str]) -> list[str]:
         k
         for k in keys
         if k != VISUAL_EXEMPT_KEY
-        and (
-            _visual_unit_hit(k)
-            or VISUAL_KEY_TAIL.search(k)
-            or any(FORBIDDEN.search(f) for f in _visual_forms(k))
-        )
+        and (_visual_unit_hit(k) or VISUAL_KEY_TAIL.search(k) or _phase8_hit(k))
     ]
 
 

@@ -210,3 +210,46 @@ def test_record_keys_and_strings_leave_out_only_the_verbatim_values(tmp_path):
     d["display"]["span_m"] = 1.0
     assert visual_violations(minegs_strings(d)) == ["7000 m"]
     assert visual_key_violations(record_keys(d)) == ["span_m"]
+
+
+#: Units and words written directly against Hangul: Python's Unicode ``\b`` counts Hangul as a
+#: word character, so the patterns as compiled miss these (the premise is asserted below).
+HANGUL_ADJACENT = ["길이 5m입니다", "5 m입니다", "3cm이다", "metric으로 표시", "accuracy가 높다"]
+#: Compatibility spellings of a unit, which NFKC writes the plain way.
+COMPATIBILITY = ["5㎡", "３ｍ", "2㎞", "10㎜"]
+
+
+def test_units_and_words_written_against_hangul_are_caught():
+    for probe in HANGUL_ADJACENT:
+        assert not any(p.search(probe) for p in VISUAL_UNIT_PATTERNS), probe  # premise
+        assert visual_unit_violations([probe]) == [probe], probe
+        assert visual_violations([probe]) == [probe], probe
+    for key in ("metric값", "span_m값"):
+        assert visual_key_violations([key]) == [key], key
+    # the Phase 8 words too (visual strings pass that guard as well, §5.2)
+    for probe in ("after로", "변경 merge를"):
+        assert not FORBIDDEN.search(probe), probe  # premise
+        assert visual_unit_violations([probe]) == [], probe
+        assert visual_violations([probe]) == [probe], probe
+        assert visual_key_violations([probe]) == [probe], probe
+
+
+def test_compatibility_spellings_of_a_unit_are_caught():
+    for probe in COMPATIBILITY:
+        assert not any(p.search(probe) for p in VISUAL_UNIT_PATTERNS), probe  # premise
+        assert visual_unit_violations([probe]) == [probe], probe
+        assert visual_violations([probe]) == [probe], probe
+
+
+def test_korean_strings_without_a_unit_pass():
+    clean = [
+        "가우시안 1200개",
+        "카메라 3대, 이미지 40장",
+        "학습 단계 7000, data_factor 4",
+        "임의 축척 (SFM_INTERNAL)",
+        "대체 실행",
+        "모델 파일은 돌리지 않는다",
+        "종료 코드 0",
+        "5분 12초",
+    ]
+    assert visual_violations(clean) == []

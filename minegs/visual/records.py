@@ -9,8 +9,11 @@ result.
 The record is strict at every depth (``extra="forbid"``) and carries ``metric: false``,
 ``frame: "SFM_INTERNAL"`` and ``unit: "arbitrary"`` as Literals that are always written, so the
 file cannot be read as a manifest, an e2e config or a section record (§5.1 3), and an edited
-copy that says otherwise does not load. It records no path outside its own directory (§4.2):
-inputs are named by id and digest, its own files by paths relative to the run directory.
+copy that says otherwise does not load. Loading is strict as well: the file must carry every
+top-level key itself (a default never stands in for ``metric``), and a boolean or integer value
+must have its own JSON type (``"metric": 0`` is not ``false``). It records no path outside its
+own directory (§4.2): inputs are named by id and digest, its own files by paths relative to the
+run directory.
 """
 
 from __future__ import annotations
@@ -19,10 +22,17 @@ import os
 import re
 import stat
 from pathlib import Path, PurePosixPath, PureWindowsPath
-from typing import Any, ClassVar, Literal
+from typing import Annotated, Any, ClassVar, Literal
 
 import numpy as np
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import (
+    BaseModel,
+    BeforeValidator,
+    ConfigDict,
+    Field,
+    field_validator,
+    model_validator,
+)
 
 from minegs.core.config import VersionedModel
 from minegs.core.errors import ContractError
@@ -30,6 +40,7 @@ from minegs.core.provenance import ProvenanceRecord, sha256_file
 from minegs.ingest.video.models import ExtractionMethod, FrameSetKind
 from minegs.train.backends.gsplat import PINNED_GSPLAT, UPSTREAM_TRAINER_SHA256
 from minegs.visual.model_ply import is_ply_file, require_sfm_internal_ply
+from minegs.visual.profiles import DATA_FACTORS
 from minegs.viz.gaussians import load_gaussians
 from minegs.viz.wording import VISUAL_RUN_PURPOSE
 
@@ -61,6 +72,29 @@ class _Strict(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
+def _exact_type(*types: type, what: str) -> BeforeValidator:
+    """A value of exactly one of *types*, as the file wrote it.
+
+    pydantic compares a ``Literal`` by equality and coerces a ``bool`` in lax mode, and in Python
+    ``0 == False``, ``1 == True`` and ``4.0 == 4``: a file saying ``"metric": 0``,
+    ``"exit_code": 0.0`` or ``"real_training_execution": "false"`` would load as the constant.
+    ``strict=True`` does not reach a ``Literal`` (pydantic 2.14 refuses the constraint there), so
+    the type is checked before the value (§5.1 3: the record is read strictly).
+    """
+
+    def check(v: Any) -> Any:
+        if type(v) not in types:
+            raise ValueError(f"must be {what} as written, not {type(v).__name__} {v!r}")
+        return v
+
+    return BeforeValidator(check)
+
+
+_JSON_BOOL = _exact_type(bool, what="JSON true or false")
+_JSON_BOOL_OR_NULL = _exact_type(bool, type(None), what="JSON true, false or null")
+_JSON_INT = _exact_type(int, what="a JSON integer")
+
+
 # ---------------------------------------------------------------- source
 
 
@@ -68,7 +102,7 @@ class ExtractionBlock(_Strict):
     """``FrameSetRecord.extraction`` without ``argv`` (it holds absolute input paths, §4.2)."""
 
     method: ExtractionMethod
-    real_execution: bool
+    real_execution: Annotated[bool, _JSON_BOOL]
     fps: float | None
 
 
@@ -76,7 +110,7 @@ class PanoConventionBlock(_Strict):
     """``FrameSetRecord.pano_convention``, copied (``source`` and ``vendor`` are input words)."""
 
     az_sign: int
-    el_flip: bool
+    el_flip: Annotated[bool, _JSON_BOOL]
     az_offset_deg: float
     source: str
     vendor: str | None
@@ -127,7 +161,7 @@ class SourceBlock(_Strict):
 
 class SfmOptionsBlock(_Strict):
     camera_model: str
-    fix_intrinsics: bool
+    fix_intrinsics: Annotated[bool, _JSON_BOOL]
     #: Copied from the SfM record (COLMAP option names and values, input words).
     extra: dict[str, str]
 
@@ -147,7 +181,7 @@ class SfmBlock(_Strict):
     model_sha256: str = Field(min_length=1)
     registered_images: int = Field(gt=0)
     points: int = Field(gt=0)
-    real_sfm_execution: bool
+    real_sfm_execution: Annotated[bool, _JSON_BOOL]
     options: SfmOptionsBlock
     rig_frames: RigFramesBlock | None
 
@@ -197,7 +231,8 @@ class CropIntrinsicsDrift(_Strict):
 class TrainerInputBlock(_Strict):
     images: int = Field(gt=0)
     link_mode: Literal["hardlink", "copy", "mixed"]
-    data_factor: Literal[1, 2, 4]
+    #: Within the source kind's allowed set (§5.7), checked by ``VisualRunRecord``.
+    data_factor: Annotated[Literal[1, 2, 4], _JSON_INT]
     downscale: DownscaleBlock
     sparse_source: Literal["converted_from_txt"]
     sparse_txt_model_sha256: str = Field(min_length=1)
@@ -228,7 +263,7 @@ class TrainerInputBlock(_Strict):
 class ProfileBlock(_Strict):
     name: Literal["preview", "full"]
     max_steps: int = Field(gt=0)
-    data_factor: Literal[1, 2, 4]
+    data_factor: Annotated[Literal[1, 2, 4], _JSON_INT]
     #: One upstream locator per value (§5.7); no number of minegs' own.
     sources: list[str] = Field(min_length=1)
 
@@ -255,10 +290,10 @@ class TrainerBlock(_Strict):
     interpreter: InterpreterBlock
     env: TrainerEnvBlock
     cfg_yml_sha256: str = Field(min_length=1)
-    config_matches_request: Literal[True]
-    normalize_world_space: Literal[False]
-    viewer_disabled: Literal[True]
-    masks_used_by_trainer: Literal[False]
+    config_matches_request: Annotated[Literal[True], _JSON_BOOL]
+    normalize_world_space: Annotated[Literal[False], _JSON_BOOL]
+    viewer_disabled: Annotated[Literal[True], _JSON_BOOL]
+    masks_used_by_trainer: Annotated[Literal[False], _JSON_BOOL]
 
     @field_validator("argv")
     @classmethod
@@ -279,14 +314,14 @@ class TrainerBlock(_Strict):
 
 
 class ExecutionBlock(_Strict):
-    real_training_execution: bool
+    real_training_execution: Annotated[bool, _JSON_BOOL]
     runner: str = Field(pattern=r"^(native|substituted_[A-Za-z0-9_]+)$")
     gpu_model: str | None
     #: The real ``torch.cuda.is_available()`` probe (null when torch is absent), also when the
     #: trainer was substituted.
-    torch_cuda_available: bool | None
+    torch_cuda_available: Annotated[bool | None, _JSON_BOOL_OR_NULL]
     #: A record is written only for a trainer that exited 0 (§4.2).
-    exit_code: Literal[0]
+    exit_code: Annotated[Literal[0], _JSON_INT]
     started_at: str = Field(min_length=1)
     finished_at: str = Field(min_length=1)
 
@@ -297,12 +332,13 @@ class ModelBlock(_Strict):
     sha256: str = Field(min_length=1)
     size_bytes: int = Field(gt=0)
     gaussian_count: int = Field(gt=0)
-    sh_degree: Literal[0, 1, 2, 3]
+    sh_degree: Annotated[Literal[0, 1, 2, 3], _JSON_INT]
     frame_comment: Literal["SFM_INTERNAL"]
 
 
 class DisplayInputs(_Strict):
     camera_count: int = Field(gt=0)
+    #: The unweighted mean of the cameras' unit up vectors, not normalised (§5.6).
     mean_up: list[float] = Field(min_length=3, max_length=3)
 
 
@@ -312,7 +348,7 @@ class DisplayBlock(_Strict):
     up_axis_rotation: list[list[float]]
     method: str = Field(min_length=1)
     inputs: DisplayInputs
-    applied_to_model_file: Literal[False]
+    applied_to_model_file: Annotated[Literal[False], _JSON_BOOL]
 
     @field_validator("up_axis_rotation")
     @classmethod
@@ -326,6 +362,22 @@ class DisplayBlock(_Strict):
             raise ValueError("up_axis_rotation has det != +1 (a reflection is not a rotation)")
         return v
 
+    @model_validator(mode="after")
+    def _rotation_takes_mean_up_to_z(self) -> DisplayBlock:
+        """§5.6: R takes the normalised mean up to +z, and a mean of unit vectors has a norm in
+        (0, 1]."""
+        m = np.asarray(self.inputs.mean_up, dtype=np.float64)
+        norm = float(np.linalg.norm(m))
+        if not (np.all(np.isfinite(m)) and 0.0 < norm <= 1.0 + 1e-9):
+            raise ValueError(
+                f"inputs.mean_up {self.inputs.mean_up} has norm {norm}: the mean of the cameras' "
+                "unit up vectors has a norm in (0, 1]"
+            )
+        R = np.asarray(self.up_axis_rotation, dtype=np.float64)
+        if not np.allclose(R @ (m / norm), [0.0, 0.0, 1.0], atol=1e-6):
+            raise ValueError("up_axis_rotation does not take inputs.mean_up to +z (§5.6)")
+        return self
+
 
 # ---------------------------------------------------------------- the record
 
@@ -338,8 +390,9 @@ class VisualRunRecord(VersionedModel):
     visual_id: str
     created_at: str = Field(min_length=1)
     purpose: Literal[VISUAL_RUN_PURPOSE] = VISUAL_RUN_PURPOSE
-    #: Always written (a default is dumped like any value), always false.
-    metric: Literal[False] = False
+    #: Always written (a default is dumped like any value), always false. The defaults of the
+    #: constants below serve keyword construction only: ``from_dict`` (the file) needs every key.
+    metric: Annotated[Literal[False], _JSON_BOOL] = False
     frame: Literal["SFM_INTERNAL"] = "SFM_INTERNAL"
     unit: Literal["arbitrary"] = "arbitrary"
     source: SourceBlock
@@ -351,6 +404,24 @@ class VisualRunRecord(VersionedModel):
     display: DisplayBlock
     claims: list[str] = Field(default_factory=list)
     provenance: ProvenanceRecord
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> VisualRunRecord:
+        """The record a file holds: every top-level key must be in the file itself.
+
+        Keyword construction fills ``schema_version``, ``purpose``, ``metric``, ``frame``,
+        ``unit`` and ``claims`` from their defaults, so the training gate need not name them and
+        the dump always holds them. A file is read strictly (§5.1 3): a default never stands in
+        for a key the file does not carry, so a ``visual.json`` that has lost ``metric`` does not
+        load (AD-2, V-T21).
+        """
+        missing = [k for k in cls.model_fields if k not in data]
+        if missing:
+            raise ContractError(
+                f"{cls.__name__}: the record does not carry {', '.join(missing)}; a "
+                f"{VISUAL_FILE} states every key itself (docs/PHASE9_CONTRACT.md §4.2)"
+            )
+        return super().from_dict(data)
 
     @field_validator("visual_id")
     @classmethod
@@ -377,6 +448,12 @@ class VisualRunRecord(VersionedModel):
             raise ValueError(f"provenance assets {outside} are not inside the run directory")
         if self.trainer.profile.data_factor != self.trainer_input.data_factor:
             raise ValueError("trainer.profile.data_factor differs from trainer_input.data_factor")
+        allowed = DATA_FACTORS[self.source.kind]
+        if self.trainer_input.data_factor not in allowed:
+            raise ValueError(
+                f"data_factor {self.trainer_input.data_factor} is not allowed for kind "
+                f"{self.source.kind} (allowed: {', '.join(map(str, allowed))}; §5.7)"
+            )
         if self.trainer_input.sparse_txt_model_sha256 != self.sfm.model_sha256:
             raise ValueError("trainer_input.sparse_txt_model_sha256 differs from sfm.model_sha256")
         if self.source.kind != "video360" and (
@@ -491,10 +568,19 @@ def _sha_size(path: Path) -> tuple[str, int]:
     return sha256_file(path), path.stat().st_size
 
 
+def _raise(e: OSError) -> None:
+    raise e
+
+
 def _walk_tree(directory: Path) -> list[Path]:
-    """Every file under *directory*; a directory symlink or a non-regular file is refused."""
+    """Every file under *directory*; a directory symlink or a non-regular file is refused.
+
+    ``os.walk`` skips a directory it cannot list unless ``onerror`` says otherwise; a directory
+    that was not read is one that was not checked, so its ``OSError`` is raised (and becomes
+    ``ContractError`` in ``check_visual_tree``).
+    """
     files: list[Path] = []
-    for dirpath, dirnames, filenames in os.walk(directory, followlinks=False):
+    for dirpath, dirnames, filenames in os.walk(directory, onerror=_raise, followlinks=False):
         here = Path(dirpath)
         for d in dirnames:
             if (here / d).is_symlink():
@@ -549,6 +635,19 @@ def check_visual_tree(directory: str | Path, rec: VisualRunRecord) -> None:
                     f"{p}: sha256 {got}, but the record says "
                     f"{rec.trainer_input.sparse_bin_sha256[name]}"
                 )
+        # §5.3 4 and AD-5: the trainer input's model is these three files in sparse/0 and
+        # nothing else (no rigs.bin, frames.bin or *.txt, no second model directory).
+        bin_dir = d / SPARSE_BIN_DIR
+        for where, expected in (
+            (bin_dir.parent, [bin_dir.name]),
+            (bin_dir, sorted(SPARSE_BIN_FILES)),
+        ):
+            held = sorted(p.name for p in where.iterdir())
+            if held != expected:
+                raise ContractError(
+                    f"{where}: holds {held}, where the trainer input holds exactly {expected} "
+                    "(docs/PHASE9_CONTRACT.md §5.3 4)"
+                )
         for p in _walk_tree(d):
             if is_ply_file(p):
                 require_sfm_internal_ply(p)
@@ -563,7 +662,12 @@ def check_visual(directory: str | Path) -> VisualRunRecord:
     ``visual.json`` or with one that does not load strictly, and everything
     ``check_visual_tree`` refuses.
     """
-    d = Path(directory)
+    try:
+        # Resolved first: ".", "<id>.partial/model/.." or a symlink name a .partial directory
+        # just as its own name does (AD-10: every consumer refuses a .partial).
+        d = Path(directory).resolve()
+    except (OSError, RuntimeError) as e:  # RuntimeError: a symlink loop before Python 3.13
+        raise ContractError(f"{directory}: cannot resolve the path ({e})") from e
     if d.name.endswith(PARTIAL_SUFFIX):
         raise ContractError(
             f"{d}: a {PARTIAL_SUFFIX} directory is an unfinished write, not a visual run"

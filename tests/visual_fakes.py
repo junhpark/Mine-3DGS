@@ -267,7 +267,7 @@ def visual_record_dict(visual_id: str, run_dir: Path, *, model_path: Path) -> di
         display={
             "up_axis_rotation": [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
             "method": "mean_camera_up_v1",
-            "inputs": {"camera_count": 3, "mean_up": [0.0, 0.0, 3.0]},
+            "inputs": {"camera_count": 3, "mean_up": [0.0, 0.0, 1.0]},
             "applied_to_model_file": False,
         },
         provenance=ProvenanceRecord(
