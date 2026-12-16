@@ -1418,6 +1418,45 @@ PO 결정이 필요하다.
 * walk-through 의 장면 설명 (벽 거리, centerline, frustum) 은 합성 fixture (`core/synthetic.py`) 의 값이다. fixture 가
   바뀌면 테스트가 실패하고 ACCEPTANCE 를 고쳐야 한다.
 
+### 12.8 Phase 9 계약의 개정 표시 (2026-12-16)
+
+Phase 9 계약 (`docs/PHASE9_CONTRACT.md` §14) 이 이 계약을 시각용 모드에 한해 개정한다. §0–§11·§13 의 본문은 고치지
+않았다 (Phase 9 #21). 효력: Phase 9 계약 freeze (PO 결정 2026-12-16, PO 가 그 PR 을 merge 한 때) 부터다. 측정용
+`viz view`·`viz export` 의 규칙은 그대로다. 아래 `:N` 은 이 파일의 줄이고, 코드 줄 (`viz/viser_adapter.py:166-170`) 은 base
+`359c388` 기준이다 (이 계약의 인용 규칙이 정한 base `d0792f02` 에는 그 파일이 없다).
+
+* R1 (§1 목적 1, `:49`): `viz view-visual` 은 `check_visual` 을 통과한 `visual/<id>/` 하나를 `SFM_INTERNAL` 장면에
+  "NOT METRIC — arbitrary scale" 배너와 함께 그린다.
+* R2 (AD-5, `:126-127`): 시각용 모드의 기대 label 은 `SFM_INTERNAL` 이고 그 밖의 label 을 거부한다.
+* R3 (§5.1 frame 판정, `:299-300`): 시각용 장면의 `expected` 는 `"SFM_INTERNAL"` 이고 dataset 대신 `visual.json` 에
+  바인딩된다.
+* R4 (§5.4.2 `.ply` header, `:453-454`): 시각용 `.ply` export 의 header 에는 `comment minegs frame=SFM_INTERNAL` 이 있다.
+* R5 (§4.1 `verify-export`, `:217`): `visual_export.json` 이 있는 디렉터리도 같은 방식으로 검사한다. `export.json` 과 둘
+  다 있으면 `ContractError` (2) 다.
+* R12 (§4.2 `SceneDescription`, `:228-229`): `viz view-visual --describe` 는 `dataset` 대신
+  `visual {visual_id, visual_json_sha256}` 를 담고 `display` 는 `frame: "SFM_INTERNAL"`, `unit: "arbitrary"`,
+  `metric: false` 다.
+* R13 (§5.3.3, `:408-411`): 시각용 모드에 한해 SfM `points3D` 를 `sparse_points` layer 로 그린다.
+* R14 (§5.4 export 형식, `:434`): `viz export-visual` 의 입력은 `check_visual` 을 통과한 `visual/<id>/` 이고, 형식별
+  writer·decoder·양자화를 재사용한다.
+* R6 (§6 `viz export`, `:637-638`)·R7 (§4.1 `ExportRecord`, `:180`): 개정 없음 (Phase 9 #16·#17: 별도 `viz export-visual`
+  과 `VisualExportRecord`).
+* R10 (코드, 계약 문장의 개정이 아님): 측정용 viewer server (`viz/viser_adapter.py:166-170`) 를 `viz/viser_guard.py` 의
+  `new_server` 로 만든다: 첫 listen 부터 share 요청을 거부하고, page 자신의 Origin 이 아닌 websocket 은 1008 로 닫고
+  그 message 를 처리하지 않는다. `new_server` 가 server 를 돌려주기 전에 Share 버튼을 숨기고 share handler 를 지운다.
+  이 계약의 non-goal (`:59`) 과 AD-9 를 지키는 수정이고 장면의 내용·판정은 그대로다. Phase 9 밖의 별도 PR
+  (`claude/viewer-guard`, Phase 9 #25, PR #33) 이 했다. `viz view` 의 사용법은 둘이 바뀐다: `bindable_port` 가 고른 port 가
+  80 이면 `ContractError` (2) 이고, SSH port-forward 는 같은 port 번호로만 된다 (그 PR 이 둘을 §12.2 에, port-forward
+  를 README·`docs/PHASE8_ACCEPTANCE.md`·`cli/viz.py` 의 `view` docstring 에 적었다). 테스트 함수·assert 는 그대로이고,
+  test-support `tests/phase8_scene.py` 의 recording stand-in 에 `new_server` recorder 를 더했다 (Phase 9 §14 R10, §13.4 F13).
+* R15·R16·R20 (코드, 이 계약 문장의 개정이 아님): raw PLY diagnostic 경로 (`eval geometry --diagnostic`·`eval sections`·
+  `dataset centerline-extract`) 와 reference 자리 (`eval geometry --tls-ply`·`eval register --reference-ply`, R20) 가 frame
+  comment 없이 3DGS property 를 가진 PLY 를 거부한다 (Phase 9 #14 (ii')·O-18, 구현은 Phase 9 V1). 이 계약의 `.ply` export
+  도 거기에 걸린다. §5.4.2 의 "배포 파일이 `LOCAL_METRIC` 으로 평가에 다시 들어올 수 없다" (`:459-461`) 와 어긋나지 않고,
+  diagnostic 경로에서는 그 문장을, reference 자리 (export 를 `TLS_GLOBAL` 좌표로 쓰던 곳) 에서는 그 뜻을 참으로 만든다.
+* 개정하지 않는다: §1 non-goal (`:59`), §13 #1·#2 (base `359c388` 의 `:1387-1388`. 이 소절이 그 앞에 들어가 이 파일에서는
+  아래로 밀린다), §5.3.4 문구 guard, T1–T45 (Phase 9 §14 "개정하지 않는다").
+
 ## 13. PO 결정이 필요한 항목
 
 결정 전에는 오른쪽 기본값이 계약이다. 어느 결정이든 계약 개정과 ARCHITECTURE §14 기록으로만 바뀐다.
