@@ -507,15 +507,28 @@ end-to-end MVP(v0.1) → **3** 영상·360 독립 재구성 → **4** Advanced G
   A7). (2) Phase 8 viewer 배너 `DISPLAY_ONLY` 의 "(Phase 7 is not implemented)" 를 "(the viewer does not show
   change)" 로 바꾼다. Phase 7 이 구현된 뒤에도 viewer 는 change 를 보이지 않는다 (Phase 8 계약 §5.3.4 한 줄 개정).
   근거: [docs/PHASE7_CONTRACT.md](PHASE7_CONTRACT.md), [docs/PHASE8_CONTRACT.md](PHASE8_CONTRACT.md).
-* 2026-12-15 — Phase 9 V0 계약 초안 (PO freeze 전, 구현 없음): TLS 없이 일반 영상·360 (스티칭된 equirectangular)·
-  사진 묶음에서 3DGS 를 만드는 **시각용 문**을 측정 경로와 따로 둔다. Phase 3 의 frameset·SfM 은 바꾸지 않고 쓴다.
-  그 뒤의 시각용 학습 문이 `visual/<id>/` 에 모델과 `visual.json` 을 쓴다 (`SFM_INTERNAL`, `metric: false`, 단위
-  arbitrary, 화면 표시 "NOT METRIC"). 시각용 경로는 manifest·dataset·`run.json` 을 만들지 않는다. 측정용으로 가는 길은
-  기존 `eval register` → `dataset from-sfm` 하나뿐이고 우회 flag 는 없다. 실행 런처 (`minegs gui`) 는 127.0.0.1 Viser
-  화면 하나에 얹은 CLI 껍데기다: 계약의 allowlist 명령만 인자 목록으로 부르고 (shell 없음), 상태는 디스크 record 에서만
-  읽고, 한 번에 한 단계만 돌리고, 취소하면 자식 프로세스 트리 전체를 끝낸다. 기존 계약의 개정 (시각용 모드에 한해
-  Phase 8 §5.1·AD-5 의 `SFM_INTERNAL` 거부, §4.2 `SceneDescription` 의 frame·dataset, §5.3.3 의 `points3D`, §5.4 의
-  run 바인딩을 여는 것, Phase 3 §1.2 non-goal "viewer/web" 등) 은 계약 §14 에 적었고 **PO freeze 뒤에만 효력이 있다**.
-  Windows 실행 경로는 감사로 정하지 못했다 (PO 결정 #2).
-  근거: [docs/PHASE9_CONTRACT.md](PHASE9_CONTRACT.md).
+* 2026-12-16 — Phase 9 계약 freeze (C0, PO 결정 2026-12-16; 효력은 PO 가 PR #31 을 merge 한 때부터, 구현 없음): TLS
+  없이 일반 영상·360 (스티칭된 equirectangular)·사진 묶음에서 3DGS 를 만드는 **시각용 문**을 측정 경로와 따로 둔다.
+  Phase 3 의 frameset·SfM 은 바꾸지 않고 쓴다. 그 뒤의 시각용 학습 문이 `visual/<id>/` 에 모델과 `visual.json` 을 쓴다
+  (`SFM_INTERNAL`, `metric: false`, 단위 arbitrary, 화면 표시 "NOT METRIC"). 시각용 경로는 manifest·dataset·`run.json`
+  을 만들지 않는다. 측정용으로 가는 길은 기존 `eval register` → `dataset from-sfm` 하나뿐이고 우회 flag 는 없다. 실행
+  런처 (`minegs gui`) 는 127.0.0.1 Viser 화면 하나에 얹은 CLI 껍데기다: 계약의 allowlist 명령만 인자 목록으로 부르고
+  (shell 없음), 상태는 디스크 record 에서만 읽고, 한 번에 한 단계만 돌리고, 취소하면 자식 프로세스 트리 전체를 끝낸다.
+  PO 결정 (계약 §13): #2 PO 데스크톱은 WSL2 안 native (같은 interpreter, V4 runbook 은 WSL2 기준). #4 `data_factor` 는
+  입력별 (video360 1, video·image_set 2 또는 4; 기본 4 는 계약의 읽기, 계약 §13.4 F1). #10·#11 COLMAP 4.0.4 고정, CI
+  `visual-real` 은 4.0.4 CPU 소스 빌드 + prefix 캐시 (`Dockerfile.gpu` 를 4.0.0 그대로 두는 것은 계약의 읽기, §13.4 F2).
+  #14 시각용 PLY 에 `SFM_INTERNAL` frame comment, 그리고 raw PLY diagnostic 경로 (`eval geometry --diagnostic`·
+  `eval sections`·`dataset centerline-extract`) 가 frame comment 없는 3DGS PLY 를 거부한다. #25 측정용 viewer 에도
+  share·Origin guard. 나머지 #1–#31 은 계약 추천대로다. 기존 계약 개정 (계약 §14, 효력은 freeze 부터): Phase 8
+  R1–R5·R12–R14 (시각용 모드에 한해 §1 목적 1, AD-5·§5.1 의 `SFM_INTERNAL` 거부, §5.4.2 `.ply` header, §4.1
+  `verify-export`, §4.2 `SceneDescription`, §5.3.3 `points3D`, §5.4 run 바인딩) 는 Phase 8 §12.8 에, Phase 3 R8 (§1.2
+  non-goal "viewer/web") 은 Phase 3 §17.7 에 표시했다. R6·R7·R11 은 개정 없음. 코드 행 R9·R15·R16
+  (`dataset centerline-extract` 의 `SFM_INTERNAL` 거부, `to_tls`·centerline 의 frame comment 없는 3DGS PLY 거부) 은 V1,
+  R10 (측정용 viewer server guard) 은 아래 별도 PR 이 한다. R17·R18 은 (ii') 가 좁히는 ROADMAP §1A·§1C 의 raw PLY 문장이고 표시는
+  V1 의 ROADMAP §6 행이 맡는다. R19 는 README 의 같은 표 행이고 V1 이 고친다. PO 확인이 남은 해석은 계약 §13.4
+  (F1–F12) 이고 merge 로 그 읽기대로 freeze 된다. freeze 리뷰에서 찾은 O-18 (metric 소비자의 reference 자리인
+  `eval geometry --diagnostic --tls-ply`·`eval register --reference-ply` 가 시각용 PLY 를 거부하지 않음) 은 PO 결정을
+  기다리는 열린 항목이고, 닫히기 전에는 "refused by every metric consumer" 가 그 자리를 덮지 않는다 (계약 §11). Phase 9
+  밖의 별도 작업: `claude/viewer-guard` (#25, V2 전), `claude/gates-wsl2` (`docs/GATES.md` 의 WSL2 절, 문서만), GitHub
+  issue #32 (`Dockerfile.gpu` 의 OpenImageIO), #20·#24 의 작은 수정 PR. 근거: [docs/PHASE9_CONTRACT.md](PHASE9_CONTRACT.md).
 * 보류 — GLUEMAP: 갱도 조건에 특화되나 의존성 무거움. Phase 2 이후 experimental 백엔드.

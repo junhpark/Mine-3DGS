@@ -943,3 +943,15 @@ T37·T38 의 guard 4개도 mutation check 로 load-bearing 임을 확인했다.
 §12 의 real G2 조건은 하나도 충족되지 않았다. 합성 터널, 대체 SfM, 대체 학습, 대체 렌더러이고,
 image-only gate 의 `real_data_validation_status` 는 `pending_human_inspection` 이다 — 사람이 아직
 보지 않았고, 이 저장소의 어떤 코드도 그 값을 다른 것으로 쓰지 않는다(T28).
+
+### 17.7 Phase 9 계약의 개정 표시 (2026-12-16)
+
+Phase 9 계약 (`docs/PHASE9_CONTRACT.md` §14) 이 이 계약에 대해 적은 개정이다. §1–§16 의 본문은 고치지 않았다
+(Phase 9 #21). 효력: Phase 9 계약 freeze (PO 결정 2026-12-16, PO 가 그 PR 을 merge 한 때) 부터다. 아래 `:N` 은 이
+파일의 줄이다.
+
+* R8 (§1.2 non-goal "viewer/web", `:45`): Phase 3 자신의 범위는 그대로다. Phase 8 (viewer) 과 Phase 9 (시각용
+  viewer·런처) 가 Phase 3 산출물 위에 viewer/web 을 올리고, 그 계약이 각자의 규칙을 정한다.
+* Phase 9 는 frameset·SfM 의 library 함수 (`build_frameset`·`run_sfm`) 를 바꾸지 않고 부른다. §7 (`:433-489`, 특히
+  `:461` "`SFM_INTERNAL → TLS_GLOBAL` 은 언제나 측정이다"), AD-1 (`:166-199`), §6 (`:427`), §1.3 (`:48-57`) 은 개정하지
+  않는다.
