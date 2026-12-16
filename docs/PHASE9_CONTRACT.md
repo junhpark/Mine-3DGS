@@ -22,7 +22,11 @@
     앞.
   * `docs/PHASE3_CONTRACT.md`: §17.7 소절 (14 줄). base 945 행 (§17.6 의 끝, 파일 끝) 뒤.
 
-  그래서 이 branch 에서는 그 삽입 뒤의 줄이 밀린다 (예: ROADMAP `:466` → 467, Phase 8 `:1387-1388` → 1426-1427). 이
+  그래서 이 PR 의 삽입만 보면 (base `359c388` 에 이 PR 의 diff) 그 뒤 줄이 밀린다 (예: ROADMAP `:466` → 467, Phase 8
+  `:1387-1388` → 1426-1427). main 에는 이 PR 보다 먼저 GitHub PR #33 (`80c8013`) 이 Phase 8 §12.2 끝 (base 1089 행 뒤)
+  에 40 줄을 넣었고 이 branch 는 그 main (`928a0a2`) 을 merge 했다. 그래서 이 branch 와 이 PR 의 merge 뒤 main 에서는
+  Phase 8 의 base 1089 행 뒤 줄이 40 줄, base 1379 행 뒤 줄이 모두 79 줄 밀린다 (§12.8 은 1421 행부터, §13 #1·#2 는
+  1466-1467). 이
   문서가 인용하는 줄 가운데 삽입 뒤에 있는 것은 ROADMAP (`:466`·`:525-529`·`:634-636`·`:1037-1040`) 과 Phase 8 §13
   (`:1387-1388`) 이다. 둘 다 base 번호로 읽는다 (`git show 359c388:<path>`). 이 문서가 인용하는 ARCHITECTURE 줄은 모두
   삽입 앞이고, README (`:383`·`:433-435`) 는 이 PR 이 바꾸지 않는다.
@@ -131,7 +135,7 @@ TLS_GLOBAL` 은 언제나 측정이다" (`docs/PHASE3_CONTRACT.md:461`) 다. 실
   변경도 하지 않는다. 단 §14 개정 목록에서 PO 가 승인한 것은 예외다: raw PLY diagnostic 경로의 거부 추가 (#14 (ii'),
   §14 R15·R16), `dataset centerline-extract` 의 `SFM_INTERNAL` 거부 (#15, R9), reference 자리
   (`eval geometry --tls-ply`·`eval register --reference-ply`) 의 거부 추가 (O-18, R20). 측정용 viewer 의 share·Origin 수정
-  (#25, R10) 은 Phase 9 밖의 별도 PR (`claude/viewer-guard`) 이 한다.
+  (#25, R10) 은 Phase 9 밖의 별도 PR (`claude/viewer-guard`, GitHub PR #33, merge `80c8013`) 이 했다.
 * 근거 없는 새 숫자 (threshold·허용치·하한·프로파일 값, 지시서 §1·§3.3 #4). 숫자가 필요한 곳에는 그 숫자가 어디서
   올지 (upstream 줄, 테스트가 정하는 근거) 를 적고, 해당 단계에서 정한다.
 * Phase 8 후속 지시서 (축 변환·chunk set export·변화 layer·원격 접속) 와 동시에 진행하는 것. 두 작업이 같은
@@ -507,8 +511,8 @@ interpreter (`sys.executable`) 실행 그대로 돈다. 그래서 trainer 는 Li
   Origin 없음은 1008 로 닫고, 그 client 의 message 는 (닫힘이 닿기 전에 도착한 것도) 하나도 처리하지 않는다.
   닫기만으로는 모자란다 (§2.7 D3). 둘 다 private API 를 쓰므로 `viser>=1.1.1,<1.2` 고정과 attribute·signature
   guard 테스트로 묶는다.
-  **구현은 Phase 9 밖에 하나만 있다** (#25, 2026-12-16). Phase 9 V2 보다 먼저 오는 별도 PR (`claude/viewer-guard`)
-  이 모듈 `minegs/viz/viser_guard.py` 를 넣는다. Phase 9 가 기대는 것은 그 모듈의 다음 면뿐이다. (i) server 는
+  **구현은 Phase 9 밖에 하나만 있다** (#25, 2026-12-16). Phase 9 V2 보다 먼저 온 별도 PR (`claude/viewer-guard`)
+  이 모듈 `minegs/viz/viser_guard.py` 를 넣었다. Phase 9 가 기대는 것은 그 모듈의 다음 면뿐이다. (i) server 는
   `new_server(viser, *, host, port, …)` 로만 만들고, 돌려받은 server 에는 (a)·(b) 가 모두 걸려 있다. 그 가운데 첫
   listen 부터 걸린 것은 share 요청 거부와 (b) 다. `viser.ViserServer(...)` 를 만든 뒤 guard 를 거는 방식은 쓰지
   않는다: viser 생성자가 이미 listen 하므로 (`viser/_viser.py:1295`) 그 사이에 붙은 client 는 guard 밖이다. Share
@@ -519,9 +523,10 @@ interpreter (`sys.executable`) 실행 그대로 돈다. 그래서 trainer 는 Li
   멈추고 `MissingDependencyError` (exit 4) 다. 런처와 시각용 viewer 는 시작하지 않는다 (fail-closed, §6).
   `new_server` 가 listen 전에 거부하는 그 밖의 입력 (`ContractError`, exit 2. PR #33 에서는 127.0.0.1 밖 host·port
   80·`share` 인자) 은 그 PR 이 정하고, Phase 9 는 그 거부를 그대로 전한다 (§6). 그 모듈의 내부 (class·hook·속성
-  목록·docstring) 는 이 계약이 정하지 않는다. 그 PR 은 GitHub PR #33 (commit `88cf6f6`) 이고 이 문서 시점에 merge
-  되지 않았다. merge 된 API 가 이 면과 다르면 V2 는 그것에 기대기 전에 지시서 §6 S1 로 보고한다. 측정용
-  `viz/viser_adapter.serve` 는 server 를 `new_server` 로 만든다 (§14 R10). **런처와 시각용 viewer
+  목록·docstring) 는 이 계약이 정하지 않는다. 그 PR 은 이 PR (#31) 보다 먼저 main 에 merge
+  되었다 (squash `80c8013`, 2026-12-16). `80c8013` 의 `minegs/`·`tests/` 는 이 문서가 읽은 PR head `88cf6f6` 의 것과
+  같다 [ran, `git diff 88cf6f6 80c8013 -- minegs tests` 가 비어 있음]. 이 면이 바뀌면 V2 는 그것에 기대기 전에 지시서
+  §6 S1 로 보고한다. 측정용 `viz/viser_adapter.serve` 는 server 를 `new_server` 로 만든다 (§14 R10). **런처와 시각용 viewer
   (`viz view-visual`) 도 server 를 `new_server` 로 만든다.** Phase 9 는 guard 를 다시 구현하지 않는다.
 * **AD-13 GUI 는 표시일 뿐이다.** viser 서버는 `disabled`·dropdown options·number 범위를 강제하지 않는다 (§2.7 D4).
   그래서 모든 콜백은 실행 직전에 서버에서 전제조건 (CUDA 등) 과 모든 입력값을 다시 검증한다 (§15.2). 사용자 문자열
@@ -1504,7 +1509,7 @@ CLI 는 바꾸지 않는다 (범위 밖 발견).
 | V-T59 | #14 (ii') `eval`: 합성 metric dataset 과 함께, frame comment 가 없고 3DGS property 를 가진 PLY (시각용 모델에서 comment 줄만 지운 것, upstream 형식의 comment 없는 PLY, Phase 8 `.ply` export) 를 `eval geometry --diagnostic`·`eval sections` 에 넣으면 → 2, `PLY has no frame comment` 와 property 이름, `assuming LOCAL_METRIC` 없음, `SectionRecord`·`geometry.json` 없음. 네 property 를 하나씩만 가진 PLY 도 각각 → 2. 3DGS property 가 없는 comment 없는 PLY (xyz 만) 는 base 와 같이 exit 0 이고 `assuming LOCAL_METRIC` note 가 있다 (판정 불변) | (ii') 검사를 지운 변종 → exit 0 (m²) → 실패. property 를 넷 모두 요구하는 변종 → 하나만 가진 경우가 통과 → 실패. 모든 `UNKNOWN` 을 거부하는 변종 (#14 (ii)) → xyz 만인 PLY 의 단언이 실패 | V1 |
 | V-T60 | #14 (ii') `dataset centerline-extract`: V-T59 의 3DGS PLY → 2, 같은 문구, CSV 를 쓰지 않음. 3DGS property 가 없는 comment 없는 PLY 는 base 와 같이 exit 0 이고 CSV frame 이 `TLS_GLOBAL` 이다. `SFM_INTERNAL` PLY 는 V-T6 이 rmf 문구로 덮는다 | (ii') 검사를 지운 변종 → exit 0 `length=… m` → 실패 | V1 |
 | V-T61 | `--data-factor` (#4): 주지 않으면 video·image_set 은 4, video360 은 1 이 trainer argv (`--data_factor`) 와 record (`trainer.profile.data_factor`·`trainer_input.data_factor`) 에 들어간다. video·image_set 에 `--data-factor 2` → 값 2 가 들어간다. video360 에 2·4, video·image_set 에 1·3 → exit 2, 아무것도 쓰지 않음. `data_factor` 만 다른 재실행은 학습 단계를 건너뛰지 않고 새 `visual/<id>/` 를 쓴다 | kind 와 상관없이 4 를 쓰는 변종, 허용 집합 검사를 지운 변종, 재개 비교에서 `data_factor` 를 뺀 변종 → 실패 | V1 |
-| V-T62 | O-18 `eval geometry` reference 자리 (§5.1 2b): 합성 metric dataset 과 유효한 PRED (그 dataset 의 `init_points.ply`, `LOCAL_METRIC`) 로 `eval geometry … --tls-ply REF --diagnostic --no-holdout-only --out OUT` (§2.3 E2d 와 같은 모양) 을 부른다. REF = 시각용 모델 PLY (`SFM_INTERNAL`, 3DGS property 있음) → 2, rmf 문구 (`is in SFM_INTERNAL`). 3DGS property 없이 `SFM_INTERNAL` 라벨만 가진 PLY (xyz 만) 도 → 2 (frame 이 정한다). REF = frame comment 가 없고 3DGS property 를 가진 PLY (V-T59 의 세 종류: 시각용 모델에서 comment 줄만 지운 것, upstream 형식의 comment 없는 PLY, Phase 8 `.ply` export) → 2, `PLY has no frame comment` 와 property 이름, `assuming LOCAL_METRIC` 없음. 네 property 를 하나씩만 가진 PLY 도 각각 → 2. 모든 거부에서 `OUT` 이 없고 출력에 `acc median` 이 없다. `--diagnostic` 없는 경우는 문구가 base 그대로임을 단언한다 (§5.1 2b, 4). raw PLY PRED 는 `--diagnostic` 이 없으면 reference 를 읽기 전에 `SURFACE_REQUIRED` 로 거부되므로 (`eval/geometry/evaluate.py:138-139`) 이 경우의 PRED 는 `tests/test_depth_render.py:558-562` 와 같이 만든 검증된 surface (`make_run` → `render_depths` (`StandInRenderer`) → `build_depth_surface`) 이고, dataset 은 protocol 이 `geometry_accuracy` 를 허용하는 합성 dataset (`synthetic` fixture, `tests/conftest.py:44-49`; `tests/test_depth_render.py:543-546`), holdout 은 기본값이다 (`tests/test_depth_render.py:564-574` 와 같은 모양). 그 PRED 로 위 두 종류의 REF 를 `--diagnostic` 없이 주면 → 2, base `wrong_frame` 문구 (`not TLS_GLOBAL`) 이고 rmf 문구와 `PLY has no frame comment` 가 없다. base 에서 이 경로는 `:198` 에 닿아 그 문구를 낸다 [ran]. 판정 불변: 3DGS property 가 없는 comment 없는 REF (`raw/tls_full.ply` 에서 comment 줄만 지운 것) 와 `SOURCE` 라벨 REF (`raw/tls_full.ply` 의 좌표에 `core/synthetic_staging.py:490-491` 이 쓰는 frame 을 단 것) 는 `--diagnostic` 에서 base 와 같이 exit 0 이고 `not TLS_GLOBAL` note 가 있다 (`SOURCE` 는 base 에서 [ran]). `TLS_GLOBAL` REF 는 exit 0 이고 그 note 가 없다. `LOCAL_METRIC` REF 는 기존 `tests/test_depth_render.py:556-583` 이 그대로 덮는다 (고치지 않는다) | 2b 의 `eval geometry` 검사를 지운 변종 → `--diagnostic` 에서 exit 0 (mm 숫자) → 실패. property 를 넷 모두 요구하는 변종 → 하나만 가진 PLY 가 통과 → 실패. 검사를 `--diagnostic` 과 상관없이 기존 `TLS_GLOBAL` 판정 앞에 두는 변종 → `--diagnostic` 없는 경우 문구가 rmf·`PLY has no frame comment` 로 바뀌어 단언이 실패. `TLS_GLOBAL` 이 아닌 reference 를 `--diagnostic` 에서 모두 거부하는 변종 → comment 없는 xyz REF·`SOURCE` REF 단언과 기존 `tests/test_depth_render.py:576-583` 이 실패. `SFM_INTERNAL` 에 쓰는 `require_metric_frame` 을 모든 frame 에 부르는 변종 (`core/frames.py:56-57` 이 metric frame 밖을 모두 거부한다) → comment 없는 xyz REF·`SOURCE` REF 단언이 실패 | V1 |
+| V-T62 | O-18 `eval geometry` reference 자리 (§5.1 2b): 합성 metric dataset 과 유효한 PRED (그 dataset 의 `init_points.ply`, `LOCAL_METRIC`) 로 `eval geometry … --tls-ply REF --diagnostic --no-holdout-only --out OUT` (§2.3 E2d 와 같은 모양) 을 부른다. REF = 시각용 모델 PLY (`SFM_INTERNAL`, 3DGS property 있음) → 2, rmf 문구 (`is in SFM_INTERNAL`). 3DGS property 없이 `SFM_INTERNAL` 라벨만 가진 PLY (xyz 만) 도 → 2 (frame 이 정한다). REF = frame comment 가 없고 3DGS property 를 가진 PLY (V-T59 의 세 종류: 시각용 모델에서 comment 줄만 지운 것, upstream 형식의 comment 없는 PLY, Phase 8 `.ply` export) → 2, `PLY has no frame comment` 와 property 이름, `assuming LOCAL_METRIC` 없음. 네 property 를 하나씩만 가진 PLY 도 각각 → 2. 모든 거부에서 `OUT` 이 없고 출력에 `acc median` 이 없다. `--diagnostic` 없는 경우는 문구가 base 그대로임을 단언한다 (§5.1 2b, 4). raw PLY PRED 는 `--diagnostic` 이 없으면 reference 를 읽기 전에 `SURFACE_REQUIRED` 로 거부되므로 (`eval/geometry/evaluate.py:138-139`) 이 경우의 PRED 는 `tests/test_depth_render.py:558-562` 와 같이 만든 검증된 surface (`make_run` → `render_depths` (`StandInRenderer`) → `build_depth_surface`) 이고, dataset 은 protocol 이 `geometry_accuracy` 를 허용하는 합성 dataset (`synthetic` fixture, `tests/conftest.py:44-49`; `tests/test_depth_render.py:543-546`), holdout 은 기본값이다 (`tests/test_depth_render.py:564-574` 와 같은 모양). 그 PRED 로 위 두 종류의 REF 를 `--diagnostic` 없이 주면 → 2, base `wrong_frame` 문구 (`not TLS_GLOBAL`) 이고 rmf 문구와 `PLY has no frame comment` 가 없다. base 에서 이 경로는 `:198` 에 닿아 그 문구를 낸다 [ran]. 판정 불변: 3DGS property 가 없는 comment 없는 REF (`raw/tls_full.ply` 에서 comment 줄만 지운 것) 와 `SOURCE` 라벨 REF (`raw/tls_full.ply` 의 좌표에 `core/synthetic_staging.py:490-491` 이 쓰는 frame 을 단 것) 는 `--diagnostic` 에서 base 와 같이 exit 0 이고 `not TLS_GLOBAL` note 가 있다 (`SOURCE` 는 base 에서 [ran]). `TLS_GLOBAL` REF 는 exit 0 이고 그 note 가 없다. `LOCAL_METRIC` REF 는 기존 `tests/test_depth_render.py:556-583` 이 그대로 덮는다 (고치지 않는다) | 2b 의 `eval geometry` 검사를 지운 변종 → `--diagnostic` 에서 exit 0 (mm 숫자) → 실패. property 를 넷 모두 요구하는 변종 → 하나만 가진 PLY 가 통과 → 실패. 검사를 `--diagnostic` 과 상관없이 기존 `TLS_GLOBAL` 판정 앞에 두는 변종 → `--diagnostic` 없는 경우 문구가 rmf·`PLY has no frame comment` 로 바뀌어 단언이 실패. `TLS_GLOBAL` 이 아닌 reference 를 `--diagnostic` 에서 모두 거부하는 변종 → comment 없는 xyz REF·`SOURCE` REF 단언과 기존 `tests/test_depth_render.py:576-583` 이 실패. `SFM_INTERNAL` 에 쓰는 `require_metric_frame` 을 모든 frame 에 부르는 변종 (`core/frames.py:56-57` 이 metric frame 밖을 모두 거부한다) → comment 없는 xyz REF·`SOURCE` REF 단언이 실패. `SFM_INTERNAL` 을 3DGS property 가 있을 때만 거부하는 변종 → xyz 만인 `SFM_INTERNAL` REF 가 `--diagnostic` 에서 exit 0 → 실패 | V1 |
 | V-T63 | O-18 `eval register` reference 자리 (§5.1 2b): stand-in SfM 과 `known_target` 대응점으로 만든 합성 장면 (기존 `tests/phase4_scene.py:69-107` 의 `video_scene` 과 같은 방식. 그 파일은 고치지 않는다) 으로 CLI `eval register SFM OUT --basis known_target --targets … --targets-tls … --reference-ply REF` 를 부른다. REF = 시각용 모델 PLY (`SFM_INTERNAL`) → 2, rmf 문구. 3DGS property 없이 `SFM_INTERNAL` 라벨만 가진 PLY (xyz 만) → 2, rmf 문구. REF = frame comment 가 없고 3DGS property 를 가진 PLY (V-T62 와 같은 종류, 네 property 각각 포함) → 2, `PLY has no frame comment` 와 property 이름. 모든 거부에서 `OUT` 디렉터리가 없다 (`registration.json` 도 없다). library `register_sfm(…, reference_ply=REF)` 도 같은 두 거부를 낸다. 판정 불변: `TLS_GLOBAL` REF 는 exit 0 이고 `registration.json` 이 써진다. 그 REF 에서 comment 줄만 지운 PLY (3DGS property 없음, `UNKNOWN`) 와, 같은 좌표에 `LOCAL_METRIC`·`SOURCE` 라벨을 단 PLY 도 base 와 같이 exit 0 이고, 기록의 `diagnostics` 가 `TLS_GLOBAL` 판과 같다 (같은 좌표이고 초기 정합의 RANSAC 은 seed 가 고정이다, `eval/register/initial_alignment.py:43,59`; `LOCAL_METRIC`·`SOURCE` 판은 base 에서 [ran]) | 2b 의 `eval register` 검사를 지운 변종 → exit 0, `registration.json` 이 써짐 → 실패. `SFM_INTERNAL` 을 3DGS property 가 있을 때만 거부하는 변종 → xyz 만인 `SFM_INTERNAL` REF 가 통과 → 실패. property 를 넷 모두 요구하는 변종 → 실패. 모든 `UNKNOWN` 이나 `TLS_GLOBAL` 이 아닌 모든 reference 를 거부하는 변종 → comment 없는 xyz REF 단언이 실패. `TLS_GLOBAL`·`UNKNOWN` 밖의 frame 을 모두 거부하는 변종 → `LOCAL_METRIC`·`SOURCE` REF 단언이 실패. `require_metric_frame` 을 모든 frame 에 부르는 변종 → comment 없는 xyz REF·`SOURCE` REF 단언이 실패 | V1 |
 
 지시서 §5.5 최소 목록과의 대응: §5.1 의 각 거부 → V-T1–V-T6·V-T59·V-T60·V-T62·V-T63; `metric: false` 생략 → V-T21 (키
@@ -1643,9 +1648,8 @@ PO 결정을 반영한 뒤 PO 가 freeze 를 승인하고 merge" 한다. 그래�
   §13, §14 R20 (코드 행, 구현은 V1), Phase 8 §12.8·Phase 3 §17.7 의 참고 줄, ARCHITECTURE §14 항목, ROADMAP Phase 9 행.
   새 해석은 §13.4 F15 다.
 * merge 전 보정 (2026-12-16): guard 의 문장 (§2.7 D2·D3, AD-12, AD-17, §4.5, §6, §7, V-T36·V-T45·V-T46, §14 R10) 을
-  Phase 9 가 기대는 `new_server` 의 면 (AD-12 (i)–(iii)) 으로 맞췄다. `claude/viewer-guard` (PR #33) 는 이 문서 시점에
-  merge 되지 않았으므로 그 내부는 정하지 않는다. merge 된 API 가 그 면과 다르면 V2 가 그것에 기대기 전에
-  지시서 §6 S1 로 보고한다. gsplat release wheel 의 버전 (§2.4 W1a), 한 venv 의 numpy (W6), V4 runbook 의
+  Phase 9 가 기대는 `new_server` 의 면 (AD-12 (i)–(iii)) 으로 맞췄다. `claude/viewer-guard` (PR #33, 이 PR 보다 먼저
+  merge 됨, `80c8013`) 의 내부는 정하지 않는다. 그 면이 바뀌면 V2 가 그것에 기대기 전에 지시서 §6 S1 로 보고한다. gsplat release wheel 의 버전 (§2.4 W1a), 한 venv 의 numpy (W6), V4 runbook 의
   `docs/GATES.md` §11 인용 (§10 V4) 을 더했다. 새 해석은 §13.4 F13·F14 다.
 
 **Phase 9 밖의 별도 작업 (PO 결정 2026-12-16).** Phase 9 의 V 단계가 아니고 이 계약의 G1 에 들어가지 않는다.
@@ -1654,12 +1658,12 @@ PO 결정을 반영한 뒤 PO 가 freeze 를 승인하고 merge" 한다. 그래�
   지키는 수정이고, 측정용 장면의 내용·판정은 바뀌지 않으며, guard 테스트 (`tests/test_viewer_guard.py`) 를 담는다.
   `viz view` 의 사용법은 둘이 바뀐다 (`bindable_port` 가 고른 port 80 의 거부, SSH port-forward 는 같은 port 번호로만,
   §14 R10). 기존 test-support 파일 `tests/phase8_scene.py` 의 recording stand-in 에 `new_server` recorder 를 더한다
-  (테스트 함수·assert 는 그대로, §14 R10, **PO 확인**, §13.4 F13). V2 전에 들어간다 (§14 R10). head 는 `88cf6f6` 이고
-  이 문서 시점에 merge 되지 않았다 (AD-12).
+  (테스트 함수·assert 는 그대로, §14 R10, **PO 확인됨 (2026-12-16, #33 merge)**, §13.4 F13). V2 전에 들어갔다: PO 가
+  2026-12-16 에 merge 했다 (squash `80c8013`, AD-12, §14 R10).
 * `claude/gates-wsl2` PR (GitHub PR #34, 문서만): `docs/GATES.md` 에 E57 gate 를 WSL2 안에서 native (GATES §5) 로 돌리는
   절 (§11) 을 더하고, `docs/PHASE2_E57_G2.md` §1 의 OS 행이 그 §11 을 가리키게 한다. Phase 9 의 G1 과는 무관하다. V4
-  runbook 은 WSL2 공통 설치 단계를 그 §11 에서 인용한다 (§10 V4, §13.4 F14). head 는 `6879b65` 이고 이 문서 시점에
-  merge 되지 않았다.
+  runbook 은 WSL2 공통 설치 단계를 그 §11 에서 인용한다 (§10 V4, §13.4 F14). PO 가 2026-12-16 에
+  merge 했다 (squash `928a0a2`).
 * GitHub issue #32: `Dockerfile.gpu` 의 COLMAP 4.0.0 소스 빌드에 OpenImageIO 가 없다 (§2.4 W14).
 * PO 결정 #20 (`_cli_version` 의 ffmpeg 값) 과 #24 (sequential matcher 의 vocab tree 옵션 이름) 의 작은 수정 PR.
   freeze 시점에는 아직 없다.
@@ -1700,8 +1704,8 @@ PO 결정을 반영한 뒤 PO 가 freeze 를 승인하고 merge" 한다. 그래�
 * README 에 런처 사용법을 넣는다.
 * ARCHITECTURE §13 의 큰 흐름에 9 를 더하고, §2 디렉토리 목록에 `visual/`·`gui/` 를 더한다.
 * `docs/PHASE9_ACCEPTANCE.md` (기록 표는 비워 둔다). **runbook 은 WSL2 기준이다** (#2 (d)).
-  * **공통 설치 단계는 `docs/GATES.md` §11 을 가리키고 다시 적지 않는다** (`claude/gates-wsl2`, GitHub PR #34. 이 문서
-    시점에는 merge 되지 않았으므로 줄이 아니라 절로 인용한다): Windows NVIDIA driver 하나 (WSL 안에 Linux driver 를
+  * **공통 설치 단계는 `docs/GATES.md` §11 을 가리키고 다시 적지 않는다** (`claude/gates-wsl2`, GitHub PR #34, merge
+    `928a0a2`. GATES 의 줄 번호는 뒤의 PR 에서 바뀔 수 있으므로 줄이 아니라 절로 인용한다): Windows NVIDIA driver 하나 (WSL 안에 Linux driver 를
     설치하지 않는다, W12), WSL2 Linux 배포판, WSL 안의 CUDA Toolkit 12.4 (torch `cu124` 와 major 가 같아야 하고 12.4
     면 경고도 없다, W18), §11.4·§11.5 의 설치 순서 (CUDA Toolkit 12.4·gcc 확인 → torch `cu124` → gsplat → `pip install
     --no-build-isolation -r examples/requirements.txt` → minegs. #2 추천과 단계는 같고, §11 은 Toolkit 확인을 torch
@@ -1709,8 +1713,9 @@ PO 결정을 반영한 뒤 PO 가 freeze 를 승인하고 merge" 한다. 그래�
     §11 은 E57 gate (0B·1·2) 를 위한 절이다. Phase 9 runbook 은 거기에 ffmpeg 와 COLMAP 4.0.4 (#10) 설치, minegs 의
     `[viz,export]` (아래), 작업 폴더 위치 (`~/…` 와 `/mnt/<drive>/…`), Windows 브라우저로 런처를 여는 법 (주소는 정확히
     `http://localhost:<port>` 나 `http://127.0.0.1:<port>` 이고 port 는 런처의 port 그대로다, §4.5), §4.5 의 기록 항목을
-    더한다. V4 시점에 §11 이 main 에 없으면 runbook 이 그 단계를 직접 적는다 (**PO 확인**, §13.4 F14).
-  * **`[viz,export]` 는 §11 과 일부러 다르다.** §11 (PR #34 commit `6879b65` 의 §11.5·§11.7) 은 그 venv 에 `[viz]` 를
+    더한다. V4 시점의 §11 이 이 문서가 읽은 `928a0a2` 와 다르면 그때의 §11 을 인용하고 다른 점을 적는다
+    (**PO 확인**, §13.4 F14).
+  * **`[viz,export]` 는 §11 과 일부러 다르다.** §11 (main `928a0a2` 의 §11.5·§11.7) 은 그 venv 에 `[viz]` 를
     넣지 않는다. §11.5 가 적은 이유는 trainer requirements 가 `viser` 를 버전 없이 설치하므로
     (`gsplat:examples/requirements.txt:8`) `[viz]` 의 `viser>=1.1.1,<1.2` 와 부딪칠 수 있다는 것이다. §11.7 은 Windows
     브라우저가 WSL2 안의 `127.0.0.1` 에 닿는지 확인되지 않았다는 것도 든다. Phase 9 는 그것을 §4.5 의 기록으로
@@ -1944,8 +1949,9 @@ V0 은 문서 단계이므로 STOP 의 처리는 "근거와 제안을 적고 PO 
 F1–F8 은 PO 결정 (2026-12-16) 을 본문 규칙으로 옮기며 이 문서가 읽은 곳이다. F9–F12 는 초안의 해석 가운데 번호 결정에
 딸리지 않아 PO 의 "("PO 확인" 해석 포함)" 승인이 덮는지 이 문서가 정할 수 없는 것이다. F13–F14 는 PO 결정 뒤 merge 전의
 보정 (§10 freeze) 에서 생긴 해석이다. F15 는 merge 전의 O-18 결정 (§13.3) 을 본문 규칙으로 옮기며 이 문서가 읽은
-곳이다. PO 가 이 PR 을 merge 하면 아래 읽기대로 freeze 된다. 바꾸려면 merge 전에는 PO 의 지시, merge 뒤에는 계약 개정이
-필요하다.
+곳이다. F13 의 test-support 변경은 PO 가 #33 을 merge 해 확인했다 (2026-12-16, `80c8013`). F13 에 남은 읽기는
+"Phase 9 V1–V4 는 guard 때문에 기존 테스트·test-support 파일을 더 고치지 않는다" 하나다. PO 가 이 PR 을 merge 하면 아래
+읽기대로 freeze 된다. 바꾸려면 merge 전에는 PO 의 지시, merge 뒤에는 계약 개정이 필요하다.
 
 | # | 곳 | PO 결정 | 이 문서의 읽기 | 근거 |
 |---|---|---|---|---|
@@ -1961,8 +1967,8 @@ F1–F8 은 PO 결정 (2026-12-16) 을 본문 규칙으로 옮기며 이 문서�
 | F10 | §9 (b) 1 | (번호 결정 없음. 초안의 해석) | 지시서 §4 V1 완료 조건의 "합성 영상으로 visual run 이 exit 0" 은 실제 ffmpeg·COLMAP 으로 CLI `visual run … --stop-after sfm` 이 exit 0 이고 같은 작업 폴더의 학습을 library (trainer 만 대체) 로 잇는 것이다 | CPU runner 의 CLI 학습은 `NoGpuError` (2) 이고 CLI 에는 대체 flag 가 없다 (§5.3 8·9) |
 | F11 | §9 (b) 3 | (번호 결정 없음. 초안의 해석) | 지시서 §5.2 의 "계약이 정한 하한" 은 V1 PR 이 장면과 함께 정해 §12.2 에 적는 L 이다. V0 는 L 의 값을 정하지 않는다 | 합성 장면은 V1 이 처음 정한다 (지시서 §6 "STOP 이 아닌 것") |
 | F12 | §15.2 끝 | (번호 결정 없음. 초안의 해석. #27 은 바깥 큰따옴표만 정했다) | 지시서 §5.3 의 "세미콜론·&&·따옴표·줄바꿈이 들어간 입력은 명령에 들어가지 않거나 거부된다" 는 줄바꿈·제어문자는 거부하고, 세미콜론·`&&`·따옴표는 argv 원소 하나 안에 남긴다 (shell 없음) 는 뜻이다 | `R&D` 같은 정상 폴더 이름이 있다. list argv + `shell=False` 가 해석을 막는다 (V-T37·V-T38) |
-| F13 | §14 R10 과 "기존 제품 코드의 변경", §10 별도 작업 | #25 "측정용 viewer 도 AD-12 guard … guard 테스트 포함", 지시서 §6 S9 "기존 테스트 (Phase 3·Phase 8 포함) 가 깨지고 계약이 그 변경을 명시하지 않았다 → 기존 테스트를 고치지 않는다. 보고", 지시서 §6 S10 "테스트를 통과시키려면 허용치 완화·skip·fixture 우회가 필요하다 → 보고" | viewer-guard PR 이 test-support 파일 `tests/phase8_scene.py` 의 `install_recording_viser` 에 `new_server` recorder 를 더하는 것은 이 계약이 명시한 변경이므로 S9 의 멈춤에 해당하지 않는다. 그 hook 은 기존 테스트 8 개가 guard 를 거치지 않고 통과하게 하므로 S10 (fixture 우회 → 보고) 에도 걸릴 수 있다. 이 보고를 PO 가 viewer-guard PR 과 함께 받으면 S10 도 덮인다: guard 자체는 `tests/test_viewer_guard.py` 가 실제 viser 로 시험하므로, 이 hook 은 guard 시험의 우회가 아니라 stand-in 의 생성 함수 대체다. 테스트 함수·assert·다른 테스트 파일은 바뀌지 않는다. 받을지는 PO 가 viewer-guard PR 과 함께 정한다. Phase 9 V1–V4 는 guard 때문에 기존 테스트·test-support 파일을 더 고치지 않는다 | stand-in 에는 viser private API 가 없어 fail-closed guard 가 거부하고, 그대로 두면 기존 Phase 8 테스트 8 개가 실패한다 [ran]. guard 를 끄는 test 전용 flag 를 제품 코드에 두는 것보다 test-support 에서 생성 함수를 대체하는 쪽이 제품의 fail-closed 를 건드리지 않는다 |
-| F14 | §10 V4 runbook | #2 (d) "V4 runbook 은 WSL2 기준" | WSL2 공통 설치 단계 (driver·배포판·CUDA Toolkit·torch·gsplat·trainer 의존성·`MINEGS_GSPLAT_TRAINER`) 는 `docs/GATES.md` §11 (`claude/gates-wsl2` PR) 을 가리키고 다시 적지 않는다. Phase 9 runbook 은 ffmpeg·COLMAP 4.0.4·`[viz,export]`·런처 접속·§4.5 기록을 더한다. `[viz]` 는 §11 (PR #34 commit `6879b65` 의 §11.5·§11.7) 이 그 venv 에 넣지 않는다고 적은 것과 일부러 다르다: #2 (d) 가 런처와 trainer 에 한 interpreter 를 요구한다. 그래서 trainer requirements 뒤에 설치하고 viser 1.1.x 와 `pip check` 를 확인한다 (WSL2 에서는 NOT VERIFIED). V4 시점에 §11 이 main 에 없으면 runbook 이 그 단계를 직접 적는다 | 같은 절차를 두 문서에 두면 어긋난다. §11.5 가 `[viz]` 를 빼며 적은 이유는 trainer requirements 의 버전 없는 `viser` (`gsplat:examples/requirements.txt:8`) 와 `[viz]` 의 `viser>=1.1.1,<1.2` 가 부딪칠 수 있다는 것이다 (§11.7 은 Windows 브라우저가 WSL2 안의 `127.0.0.1` 에 닿는지 확인되지 않았다는 것도 든다. Phase 9 는 그것을 §4.5 의 기록으로 다룬다). 지금은 PyPI 최신이 1.1.1 이라 부딪치지 않는다 (§10 V4). `[export]` 는 런처가 `.spz` 를 기본 version 4 로 쓸 때 필요하다 (§6 exit 4) |
+| F13 | §14 R10 과 "기존 제품 코드의 변경", §10 별도 작업 | #25 "측정용 viewer 도 AD-12 guard … guard 테스트 포함", 지시서 §6 S9 "기존 테스트 (Phase 3·Phase 8 포함) 가 깨지고 계약이 그 변경을 명시하지 않았다 → 기존 테스트를 고치지 않는다. 보고", 지시서 §6 S10 "테스트를 통과시키려면 허용치 완화·skip·fixture 우회가 필요하다 → 보고" | viewer-guard PR 이 test-support 파일 `tests/phase8_scene.py` 의 `install_recording_viser` 에 `new_server` recorder 를 더하는 것은 이 계약이 명시한 변경이므로 S9 의 멈춤에 해당하지 않는다. 그 hook 은 기존 테스트 8 개가 guard 를 거치지 않고 통과하게 하므로 S10 (fixture 우회 → 보고) 에도 걸릴 수 있다. PO 가 #33 을 merge 해 (2026-12-16, `80c8013`) 이 보고를 받았으므로 S10 도 덮인다: guard 자체는 `tests/test_viewer_guard.py` 가 실제 viser 로 시험하므로, 이 hook 은 guard 시험의 우회가 아니라 stand-in 의 생성 함수 대체다. 테스트 함수·assert·다른 테스트 파일은 바뀌지 않는다. Phase 9 V1–V4 는 guard 때문에 기존 테스트·test-support 파일을 더 고치지 않는다 | stand-in 에는 viser private API 가 없어 fail-closed guard 가 거부하고, 그대로 두면 기존 Phase 8 테스트 8 개가 실패한다 [ran]. guard 를 끄는 test 전용 flag 를 제품 코드에 두는 것보다 test-support 에서 생성 함수를 대체하는 쪽이 제품의 fail-closed 를 건드리지 않는다 |
+| F14 | §10 V4 runbook | #2 (d) "V4 runbook 은 WSL2 기준" | WSL2 공통 설치 단계 (driver·배포판·CUDA Toolkit·torch·gsplat·trainer 의존성·`MINEGS_GSPLAT_TRAINER`) 는 `docs/GATES.md` §11 (`claude/gates-wsl2` PR) 을 가리키고 다시 적지 않는다. Phase 9 runbook 은 ffmpeg·COLMAP 4.0.4·`[viz,export]`·런처 접속·§4.5 기록을 더한다. `[viz]` 는 §11 (main `928a0a2` 의 §11.5·§11.7) 이 그 venv 에 넣지 않는다고 적은 것과 일부러 다르다: #2 (d) 가 런처와 trainer 에 한 interpreter 를 요구한다. 그래서 trainer requirements 뒤에 설치하고 viser 1.1.x 와 `pip check` 를 확인한다 (WSL2 에서는 NOT VERIFIED). §11 은 GitHub PR #34 로 main 에 들어갔다 (`928a0a2`). V4 시점의 §11 이 그와 다르면 그때의 §11 을 인용하고 다른 점을 적는다 | 같은 절차를 두 문서에 두면 어긋난다. §11.5 가 `[viz]` 를 빼며 적은 이유는 trainer requirements 의 버전 없는 `viser` (`gsplat:examples/requirements.txt:8`) 와 `[viz]` 의 `viser>=1.1.1,<1.2` 가 부딪칠 수 있다는 것이다 (§11.7 은 Windows 브라우저가 WSL2 안의 `127.0.0.1` 에 닿는지 확인되지 않았다는 것도 든다. Phase 9 는 그것을 §4.5 의 기록으로 다룬다). 지금은 PyPI 최신이 1.1.1 이라 부딪치지 않는다 (§10 V4). `[export]` 는 런처가 `.spz` 를 기본 version 4 로 쓸 때 필요하다 (§6 exit 4) |
 | F15 | §5.1 2b, §7, §8 V-T62·V-T63, §14 R20 | O-18 "추천안대로 한다. --diagnostic 에서도 reference 가 SFM_INTERNAL 이거나, UNKNOWN 이면서 3DGS property 를 가진 PLY 면 거부한다 (eval/geometry/evaluate.py:197-213, eval/register/run.py:166-170)" | (a) 문구의 바탕: `SFM_INTERNAL` reference 는 rmf 문구 (`require_metric_frame`, `FrameError`), 3DGS property 를 가진 `UNKNOWN` reference 는 #14 (ii') 의 문구 (`ContractError`, `PLY has no frame comment` + property 이름) 에 reference 라는 말과 경로를 더한 것이다. 둘 다 exit 2. (b) 판정의 자리: `eval geometry` 에서는 기존 `TLS_GLOBAL` 판정 (`eval/geometry/evaluate.py:198-213`) 의 `--diagnostic` 갈래다. `:211-212` 뒤에서 이 두 종류에는 `:213` 의 note 대신 거부한다. 그래서 PRED 쪽 검사 (`:168-196`) 뒤이고, `--diagnostic` 이 없을 때의 동작과 문구는 base 그대로다 (`wrong_frame`, `ContractError`, 2). `eval register` 에서는 `--reference-ply` 의 `read_ply` (`eval/register/run.py:167-168`) 바로 뒤, 진단과 출력 전이다. (c) `eval register` 는 `--reference-ply` 로 읽은 cloud 를 판정한다. `--reference-ply` 없이 쓰는 ICP target 은 기존 `TLS_GLOBAL` 요구 (`eval/register/run.py:128-134`) 그대로다. (d) 그 밖의 reference (`TLS_GLOBAL`·`LOCAL_METRIC`, 3DGS property 가 없는 `UNKNOWN`, 그 밖의 frame 문자열, 예: `SOURCE`) 의 판정은 base 그대로다. V-T62·V-T63 이 `LOCAL_METRIC`·`SOURCE` 로 확인한다. (e) "3DGS property 를 가진" 은 F3 과 같이 네 이름 가운데 하나라도다 | (a) #12 (a) 는 새 거부에도 이 저장소의 기존 문구를 쓰게 한다: `SFM_INTERNAL` 에는 #15 가 고른 rmf 문구, comment 없는 3DGS PLY 에는 #14 (ii') 의 문구가 있다. PO 는 "#14 (ii') 와 같은 판정" 이라는 추천을 승인했다. (b) PO 의 말은 "--diagnostic 에서도 … 거부한다" 이고, `--diagnostic` 이 없을 때는 base 가 이미 이 두 종류를 `wrong_frame` 으로 거부한다 (`:211-212`) [read]·[ran]. 판정을 `--diagnostic` 과 상관없이 기존 판정 앞에 두면 그 거부의 문구가 바뀐다. 그것은 PO 가 PRED 쪽에서 고르지 않은 #12 (b) ("exit 는 2 그대로이고 문구만 바뀐다") 와 같은 변경이고, §5.1 4 ("기존 문구를 바꾸지 않는다") 와 R11 (개정 없음) 과 어긋난다. 그래서 `--diagnostic` 갈래에만 둔다. 남는 것: base 문구의 "pass --diagnostic for non-claim numbers" (`:209`) 는 이 두 종류에는 R20 뒤에도 거부되는 `--diagnostic` 을 안내하게 된다. PRED 쪽의 `SURFACE_REQUIRED` (`:38-43`) 도 2a 로 거부될 3DGS PLY 에 같은 안내를 하므로 같은 처리다. PRED 쪽 검사 뒤라는 것은 `--diagnostic` 에서도 PRED 가 그 검사를 지나야 reference 판정에 닿는다는 뜻이다 (그래서 V-T62 는 유효한 PRED 를 쓴다). `eval register` 의 자리는 PO 의 말이 정하지 않았다. 아무것도 쓰기 전이어야 하므로 reference 를 읽은 바로 뒤로 적었다. (c) ICP target 은 `:128-134` 를 지나야 reference 로 쓰인다. (d) PO 의 말은 두 종류만 정했고 "기존 LOCAL_METRIC reference 를 받는 테스트는 그대로" 라고 했다 |
 
 ## 14. 기존 계약 개정 목록
@@ -1984,7 +1990,7 @@ R20). 코드 행 (R9·R10·R15·R16·R20) 은 계약 문장을 바꾸지 않는�
 | R7 | Phase 8 §4.1 `ExportRecord` (`docs/PHASE8_CONTRACT.md:180`) | "frame: \"LOCAL_METRIC\", unit: \"m\"," | 개정 없음 (별도 `VisualExportRecord`) | 개정 없음 (#17 이 별도 record 로 결정됨) |
 | R8 | Phase 3 §1.2 non-goal (`docs/PHASE3_CONTRACT.md:45`) | "viewer/web, multi-epoch, GLUEMAP backend(§14 에서 계속 보류), 임의의 accuracy/coverage 임계값" | 개정 표시: Phase 3 자신의 범위는 그대로다. Phase 8 (viewer) 과 Phase 9 (시각용 viewer·런처) 가 Phase 3 산출물 위에 viewer/web 을 올린다. 그 계약이 각자의 규칙을 정한다 | 항상 (효력: freeze 부터) |
 | R9 | 기존 명령 `dataset centerline-extract` (`cli/dataset.py:217-234`; 계약 문장 없음) | (코드) `frame=pc.frame if pc.frame != "UNKNOWN" else "TLS_GLOBAL"` | `SFM_INTERNAL` 이면 `require_metric_frame` 으로 거부한다 (`FrameError`, 2). `UNKNOWN` 은 R16 을 따른다. 그 밖은 그대로다 | #15 결정됨: 항상. V1 (V-T6) |
-| R10 | 기존 Phase 8 viewer server (`viz/viser_adapter.py:166-170`; 계약 `docs/PHASE8_CONTRACT.md:59` 는 그대로). test-support `tests/phase8_scene.py:137-161` (`install_recording_viser`) | (코드) `server = viser.ViserServer(host=HOST, port=bindable_port(port))` (`viz/viser_adapter.py:169`) | `serve` 가 server 를 `minegs/viz/viser_guard.py` 의 `new_server(viser, host=HOST, port=bindable_port(port))` 로 만든다 (AD-12 (i)): 그 server 는 첫 listen 부터 share 요청을 거부하고, 허용 Origin 밖·Origin 없음은 1008 로 닫고 그 client 의 message (닫힘 전에 도착한 것 포함) 는 처리하지 않는다. `new_server` 가 server 를 돌려주기 전에 (`harden`) Share 버튼을 숨기고 share handler 를 제거한다. Phase 8 AD-9·non-goal 을 지키는 코드 수정이고 측정용 장면의 내용·판정은 그대로다. `viz view` 의 사용법은 둘이 바뀐다: `bindable_port` 가 고른 port 가 80 이면 `ContractError` (2) 이고, SSH port-forward 는 같은 port 번호로만 된다 (다른 local port 로 받으면 page 의 Origin 이 달라 1008 로 닫힌다). 그 PR 이 둘을 Phase 8 §12.2 에, port-forward 를 README·`docs/PHASE8_ACCEPTANCE.md`·`cli/viz.py` 의 `view` docstring (`viz view --help`) 에 적는다. **기존 테스트 함수·assert 는 바뀌지 않는다. 바뀌는 테스트 파일은 test-support `tests/phase8_scene.py` 하나다**: recording stand-in 에 `new_server` recorder 를 더한다 (아래 "기존 제품 코드의 변경") | #25 결정됨: 항상. **Phase 9 밖의 별도 PR `claude/viewer-guard` 가 V2 전에 한다** (guard 테스트 포함). Phase 9 는 그 모듈을 재사용하고 다시 구현하지 않는다 (AD-12). test-support 변경은 PO 가 그 PR 과 함께 정한다 (**PO 확인**, §13.4 F13) |
+| R10 | 기존 Phase 8 viewer server (`viz/viser_adapter.py:166-170`; 계약 `docs/PHASE8_CONTRACT.md:59` 는 그대로). test-support `tests/phase8_scene.py:137-161` (`install_recording_viser`) | (코드) `server = viser.ViserServer(host=HOST, port=bindable_port(port))` (`viz/viser_adapter.py:169`) | `serve` 가 server 를 `minegs/viz/viser_guard.py` 의 `new_server(viser, host=HOST, port=bindable_port(port))` 로 만든다 (AD-12 (i)): 그 server 는 첫 listen 부터 share 요청을 거부하고, 허용 Origin 밖·Origin 없음은 1008 로 닫고 그 client 의 message (닫힘 전에 도착한 것 포함) 는 처리하지 않는다. `new_server` 가 server 를 돌려주기 전에 (`harden`) Share 버튼을 숨기고 share handler 를 제거한다. Phase 8 AD-9·non-goal 을 지키는 코드 수정이고 측정용 장면의 내용·판정은 그대로다. `viz view` 의 사용법은 둘이 바뀐다: `bindable_port` 가 고른 port 가 80 이면 `ContractError` (2) 이고, SSH port-forward 는 같은 port 번호로만 된다 (다른 local port 로 받으면 page 의 Origin 이 달라 1008 로 닫힌다). 그 PR 이 둘을 Phase 8 §12.2 에, port-forward 를 README·`docs/PHASE8_ACCEPTANCE.md`·`cli/viz.py` 의 `view` docstring (`viz view --help`) 에 적는다. **기존 테스트 함수·assert 는 바뀌지 않는다. 바뀌는 테스트 파일은 test-support `tests/phase8_scene.py` 하나다**: recording stand-in 에 `new_server` recorder 를 더한다 (아래 "기존 제품 코드의 변경") | #25 결정됨: 항상. **Phase 9 밖의 별도 PR `claude/viewer-guard` 가 V2 전에 했다 (PR #33, `80c8013`)** (guard 테스트 포함). Phase 9 는 그 모듈을 재사용하고 다시 구현하지 않는다 (AD-12). test-support 변경은 PO 가 #33 을 merge 해 받았다 (2026-12-16, `80c8013`, §13.4 F13) |
 | R11 | `eval/geometry/evaluate.py:80-82` (측정 경로 문구) | "cannot evaluate a cloud in frame {pc.frame}; adapters must export LOCAL_METRIC (§3)" | `SFM_INTERNAL` 이면 먼저 `require_metric_frame` 문구. exit 2 그대로 | 개정 없음 (#12 가 (a) 로 결정됨) |
 | R12 | Phase 8 §4.2 `SceneDescription` (`docs/PHASE8_CONTRACT.md:228-229`) | "schema_version \"1.0\", dataset {dataset_id, dataset_hash}, / display {frame: \"LOCAL_METRIC\", offset: [0,0,0], up: …" | 시각용 모드 (`viz view-visual --describe`) 에 한해 `dataset` 대신 `visual {visual_id, visual_json_sha256}` 를 담고 `display.frame` 은 `"SFM_INTERNAL"`, `unit: "arbitrary"`, `metric: false` 다 (§4.4). 측정용 `viz view --describe` 는 그대로다 | 항상 (효력: freeze 부터) |
 | R13 | Phase 8 §5.3.3 그리지 않는 것 (`docs/PHASE8_CONTRACT.md:408-411`) | "… `backend_out/` PLY · `points3D` (COLMAP pose 는 `read_model` 그대로 읽는다. 더 빠른 pose 전용 parser 는 non-goal)." | 시각용 모드에 한해 SfM `points3D` 를 `sparse_points` layer 로 그린다 (지시서 §3.1 V2·§4 V2 "sparse 점"). 측정용 장면은 그대로 그리지 않는다 | 항상 (효력: freeze 부터) |
@@ -2037,7 +2043,7 @@ R20). 코드 행 (R9·R10·R15·R16·R20) 은 계약 문장을 바꾸지 않는�
 
 **기존 제품 코드의 변경 (계약 문장은 그대로).** 아래는 기존 모듈을 고치지만 frozen 계약의 문장은 바꾸지 않는다. 기존
 테스트는 고치지 않고 그대로 통과해야 한다. 고쳐야 한다면 지시서 §6 S9 로 멈춘다. 예외는 첫 항목이 적은 test-support
-변경 하나이고, 이 계약이 그것을 명시한다 (**PO 확인**, §13.4 F13). 코드 행 R9·R10·R15·R16·R20 은 표에 있다 (R11 은
+변경 하나이고, 이 계약이 그것을 명시한다 (**PO 확인됨 (2026-12-16, #33 merge)**, §13.4 F13). 코드 행 R9·R10·R15·R16·R20 은 표에 있다 (R11 은
 개정 없음).
 * **Phase 9 밖, V2 전** — `viz/viser_adapter.py`, 새 `minegs/viz/viser_guard.py`, `cli/viz.py` 의 `view` docstring
   (`claude/viewer-guard` PR, PO 결정 #25, R10): `serve` 가 server 를 `new_server` 로 만든다 (`harden` 은 그 안에서
@@ -2057,8 +2063,8 @@ R20). 코드 행 (R9·R10·R15·R16·R20) 은 계약 문장을 바꾸지 않는�
     자체는 `tests/test_viewer_guard.py` 가 실제 viser 로 시험한다. 확인: 이 hook 만 base 로 되돌리면 그 8 개가 실패하고
     (`test_phase8_viewer.py`·`test_phase8_layers.py`, MINEGS_REQUIRE_VIZ=1: 8 failed, 62 passed), hook 이 있으면 그 두
     파일과 `tests/test_viewer_guard.py` 가 모두 통과한다 (147 passed) [ran, PR #33 commit `88cf6f6` 의 git archive,
-    hook 만 359c388 로 되돌린 사본과 그대로인 사본]. PO 가 이 변경을 viewer-guard PR 과 함께 정한다 (**PO 확인**,
-    §13.4 F13).
+    hook 만 359c388 로 되돌린 사본과 그대로인 사본]. PO 는 #33 을 merge 해 이 변경을 받았다 (2026-12-16,
+    `80c8013`, §13.4 F13).
   * **Phase 9 V1–V4 는 guard 때문에 기존 테스트·test-support 파일을 더 고치지 않는다.** 런처와 시각용 viewer 는 자기
     새 테스트 (V-T36·V-T42·V-T45–V-T47 등) 가 덮고, recording stand-in 이 필요하면 새 테스트 파일 안에서 `new_server` 를
     대체한다. 측정용 `serve` 는 V2 뒤에도 `viz/viser_adapter.py` 의 모듈 이름 `new_server` 를 같은 인자로
