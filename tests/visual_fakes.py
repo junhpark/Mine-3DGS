@@ -331,3 +331,382 @@ def resave_record(run_dir: Path, **changes) -> None:
         else:
             data[block] = value
     VisualRunRecord.from_dict(data).save(run_dir / VISUAL_FILE)
+
+
+# ---------------------------------------------------------------- WP2a: frames, stand-in SfM, inputs
+#
+# ``textured_frames`` writes frames that Phase 3 selection keeps (blur score >= 60, dHash Hamming
+# > 6 to the previous kept frame), ``StandInSfm`` is a substituted SfM executor for
+# ``run_sfm(..., executor=...)`` and ``build_inputs`` makes a frame set and an SfM directory with
+# the Phase 3 code itself (``build_frameset``, ``run_sfm``), so every record digest is the one
+# Phase 3 computes. The model mutators plant what a real COLMAP run can leave beside the
+# digest-covered TXT model.
+
+import json  # noqa: E402
+import posixpath  # noqa: E402
+from collections.abc import Sequence  # noqa: E402
+from typing import Any  # noqa: E402
+
+from minegs.core.errors import ContractError  # noqa: E402
+from minegs.ingest.common.colmap_io import (  # noqa: E402
+    CAMERA_MODELS,
+    Frame,
+    Rig,
+    RigSensor,
+    read_model,
+    write_model,
+)
+from minegs.ingest.common.equirect import RingCropSpec  # noqa: E402
+from minegs.ingest.common.geometry import PanoConvention  # noqa: E402
+from minegs.ingest.video.build import build_frameset, copy_extractor, find_images  # noqa: E402
+from minegs.ingest.video.sfm.base import SfMOptions, SfMRun  # noqa: E402
+from minegs.ingest.video.sfm.run import run_sfm  # noqa: E402
+
+#: A panorama convention declared as a stand-in 360 camera's own. ``build_frameset`` refuses a
+#: video360 set without one, and refuses ``E57Embedded`` (the scanner's).
+STAND_IN_CONVENTION = PanoConvention(
+    az_sign=1, el_flip=False, az_offset_deg=0.0, source="Configured", vendor="stand_in_360"
+)
+#: Phase 3's CLI ring (8 yaws, FOV 90°, pitch 0) at a test-sized crop: f = cx = cy = 32.
+STAND_IN_RING = RingCropSpec(n_yaw=8, fov_deg=90.0, width=64, height=64)
+
+#: Parameter counts of COLMAP camera models that ``colmap_io.CAMERA_MODELS`` does not list.
+_OTHER_MODEL_PARAMS = {
+    "SIMPLE_RADIAL_FISHEYE": 4,
+    "RADIAL_FISHEYE": 5,
+    "FOV": 5,
+    "THIN_PRISM_FISHEYE": 12,
+    "RAD_TAN_THIN_PRISM_FISHEYE": 16,
+}
+#: world_from_cam of a camera looking along world +x with its up (−y) along world +z.
+_R_LOOK_X = np.array([[0.0, 0.0, 1.0], [-1.0, 0.0, 0.0], [0.0, -1.0, 0.0]])
+
+
+def textured_frames(
+    directory: str | Path,
+    n: int,
+    size: tuple[int, int],
+    *,
+    equirect: bool = False,
+    seed: int = 0,
+    suffix: str | Sequence[str] = ".png",
+) -> list[Path]:
+    """Write *n* frames ``v_000001<suffix>``, … of a random 4-pixel block texture, *size* =
+    (width, height). ``suffix`` is one suffix or one per frame (``.png``, ``.jpg``, ``.jpeg`` in
+    any case). Each frame is read back and must pass Phase 3 selection unchanged (blur score >= 60,
+    dHash Hamming > 6 to the previous frame): a frame selection would drop is an error here, not a
+    silently shorter set. ``equirect`` frames must be 2:1."""
+    from minegs.ingest.video.dedup_blur import blur_score, dhash, hamming
+    from PIL import Image as PILImage
+
+    w, h = size
+    if equirect and w != 2 * h:
+        raise ValueError(f"an equirectangular frame is 2:1, not {w}x{h}")
+    suffixes = [suffix] * n if isinstance(suffix, str) else list(suffix)
+    if len(suffixes) != n:
+        raise ValueError(f"{len(suffixes)} suffixes for {n} frames")
+    d = Path(directory)
+    d.mkdir(parents=True, exist_ok=True)
+    rng = np.random.default_rng(seed)
+    out: list[Path] = []
+    last: int | None = None
+    for i, sfx in enumerate(suffixes):
+        cells = rng.integers(0, 256, size=(-(-h // 4), -(-w // 4), 3), dtype=np.uint8)
+        img = cells.repeat(4, axis=0).repeat(4, axis=1)[:h, :w]
+        path = d / f"v_{i + 1:06d}{sfx}"
+        PILImage.fromarray(np.ascontiguousarray(img)).save(path, quality=95)
+        with PILImage.open(path) as im:
+            arr = np.asarray(im.convert("RGB"))
+        score, code = blur_score(arr), dhash(arr)
+        if score < 60.0 or (last is not None and hamming(code, last) <= 6):
+            raise RuntimeError(f"{path} would not survive Phase 3 selection (blur {score:.1f})")
+        last = code
+        out.append(path)
+    return out
+
+
+def dummy_video(path: str | Path) -> Path:
+    """A file that stands as a video SOURCE when the frames come from an injected extractor."""
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(b"stand-in video: its frames come from an injected copy extractor\n")
+    return path
+
+
+def _default_params(model: str, w: int, h: int) -> list[float]:
+    """COLMAP-style initial parameters: f = 1.2 max(w, h), principal point at the centre."""
+    f, cx, cy = 1.2 * max(w, h), w / 2.0, h / 2.0
+    base = {
+        "SIMPLE_PINHOLE": [f, cx, cy],
+        "PINHOLE": [f, f, cx, cy],
+        "SIMPLE_RADIAL": [f, cx, cy, 0.0],
+        "RADIAL": [f, cx, cy, 0.0, 0.0],
+    }
+    if model in base:
+        return base[model]
+    count = CAMERA_MODELS.get(model) or _OTHER_MODEL_PARAMS.get(model)
+    if count is None:
+        raise ValueError(f"the stand-in SfM knows no camera model {model!r}")
+    return [f, f, cx, cy] + [0.0] * (count - 4)
+
+
+class StandInSfm:
+    """A substituted SfM executor ``(images_dir, work_dir, opts) -> SfMRun`` for ``run_sfm``.
+
+    It writes the TXT model a successful reconstruction would leave in ``work_dir/sparse/0``,
+    consistent with the images (sizes read with PIL), and runs no command (``commands=[]``):
+
+    * cameras: one per image folder (COLMAP's ``single_camera_per_folder``). A folder that
+      ``opts.rig_config`` names (360 crops) gets ``PINHOLE`` with the rig config's parameters,
+      i.e. the crop records' K, times ``crop_k_scale`` (fx, fy) for a drift; any other folder gets
+      ``camera_model`` (default ``opts.camera_model``) with COLMAP-style initial parameters.
+    * poses: cameras look along world +x with their up (−y) along world +z, centres spread along
+      x. 360 crops share their panorama's centre and are turned by the rig config's
+      ``cam_from_rig`` (the reference view looks along +x).
+    * points: ``points`` points spaced evenly along x over ``extent`` with small y/z jitter
+      (about 100 per 2-unit bin at the default), each observed by two images (synthetic 2-D
+      points inside the image), so tracks and 2-D points are not empty.
+    * ``unregistered``: image names (relative to ``images_dir``) left out of the model.
+    * ``frames``: also write ``rigs.txt``/``frames.txt`` as COLMAP 4.0 does: ``"per_image"`` (one
+      frame per image, the rig constraint never engaged, §2.1 A4) or ``"per_pano"`` (one frame
+      per panorama holding all its crops); None writes neither (a substituted SfM).
+    * ``fail``: raise ``ContractError`` before writing anything.
+
+    ``calls`` records ``(images_dir, work_dir, opts)`` per call.
+    """
+
+    def __init__(
+        self,
+        *,
+        points: int = 600,
+        extent: tuple[float, float] = (-6.0, 6.0),
+        camera_model: str | None = None,
+        fail: bool = False,
+        crop_k_scale: tuple[float, float] = (1.0, 1.0),
+        unregistered: Sequence[str] = (),
+        frames: str | None = None,
+        seed: int = 0,
+    ) -> None:
+        if frames not in (None, "per_image", "per_pano"):
+            raise ValueError(f"frames {frames!r}")
+        self.points = points
+        self.extent = extent
+        self.camera_model = camera_model
+        self.fail = fail
+        self.crop_k_scale = crop_k_scale
+        self.unregistered = set(unregistered)
+        self.frames = frames
+        self.seed = seed
+        self.calls: list[tuple[Path, Path, Any]] = []
+
+    def _rig(self, opts: Any) -> dict[str, dict[str, Any]]:
+        if getattr(opts, "rig_config", None) is None:
+            return {}
+        config = json.loads(Path(opts.rig_config).read_text(encoding="utf-8"))
+        out: dict[str, dict[str, Any]] = {}
+        for entry in config[0]["cameras"]:
+            rot = entry.get("cam_from_rig_rotation", [1.0, 0.0, 0.0, 0.0])
+            out[entry["image_prefix"]] = {
+                "params": [float(v) for v in entry["camera_params"]],
+                "cam_from_ref": SE3.from_quat_t(
+                    rot, entry.get("cam_from_rig_translation", [0.0] * 3)
+                ),
+                "ref": bool(entry.get("ref_sensor", False)),
+            }
+        return out
+
+    def __call__(self, images_dir: Path, work_dir: Path, opts: Any) -> SfMRun:
+        from PIL import Image as PILImage
+
+        images_dir, work_dir = Path(images_dir), Path(work_dir)
+        self.calls.append((images_dir, work_dir, opts))
+        if self.fail:
+            raise ContractError("stand-in SfM: asked to fail; nothing was reconstructed")
+        rig = self._rig(opts)
+        rels = [
+            p.relative_to(images_dir).as_posix()
+            for p in find_images(images_dir)
+            if p.relative_to(images_dir).as_posix() not in self.unregistered
+        ]
+        folders = sorted({posixpath.dirname(r) for r in rels})
+        cameras: dict[int, Camera] = {}
+        camera_of: dict[str, int] = {}
+        for cid, folder in enumerate(folders, start=1):
+            sizes = set()
+            for r in rels:
+                if posixpath.dirname(r) == folder:
+                    with PILImage.open(images_dir / r) as im:
+                        sizes.add(im.size)
+            if len(sizes) != 1:
+                raise ValueError(f"stand-in SfM: folder {folder!r} holds sizes {sorted(sizes)}")
+            ((w, h),) = sizes
+            prefix = f"{folder}/" if folder else ""
+            if prefix in rig:
+                fx, fy, cx, cy = rig[prefix]["params"]
+                sx, sy = self.crop_k_scale
+                cameras[cid] = Camera(cid, "PINHOLE", w, h, [fx * sx, fy * sy, cx, cy])
+            else:
+                model = self.camera_model or opts.camera_model
+                cameras[cid] = Camera(cid, model, w, h, _default_params(model, w, h))
+            camera_of[folder] = cid
+
+        # Poses: one centre per capture (a panorama's crops share it).
+        def capture(rel: str) -> str:
+            folder = posixpath.dirname(rel)
+            stem = Path(rel).stem
+            return stem.removesuffix(f"_{folder}") if f"{folder}/" in rig else rel
+
+        captures = sorted({capture(r) for r in rels})
+        xs = np.linspace(-4.5, 4.5, len(captures)) if len(captures) > 1 else np.zeros(len(captures))
+        centre = {c: np.array([x, 0.0, 0.0]) for c, x in zip(captures, xs, strict=True)}
+        images: dict[int, Image] = {}
+        for iid, rel in enumerate(rels, start=1):
+            folder = posixpath.dirname(rel)
+            ref_from_world = SE3(_R_LOOK_X, centre[capture(rel)]).inverse()
+            cam_from_ref = rig[f"{folder}/"]["cam_from_ref"] if f"{folder}/" in rig else None
+            cfw = ref_from_world if cam_from_ref is None else cam_from_ref @ ref_from_world
+            images[iid] = Image(iid, cfw.quat(), cfw.t, camera_of[folder], rel)
+
+        # Points along x, each seen by two images (one when there is only one).
+        rng = np.random.default_rng(self.seed)
+        ids = sorted(images)
+        obs: dict[int, list[tuple[float, float, int]]] = {i: [] for i in ids}
+        points: dict[int, Point3D] = {}
+        xs_pts = np.linspace(self.extent[0], self.extent[1], self.points)
+        for j in range(self.points):
+            pid = j + 1
+            seen = sorted({ids[j % len(ids)], ids[(j + 1) % len(ids)]}) if ids else []
+            track_img, track_idx = [], []
+            for iid in seen:
+                cam = cameras[images[iid].camera_id]
+                obs[iid].append(((j * 7.3) % cam.width, (j * 3.1) % cam.height, pid))
+                track_img.append(iid)
+                track_idx.append(len(obs[iid]) - 1)
+            points[pid] = Point3D(
+                pid,
+                np.array([xs_pts[j], rng.normal(0.0, 0.05), rng.normal(0.0, 0.05)]),
+                rng.integers(0, 256, 3).astype(np.uint8),
+                float(rng.uniform(0.1, 1.0)),
+                np.array(track_img, dtype=np.int64),
+                np.array(track_idx, dtype=np.int64),
+            )
+        for iid, rows in obs.items():
+            if rows:
+                arr = np.array(rows, dtype=np.float64)
+                images[iid].xys = arr[:, :2]
+                images[iid].point3D_ids = arr[:, 2].astype(np.int64)
+        model = ColmapModel(cameras, images, points)
+        if self.frames is not None:
+            self._add_frames(model, rig, capture)
+        write_model(model, work_dir / "sparse" / "0")
+        return SfMRun(sparse_root=work_dir / "sparse", commands=[], log=None)
+
+    def _add_frames(self, model: ColmapModel, rig: dict, capture) -> None:
+        """``rigs.txt``/``frames.txt`` content: one rig of all cameras (the rig config's reference
+        view first) for 360 crops, else one single-camera rig per camera."""
+        cams = sorted(model.cameras)
+        if rig:
+            prefix_of = {
+                model.images[i].camera_id: posixpath.dirname(model.images[i].name)
+                for i in model.images
+            }
+            ref = next(c for c in cams if rig[f"{prefix_of[c]}/"]["ref"])
+            sensors = [RigSensor(ref, None)] + [
+                RigSensor(c, rig[f"{prefix_of[c]}/"]["cam_from_ref"]) for c in cams if c != ref
+            ]
+            model.rigs = {1: Rig(1, sensors)}
+            rig_of = dict.fromkeys(cams, 1)
+        else:
+            model.rigs = {c: Rig(c, [RigSensor(c, None)]) for c in cams}
+            rig_of = {c: c for c in cams}
+        groups: dict[str, list[int]] = {}
+        for iid in sorted(model.images):
+            key = capture(model.images[iid].name) if self.frames == "per_pano" else str(iid)
+            groups.setdefault(key, []).append(iid)
+        model.frames = {}
+        for fid, (_key, members) in enumerate(sorted(groups.items()), start=1):
+            first = model.images[members[0]]
+            model.frames[fid] = Frame(
+                fid,
+                rig_of[first.camera_id],
+                first.cam_from_world,
+                [(model.images[i].camera_id, i) for i in members],
+            )
+
+
+def visual_sfm_options(kind: str) -> SfMOptions:
+    """The visual SfM options of §5.4: video360 fixes the intrinsics and skips retriangulation;
+    video and image_set estimate one focal (``SIMPLE_PINHOLE``)."""
+    if kind == "video360":
+        return SfMOptions(fix_intrinsics=True, extra={"GlobalMapper.skip_retriangulation": "1"})
+    return SfMOptions(camera_model="SIMPLE_PINHOLE")
+
+
+def build_inputs(
+    root: str | Path,
+    kind: str,
+    *,
+    n: int = 3,
+    size: tuple[int, int] = (64, 48),
+    pano: tuple[int, int] = (256, 128),
+    source: str = "file",
+    suffix: str | Sequence[str] = ".png",
+    sfm: StandInSfm | None = None,
+    sfm_options: SfMOptions | None = None,
+    ring: RingCropSpec | None = None,
+    pano_convention: PanoConvention | None = None,
+    seed: int = 0,
+) -> tuple[Path, Path]:
+    """A frame set ``<root>/frameset`` and an SfM directory ``<root>/sfm`` made by Phase 3's own
+    ``build_frameset`` and ``run_sfm``: *n* textured frames (or 2:1 panoramas of size *pano* for
+    video360, cut into ``ring``) from ``<root>/source``, given as a video file (``source="file"``:
+    ``<root>/clip.mp4`` with the copy extractor, fps 2.0) or a folder (``source="folder"``:
+    ``image_dir``). SfM is ``sfm`` (default ``StandInSfm()``) with ``visual_sfm_options(kind)``."""
+    root = Path(root)
+    src = root / "source"
+    frame_size = pano if kind == "video360" else size
+    textured_frames(src, n, frame_size, equirect=kind == "video360", seed=seed, suffix=suffix)
+    extra: dict[str, Any] = {}
+    if kind == "video360":
+        extra["ring"] = ring or STAND_IN_RING
+        extra["pano_convention"] = pano_convention or STAND_IN_CONVENTION
+    fs_dir, sfm_dir = root / "frameset", root / "sfm"
+    if source == "file":
+        if kind == "image_set":
+            raise ValueError("an image_set SOURCE is a folder")
+        video = dummy_video(root / "clip.mp4")
+        build_frameset(
+            fs_dir, kind=kind, video=video, fps=2.0, extractor=copy_extractor(src), **extra
+        )
+    elif source == "folder":
+        build_frameset(fs_dir, kind=kind, image_dir=src, **extra)
+    else:
+        raise ValueError(f"source {source!r}")
+    run_sfm(
+        fs_dir,
+        sfm_dir,
+        options=sfm_options or visual_sfm_options(kind),
+        executor=sfm if sfm is not None else StandInSfm(),
+    )
+    return fs_dir, sfm_dir
+
+
+def plant_bin_component(sfm_dir: str | Path, name: str = "1") -> Path:
+    """A second, binary-only reconstruction ``sparse/<name>/`` (``cameras.bin``, ``images.bin``,
+    ``points3D.bin``) beside the digest-covered one, as a real COLMAP leaves one: its
+    ``model_converter`` converts only ``sparse/0`` to text (§13.3 O-11). Outside every digest."""
+    sfm_dir = Path(sfm_dir)
+    model = read_model(sfm_dir / "sparse" / "0")
+    return write_model_binary(
+        ColmapModel(model.cameras, model.images, model.points3D), sfm_dir / "sparse" / name
+    )
+
+
+def plant_cameras_bin(sfm_dir: str | Path, params: Sequence[float]) -> Path:
+    """COLMAP's own ``.bin`` model in ``sparse/0`` beside the TXT model, with every camera's
+    parameters replaced by *params*: bytes the record digest does not cover (§5.3 4)."""
+    sparse = Path(sfm_dir) / "sparse" / "0"
+    model = read_model(sparse)
+    for cam in model.cameras.values():
+        cam.params = [float(v) for v in params]
+    return write_model_binary(ColmapModel(model.cameras, model.images, model.points3D), sparse)
