@@ -194,8 +194,10 @@ driver 와 디스크만 내준다. Windows 의 Python 으로 직접 실행하는
   검토다) 는 이 절 밖이다 (§11.7).
 * **들어가지 않는 것.** 0D.2 는 로컬 docker 기준선이라 native 로는 `ready` 가 되지 않고 충족되지도 않는다 (§0, §5,
   `preflight.py:662-670`). native run 은 image digest 를 기록하지 않으므로 Local↔RunPod 쌍 (gate 6) 에도 쓸 수 없다
-  (§5). 0C·8 은 viewer 를 쓰는데, viewer 는 `127.0.0.1` 에만 bind 하고 (`minegs/viz/viser_adapter.py:27`) Windows
-  브라우저에서 WSL2 안의 그 주소에 닿는지는 NOT VERIFIED 다. gate 3 (COLMAP) 도 이 절 밖이다.
+  (§5). 0C·8 은 viewer 를 쓰는데, viewer 는 `127.0.0.1` 에만 bind 하고 (`minegs/viz/viser_adapter.py:33`) page 의
+  Origin 이 `http://localhost:<port>`·`http://127.0.0.1:<port>` 가 아니면 websocket 을 1008 로 닫는다
+  (`docs/PHASE8_CONTRACT.md` §12.2). Windows 브라우저에서 WSL2 안의 그 주소에 닿는지는 NOT VERIFIED 다. gate 3
+  (COLMAP) 도 이 절 밖이다.
 
 ### 11.2 Windows 쪽
 
