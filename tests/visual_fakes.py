@@ -710,3 +710,881 @@ def plant_cameras_bin(sfm_dir: str | Path, params: Sequence[float]) -> Path:
     for cam in model.cameras.values():
         cam.params = [float(v) for v in params]
     return write_model_binary(ColmapModel(model.cameras, model.images, model.points3D), sparse)
+
+
+# ---------------------------------------------------------------- WP2b: the trainer stand-in
+#
+# gsplat v1.5.3's ``examples/simple_trainer.py`` (sha256 ``79319e1c…62c05``) emulated in this
+# process, behind the visual gate's trainer seam ``(argv, env, log_path) -> int`` (§5.3 8). It is
+# written from the pinned sources (``gsplat`` tag v1.5.3 and gsplat's COLMAP reader
+# ``rmbrualla/pycolmap@cc7ea4b``); no test reads those files. Line numbers below are theirs.
+#
+# * argv: tyro's ``overridable_config_cli`` over the presets ``default`` and ``mcmc``
+#   (simple_trainer.py:1203-1222) and the ``Config`` fields (:43-180): unknown options, a value
+#   after a flag, a missing value or a choice outside a ``Literal`` exit 2, as tyro does; then
+#   ``cfg.adjust_steps(cfg.steps_scaler)`` (:1223, :187-207).
+# * ``Runner.__init__`` (:313-345): ``result_dir`` with ``ckpts/ stats/ renders/ ply/ tb/``,
+#   then the Parser (``upstream_parser_check``), then ``init_type "sfm"``: the Gaussians start
+#   at the SfM points (:254-256).
+# * ``train()`` (:552-554, :755-815): ``cfg.yml`` = ``yaml.dump(vars(cfg))`` first (strategy
+#   ``!!python/object:gsplat.strategy…``, tuples ``!!python/tuple``); then
+#   ``stats/train_step{step:04d}_rank0.json`` and ``ckpts/ckpt_{step}_rank0.pt`` at
+#   ``save_steps - 1`` and ``max_steps - 1``; with ``save_ply``, ``ply/point_cloud_{step}.ply``
+#   at ``ply_steps - 1`` and ``max_steps - 1``, laid out as ``splat2ply_bytes`` writes it
+#   (``write_upstream_ply``: no comment line, so ``read_ply`` reads ``UNKNOWN``).
+# * An uncaught exception ends a Python process with exit code 1 and a traceback on stderr: the
+#   stand-in returns 1 and writes the exception line to the log.
+#
+# Not emulated, because the stand-in trains nothing: optimisation and densification (the
+# Gaussians stay at the SfM points, so a stand-in model's means are exactly the xyz of
+# ``<data_dir>/sparse/0/points3D.bin``, D45), eval renders, trajectory videos, tensorboard
+# events, undistortion maps, the in-memory world normalisation (``normalize_world_space`` true
+# is only what ``cfg.yml`` says), multi-GPU ranks, and the viewer: without ``--disable_viewer``
+# upstream sleeps 1e6 s after training (:1185-1188); the stand-in logs that line and returns.
+
+import array  # noqa: E402
+import errno  # noqa: E402
+import os  # noqa: E402
+import time  # noqa: E402
+import traceback  # noqa: E402
+from dataclasses import dataclass  # noqa: E402
+
+#: ``simple_trainer.Config`` (v1.5.3, :43-180): every field but ``strategy``, with its default,
+#: in definition order.
+UPSTREAM_CONFIG: dict[str, Any] = {
+    "disable_viewer": False,
+    "ckpt": None,
+    "compression": None,
+    "render_traj_path": "interp",
+    "data_dir": "data/360_v2/garden",
+    "data_factor": 4,
+    "result_dir": "results/garden",
+    "test_every": 8,
+    "patch_size": None,
+    "global_scale": 1.0,
+    "normalize_world_space": True,
+    "camera_model": "pinhole",
+    "port": 8080,
+    "batch_size": 1,
+    "steps_scaler": 1.0,
+    "max_steps": 30_000,
+    "eval_steps": [7_000, 30_000],
+    "save_steps": [7_000, 30_000],
+    "save_ply": False,
+    "ply_steps": [7_000, 30_000],
+    "disable_video": False,
+    "init_type": "sfm",
+    "init_num_pts": 100_000,
+    "init_extent": 3.0,
+    "sh_degree": 3,
+    "sh_degree_interval": 1000,
+    "init_opa": 0.1,
+    "init_scale": 1.0,
+    "ssim_lambda": 0.2,
+    "near_plane": 0.01,
+    "far_plane": 1e10,
+    "packed": False,
+    "sparse_grad": False,
+    "visible_adam": False,
+    "antialiased": False,
+    "random_bkgd": False,
+    "means_lr": 1.6e-4,
+    "scales_lr": 5e-3,
+    "opacities_lr": 5e-2,
+    "quats_lr": 1e-3,
+    "sh0_lr": 2.5e-3,
+    "shN_lr": 2.5e-3 / 20,
+    "opacity_reg": 0.0,
+    "scale_reg": 0.0,
+    "pose_opt": False,
+    "pose_opt_lr": 1e-5,
+    "pose_opt_reg": 1e-6,
+    "pose_noise": 0.0,
+    "app_opt": False,
+    "app_embed_dim": 16,
+    "app_opt_lr": 1e-3,
+    "app_opt_reg": 1e-6,
+    "use_bilateral_grid": False,
+    "bilateral_grid_shape": (16, 16, 8),
+    "depth_loss": False,
+    "depth_lambda": 1e-2,
+    "tb_every": 100,
+    "tb_save_image": False,
+    "lpips_net": "alex",
+    "with_ut": False,
+    "with_eval3d": False,
+    "use_fused_bilagrid": False,
+}
+#: The two densification strategies (``gsplat/strategy/default.py:79-94``, ``mcmc.py``): the
+#: module the ``cfg.yml`` tag names, and the fields with their defaults.
+UPSTREAM_STRATEGIES: dict[str, tuple[str, dict[str, Any]]] = {
+    "DefaultStrategy": (
+        "gsplat.strategy.default",
+        {
+            "prune_opa": 0.005,
+            "grow_grad2d": 0.0002,
+            "grow_scale3d": 0.01,
+            "grow_scale2d": 0.05,
+            "prune_scale3d": 0.1,
+            "prune_scale2d": 0.15,
+            "refine_scale2d_stop_iter": 0,
+            "refine_start_iter": 500,
+            "refine_stop_iter": 15_000,
+            "reset_every": 3000,
+            "refine_every": 100,
+            "pause_refine_after_reset": 0,
+            "absgrad": False,
+            "revised_opacity": False,
+            "verbose": False,
+            "key_for_gradient": "means2d",
+        },
+    ),
+    "MCMCStrategy": (
+        "gsplat.strategy.mcmc",
+        {
+            "cap_max": 1_000_000,
+            "noise_lr": 5e5,
+            "refine_start_iter": 500,
+            "refine_stop_iter": 25_000,
+            "refine_every": 100,
+            "min_opacity": 0.005,
+            "verbose": False,
+        },
+    ),
+}
+#: The presets tyro offers as subcommands (:1206-1221): Config overrides and the strategy, which
+#: both presets build with ``verbose=True``.
+UPSTREAM_PRESETS: dict[str, tuple[dict[str, Any], str]] = {
+    "default": ({}, "DefaultStrategy"),
+    "mcmc": (
+        {"init_opa": 0.5, "init_scale": 0.1, "opacity_reg": 0.01, "scale_reg": 0.01},
+        "MCMCStrategy",
+    ),
+}
+#: Fields whose default is None, with what tyro parses a given value as.
+_UPSTREAM_OPTIONAL = {"ckpt": "strs", "compression": "str", "patch_size": "int"}
+#: ``Literal`` choices (Config and DefaultStrategy).
+_UPSTREAM_CHOICES = {
+    "camera_model": ("pinhole", "ortho", "fisheye"),
+    "lpips_net": ("vgg", "alex"),
+    "compression": ("png",),
+    "key_for_gradient": ("means2d", "gradient_2dgs"),
+}
+
+
+class UpstreamUsageError(Exception):
+    """An argv tyro would not parse (upstream then exits 2 before doing anything)."""
+
+
+class StandInMisuseError(Exception):
+    """A stand-in knob that cannot apply to this run: a test-author error, never a trainer
+    failure, so the stand-in raises it instead of returning an exit code."""
+
+
+@dataclass
+class UpstreamConfig:
+    """What upstream's ``cfg`` holds after parsing: the preset, every Config field but
+    ``strategy`` (``values``), and the strategy's class name and fields."""
+
+    preset: str
+    values: dict[str, Any]
+    strategy_class: str
+    strategy: dict[str, Any]
+
+
+def _upstream_kind(key: str, default: Any) -> str:
+    if key in _UPSTREAM_OPTIONAL:
+        return "optional"
+    if isinstance(default, bool):
+        return "bool"
+    if isinstance(default, list):
+        return "ints"
+    if isinstance(default, tuple):
+        return "tuple"
+    if isinstance(default, int):
+        return "int"
+    if isinstance(default, float):
+        return "float"
+    return "str"
+
+
+def _upstream_value(key: str, kind: str, vals: list[str], flag: str) -> Any:
+    try:
+        if kind == "ints":
+            if not vals:
+                raise ValueError("expects at least one value")
+            return [int(v) for v in vals]
+        if kind == "tuple":
+            if len(vals) != 3:
+                raise ValueError(f"expects 3 values, got {len(vals)}")
+            return tuple(int(v) for v in vals)
+        if kind == "optional":
+            if vals == ["None"]:
+                return None
+            inner = _UPSTREAM_OPTIONAL[key]
+            if inner == "strs":
+                if not vals:
+                    raise ValueError("expects at least one value")
+                return list(vals)
+            return _upstream_value(key, inner, vals, flag)
+        if len(vals) != 1:
+            raise ValueError(f"expects 1 value, got {len(vals)}")
+        value: Any = {"int": int, "float": float, "str": str}[kind](vals[0])
+    except ValueError as e:
+        raise UpstreamUsageError(f"{flag}: {e}") from None
+    choices = _UPSTREAM_CHOICES.get(key)
+    if choices is not None and value not in choices:
+        raise UpstreamUsageError(f"{flag}: {value!r} is not one of {choices}")
+    return value
+
+
+def upstream_config(args: Sequence[str]) -> UpstreamConfig:
+    """Parse upstream's arguments (argv after the script path) the way tyro does for the pinned
+    trainer, then apply ``adjust_steps(steps_scaler)``. ``UpstreamUsageError`` where tyro exits 2.
+    The last occurrence of an option wins."""
+    args = [str(a) for a in args]
+    if not args or args[0] not in UPSTREAM_PRESETS:
+        got = args[0] if args else "nothing"
+        raise UpstreamUsageError(
+            f"expected a subcommand ({' | '.join(UPSTREAM_PRESETS)}), got {got!r}"
+        )
+    overrides, strategy_class = UPSTREAM_PRESETS[args[0]]
+    defaults = {**UPSTREAM_CONFIG, **overrides}
+    sdefaults = {**UPSTREAM_STRATEGIES[strategy_class][1], "verbose": True}
+    values = {k: list(v) if isinstance(v, list) else v for k, v in defaults.items()}
+    strategy = dict(sdefaults)
+    i = 1
+    while i < len(args):
+        flag = args[i]
+        if not flag.startswith("--"):
+            raise UpstreamUsageError(f"unrecognized argument {flag!r}")
+        j = i + 1
+        while j < len(args) and not args[j].startswith("--"):
+            j += 1
+        vals = args[i + 1 : j]
+        name = flag[2:]
+        target, tdefaults = values, defaults
+        if name.startswith("strategy."):
+            name = name[len("strategy.") :]
+            target, tdefaults = strategy, sdefaults
+        negated = False
+        for prefix in ("no-", "no_"):
+            rest = name[len(prefix) :].replace("-", "_")
+            if name.startswith(prefix) and isinstance(tdefaults.get(rest), bool):
+                negated, name = True, rest
+                break
+        key = name.replace("-", "_")
+        if key not in tdefaults:
+            raise UpstreamUsageError(f"unrecognized option {flag}")
+        kind = _upstream_kind(key, tdefaults[key])
+        if kind == "bool":
+            if vals:
+                raise UpstreamUsageError(f"{flag} is a flag and takes no value, got {vals}")
+            target[key] = not negated
+        else:
+            target[key] = _upstream_value(key, kind, vals, flag)
+        i = j
+    _upstream_adjust_steps(values, strategy_class, strategy)
+    return UpstreamConfig(args[0], values, strategy_class, strategy)
+
+
+def _upstream_adjust_steps(values: dict[str, Any], strategy_class: str, strategy: dict) -> None:
+    """``Config.adjust_steps(steps_scaler)`` (:187-207), applied unconditionally by ``main``."""
+    f = float(values["steps_scaler"])
+    for key in ("eval_steps", "save_steps", "ply_steps"):
+        values[key] = [int(i * f) for i in values[key]]
+    values["max_steps"] = int(values["max_steps"] * f)
+    values["sh_degree_interval"] = int(values["sh_degree_interval"] * f)
+    keys = ["refine_start_iter", "refine_stop_iter", "refine_every"]
+    if strategy_class == "DefaultStrategy":
+        keys.append("reset_every")
+    for key in keys:
+        strategy[key] = int(strategy[key] * f)
+
+
+#: A ``cfg_override`` value that leaves its key out of ``cfg.yml``.
+CFG_DELETE = object()
+
+
+def upstream_cfg_yaml(cfg: UpstreamConfig, override: dict[str, Any] | None = None) -> str:
+    """``yaml.dump(vars(cfg))`` as upstream writes ``cfg.yml``: the default Dumper, so the
+    strategy is ``!!python/object:<module>.<class>`` and a tuple ``!!python/tuple``.
+
+    ``override`` changes the dump only (a trainer that did not run the requested configuration):
+    ``"strategy"`` renames the strategy class, ``"strategy.<field>"`` sets a strategy field, any
+    other key a Config field; the value ``CFG_DELETE`` leaves the key out.
+    """
+    import yaml
+
+    values = dict(cfg.values)
+    strategy_class, strategy = cfg.strategy_class, dict(cfg.strategy)
+    for key, value in (override or {}).items():
+        if key == "strategy":
+            strategy_class = str(value)
+        elif key.startswith("strategy."):
+            target, name = strategy, key[len("strategy.") :]
+            if value is CFG_DELETE:
+                target.pop(name, None)
+            else:
+                target[name] = value
+        elif value is CFG_DELETE:
+            values.pop(key, None)
+        else:
+            values[key] = value
+    module = UPSTREAM_STRATEGIES.get(strategy_class, ("gsplat.strategy.other", {}))[0]
+    cls = type(strategy_class, (), {"__module__": module})
+    st = cls.__new__(cls)
+    st.__dict__.update(strategy)
+    data = dict(values)
+    data["strategy"] = st
+    return yaml.dump(data)
+
+
+# ---- gsplat's COLMAP reader (rmbrualla/pycolmap@cc7ea4b), read as the pinned trainer reads it
+
+#: Camera model ids the pinned reader knows (``camera.py:31-73``), with their parameter counts.
+#: Any other id or name is ``Exception("Camera type not supported")``.
+FORK_CAMERA_MODELS: dict[int, tuple[str, int]] = {
+    0: ("SIMPLE_PINHOLE", 3),
+    1: ("PINHOLE", 4),
+    2: ("SIMPLE_RADIAL", 4),
+    3: ("RADIAL", 5),
+    4: ("OPENCV", 8),
+    5: ("OPENCV_FISHEYE", 8),
+}
+
+
+class _ForkCamera:
+    """``pycolmap.Camera.__init__`` of the pinned reader (``camera.py:89-131``), with Python 3
+    semantics: from ``cameras.txt`` the parameters arrive as a ``map``, which unpacks but cannot
+    be sliced, so OPENCV and OPENCV_FISHEYE read from text fail with ``TypeError`` as there."""
+
+    def __init__(self, type_: Any, width: int, height: int, params: Any) -> None:
+        self.width, self.height = width, height
+        if type_ == 0 or type_ == "SIMPLE_PINHOLE":
+            self.fx, self.cx, self.cy = params
+            self.fy, self.camera_type = self.fx, 0
+        elif type_ == 1 or type_ == "PINHOLE":
+            self.fx, self.fy, self.cx, self.cy = params
+            self.camera_type = 1
+        elif type_ == 2 or type_ == "SIMPLE_RADIAL":
+            self.fx, self.cx, self.cy, self.k1 = params
+            self.fy, self.camera_type = self.fx, 2
+        elif type_ == 3 or type_ == "RADIAL":
+            self.fx, self.cx, self.cy, self.k1, self.k2 = params
+            self.fy, self.camera_type = self.fx, 3
+        elif type_ == 4 or type_ == "OPENCV":
+            self.fx, self.fy, self.cx, self.cy = params[:4]
+            self.k1, self.k2, self.p1, self.p2 = params[4:]
+            self.camera_type = 4
+        elif type_ == 5 or type_ == "OPENCV_FISHEYE":
+            self.fx, self.fy, self.cx, self.cy = params[:4]
+            self.k1, self.k2, self.k3, self.k4 = params[4:]
+            self.camera_type = 5
+        else:
+            raise Exception("Camera type not supported")
+
+
+def _fork_text_rows(path: str) -> list[list[str]]:
+    """The reader's text loop (``iter(lambda: f.readline().strip(), '')``): it stops at the first
+    blank line, not only at the end of the file, and skips ``#`` lines."""
+    with open(path, encoding="utf-8") as f:
+        lines = list(iter(lambda: f.readline().strip(), ""))
+    return [line.split() for line in lines if not line.startswith("#")]
+
+
+def _fork_cameras(folder: str) -> tuple[dict[int, _ForkCamera], str]:
+    path = folder + "cameras.bin"
+    if os.path.exists(path):
+        cameras: dict[int, _ForkCamera] = {}
+        with open(path, "rb") as f:
+            # The reader unpacks native 'L' and 'IiLL': 8-byte 'L' on Linux, where the trainer
+            # runs (#2 (d)); native Windows fails there (§2.4 A10). The explicit forms below are
+            # the Linux sizes, so the stand-in reads the same bytes on any host.
+            (n,) = struct.unpack("<Q", f.read(8))
+            for _ in range(n):
+                cid, ctype, w, h = struct.unpack("<IiQQ", f.read(24))
+                if ctype not in FORK_CAMERA_MODELS:
+                    raise Exception("Camera type not supported")
+                k = FORK_CAMERA_MODELS[ctype][1]
+                params = struct.unpack("<" + "d" * k, f.read(8 * k))
+                cameras[cid] = _ForkCamera(ctype, w, h, params)
+        return cameras, "cameras.bin"
+    path = folder + "cameras.txt"
+    if os.path.exists(path):
+        cameras = {}
+        for data in _fork_text_rows(path):
+            cameras[int(data[0])] = _ForkCamera(
+                data[1], int(data[2]), int(data[3]), map(float, data[4:])
+            )
+        return cameras, "cameras.txt"
+    raise OSError("no cameras file found")
+
+
+def _fork_cstring(f, path: str) -> str:
+    out = bytearray()
+    while True:
+        c = f.read(1)
+        if c == b"\x00":
+            return out.decode()
+        if not c:
+            # The reader's ``iter(lambda: f.read(1), b'\x00')`` would spin forever here.
+            raise EOFError(f"{path}: an image name runs past the end of the file")
+        out += c
+
+
+def _fork_images(folder: str) -> tuple[dict[int, tuple[str, int]], str]:
+    """``{image_id: (name, camera_id)}`` in file order. Poses are not kept: the stand-in trains
+    nothing, so it never needs ``Image.R()``."""
+    path = folder + "images.bin"
+    if os.path.exists(path):
+        images: dict[int, tuple[str, int]] = {}
+        head = struct.Struct("<I4d3dI")
+        with open(path, "rb") as f:
+            (n,) = struct.unpack("<Q", f.read(8))
+            for _ in range(n):
+                data = head.unpack(f.read(head.size))
+                name = _fork_cstring(f, path)
+                (n2d,) = struct.unpack("<Q", f.read(8))
+                xyid = array.array("d")
+                xyid.fromfile(f, 3 * n2d)
+                images[data[0]] = (name, data[8])
+        return images, "images.bin"
+    path = folder + "images.txt"
+    if os.path.exists(path):
+        for _data in _fork_text_rows(path):
+            # scene_manager.py:166-169 builds ``Quaternion(np.array(map(float, ...)))``. Under
+            # Python 3 that array is 0-d, and the reader's Quaternion refuses it: gsplat's pinned
+            # reader cannot read an images.txt that names an image (run against the pinned fork
+            # on Python 3.11, 2026-12-16). A real COLMAP sparse/0 also holds images.bin, which
+            # is read first.
+            raise Exception("Input quaternion should be a 3- or 4-vector")
+        return {}, "images.txt"
+    raise OSError("no images file found")
+
+
+@dataclass
+class _ForkPoints:
+    ids: list[int]
+    xyz: np.ndarray
+    rgb: np.ndarray
+    tracks: dict[int, np.ndarray]
+
+
+def _fork_points(folder: str) -> tuple[_ForkPoints, str]:
+    path = folder + "points3D.bin"
+    if os.path.exists(path):
+        head = struct.Struct("<Q3d3BdQ")
+        with open(path, "rb") as f:
+            (n,) = struct.unpack("<Q", f.read(8))
+            ids: list[int] = []
+            xyz = np.empty((n, 3))
+            rgb = np.empty((n, 3), dtype=np.uint8)
+            tracks: dict[int, np.ndarray] = {}
+            for i in range(n):
+                data = head.unpack(f.read(head.size))
+                ids.append(data[0])
+                xyz[i] = data[1:4]
+                rgb[i] = data[4:7]
+                length = data[8]
+                pairs = struct.unpack(f"<{2 * length}I", f.read(8 * length))
+                tracks[data[0]] = np.array(pairs, dtype=np.uint32).reshape(length, 2)
+        return _ForkPoints(ids, xyz, rgb, tracks), "points3D.bin"
+    path = folder + "points3D.txt"
+    if os.path.exists(path):
+        for _data in _fork_text_rows(path):
+            # scene_manager.py:274-276: ``np.array(map(np.uint32, data[8:])).reshape(-1, 2)``
+            # fails under Python 3 the same way (one 0-d object element).
+            raise ValueError("cannot reshape array of size 1 into shape (2)")
+        return _ForkPoints([], np.zeros((0, 3)), np.zeros((0, 3), np.uint8), {}), "points3D.txt"
+    raise OSError("no points3D file found")
+
+
+def _upstream_rel_paths(path_dir: str) -> list[str]:
+    """``_get_rel_paths`` (examples/datasets/colmap.py:22-28): every file, recursively."""
+    return [
+        os.path.relpath(os.path.join(dp, f), path_dir)
+        for dp, _dn, fn in os.walk(path_dir)
+        for f in fn
+    ]
+
+
+def _upstream_resize_image_folder(image_dir: str, resized_dir: str, factor: int) -> str:
+    """``_resize_image_folder`` (colmap.py:31-53): every file of ``image_dir`` (an image or not)
+    to ``<resized_dir>/<rel without suffix>.png``, PIL bicubic to ``round(w / f)``, existing
+    files kept. Only ``resized_dir`` itself is created, not the subfolders of a nested name."""
+    from PIL import Image as PILImage
+
+    os.makedirs(resized_dir, exist_ok=True)
+    for image_file in _upstream_rel_paths(image_dir):
+        image_path = os.path.join(image_dir, image_file)
+        resized_path = os.path.join(resized_dir, os.path.splitext(image_file)[0] + ".png")
+        if os.path.isfile(resized_path):
+            continue
+        image = _upstream_imread(image_path)[..., :3]
+        size = (round(image.shape[1] / factor), round(image.shape[0] / factor))
+        parent = os.path.dirname(resized_path)
+        if not os.path.isdir(parent):
+            # imageio.v2.imwrite refuses a missing directory and does not create it.
+            raise FileNotFoundError(errno.ENOENT, "The directory does not exist", parent)
+        PILImage.fromarray(np.ascontiguousarray(image)).resize(size, PILImage.BICUBIC).save(
+            resized_path
+        )
+    return resized_dir
+
+
+def _upstream_imread(path: str) -> np.ndarray:
+    """``imageio.v2.imread`` as far as the Parser relies on it: the pixel array, a missing file
+    ``FileNotFoundError``, a file no plugin reads (``Thumbs.db``, ``desktop.ini``) imageio's
+    ``ValueError`` (its message as imageio 2.38 words it)."""
+    from PIL import Image as PILImage
+    from PIL import UnidentifiedImageError
+
+    try:
+        with PILImage.open(path) as im:
+            return np.asarray(im)
+    except UnidentifiedImageError:
+        raise ValueError(f"Could not find a backend to open `{path}`` with iomode `ri`.") from None
+
+
+@dataclass
+class UpstreamParse:
+    """What the pinned ``Parser`` ends up holding (the parts the stand-in uses or a test reads).
+
+    ``read_from`` names the file each part of the model came from; ``image_paths[i]`` is the file
+    the Parser pairs with ``image_names[i]``; ``points`` is float32 in ``points3D`` file order, as
+    ``init_type "sfm"`` takes it; ``resized_dir`` is ``images_<f>_png`` when the Parser wrote it.
+    """
+
+    data_dir: str
+    colmap_dir: str
+    read_from: dict[str, str]
+    image_names: list[str]
+    image_paths: list[str]
+    camera_ids: list[int]
+    Ks: dict[int, np.ndarray]
+    imsize: dict[int, tuple[int, int]]
+    points: np.ndarray
+    points_rgb: np.ndarray
+    point_indices: dict[str, np.ndarray]
+    resized_dir: str | None = None
+
+
+def upstream_parser_check(data_dir: str | Path, data_factor: int) -> UpstreamParse:
+    """The pinned ``Parser.__init__`` (examples/datasets/colmap.py:58-273, ``normalize=False``)
+    up to the first image read, raising what it raises, in its order:
+
+    1. ``data_dir/sparse/0/`` else ``data_dir/sparse`` (``AssertionError`` if neither exists);
+    2. the model, each of cameras, images, points3D from its ``.bin`` if present, else its
+       ``.txt`` (``OSError`` if neither); a camera model id or name outside 0–5 is
+       ``Exception("Camera type not supported")``; the text readers fail as described above;
+    3. ``ValueError("No images found in COLMAP.")`` for a model without images;
+    4. ``images_<f>`` (f > 1) then ``images`` must exist: ``ValueError(f"Image folder {d} does
+       not exist.")``;
+    5. the first (sorted) file of ``images_<f>`` ending ``.jpg`` (any case): the Parser writes
+       ``images_<f>_png/`` from ``images/`` and pairs with that instead;
+    6. the sorted relative paths of ``images/`` and of the image folder are paired with ``zip``,
+       silently: extra or missing files shift the pairs, and a name left without a partner is a
+       ``KeyError``;
+    7. tracks naming an unknown image id are a ``KeyError``;
+    8. the first paired image is read (a file that is no image fails there) and its actual size
+       rescales every K (colmap.py:262-273).
+
+    ``Ks`` and ``imsize`` are the values at that point. For camera models 2–5 the Parser then
+    replaces both with OpenCV's undistorted ones (colmap.py:275-342), which the stand-in does not
+    compute: it trains nothing, and its outputs do not depend on them.
+    """
+    data_dir = str(data_dir)
+    factor = data_factor
+    colmap_dir = os.path.join(data_dir, "sparse/0/")
+    if not os.path.exists(colmap_dir):
+        colmap_dir = os.path.join(data_dir, "sparse")
+    if not os.path.exists(colmap_dir):
+        raise AssertionError(f"COLMAP directory {colmap_dir} does not exist.")
+    folder = colmap_dir if colmap_dir.endswith("/") else colmap_dir + "/"
+    cameras, cam_src = _fork_cameras(folder)
+    images, img_src = _fork_images(folder)
+    pts, pts_src = _fork_points(folder)
+
+    Ks: dict[int, np.ndarray] = {}
+    imsize: dict[int, tuple[int, int]] = {}
+    camera_ids: list[int] = []
+    for image_id in images:
+        camera_id = images[image_id][1]
+        camera_ids.append(camera_id)
+        cam = cameras[camera_id]
+        K = np.array([[cam.fx, 0, cam.cx], [0, cam.fy, cam.cy], [0, 0, 1]], dtype=np.float64)
+        K[:2, :] /= factor
+        Ks[camera_id] = K
+        imsize[camera_id] = (cam.width // factor, cam.height // factor)
+    if len(images) == 0:
+        raise ValueError("No images found in COLMAP.")
+    names = [images[k][0] for k in images]
+    inds = np.argsort(names)
+    image_names = [names[i] for i in inds]
+    camera_ids = [camera_ids[i] for i in inds]
+
+    extconf = {"spiral_radius_scale": 1.0, "no_factor_suffix": False}
+    extconf_file = os.path.join(data_dir, "ext_metadata.json")
+    if os.path.exists(extconf_file):
+        with open(extconf_file, encoding="utf-8") as f:
+            extconf.update(json.load(f))
+    suffix = f"_{factor}" if factor > 1 and not extconf["no_factor_suffix"] else ""
+    colmap_image_dir = os.path.join(data_dir, "images")
+    image_dir = os.path.join(data_dir, "images" + suffix)
+    for d in [image_dir, colmap_image_dir]:
+        if not os.path.exists(d):
+            raise ValueError(f"Image folder {d} does not exist.")
+    colmap_files = sorted(_upstream_rel_paths(colmap_image_dir))
+    image_files = sorted(_upstream_rel_paths(image_dir))
+    resized_dir = None
+    if factor > 1 and os.path.splitext(image_files[0])[1].lower() == ".jpg":
+        image_dir = resized_dir = _upstream_resize_image_folder(
+            colmap_image_dir, image_dir + "_png", factor
+        )
+        image_files = sorted(_upstream_rel_paths(image_dir))
+    colmap_to_image = dict(zip(colmap_files, image_files, strict=False))
+    image_paths = [os.path.join(image_dir, colmap_to_image[f]) for f in image_names]
+
+    name_to_image_id = {images[k][0]: k for k in images}
+    image_id_to_name = {v: k for k, v in name_to_image_id.items()}
+    index_of = {pid: i for i, pid in enumerate(pts.ids)}
+    point_indices: dict[str, list[int]] = {}
+    for pid, data in pts.tracks.items():
+        for image_id, _ in data:
+            point_indices.setdefault(image_id_to_name[int(image_id)], []).append(index_of[pid])
+
+    actual_height, actual_width = _upstream_imread(image_paths[0])[..., :3].shape[:2]
+    colmap_width, colmap_height = imsize[camera_ids[0]]
+    s_height, s_width = actual_height / colmap_height, actual_width / colmap_width
+    for camera_id, K in Ks.items():
+        K[0, :] *= s_width
+        K[1, :] *= s_height
+        width, height = imsize[camera_id]
+        imsize[camera_id] = (int(width * s_width), int(height * s_height))
+    return UpstreamParse(
+        data_dir=data_dir,
+        colmap_dir=colmap_dir,
+        read_from={"cameras": cam_src, "images": img_src, "points3D": pts_src},
+        image_names=image_names,
+        image_paths=image_paths,
+        camera_ids=camera_ids,
+        Ks=Ks,
+        imsize=imsize,
+        points=pts.xyz.astype(np.float32),
+        points_rgb=pts.rgb.astype(np.uint8),
+        point_indices={k: np.array(v, dtype=np.int32) for k, v in point_indices.items()},
+        resized_dir=resized_dir,
+    )
+
+
+# ---- the trainer
+
+#: How long ``block`` waits for its release file before the stand-in exits 1.
+BLOCK_TIMEOUT = 120.0
+#: ``ply_defect`` values: an upstream-laid-out PLY without ``rot_0..3``, or with zero rotations.
+PLY_DEFECTS = (None, "no_rot", "zero_quat")
+_CKPT_BYTES = b"stand-in checkpoint: not a torch file\n"
+
+
+def _argv_value(argv: Sequence[str], flag: str) -> str | None:
+    value = None
+    for i, token in enumerate(argv[:-1]):
+        if token == flag:
+            value = argv[i + 1]
+    return value
+
+
+def _file_listing(root: str | None) -> list[str] | None:
+    """Every file under ``root`` as a sorted relative POSIX path (None when it is no directory)."""
+    if root is None or not os.path.isdir(root):
+        return None
+    return sorted(
+        Path(os.path.relpath(os.path.join(dp, f), root)).as_posix()
+        for dp, _dn, fn in os.walk(root)
+        for f in fn
+    )
+
+
+class StandInTrainer:
+    """A substituted trainer for the visual gate: ``(argv, env, log_path) -> int``.
+
+    ``argv`` is the gate's command (``[python, script, preset, --data_dir …, …]``); the stand-in
+    parses ``argv[2:]`` as upstream does, runs ``upstream_parser_check`` on ``--data_dir``, and
+    writes into ``--result_dir`` what upstream writes (see the section comment), with the
+    Gaussian means exactly the SfM points. It appends log lines to ``log_path`` (opened ``ab``,
+    like the gate's own trainer log; its directory must exist). Exit codes: 0 done; 2 an argv
+    tyro would refuse; 1 an exception upstream would die of (the Parser's included).
+
+    Knobs: ``exit_code`` (≠ 0: exit with it right after writing ``cfg.yml``, as a trainer that
+    crashed during training); ``cfg_override`` (``upstream_cfg_yaml``'s override: a ``cfg.yml``
+    other than the one requested); ``write_ply`` (False: no PLY at all); ``ply_defect``
+    (``"no_rot"`` or ``"zero_quat"``); ``drop_png`` (a record image name whose
+    ``images_<f>_png/<stem>.png`` is deleted after training, ``.jpg`` mode only);
+    ``extra_files`` (``{path relative to result_dir: bytes}``, written last); ``block``
+    (``(started_marker, release_file)``, both outside the visual tree: after ``cfg.yml`` write the
+    marker, then wait until the release file exists, at most ``block_timeout`` seconds, else
+    exit 1).
+
+    Records per call: ``calls`` ``(argv, env, data_dir_listing)`` with the listing taken before
+    the Parser runs (None when ``--data_dir`` is no directory), ``parses`` (``UpstreamParse``),
+    ``errors`` (the exception behind an exit 1) and ``exit_codes``.
+    """
+
+    def __init__(
+        self,
+        name: str = "stand_in_trainer",
+        exit_code: int = 0,
+        cfg_override: dict[str, Any] | None = None,
+        write_ply: bool = True,
+        ply_defect: str | None = None,
+        drop_png: str | None = None,
+        extra_files: dict[str, bytes] | None = None,
+        block: tuple[str | Path, str | Path] | None = None,
+        block_timeout: float = BLOCK_TIMEOUT,
+    ) -> None:
+        if ply_defect not in PLY_DEFECTS:
+            raise ValueError(f"ply_defect {ply_defect!r} (one of {PLY_DEFECTS})")
+        for rel in extra_files or {}:
+            parts = Path(rel).parts
+            if Path(rel).is_absolute() or ".." in parts or not parts:
+                raise ValueError(f"extra_files path {rel!r} is not a path inside result_dir")
+        self.name = name
+        self.exit_code = exit_code
+        self.cfg_override = dict(cfg_override or {})
+        self.write_ply = write_ply
+        self.ply_defect = ply_defect
+        self.drop_png = drop_png
+        self.extra_files = dict(extra_files or {})
+        self.block = block
+        self.block_timeout = block_timeout
+        self.calls: list[tuple[list[str], dict[str, str], list[str] | None]] = []
+        self.parses: list[UpstreamParse] = []
+        self.errors: list[BaseException] = []
+        self.exit_codes: list[int] = []
+
+    def __call__(self, argv: Sequence[str], env: dict[str, str], log_path: str | Path) -> int:
+        argv = [str(a) for a in argv]
+        env = {str(k): str(v) for k, v in dict(env).items()}
+        self.calls.append((argv, env, _file_listing(_argv_value(argv, "--data_dir"))))
+        with open(log_path, "ab") as log:
+
+            def say(line: str) -> None:
+                log.write(f"{line}\n".encode())
+                log.flush()
+
+            say(
+                f"[{self.name}] in-process stand-in for gsplat v1.5.3 "
+                "examples/simple_trainer.py; it trains nothing"
+            )
+            try:
+                cfg = upstream_config(argv[2:])
+            except UpstreamUsageError as e:
+                say(f"[{self.name}] tyro refuses the arguments (exit 2): {e}")
+                return self._exit(2)
+            try:
+                code = self._run(cfg, say)
+            except StandInMisuseError:
+                raise
+            except Exception as e:  # what an uncaught exception does to the trainer process
+                self.errors.append(e)
+                say("Traceback (most recent call last):")
+                say(f"  [{self.name}] (in-process stand-in; no Python frames of upstream)")
+                say("".join(traceback.format_exception_only(type(e), e)).rstrip())
+                code = 1
+        return self._exit(code)
+
+    def _exit(self, code: int) -> int:
+        self.exit_codes.append(code)
+        return code
+
+    def _run(self, cfg: UpstreamConfig, say) -> int:
+        v = cfg.values
+        result = Path(v["result_dir"])
+        for sub in ("ckpts", "stats", "renders", "ply", "tb"):
+            (result / sub).mkdir(parents=True, exist_ok=True)
+        parse = upstream_parser_check(v["data_dir"], v["data_factor"])
+        self.parses.append(parse)
+        say(
+            f"[Parser] {len(parse.image_names)} images, taken by "
+            f"{len(set(parse.camera_ids))} cameras."
+        )
+        if v["init_type"] == "random":
+            raise NotImplementedError("the stand-in trainer emulates init_type sfm only")
+        if v["init_type"] != "sfm":
+            raise ValueError("Please specify a correct init_type: sfm or random")
+        means = parse.points
+        if len(means) < 4:
+            # :254-259 sizes each Gaussian from knn(points, 4); sklearn's NearestNeighbors
+            # cannot return 4 neighbours of fewer than 4 points (inferred, §2.1 A13).
+            raise ValueError(
+                f"[{self.name}] knn(points, 4) cannot run on {len(means)} SfM points "
+                "(init_type sfm)"
+            )
+        sh_degree = 0 if v["app_opt"] else int(v["sh_degree"])
+        if sh_degree not in F_REST:
+            raise ValueError(f"[{self.name}] sh_degree {sh_degree} is not emulated")
+        say(f"Model initialized. Number of GS: {len(means)}")
+
+        (result / "cfg.yml").write_text(upstream_cfg_yaml(cfg, self.cfg_override), encoding="utf-8")
+        if self.block is not None:
+            started, release = Path(self.block[0]), Path(self.block[1])
+            started.write_text(f"{os.getpid()}\n", encoding="utf-8")
+            deadline = time.monotonic() + self.block_timeout
+            while not release.exists():
+                if time.monotonic() > deadline:
+                    say(f"[{self.name}] {release} did not appear in {self.block_timeout} s")
+                    return 1
+                time.sleep(0.02)
+        if self.exit_code:
+            say(f"[{self.name}] exiting with code {self.exit_code} during training")
+            return self.exit_code
+
+        tic = time.monotonic()
+        max_steps = int(v["max_steps"])
+        save_at = {s - 1 for s in v["save_steps"]} | {max_steps - 1}
+        ply_at = {s - 1 for s in v["ply_steps"]} | {max_steps - 1}
+        for step in sorted(s for s in save_at | ply_at if 0 <= s < max_steps):
+            if step in save_at:
+                stats = {"mem": 0.0, "ellipse_time": time.monotonic() - tic, "num_GS": len(means)}
+                say(f"Step:  {step} {stats}")
+                (result / "stats" / f"train_step{step:04d}_rank0.json").write_text(
+                    json.dumps(stats), encoding="utf-8"
+                )
+                (result / "ckpts" / f"ckpt_{step}_rank0.pt").write_bytes(_CKPT_BYTES)
+            if step in ply_at and v["save_ply"] and self.write_ply:
+                write_upstream_ply(
+                    result / "ply" / f"point_cloud_{step}.ply",
+                    means,
+                    sh_degree=sh_degree,
+                    drop=("rot_0", "rot_1", "rot_2", "rot_3")
+                    if self.ply_defect == "no_rot"
+                    else (),
+                    zero_quat=self.ply_defect == "zero_quat",
+                )
+        if self.drop_png is not None:
+            if parse.resized_dir is None:
+                raise StandInMisuseError(
+                    "drop_png: the Parser wrote no images_<f>_png/ in this run"
+                )
+            png = Path(parse.resized_dir) / (posixpath.splitext(self.drop_png)[0] + ".png")
+            if not png.is_file():
+                raise StandInMisuseError(f"drop_png: {png} was not written")
+            png.unlink()
+        for rel, data in self.extra_files.items():
+            path = result / rel
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(data)
+        if not v["disable_viewer"]:
+            say("Viewer running... Ctrl+C to exit.")
+            say(f"[{self.name}] (upstream now sleeps 1e6 s; the stand-in returns instead)")
+        return 0
+
+
+def plant_colmap_bin(sfm_dir: str | Path) -> Path:
+    """COLMAP's own binary model in ``sparse/0`` beside the TXT one, holding the same model, as a
+    real COLMAP run leaves it (``model_converter`` adds the TXT files, nothing deletes the
+    ``.bin``; §5.3 4). Outside every digest."""
+    sparse = Path(sfm_dir) / "sparse" / "0"
+    model = read_model(sparse)
+    return write_model_binary(ColmapModel(model.cameras, model.images, model.points3D), sparse)
