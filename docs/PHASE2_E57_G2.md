@@ -18,7 +18,7 @@ CUDA 환경에서 실행된 적이 없다.** 이 runbook 의 DEPTH stage 가 그
 
 | 항목 | 요구 | 확인 |
 |---|---|---|
-| OS | Linux 또는 Windows | Windows PC 의 WSL2 안 Linux 로 native 준비하는 절차: `docs/GATES.md` §11 (실행 기록 없음. Windows 의 Python 으로 직접 실행하는 경로는 다루지 않는다) |
+| OS | Linux 또는 Windows | Windows PC 의 WSL2 안 Linux 로 native 준비하는 절차: `docs/GATES.md` §11 (실행 기록 없음. Windows 의 Python 으로 직접 실행하는 경로와 §10 육안 검토의 환경은 다루지 않는다) |
 | GPU | CUDA GPU 1장 (baseline 은 GPU 1장에 고정된다) | `nvidia-smi` |
 | Python | 3.10 / 3.11 / 3.12 | `python -V` |
 | minegs | 이 저장소 | CUDA 빌드 torch 를 먼저 설치한 뒤 `pip install -e ".[e57,train]"` (`train` 은 `gsplat==1.5.3`) |

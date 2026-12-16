@@ -189,6 +189,9 @@ driver 와 디스크만 내준다. Windows 의 Python 으로 직접 실행하는
 * **1 G2** (`-g 1`): native 학습 (§5), host 의 gsplat 1.5.3 (§2), 이 머신의 CUDA 로 하는 depth render (§3)
   (`preflight.py:706-710`).
 * **2 real E57 G2** (`-g 2`): 1 G2 의 요건에 pye57 과 디스크 (숫자 필수) 를 더한다 (`preflight.py:711-720`).
+* 1 G2·2 real E57 G2 에서 이 절이 갖추는 것은 preflight 와 runbook 의 실행까지다. 두 gate 를 끝내는 사람 검토
+  (§7 표의 사람 리뷰·`human_visual_review_status`. runbook 은 둘 다 `docs/PHASE2_E57_G2.md` 이고 그 §10 이 육안
+  검토다) 는 이 절 밖이다 (§11.7).
 * **들어가지 않는 것.** 0D.2 는 로컬 docker 기준선이라 native 로는 `ready` 가 되지 않고 충족되지도 않는다 (§0, §5,
   `preflight.py:662-670`). native run 은 image digest 를 기록하지 않으므로 Local↔RunPod 쌍 (gate 6) 에도 쓸 수 없다
   (§5). 0C·8 은 viewer 를 쓰는데, viewer 는 `127.0.0.1` 에만 bind 하고 (`minegs/viz/viser_adapter.py:27`) Windows
@@ -201,6 +204,7 @@ driver 와 디스크만 내준다. Windows 의 Python 으로 직접 실행하는
 
   ```powershell
   wsl --install -d Ubuntu-22.04      # 이름은 wsl --list --online 이 보여 주는 것
+  # (여기서 PC 를 다시 시작하고, 관리자 PowerShell 을 다시 열어 아래를 실행한다)
   wsl --update
   wsl -l -v                          # 이 배포판의 VERSION 이 2 여야 한다
   wsl --set-version Ubuntu-22.04 2   # VERSION 이 1 일 때만. 이름은 위 목록에 보이는 그대로 쓴다
@@ -235,12 +239,13 @@ driver 와 디스크만 내준다. Windows 의 Python 으로 직접 실행하는
 
 ### 11.3 데이터와 디스크
 
-* 이 저장소의 checkout, gsplat checkout, venv, E57, `--work-dir` 을 모두 WSL2 의 Linux 파일 시스템 (ext4, 예:
-  `$HOME/…`) 에 둔다. `/mnt/c`·`/mnt/d` 는 Windows 드라이브를 9P 프로토콜로 붙인 것이라 Linux 프로그램이 읽고
-  쓰기에 느리고, Microsoft 는 Linux 도구로 다루는 파일을 Linux 파일 시스템에 두라고 권한다 [web]. 0B 의
+* 이 저장소의 checkout, gsplat checkout, venv, E57 과 workflow config 가 가리키는 다른 입력 (`build_config`·centerline
+  CSV·`tls_reference_ply`·`images_dir` 등, `docs/PHASE2_E57_G2.md` §2·§4), `--work-dir` 을 모두 WSL2 의 Linux 파일
+  시스템 (ext4, 예: `$HOME/…`) 에 둔다. `/mnt/c`·`/mnt/d` 는 Windows 드라이브를 9P 프로토콜로 붙인 것이라 Linux
+  프로그램이 읽고 쓰기에 느리고, Microsoft 는 Linux 도구로 다루는 파일을 Linux 파일 시스템에 두라고 권한다 [web]. 0B 의
   `inventory` 는 파일 전체의 SHA-256 을 계산하므로 (O(파일 크기), ROADMAP §Phase 0B) E57 을 `/mnt/<drive>` 에서
   바로 읽으면 그 속도를 그대로 탄다. 얼마나 느린지는 측정하지 않았다 (NOT VERIFIED).
-* 그래서 E57 은 한 번 ext4 로 복사하고 그 사본을 쓴다. 복사도 `/mnt` 에서 읽으므로 느리다. Windows 의
+* 그래서 E57 과 위의 입력은 한 번 ext4 로 복사하고 그 사본을 쓴다. 복사도 `/mnt` 에서 읽으므로 느리다. Windows 의
   `D:\survey\x.e57` 은 WSL2 안에서 `/mnt/d/survey/x.e57` 이다 [web]. 경로는 예시다:
 
   ```bash
@@ -331,11 +336,16 @@ GPU 이미지 (`docker/Dockerfile.gpu:46-59,71`) 와 같은 순서다: CUDA 빌�
 * minegs extra: 이미지는 `pip install -e .` (`Dockerfile.gpu:71`), 여기는 pye57 이 들어가는 `.[e57,train]` 이다.
 * torchvision 과 constraint: 이미지는 torch 만 설치하고 3 단계에 constraint 가 없다 (`Dockerfile.gpu:50,57`).
   여기는 1 단계에서 torchvision 을 같이 설치하고 2–4 단계에 constraint 파일을 준다 (아래 "torch 를 먼저 설치하는
-  것만으로는"). 이미지에도 같은 문제가 있는지는 이 절의 범위 밖이다 (NOT VERIFIED).
+  것만으로는"). 이미지의 순서도 같은 결과를 냈다 [Linux probe: 이미지와 같은 Python 3.11, 아래 probe 와 같은
+  방법으로 `gsplat==1.5.3` 과 requirements 의 PyPI 줄]: torch 만 있는 venv 에 `torch-2.15.0`·`torchvision-0.29.2`·
+  `cuda-toolkit-13.2.2` 를 설치하겠다고 했다. 또 이미지는 pip 을 최신으로 올리고 (`Dockerfile.gpu:49`) 3 단계에
+  `--no-build-isolation` 이 없어서, 아래 fused-ssim probe 대로라면 3 단계의 fused-ssim 빌드가 실패한다. 그래서
+  §1 의 첫 이미지 빌드는 `Dockerfile.gpu:57` 에서 실패하거나, 지나가더라도 CUDA 13 용 torch 를 담을 것이다
+  (이미지는 빌드된 적이 없다, NOT VERIFIED). Dockerfile 을 고치는 것은 이 절의 범위 밖이다.
 
-경로는 예시다. 저장소 URL 은 `pyproject.toml:65-66` 의 것이다. 저장소는 2026-12-16 에 public 이었다 (GitHub API 의
-`visibility`). 비공개로 바뀌면 WSL2 안의 git 에 GitHub 인증을 따로 설정해야 clone 된다. CUDA Toolkit 은 §11.4 대로
-이미 설치했다고 본다.
+경로는 예시다. 저장소 URL 은 `pyproject.toml:65-66` 의 것이다. 저장소는 2026-12-16 에 public 이었다 [web, GitHub
+API 의 `visibility`]. 비공개로 바뀌면 WSL2 안의 git 에 GitHub 인증을 따로 설정해야 clone 된다. CUDA Toolkit 은
+§11.4 대로 이미 설치했다고 본다.
 
 ```bash
 # WSL2 (Ubuntu 22.04) 셸
@@ -409,18 +419,27 @@ python -c "import torch, torchvision; print(torch.__version__, torch.version.cud
   (`preflight.py:274-303`). 잡는 것은 §11.6 의 import 확인과 `default --help` 다. torch 2.4.1 의 extension 빌드
   코드는 Linux 에서 `setuptools` 와 그 `build_ext` 만 쓴다 [web]. 올린 setuptools 로 fused-ssim 을 빌드한 사람은
   아직 없다 (NOT VERIFIED).
-* 2 단계의 버전 문자열은 정확히 `1.5.3` 이어야 한다. preflight 는 설치된 배포 버전을 고정값과 문자열로 비교하고
-  (`preflight.py:264`), promotion 은 run 이 기록한 `gsplat.__version__` 을 비교한다
-  (`minegs/train/runner/base.py:602,1064`). 그래서 gsplat README 가 안내하는 다른 두 길은 쓰지 않는다 [web].
+* `"setuptools>=68"` 에는 상한이 없다. setuptools 는 82.0.0 부터 `pkg_resources` 를 싣지 않는다 [Linux probe,
+  Python 3.11: 2026-12-16 의 최신판 84.2.1 과 82.0.0 에서는 `import pkg_resources` 가 `No module named
+  'pkg_resources'` 로 실패했고, 81.0.0 에서는 되었다]. 3 단계의 git 의존성 네 개의 빌드 파일과 torch 2.4.1 의
+  `cpp_extension.py` 는 `pkg_resources` 를 쓰지 않는다 [web]. 그래도 3 단계가 `No module named 'pkg_resources'` 로
+  실패하면 `"setuptools>=68,<82"` 로 다시 설치하고 3 단계를 다시 한 뒤 그 사실을 기록한다 (NOT VERIFIED).
+* 2 단계의 버전 문자열은 정확히 `1.5.3` 이어야 한다. preflight 는 설치된 배포 버전을 고정값과 문자열로 비교한다
+  (`preflight.py:264`). run 의 성공 판정 (`minegs/train/runner/base.py:1063-1065`, `verify_postconditions` 가
+  부른다. 다르면 run 이 `FAILED` 다) 과 real GPU training 판정 (`base.py:602`) 은 run 이 기록한 `gsplat.__version__`
+  을 고정값과 비교한다. 그래서 gsplat README 가 안내하는 다른 두 길은 쓰지 않는다 [web].
   (1) 사전 빌드 wheel (`https://docs.gsplat.studio/whl` index 와 GitHub release 의 것): 빌드할 때 버전에
   `+pt24cu124` 같은 꼬리표를 붙이므로 고정값으로 인정되지 않는다. (2) tag 없는
   `pip install git+https://github.com/nerfstudio-project/gsplat.git`: main 의 버전을 설치한다 (2026-12-16 의 main 은
   `1.6.0`). 이 절은 PyPI 의 `gsplat==1.5.3` (CUDA 바이너리가 없는 `py3-none-any` wheel) 만 쓴다.
 * 3 단계의 `--no-build-isolation`: fused-ssim·fused-bilagrid 는 `pyproject.toml` 없이 `setup.py` 만 있고 그 맨
   위에서 `torch` 를 import 한다 [web]. pip 25.3 이상은 모든 프로젝트를 PEP 517 로만 빌드하고 [web], 그 기본 격리
-  환경에는 torch 가 없으므로 이 옵션 없이는 빌드가 실패할 것이다 (NOT VERIFIED). 그보다 낮은 pip 은 이런 프로젝트를
-  격리 없이 `setup.py` 로 빌드하기도 한다 [web]. 위에서 pip 을 올리므로 이 옵션이 필요하고, pip 버전과 무관하게
-  붙여도 된다.
+  환경에는 torch 가 없다. [Linux probe: Python 3.11, pip 26.3, torch 2.15.0 이 설치된 venv, requirements 가 고정한
+  fused-ssim commit 을 `pip install --dry-run --no-deps`]: 이 옵션 없이는 빌드 요건을 묻는 단계에서 `setup.py` 가
+  `No module named 'torch'` 로 실패했고, 이 옵션을 주면 venv 의 torch 를 import 해 그 단계를 지났다 (그 뒤 이
+  probe 에는 Toolkit 이 없어 `CUDA_HOME` 오류로 멈췄다). fused-bilagrid 는 probe 하지 않았다. 그보다 낮은 pip 은
+  이런 프로젝트를 격리 없이 `setup.py` 로 빌드하기도 한다 [web]. 위에서 pip 을 올리므로 이 옵션이 필요하고, pip
+  버전과 무관하게 붙여도 된다.
 * `MINEGS_GSPLAT_TRAINER` 는 preflight 와 `minegs e2e run` 을 실행하는 셸에 있어야 한다 (`preflight.py:281`,
   `minegs/train/backends/gsplat.py:139`). 위에서 activate 에 넣었다. 그 파일의 sha256 은 고정값
   `UPSTREAM_TRAINER_SHA256` (`minegs/train/backends/gsplat.py:68-70`, tag v1.5.3, commit `937e299`) 과 같아야 한다.
@@ -478,17 +497,18 @@ python -c "from gsplat.cuda._backend import _C; assert _C is not None"   # gspla
 * gsplat 은 `MAX_JOBS` 가 없으면 10 으로 컴파일한다 (`_backend.py:29-34`) [web]. 컴파일 중 WSL2 메모리 상한에
   걸리면 `MAX_JOBS=2 python -c …` 처럼 낮춰 다시 한다 (NOT VERIFIED).
 
-그다음 preflight (§0). 숫자 `--min-free-gb` 는 이 survey 에 맞게 운영자가 정한다. 60 은 17 GB E57 기준이고 (§7 표),
-0B 의 `<N>` 은 E57 크기의 2 배 이상이다 (§11.3).
+그다음 preflight (§0). 숫자 `--min-free-gb` 는 이 survey 에 맞게 운영자가 정한다. 아래의 60 (gate 2) 과
+`N=34` (0B, E57 크기의 2 배 이상, §11.3) 은 17 GB E57 기준이다 (§7 표). 다른 크기면 붙여 넣기 전에 바꾼다.
 
 ```bash
 cd "$HOME/src/Mine-3DGS"
 mkdir -p "$HOME/minegs-data/0b" "$HOME/minegs-data/wf"   # work-dir 도 그 부모도 없으면 disk 가 unknown (preflight.py:555-557)
-minegs gate preflight -g 0b --work-dir "$HOME/minegs-data/0b" --min-free-gb <N>
+N=34                                                    # 0B 의 --min-free-gb: E57 크기 (GB) 의 2 배 이상
+minegs gate preflight -g 0b --work-dir "$HOME/minegs-data/0b" --min-free-gb "$N"
 minegs gate preflight -g 1 -g 2 --native --work-dir "$HOME/minegs-data/wf" --min-free-gb 60 \
   --out "$HOME/minegs-data/preflight.json"
-# workflow 가 native: true 인 runner config 를 줄 때 (§11.7): 같은 파일을 --config 로
-minegs gate preflight -g 1 -g 2 --config <그 runner config> --work-dir "$HOME/minegs-data/wf" --min-free-gb 60
+# workflow 가 native: true 인 runner config 를 줄 때 (§11.7) 만: 아래 줄의 맨 앞 # 를 지우고 <…> 를 그 파일 경로로 바꾼다
+# minegs gate preflight -g 1 -g 2 --config <그 runner config> --work-dir "$HOME/minegs-data/wf" --min-free-gb 60
 ```
 
 * `-g 0b` 의 항목: `python:pye57`, `disk`.
@@ -519,9 +539,9 @@ minegs gate preflight -g 1 -g 2 --config <그 runner config> --work-dir "$HOME/m
     는 이 절 밖이다: 이 venv 에는 `[viz]` 를 넣지 않고 (§11.5), Windows 브라우저가 WSL2 안의 `127.0.0.1` 에 닿는지는
     NOT VERIFIED 다 (§11.1). §10 의 샘플 RGB 렌더·surface vs TLS overlay·section overlay 를 이미지로 쓰는 minegs
     명령도 찾지 못했다 (`minegs/e2e/`·`minegs/eval/` 에 이미지 writer 가 없고, depth 맵은 `.npy` 다,
-    `docs/PHASE2_E57_G2.md` §3). 그래서 이 절로 갖춘 환경은 preflight 와 runbook 의 실행까지이고, gate 2 를 끝내는
-    §10 검토와 `human_visual_review_status` 기록은 이 절의 범위 밖이다. viewer 를 쓰는 별도 venv 의 경로는 확인된 적이
-    없다 (NOT VERIFIED).
+    `docs/PHASE2_E57_G2.md` §3). 그래서 이 절로 갖춘 환경은 preflight 와 runbook 의 실행까지이고, gate 1·2 를
+    끝내는 사람 검토 (§10 검토와 `human_visual_review_status` 기록. 1 G2 도 §7 표에서 사람 리뷰가 필요하고 runbook 이
+    같다) 는 이 절의 범위 밖이다. viewer 를 쓰는 별도 venv 의 경로는 확인된 적이 없다 (NOT VERIFIED).
 * **증거**: `docs/PHASE2_E57_G2.md` §9 의 `nvidia-smi` 출력·`pip freeze` 에 더해 §9 template 의 메모에 다음을
   적는다: WSL2 native 라는 것, Windows 쪽 `wsl --version` 출력과 NVIDIA driver 버전, 배포판 (`/etc/os-release`),
   `nvcc --version`, `.wslconfig` 의 `memory`. image digest 칸은 "해당 없음 (native)" 이다.
@@ -542,9 +562,10 @@ minegs gate preflight -g 1 -g 2 --config <그 runner config> --work-dir "$HOME/m
   `328dc9836f513d00c4b5bc38fe30478b4435cbb5` `setup.py` (맨 위 `import torch`, 설치할 때 GPU architecture 감지,
   `pyproject.toml` 없음), fused-bilagrid `90f9788e57d3545e3a033c1038bb9986549632fe` `setup.py` (맨 위 `import torch`,
   `BuildExtension`, `pyproject.toml` 없음), pycolmap fork `cc7ea4b` `pyproject.toml` (`[project]` 만, `setup.py` 없음),
-  nerfview `4538024` `pyproject.toml` (`setuptools>=68.0.0`, `[project]`).
-* torch v2.4.1 `torch/utils/cpp_extension.py` (import 목록, `_find_cuda_home`, `_check_cuda_version` 과 그것을 부르는
-  곳은 `BuildExtension.build_extensions` 뿐이라는 것, `_get_cuda_arch_flags`, `_get_build_directory`).
+  nerfview `4538024` `pyproject.toml` (`setuptools>=68.0.0`, `[project]`). 네 파일 모두 `pkg_resources` 를 쓰지 않는다.
+* torch v2.4.1 `torch/utils/cpp_extension.py` (import 목록과 `pkg_resources` 가 없다는 것, `_find_cuda_home`,
+  `_check_cuda_version` 과 그것을 부르는 곳은 `BuildExtension.build_extensions` 뿐이라는 것, `_get_cuda_arch_flags`,
+  `_get_build_directory`).
 * Microsoft WSL 문서의 원문 저장소 (https://github.com/MicrosoftDocs/WSL, main, learn.microsoft.com 페이지의 원본):
   `WSL/install.md` (관리자 PowerShell, `wsl --install` 뒤 재시작, 사용자 계정), `WSL/setup/environment.md` (Linux
   사용자 이름·비밀번호, `sudo`, `\\wsl$` 경로, `explorer.exe .`), `WSL/troubleshooting.md` (BIOS 의 가상화,
