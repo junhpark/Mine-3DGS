@@ -42,8 +42,9 @@ def view(
 ) -> None:
     """Display-only Viser viewer on 127.0.0.1: cameras, init points, run splats, TLS, centreline.
 
-    Nothing shown is a measurement or a claim. For a remote machine, forward the port over SSH
-    (not verified by this project).
+    Nothing shown is a measurement or a claim. For a remote machine, forward the same port number
+    over SSH (ssh -L 8080:127.0.0.1:8080; from another local port the page's Origin differs and
+    the viewer refuses it). Not verified by this project.
     """
     from minegs.core.errors import ContractError
 

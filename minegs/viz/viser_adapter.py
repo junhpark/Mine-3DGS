@@ -6,6 +6,11 @@ imported; here viser only draws the arrays it is handed. Server: ``127.0.0.1`` o
 splat covariances are packed as float16 by viser 1.1.x itself, which is display-only and is
 written in the legend (AD-4, PHASE8 §13 #5).
 
+The server comes from ``viz.viser_guard.new_server``, which closes what the bind alone does not
+(AD-9 and the "share URL" non-goal; PO decision Phase 9 #25, 2026-12-16) before anything is drawn:
+no Share button and no share tunnel, and only the page's own Origin (``http://127.0.0.1:<port>``
+or ``http://localhost:<port>``) may use the websocket.
+
 Every layer's labels and notes, the camera-role legend and the colour legend are shown in the
 GUI (a person sees what ``--describe`` records); input values are filled into the label
 templates only here, for display.
@@ -23,6 +28,7 @@ import numpy as np
 
 from minegs.core.errors import ContractError, MissingDependencyError
 from minegs.viz.scene import HIGHLIGHT_COLOUR, Scene, fill
+from minegs.viz.viser_guard import new_server
 
 HOST = "127.0.0.1"
 POINT_SIZE = 0.03
@@ -166,7 +172,7 @@ def _scrub_markdown(info: dict[str, Any]) -> str:
 def serve(scene: Scene, port: int = 8080, *, block: bool = False) -> ServedScene:
     """Serve ``scene`` on ``127.0.0.1:port``. With ``block`` it waits until Ctrl-C, then stops."""
     viser = _import_viser()
-    server = viser.ViserServer(host=HOST, port=bindable_port(port))
+    server = new_server(viser, host=HOST, port=bindable_port(port))  # guarded, hardened
     server.scene.set_up_direction("+z")
     handles: dict[str, Any] = {}
     gui: dict[str, Any] = {}
