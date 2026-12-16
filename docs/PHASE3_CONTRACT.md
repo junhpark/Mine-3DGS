@@ -955,3 +955,5 @@ Phase 9 계약 (`docs/PHASE9_CONTRACT.md` §14) 이 이 계약에 대해 적은 
 * Phase 9 는 frameset·SfM 의 library 함수 (`build_frameset`·`run_sfm`) 를 바꾸지 않고 부른다. §7 (`:433-489`, 특히
   `:461` "`SFM_INTERNAL → TLS_GLOBAL` 은 언제나 측정이다"), AD-1 (`:166-199`), §6 (`:427`), §1.3 (`:48-57`) 은 개정하지
   않는다.
+* R20 (코드, 이 계약 문장의 개정이 아님): `eval register --reference-ply` 는 reference 가 `SFM_INTERNAL` 이거나 frame
+  comment 없이 3DGS property 를 가진 PLY 이면 거부한다 (Phase 9 O-18, 구현은 Phase 9 V1). §7 의 필드와 규칙은 그대로다.

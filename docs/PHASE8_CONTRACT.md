@@ -1409,10 +1409,11 @@ Phase 9 계약 (`docs/PHASE9_CONTRACT.md` §14) 이 이 계약을 시각용 모�
   80 이면 `ContractError` (2) 이고, SSH port-forward 는 같은 port 번호로만 된다 (그 PR 이 둘을 §12.2 에, port-forward
   를 README·`docs/PHASE8_ACCEPTANCE.md`·`cli/viz.py` 의 `view` docstring 에 적는다). 테스트 함수·assert 는 그대로이고,
   test-support `tests/phase8_scene.py` 의 recording stand-in 에 `new_server` recorder 를 더한다 (Phase 9 §14 R10, §13.4 F13).
-* R15·R16 (코드, 이 계약 문장의 개정이 아님): raw PLY diagnostic 경로 (`eval geometry --diagnostic`·`eval sections`·
-  `dataset centerline-extract`) 가 frame comment 없이 3DGS property 를 가진 PLY 를 거부한다 (Phase 9 #14 (ii'), 구현은
-  Phase 9 V1). 이 계약의 `.ply` export 도 거기에 걸린다. §5.4.2 의 "배포 파일이 `LOCAL_METRIC` 으로 평가에 다시 들어올
-  수 없다" (`:459-461`) 와 어긋나지 않고, 그 경로에서 그 문장을 참으로 만든다.
+* R15·R16·R20 (코드, 이 계약 문장의 개정이 아님): raw PLY diagnostic 경로 (`eval geometry --diagnostic`·`eval sections`·
+  `dataset centerline-extract`) 와 reference 자리 (`eval geometry --tls-ply`·`eval register --reference-ply`, R20) 가 frame
+  comment 없이 3DGS property 를 가진 PLY 를 거부한다 (Phase 9 #14 (ii')·O-18, 구현은 Phase 9 V1). 이 계약의 `.ply` export
+  도 거기에 걸린다. §5.4.2 의 "배포 파일이 `LOCAL_METRIC` 으로 평가에 다시 들어올 수 없다" (`:459-461`) 와 어긋나지 않고,
+  diagnostic 경로에서는 그 문장을, reference 자리 (export 를 `TLS_GLOBAL` 좌표로 쓰던 곳) 에서는 그 뜻을 참으로 만든다.
 * 개정하지 않는다: §1 non-goal (`:59`), §13 #1·#2 (base `359c388` 의 `:1387-1388`. 이 소절이 그 앞에 들어가 이 파일에서는
   아래로 밀린다), §5.3.4 문구 guard, T1–T45 (Phase 9 §14 "개정하지 않는다").
 

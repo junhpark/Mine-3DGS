@@ -522,14 +522,14 @@ end-to-end MVP(v0.1) → **3** 영상·360 독립 재구성 → **4** Advanced G
   share·Origin guard. 나머지 #1–#31 은 계약 추천대로다. 기존 계약 개정 (계약 §14, 효력은 freeze 부터): Phase 8
   R1–R5·R12–R14 (시각용 모드에 한해 §1 목적 1, AD-5·§5.1 의 `SFM_INTERNAL` 거부, §5.4.2 `.ply` header, §4.1
   `verify-export`, §4.2 `SceneDescription`, §5.3.3 `points3D`, §5.4 run 바인딩) 는 Phase 8 §12.8 에, Phase 3 R8 (§1.2
-  non-goal "viewer/web") 은 Phase 3 §17.7 에 표시했다. R6·R7·R11 은 개정 없음. 코드 행 R9·R15·R16
-  (`dataset centerline-extract` 의 `SFM_INTERNAL` 거부, `to_tls`·centerline 의 frame comment 없는 3DGS PLY 거부) 은 V1,
-  R10 (측정용 viewer server guard) 은 아래 별도 PR 이 한다. R17·R18 은 (ii') 가 좁히는 ROADMAP §1A·§1C 의 raw PLY 문장이고 표시는
-  V1 의 ROADMAP §6 행이 맡는다. R19 는 README 의 같은 표 행이고 V1 이 고친다. PO 확인이 남은 해석은 계약 §13.4
-  (F1–F14) 이고 merge 로 그 읽기대로 freeze 된다. freeze 리뷰에서 찾은 O-18 (metric 소비자의 reference 자리인
-  `eval geometry --diagnostic --tls-ply`·`eval register --reference-ply` 가 시각용 PLY 를 거부하지 않음) 은 PO 결정을
-  기다리는 열린 항목이고, 닫히기 전에는 "refused by every metric consumer" 가 그 자리를 덮지 않는다 (계약 §11). Phase 9
-  밖의 별도 작업: `claude/viewer-guard` (PO 결정 #25, GitHub PR #33, V2 전), `claude/gates-wsl2` (`docs/GATES.md` 의
-  WSL2 절, 문서만, GitHub PR #34), GitHub issue #32 (`Dockerfile.gpu` 의 OpenImageIO), PO 결정 #20·#24 의 작은 수정 PR.
-  근거: [docs/PHASE9_CONTRACT.md](PHASE9_CONTRACT.md).
+  non-goal "viewer/web") 은 Phase 3 §17.7 에 표시했다. R6·R7·R11 은 개정 없음. 코드 행 R9·R15·R16·R20
+  (`dataset centerline-extract` 의 `SFM_INTERNAL` 거부, `to_tls`·centerline 의 frame comment 없는 3DGS PLY 거부, reference
+  자리의 `SFM_INTERNAL`·3DGS PLY 거부) 은 V1, R10 (측정용 viewer guard) 은 아래 별도 PR 이 했다. R17·R18 은 (ii') 가 좁히는
+  ROADMAP §1A·§1C 의 raw PLY 문장이고 표시는 V1 의 ROADMAP §6 행이 맡는다. R19 는 README 의 같은 표 행이고 V1 이 고친다. PO
+  확인이 남은 해석은 계약 §13.4 (F1–F15) 이고 merge 로 그 읽기대로 freeze 된다. freeze 리뷰에서 찾은 O-18
+  (`eval geometry --diagnostic --tls-ply`·`eval register --reference-ply` 가 시각용 PLY 를 reference 로 받음) 은 merge 전에 PO
+  가 추천대로 정했다: `eval geometry` 는 `--diagnostic` 에서도, `eval register` 는 언제나 `SFM_INTERNAL` 과 frame comment 없는
+  3DGS PLY 를 reference 로 받지 않는다 (코드 행 R20, V1, 계약 §5.1 2b). Phase 9 밖의 별도 작업: `claude/viewer-guard` (PO 결정
+  #25, GitHub PR #33, merge 됨), `claude/gates-wsl2` (`docs/GATES.md` §11, 문서만, PR #34, merge 됨), GitHub issue #32
+  (`Dockerfile.gpu` 의 OpenImageIO), PO 결정 #20·#24 의 작은 수정 PR. 근거: [docs/PHASE9_CONTRACT.md](PHASE9_CONTRACT.md).
 * 보류 — GLUEMAP: 갱도 조건에 특화되나 의존성 무거움. Phase 2 이후 experimental 백엔드.
