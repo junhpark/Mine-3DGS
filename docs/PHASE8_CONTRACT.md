@@ -1118,7 +1118,9 @@ NOT IMPLEMENTED 로 적을 항목은 없다.
   있는지만 보므로, viser 1.1.x 를 올리면 `pytest -m viz` 를 다시 돌린다 (CI viz job 은 그때 설치된 버전을
   시험한다). 측정용 장면의 내용·label·판정·`--describe` 출력은 그대로다. 바뀐 사용법 둘: SSH port-forward 는 같은
   port 번호로 (`ssh -L <port>:127.0.0.1:<port>`) 해야 한다. 다른 local port 로 받으면 page 의 Origin 이 달라 1008 로
-  닫히고 화면이 연결되지 않는다 (allowlist 는 넓히지 않는다). `--port 80` 은 위 이유로 거부된다 (2).
+  닫히고 화면이 연결되지 않는다 (allowlist 는 넓히지 않는다). `--port 80` 은 port 80 에 bind 할 수 있을 때 (root, 또는
+  `net.ipv4.ip_unprivileged_port_start` 가 80 이하) 위 이유로 거부된다 (2). bind 할 수 없으면 전과 같이 `bindable_port` 가
+  bind 되는 다음 port (보통 1024) 로 옮긴다.
   남은 것: viser 의 HTTP 응답에는 X-Frame-Options·CSP `frame-ancestors` 가 없어 다른 페이지가 viewer 를 frame 으로
   띄울 수 있다 (frame 안의 websocket 은 viewer 자신의 Origin 이다). 사용자가 frame 안을 직접 눌러야 하고 viewer 는
   표시 전용이라 그대로 둔다. 테스트는 `tests/test_viewer_guard.py` 다 (순수 truth table·생성 거부는 core job, 실제
