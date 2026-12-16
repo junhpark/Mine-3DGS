@@ -17,12 +17,12 @@
   기준이다. 이 PR 이 다른 문서에 넣는 곳은 넷이다. 모두 base 의 어느 줄 **뒤**에 들어가는지로 적고, 줄 수 (= 그 뒤
   줄이 이 branch 에서 밀리는 수) 를 함께 적는다. 지우는 줄은 없다.
   * `docs/ROADMAP.md`: Phase 9 상태 행 하나 (1 줄). base 34 행 (Phase 8 행) 뒤.
-  * `docs/ARCHITECTURE.md` §14: Phase 9 항목 하나 (24 줄). base 509 행 (2026-12-13 항목의 끝) 뒤.
-  * `docs/PHASE8_CONTRACT.md`: §12.8 소절 (35 줄). base 1379 행 (§12.7 의 끝) 과 빈 1380 행 뒤, §13 제목 (base 1381 행)
+  * `docs/ARCHITECTURE.md` §14: Phase 9 항목 하나 (25 줄). base 509 행 (2026-12-13 항목의 끝) 뒤.
+  * `docs/PHASE8_CONTRACT.md`: §12.8 소절 (38 줄). base 1379 행 (§12.7 의 끝) 과 빈 1380 행 뒤, §13 제목 (base 1381 행)
     앞.
   * `docs/PHASE3_CONTRACT.md`: §17.7 소절 (12 줄). base 945 행 (§17.6 의 끝, 파일 끝) 뒤.
 
-  그래서 이 branch 에서는 그 삽입 뒤의 줄이 밀린다 (예: ROADMAP `:466` → 467, Phase 8 `:1387-1388` → 1422-1423). 이
+  그래서 이 branch 에서는 그 삽입 뒤의 줄이 밀린다 (예: ROADMAP `:466` → 467, Phase 8 `:1387-1388` → 1425-1426). 이
   문서가 인용하는 줄 가운데 삽입 뒤에 있는 것은 ROADMAP (`:466`·`:634-636`·`:1037-1040`) 과 Phase 8 §13 (`:1387-1388`)
   이다. 둘 다 base 번호로 읽는다 (`git show 359c388:<path>`). 이 문서가 인용하는 ARCHITECTURE 줄은 모두 삽입 앞이고,
   `README.md:383` 은 이 PR 이 바꾸지 않는다.
@@ -394,8 +394,8 @@ interpreter (`sys.executable`) 실행 그대로 돈다. 그래서 trainer 는 Li
 | Q | 코드 | 발견 | 결정 |
 |---|---|---|---|
 | D1 host | `viz/viser_adapter.py:27,169`; `viser/_viser.py:1127-1143` | viser 의 host 기본값은 `"0.0.0.0"` 이다. adapter 는 `HOST="127.0.0.1"` 을 넘긴다. probe: LISTEN 은 `127.0.0.1:<port>` 하나이고, 비 loopback 주소로 connect 하면 거부된다 [ran]. `_VISER_PORT_OVERRIDE` 는 port 만 바꾼다 | 런처도 같은 `HOST` 상수를 쓴다 (AD-12) |
-| D2 share URL | `viser/_viser.py:1330-1348,1512-1598,1546`; `viser/_gui_api.py:961-969`; `viser/client/src/ControlPanel/GuiState.ts:231`; `viser/client/src/ControlPanel/ControlPanel.tsx:523-612` | **share 는 서버 코드만의 opt-in 이 아니다.** 서버는 `ShareUrlRequest` handler 를 무조건 등록하고, 기본 UI 의 Share 버튼이 그 메시지를 보낸다. 그러면 서버가 `share.viser.studio` 로 공개 tunnel 을 연다. probe: stub 으로 바꾼 `request_share_url` 이 websocket 요청으로 1 회 불렸고, handler 를 제거한 뒤에는 불리지 않았다 [ran]. minegs 코드는 share 를 부르지 않는다. **Phase 8 viewer 도 이 버튼을 숨기거나 끄지 않는다** | 런처와 시각용 viewer 는 server 를 `new_server` 로만 만든다: 첫 listen 부터 share 요청을 거부하고, Share 버튼을 숨기고, share handler 를 제거한다 (AD-12). 측정용 viewer 도 같다: #25 결정 (2026-12-16) 으로 Phase 9 밖의 `claude/viewer-guard` PR 이 V2 전에 넣는다 (§14 R10) |
-| D3 cross-origin websocket | `websockets/asyncio/server.py:705`; `websockets/server.py:300-307`; `viser/infra/_infra.py:518-522,607,617-622,639-655,839-860`; `viser/_gui_api.py:381-447` | websockets 는 기본으로 Origin 을 보지 않고, viser 는 `origins` 를 넘기지 않는다. probe: `Origin: http://evil.example` 인 client 가 받아들여졌고 클릭이 콜백을 실행했다 [ran]. camera message 를 보내지 않은 (등록 안 된) client 도 text 값을 바꿨다 (값 대입 `:416` 이 client 확인 `:440` 보다 먼저) [ran]. 127.0.0.1 bind 만으로는 사용자 브라우저의 다른 페이지를 막지 못한다 | Origin allowlist 를 infra connect 콜백에서 강제한다. probe 에서 evil·DNS rebind·Origin 없음은 1008 로 닫혔고 자기 origin 은 정상이었다 [ran]. **닫기만으로는 모자란다**: 닫힘이 닿기 전에 도착한 frame 은 viser 가 그대로 처리한다. handshake 와 GUI message 를 한 번에 보낸 `Origin: http://evil.example` client 는 1008 로 닫혔지만, 닫기만 하는 guard 변종에서는 그 client 의 버튼 클릭이 콜백을 실행했고 text 값이 바뀌었다 [ran: PR #33 (`claude/viewer-guard`, head `88cf6f6`) 의 회귀 테스트 `test_frames_sent_before_the_close_are_not_handled` 의 입력을 닫기만 하는 변종에 보낸 probe. 그 테스트 자체는 그 변종에서 text 단언으로 실패한다]. 그래서 `new_server` 가 만든 server 는 첫 listen 부터 거부한 client 를 1008 로 닫고 그 client 의 message 는 하나도 처리하지 않는다 (AD-12). private 속성 (`_websock_server`, `_live_connections` 등) 을 쓰므로 버전 고정과 guard 테스트로 묶는다 (AD-12). 구현은 `claude/viewer-guard` PR 의 `viz/viser_guard.py` 하나다 (#25) |
+| D2 share URL | `viser/_viser.py:1330-1348,1512-1598,1546`; `viser/_gui_api.py:961-969`; `viser/client/src/ControlPanel/GuiState.ts:231`; `viser/client/src/ControlPanel/ControlPanel.tsx:523-612` | **share 는 서버 코드만의 opt-in 이 아니다.** 서버는 `ShareUrlRequest` handler 를 무조건 등록하고, 기본 UI 의 Share 버튼이 그 메시지를 보낸다. 그러면 서버가 `share.viser.studio` 로 공개 tunnel 을 연다. probe: stub 으로 바꾼 `request_share_url` 이 websocket 요청으로 1 회 불렸고, handler 를 제거한 뒤에는 불리지 않았다 [ran]. minegs 코드는 share 를 부르지 않는다. **Phase 8 viewer 도 이 버튼을 숨기거나 끄지 않는다** | 런처와 시각용 viewer 는 server 를 `new_server` 로만 만든다: 첫 listen 부터 share 요청을 거부하고, `new_server` 가 server 를 돌려주기 전에 (`harden`) Share 버튼을 숨기고 share handler 를 제거한다 (AD-12). 측정용 viewer 도 같다: #25 결정 (2026-12-16) 으로 Phase 9 밖의 `claude/viewer-guard` PR 이 V2 전에 넣는다 (§14 R10) |
+| D3 cross-origin websocket | `websockets/asyncio/server.py:705`; `websockets/server.py:300-307`; `viser/infra/_infra.py:518-522,607,617-622,639-655,839-860`; `viser/_gui_api.py:381-447` | websockets 는 기본으로 Origin 을 보지 않고, viser 는 `origins` 를 넘기지 않는다. probe: `Origin: http://evil.example` 인 client 가 받아들여졌고 클릭이 콜백을 실행했다 [ran]. camera message 를 보내지 않은 (등록 안 된) client 도 text 값을 바꿨다 (값 대입 `:416` 이 client 확인 `:440` 보다 먼저) [ran]. 127.0.0.1 bind 만으로는 사용자 브라우저의 다른 페이지를 막지 못한다 | Origin allowlist 를 infra connect 콜백에서 강제한다. probe 에서 evil·DNS rebind·Origin 없음은 1008 로 닫혔고 자기 origin 은 정상이었다 [ran]. **닫기만으로는 모자란다**: 닫힘이 닿기 전에 도착한 frame 은 viser 가 그대로 처리한다. handshake 와 GUI message 를 한 번에 보낸 `Origin: http://evil.example` client 는 1008 로 닫혔지만, 닫기만 하는 guard 변종에서는 그 client 의 버튼 클릭이 콜백을 실행했고 text 값이 바뀌었다 [ran: PR #33 (`claude/viewer-guard`, commit `88cf6f6`) 의 회귀 테스트 `test_frames_sent_before_the_close_are_not_handled` 의 입력을 닫기만 하는 변종에 보낸 probe. 그 테스트 자체는 그 변종에서 text 단언으로 실패한다]. 그래서 `new_server` 가 만든 server 는 첫 listen 부터 거부한 client 를 1008 로 닫고 그 client 의 message 는 하나도 처리하지 않는다 (AD-12). private 속성 (`_websock_server`, `_live_connections` 등) 을 쓰므로 버전 고정과 guard 테스트로 묶는다 (AD-12). 구현은 `claude/viewer-guard` PR 의 `viz/viser_guard.py` 하나다 (#25) |
 | D4 서버 쪽 강제 | `viser/_gui_api.py:381-447`; `viser/_gui_handles.py:236-296` | 서버는 `disabled`·dropdown `options`·number `min/max` 를 강제하지 않는다. probe: disabled 버튼 클릭이 콜백을 실행했다. dropdown 에 `"rm -rf /"`, number 에 `-5e9` 가 들어왔다. 한 줄 text 에 `\n` 이 들어왔다 [ran] | GUI 는 표시일 뿐이다. 모든 콜백이 서버에서 다시 검증한다 (AD-13) |
 | D5 콜백 동시성 | `viser/_viser.py:1175`; `viser/_gui_api.py:441-448`; `viser/_gui_handles.py:283-296` | 브라우저 경유 콜백은 32 worker thread pool 에서 돈다 [ran]. 두 번 클릭하면 동시에 돌 수 있다 [inferred]. `handle.value = True` 대입은 호출한 thread 에서 동기로 돈다 (기존 테스트 방식, `tests/test_phase8_viewer.py:643-653`) | 단일 실행 lock (AD-15) |
 | D6 markdown 안전 | `viser/_gui_handles.py:1590-1625,1647-1650`; `viser/client/src/rehypeRawDom.ts:1-15`; `viz/viser_adapter.py:44-49` | markdown 은 raw HTML 을 sanitize 없이 그린다. 서버의 image regex 는 code span 안도 본다: `` `![a](/abs/dot.png)` `` 가 로컬 파일을 읽어 data URL 로 박았다 [ran] | 로그·경로·사용자 입력은 markdown 에 넣지 않는다. 로그는 `add_text(multiline=True, disabled=True)` 의 값이다. `add_html` 은 쓰지 않는다 (AD-13) |
@@ -498,24 +498,28 @@ interpreter (`sys.executable`) 실행 그대로 돈다. 그래서 trainer 는 Li
   그 CLI 동치는 `viz view-visual … --describe` 다 (AD-17).
 * **AD-12 런처는 loopback 전용이다.** server 는 `viz/viser_adapter.py` 의 `HOST = "127.0.0.1"` 상수 하나로 만든다.
   `--host`·share URL·외부 tunnel 은 없다. 거기에 더해 viser 1.1.1 의 두 구멍을 막는다 (§2.7 D2·D3). (a) share: 첫
-  listen 부터 share 요청을 거부하고, Share 버튼을 숨기고 (`configure_theme(show_share_button=False)`), share handler
-  (`ShareUrlRequest`·`ShareUrlDisconnect`) 를 제거한다. (b) websocket Origin 이 `http://127.0.0.1:<port>`·
-  `http://localhost:<port>` 와 정확히 같을 때만 받는다. 그 밖과 Origin 없음은 1008 로 닫고, 그 client 의 message 는
-  (닫힘이 닿기 전에 도착한 것도) 하나도 처리하지 않는다. 닫기만으로는 모자란다 (§2.7 D3). 둘 다 private API 를 쓰므로
-  `viser>=1.1.1,<1.2` 고정과 attribute·signature guard 테스트로 묶는다.
+  listen 부터 share 요청을 거부하고, server 를 돌려주기 전에 (아래 (i)·(ii)) Share 버튼을 숨기고
+  (`configure_theme(show_share_button=False)`) share handler (`ShareUrlRequest`·`ShareUrlDisconnect`) 를 제거한다.
+  (b) websocket Origin 이 `http://127.0.0.1:<port>`·`http://localhost:<port>` 와 정확히 같을 때만 받는다. 그 밖과
+  Origin 없음은 1008 로 닫고, 그 client 의 message 는 (닫힘이 닿기 전에 도착한 것도) 하나도 처리하지 않는다.
+  닫기만으로는 모자란다 (§2.7 D3). 둘 다 private API 를 쓰므로 `viser>=1.1.1,<1.2` 고정과 attribute·signature
+  guard 테스트로 묶는다.
   **구현은 Phase 9 밖에 하나만 있다** (#25, 2026-12-16). Phase 9 V2 보다 먼저 오는 별도 PR (`claude/viewer-guard`)
   이 모듈 `minegs/viz/viser_guard.py` 를 넣는다. Phase 9 가 기대는 것은 그 모듈의 다음 면뿐이다. (i) server 는
-  `new_server(viser, *, host, port, …)` 로만 만들고, 돌려받은 server 에는 첫 listen 부터 (a)·(b) 가 걸려 있다.
-  `viser.ViserServer(...)` 를 만든 뒤 guard 를 거는 방식은 쓰지 않는다: viser 생성자가 이미 listen 하므로
-  (`viser/_viser.py:1295`) 그 사이에 붙은 client 는 guard 밖이다. (ii) `harden` 은 `new_server` 의 마지막 단계이고
-  Phase 9 코드는 부르지 않는다. (iii) guard 를 달 수 없으면 (예: viser private 속성 없음) server 를 멈추고
-  `MissingDependencyError` (exit 4) 다. 런처와 시각용 viewer 는 시작하지 않는다 (fail-closed, §6). `new_server` 가
-  listen 전에 거부하는 그 밖의 입력 (`ContractError`, exit 2. PR #33 에서는 127.0.0.1 밖 host·port 80·`share` 인자)
-  은 그 PR 이 정하고, Phase 9 는 그 거부를 그대로 전한다 (§6). 그 모듈의 내부 (class·hook·속성 목록·docstring) 는 이
-  계약이 정하지 않는다. 그 PR 은 PR #33 (head `88cf6f6`) 이고 이 문서 시점에 merge 되지 않았다. merge 된 API 가 이 면과 다르면
-  V2 는 그것에 기대기 전에 지시서 §6 S1 로 보고한다. 측정용 `viz/viser_adapter.serve` 는 server 를 `new_server` 로
-  만든다 (§14 R10). **런처와 시각용 viewer (`viz view-visual`) 도 server 를 `new_server` 로 만든다.** Phase 9 는
-  guard 를 다시 구현하지 않는다.
+  `new_server(viser, *, host, port, …)` 로만 만들고, 돌려받은 server 에는 (a)·(b) 가 모두 걸려 있다. 그 가운데 첫
+  listen 부터 걸린 것은 share 요청 거부와 (b) 다. `viser.ViserServer(...)` 를 만든 뒤 guard 를 거는 방식은 쓰지
+  않는다: viser 생성자가 이미 listen 하므로 (`viser/_viser.py:1295`) 그 사이에 붙은 client 는 guard 밖이다. Share
+  버튼 숨김과 share handler 제거는 생성자가 listen 한 뒤 `harden` 에서 한다. 그 전에 붙은 자기 origin client 가
+  Share 버튼을 눌러도 handler 가 부르는 `request_share_url` (`viser/_viser.py:1342-1347`) 을 class 가 거부하므로
+  tunnel 은 열리지 않는다 [read, PR #33 commit `88cf6f6` 의 `viz/viser_guard.py`]. (ii) `harden` 은 `new_server` 의
+  마지막 단계이고 Phase 9 코드는 부르지 않는다. (iii) guard 를 달 수 없으면 (예: viser private 속성 없음) server 를
+  멈추고 `MissingDependencyError` (exit 4) 다. 런처와 시각용 viewer 는 시작하지 않는다 (fail-closed, §6).
+  `new_server` 가 listen 전에 거부하는 그 밖의 입력 (`ContractError`, exit 2. PR #33 에서는 127.0.0.1 밖 host·port
+  80·`share` 인자) 은 그 PR 이 정하고, Phase 9 는 그 거부를 그대로 전한다 (§6). 그 모듈의 내부 (class·hook·속성
+  목록·docstring) 는 이 계약이 정하지 않는다. 그 PR 은 GitHub PR #33 (commit `88cf6f6`) 이고 이 문서 시점에 merge
+  되지 않았다. merge 된 API 가 이 면과 다르면 V2 는 그것에 기대기 전에 지시서 §6 S1 로 보고한다. 측정용
+  `viz/viser_adapter.serve` 는 server 를 `new_server` 로 만든다 (§14 R10). **런처와 시각용 viewer
+  (`viz view-visual`) 도 server 를 `new_server` 로 만든다.** Phase 9 는 guard 를 다시 구현하지 않는다.
 * **AD-13 GUI 는 표시일 뿐이다.** viser 서버는 `disabled`·dropdown options·number 범위를 강제하지 않는다 (§2.7 D4).
   그래서 모든 콜백은 실행 직전에 서버에서 전제조건 (CUDA 등) 과 모든 입력값을 다시 검증한다 (§15.2). 사용자 문자열
   과 로그는 markdown 에 넣지 않고, `add_html` 은 쓰지 않는다 (§2.7 D6).
@@ -1590,17 +1594,20 @@ PO 결정을 반영한 뒤 PO 가 freeze 를 승인하고 merge" 한다. 그래�
   `docs/GATES.md` §11 인용 (§10 V4) 을 더했다. 새 해석은 §13.4 F13·F14 다.
 
 **Phase 9 밖의 별도 작업 (PO 결정 2026-12-16).** Phase 9 의 V 단계가 아니고 이 계약의 G1 에 들어가지 않는다.
-* `claude/viewer-guard` PR (#25): 측정용 viewer 에도 AD-12 의 guard (`minegs/viz/viser_guard.py`) 를 적용한다: `serve` 가
-  server 를 `new_server` 로 만든다. Phase 8 AD-9·non-goal 을 지키는 수정이고, 측정용 장면의 내용·판정은 바뀌지 않으며,
-  guard 테스트 (`tests/test_viewer_guard.py`) 를 담는다. 기존 test-support 파일 `tests/phase8_scene.py` 의 recording
-  stand-in 에 `new_server` recorder 를 더한다 (테스트 함수·assert 는 그대로, §14 R10, **PO 확인**, §13.4 F13). V2 전에
-  들어간다 (§14 R10). PR #33 (head `88cf6f6`) 이고 이 문서 시점에 merge 되지 않았다 (AD-12).
-* `claude/gates-wsl2` PR (문서만): `docs/GATES.md` 에 E57 gate 를 WSL2 안에서 native (GATES §5) 로 돌리는 절 (§11) 을
-  더한다. Phase 9 의 G1 과는 무관하다. V4 runbook 은 WSL2 공통 설치 단계를 그 §11 에서 인용한다 (§10 V4, §13.4 F14).
-  PR #34 (head `6879b65`) 이고 이 문서 시점에 merge 되지 않았다.
+* `claude/viewer-guard` PR (PO 결정 #25, GitHub PR #33): 측정용 viewer 에도 AD-12 의 guard
+  (`minegs/viz/viser_guard.py`) 를 적용한다: `serve` 가 server 를 `new_server` 로 만든다. Phase 8 AD-9·non-goal 을
+  지키는 수정이고, 측정용 장면의 내용·판정은 바뀌지 않으며, guard 테스트 (`tests/test_viewer_guard.py`) 를 담는다.
+  `viz view` 의 사용법은 둘이 바뀐다 (`bindable_port` 가 고른 port 80 의 거부, SSH port-forward 는 같은 port 번호로만,
+  §14 R10). 기존 test-support 파일 `tests/phase8_scene.py` 의 recording stand-in 에 `new_server` recorder 를 더한다
+  (테스트 함수·assert 는 그대로, §14 R10, **PO 확인**, §13.4 F13). V2 전에 들어간다 (§14 R10). head 는 `88cf6f6` 이고
+  이 문서 시점에 merge 되지 않았다 (AD-12).
+* `claude/gates-wsl2` PR (GitHub PR #34, 문서만): `docs/GATES.md` 에 E57 gate 를 WSL2 안에서 native (GATES §5) 로 돌리는
+  절 (§11) 을 더하고, `docs/PHASE2_E57_G2.md` §1 의 OS 행이 그 §11 을 가리키게 한다. Phase 9 의 G1 과는 무관하다. V4
+  runbook 은 WSL2 공통 설치 단계를 그 §11 에서 인용한다 (§10 V4, §13.4 F14). head 는 `6879b65` 이고 이 문서 시점에
+  merge 되지 않았다.
 * GitHub issue #32: `Dockerfile.gpu` 의 COLMAP 4.0.0 소스 빌드에 OpenImageIO 가 없다 (§2.4 W14).
-* #20 (`_cli_version` 의 ffmpeg 값) 과 #24 (sequential matcher 의 vocab tree 옵션 이름) 의 작은 수정 PR. freeze 시점에는
-  아직 없다.
+* PO 결정 #20 (`_cli_version` 의 ffmpeg 값) 과 #24 (sequential matcher 의 vocab tree 옵션 이름) 의 작은 수정 PR.
+  freeze 시점에는 아직 없다.
 
 **모든 PR.** diff 에 데이터 파일이 없는지 확인해 본문에 적는다 (§1, §5.10).
 
@@ -1635,29 +1642,32 @@ PO 결정을 반영한 뒤 PO 가 freeze 를 승인하고 merge" 한다. 그래�
 * README 에 런처 사용법을 넣는다.
 * ARCHITECTURE §13 의 큰 흐름에 9 를 더하고, §2 디렉토리 목록에 `visual/`·`gui/` 를 더한다.
 * `docs/PHASE9_ACCEPTANCE.md` (기록 표는 비워 둔다). **runbook 은 WSL2 기준이다** (#2 (d)).
-  * **공통 설치 단계는 `docs/GATES.md` §11 을 가리키고 다시 적지 않는다** (`claude/gates-wsl2`, PR #34. 이 문서 시점에는
-    merge 되지 않았으므로 줄이 아니라 절로 인용한다): Windows NVIDIA driver 하나 (WSL 안에 Linux driver 를 설치하지
-    않는다, W12), WSL2 Linux 배포판, WSL 안의 CUDA Toolkit 12.4 (torch `cu124` 와 major 가 같아야 하고 12.4 면 경고도
-    없다, W18), torch (`cu124`) → CUDA Toolkit·컴파일러 확인 → gsplat → `pip install --no-build-isolation -r
-    examples/requirements.txt` → minegs 의 설치 순서 (#2 추천), `MINEGS_GSPLAT_TRAINER`, gsplat CUDA kernel 의 JIT 확인.
+  * **공통 설치 단계는 `docs/GATES.md` §11 을 가리키고 다시 적지 않는다** (`claude/gates-wsl2`, GitHub PR #34. 이 문서
+    시점에는 merge 되지 않았으므로 줄이 아니라 절로 인용한다): Windows NVIDIA driver 하나 (WSL 안에 Linux driver 를
+    설치하지 않는다, W12), WSL2 Linux 배포판, WSL 안의 CUDA Toolkit 12.4 (torch `cu124` 와 major 가 같아야 하고 12.4
+    면 경고도 없다, W18), §11.4·§11.5 의 설치 순서 (CUDA Toolkit 12.4·gcc 확인 → torch `cu124` → gsplat → `pip install
+    --no-build-isolation -r examples/requirements.txt` → minegs. #2 추천과 단계는 같고, §11 은 Toolkit 확인을 torch
+    앞에 둔다), `MINEGS_GSPLAT_TRAINER`, gsplat CUDA kernel 의 JIT 확인.
     §11 은 E57 gate (0B·1·2) 를 위한 절이다. Phase 9 runbook 은 거기에 ffmpeg 와 COLMAP 4.0.4 (#10) 설치, minegs 의
     `[viz,export]` (아래), 작업 폴더 위치 (`~/…` 와 `/mnt/<drive>/…`), Windows 브라우저로 런처를 여는 법 (주소는 정확히
     `http://localhost:<port>` 나 `http://127.0.0.1:<port>` 이고 port 는 런처의 port 그대로다, §4.5), §4.5 의 기록 항목을
     더한다. V4 시점에 §11 이 main 에 없으면 runbook 이 그 단계를 직접 적는다 (**PO 확인**, §13.4 F14).
-  * **`[viz,export]` 는 §11 과 일부러 다르다.** §11 (PR #34 head `6879b65` 의 §11.5·§11.7) 은 그 venv 에 `[viz]` 를 넣지 않는다.
-    이유는 trainer requirements 가 `viser` 를 버전 없이 설치하므로 (`gsplat:examples/requirements.txt:8`) `[viz]` 의
-    `viser>=1.1.1,<1.2` 와 부딪칠 수 있다는 것이다. Phase 9 는 #2 (d) 로 런처와 trainer 가 같은 interpreter 이므로 그
-    venv 에 `[viz]` 를 넣는다. `[export]` (zstandard, `pyproject.toml:50`) 는 런처의 export 단계 (§15.1 L5) 가 `.spz` 를
-    기본 version 4 (`cli/viz.py:127`) 로 쓸 때 필요하다 (없으면 exit 4, §6). 둘은 trainer requirements 뒤에 설치해서
-    `<1.2` 가 이기게 하고, 설치 뒤 `viser.__version__` 이 1.1.x 이고 `pip check` 가 깨끗한지 본다. 지금은 부딪치지
+  * **`[viz,export]` 는 §11 과 일부러 다르다.** §11 (PR #34 commit `6879b65` 의 §11.5·§11.7) 은 그 venv 에 `[viz]` 를
+    넣지 않는다. §11.5 가 적은 이유는 trainer requirements 가 `viser` 를 버전 없이 설치하므로
+    (`gsplat:examples/requirements.txt:8`) `[viz]` 의 `viser>=1.1.1,<1.2` 와 부딪칠 수 있다는 것이다. §11.7 은 Windows
+    브라우저가 WSL2 안의 `127.0.0.1` 에 닿는지 확인되지 않았다는 것도 든다. Phase 9 는 그것을 §4.5 의 기록으로
+    다룬다. Phase 9 는 #2 (d) 로 런처와 trainer 가 같은 interpreter 이므로 그 venv 에 `[viz]` 를 넣는다. `[export]`
+    (zstandard, `pyproject.toml:50`) 는 런처의 export 단계 (§15.1 L5) 가 `.spz` 를 기본 version 4 (`cli/viz.py:127`)
+    로 쓸 때 필요하다 (없으면 exit 4, §6). 둘은 trainer requirements 뒤에 설치해서 `<1.2` 가 이기게 하고, 설치 뒤
+    `viser.__version__` 이 1.1.x 이고 `pip check` 가 깨끗한지 본다. 지금은 부딪치지
     않는다: PyPI 의 최신 viser 는 1.1.1 이고 [ran, `pip index versions viser`, 2026-12-16], trainer 의 nerfview
     (`gsplat:examples/requirements.txt:9`, `4538024`) 는 `viser>=0.2.1` 만 요구한다 [read, 그 commit 의
     `pyproject.toml`]. WSL2 에서는 실행하지 않았다 (NOT VERIFIED).
   * **gsplat 은 PyPI 의 `gsplat==1.5.3` 이다** (py3-none-any, 첫 CUDA 호출 때 WSL 안의 Linux CUDA Toolkit 으로 JIT, W2).
     release wheel (Linux cp310 포함) 은 버전에 `+pt…` 꼬리표가 붙어 (`1.5.3+pt24cu124` 등) preflight·run 의 고정값
-    비교에서 거부되므로 쓰지 않는다 (W1a). 이미 설치돼 있으면 `pip install gsplat==1.5.3` 은 그것을 바꾸지 않으므로 먼저 지운다 (W1a). 설치 뒤
-    `importlib.metadata.version("gsplat")` 가 정확히 `1.5.3` 인지 본다. 고정값과 그 비교는 바꾸지 않는다
-    (`train/backends/gsplat.py:67`).
+    비교에서 거부되므로 쓰지 않는다 (W1a). release wheel 이 이미 설치돼 있으면 `pip install gsplat==1.5.3` 은 그것을
+    바꾸지 않으므로 먼저 지운다 (`pip uninstall -y gsplat`, W1a). 설치 뒤 `importlib.metadata.version("gsplat")` 가
+    정확히 `1.5.3` 인지 본다. 고정값과 그 비교는 바꾸지 않는다 (`train/backends/gsplat.py:67`).
   * **numpy 는 trainer 의 고정대로 1.x 로 둔다** (`numpy<2.0.0`, `gsplat:examples/requirements.txt:11`). 같은 venv 에
     `minegs[video]`·`minegs[all]` 을 넣지 않는다: `video` (그리고 그것을 담는 `all`) 는 공식 pycolmap 으로 fork 를 덮고,
     numpy 를 2 로 올려 fork 의 import 를 깬다 (W6 [ran, Linux]). minegs 를 설치한 뒤 numpy 가 2 미만이고 fork 가 import
@@ -1879,8 +1889,8 @@ F1–F8 은 PO 결정 (2026-12-16) 을 본문 규칙으로 옮기며 이 문서�
 | F10 | §9 (b) 1 | (번호 결정 없음. 초안의 해석) | 지시서 §4 V1 완료 조건의 "합성 영상으로 visual run 이 exit 0" 은 실제 ffmpeg·COLMAP 으로 CLI `visual run … --stop-after sfm` 이 exit 0 이고 같은 작업 폴더의 학습을 library (trainer 만 대체) 로 잇는 것이다 | CPU runner 의 CLI 학습은 `NoGpuError` (2) 이고 CLI 에는 대체 flag 가 없다 (§5.3 8·9) |
 | F11 | §9 (b) 3 | (번호 결정 없음. 초안의 해석) | 지시서 §5.2 의 "계약이 정한 하한" 은 V1 PR 이 장면과 함께 정해 §12.2 에 적는 L 이다. V0 는 L 의 값을 정하지 않는다 | 합성 장면은 V1 이 처음 정한다 (지시서 §6 "STOP 이 아닌 것") |
 | F12 | §15.2 끝 | (번호 결정 없음. 초안의 해석. #27 은 바깥 큰따옴표만 정했다) | 지시서 §5.3 의 "세미콜론·&&·따옴표·줄바꿈이 들어간 입력은 명령에 들어가지 않거나 거부된다" 는 줄바꿈·제어문자는 거부하고, 세미콜론·`&&`·따옴표는 argv 원소 하나 안에 남긴다 (shell 없음) 는 뜻이다 | `R&D` 같은 정상 폴더 이름이 있다. list argv + `shell=False` 가 해석을 막는다 (V-T37·V-T38) |
-| F13 | §14 R10 과 "기존 제품 코드의 변경", §10 별도 작업 | #25 "측정용 viewer 도 AD-12 guard … guard 테스트 포함", 지시서 §6 S9 "기존 테스트 (Phase 3·Phase 8 포함) 가 깨지고 계약이 그 변경을 명시하지 않았다 → 기존 테스트를 고치지 않는다. 보고", 지시서 §6 S10 "테스트를 통과시키려면 허용치 완화·skip·fixture 우회가 필요하다 → 보고" | viewer-guard PR 이 test-support 파일 `tests/phase8_scene.py` 의 `install_recording_viser` 에 `new_server` recorder 를 더하는 것은 이 계약이 명시한 변경이므로 S9 의 멈춤에 해당하지 않는다. 그 hook 은 기존 테스트 8 개가 guard 를 거치지 않고 통과하게 하므로 S10 (fixture 우회 → 보고) 에도 걸릴 수 있다. 같은 이유로 이 보고와 PO 결정이 S10 도 덮는다: guard 자체는 `tests/test_viewer_guard.py` 가 실제 viser 로 시험하므로, 이 hook 은 guard 시험의 우회가 아니라 stand-in 의 생성 함수 대체다. 테스트 함수·assert·다른 테스트 파일은 바뀌지 않는다. 받을지는 PO 가 viewer-guard PR 과 함께 정한다. Phase 9 V1–V4 는 guard 때문에 기존 테스트·test-support 파일을 더 고치지 않는다 | stand-in 에는 viser private API 가 없어 fail-closed guard 가 거부하고, 그대로 두면 기존 Phase 8 테스트 8 개가 실패한다 [ran]. guard 를 끄는 test 전용 flag 를 제품 코드에 두는 것보다 test-support 에서 생성 함수를 대체하는 쪽이 제품의 fail-closed 를 건드리지 않는다 |
-| F14 | §10 V4 runbook | #2 (d) "V4 runbook 은 WSL2 기준" | WSL2 공통 설치 단계 (driver·배포판·CUDA Toolkit·torch·gsplat·trainer 의존성·`MINEGS_GSPLAT_TRAINER`) 는 `docs/GATES.md` §11 (`claude/gates-wsl2` PR) 을 가리키고 다시 적지 않는다. Phase 9 runbook 은 ffmpeg·COLMAP 4.0.4·`[viz,export]`·런처 접속·§4.5 기록을 더한다. `[viz]` 는 §11 (PR #34 head `6879b65` 의 §11.5·§11.7) 이 그 venv 에 넣지 않는다고 적은 것과 일부러 다르다: #2 (d) 가 런처와 trainer 에 한 interpreter 를 요구한다. 그래서 trainer requirements 뒤에 설치하고 viser 1.1.x 와 `pip check` 를 확인한다 (WSL2 에서는 NOT VERIFIED). V4 시점에 §11 이 main 에 없으면 runbook 이 그 단계를 직접 적는다 | 같은 절차를 두 문서에 두면 어긋난다. §11 이 `[viz]` 를 빼는 이유는 trainer requirements 의 버전 없는 `viser` (`gsplat:examples/requirements.txt:8`) 와 `[viz]` 의 `viser>=1.1.1,<1.2` 가 부딪칠 수 있다는 것이다. 지금은 PyPI 최신이 1.1.1 이라 부딪치지 않는다 (§10 V4). `[export]` 는 런처가 `.spz` 를 기본 version 4 로 쓸 때 필요하다 (§6 exit 4) |
+| F13 | §14 R10 과 "기존 제품 코드의 변경", §10 별도 작업 | #25 "측정용 viewer 도 AD-12 guard … guard 테스트 포함", 지시서 §6 S9 "기존 테스트 (Phase 3·Phase 8 포함) 가 깨지고 계약이 그 변경을 명시하지 않았다 → 기존 테스트를 고치지 않는다. 보고", 지시서 §6 S10 "테스트를 통과시키려면 허용치 완화·skip·fixture 우회가 필요하다 → 보고" | viewer-guard PR 이 test-support 파일 `tests/phase8_scene.py` 의 `install_recording_viser` 에 `new_server` recorder 를 더하는 것은 이 계약이 명시한 변경이므로 S9 의 멈춤에 해당하지 않는다. 그 hook 은 기존 테스트 8 개가 guard 를 거치지 않고 통과하게 하므로 S10 (fixture 우회 → 보고) 에도 걸릴 수 있다. 이 보고를 PO 가 viewer-guard PR 과 함께 받으면 S10 도 덮인다: guard 자체는 `tests/test_viewer_guard.py` 가 실제 viser 로 시험하므로, 이 hook 은 guard 시험의 우회가 아니라 stand-in 의 생성 함수 대체다. 테스트 함수·assert·다른 테스트 파일은 바뀌지 않는다. 받을지는 PO 가 viewer-guard PR 과 함께 정한다. Phase 9 V1–V4 는 guard 때문에 기존 테스트·test-support 파일을 더 고치지 않는다 | stand-in 에는 viser private API 가 없어 fail-closed guard 가 거부하고, 그대로 두면 기존 Phase 8 테스트 8 개가 실패한다 [ran]. guard 를 끄는 test 전용 flag 를 제품 코드에 두는 것보다 test-support 에서 생성 함수를 대체하는 쪽이 제품의 fail-closed 를 건드리지 않는다 |
+| F14 | §10 V4 runbook | #2 (d) "V4 runbook 은 WSL2 기준" | WSL2 공통 설치 단계 (driver·배포판·CUDA Toolkit·torch·gsplat·trainer 의존성·`MINEGS_GSPLAT_TRAINER`) 는 `docs/GATES.md` §11 (`claude/gates-wsl2` PR) 을 가리키고 다시 적지 않는다. Phase 9 runbook 은 ffmpeg·COLMAP 4.0.4·`[viz,export]`·런처 접속·§4.5 기록을 더한다. `[viz]` 는 §11 (PR #34 commit `6879b65` 의 §11.5·§11.7) 이 그 venv 에 넣지 않는다고 적은 것과 일부러 다르다: #2 (d) 가 런처와 trainer 에 한 interpreter 를 요구한다. 그래서 trainer requirements 뒤에 설치하고 viser 1.1.x 와 `pip check` 를 확인한다 (WSL2 에서는 NOT VERIFIED). V4 시점에 §11 이 main 에 없으면 runbook 이 그 단계를 직접 적는다 | 같은 절차를 두 문서에 두면 어긋난다. §11.5 가 `[viz]` 를 빼며 적은 이유는 trainer requirements 의 버전 없는 `viser` (`gsplat:examples/requirements.txt:8`) 와 `[viz]` 의 `viser>=1.1.1,<1.2` 가 부딪칠 수 있다는 것이다 (§11.7 은 Windows 브라우저가 WSL2 안의 `127.0.0.1` 에 닿는지 확인되지 않았다는 것도 든다. Phase 9 는 그것을 §4.5 의 기록으로 다룬다). 지금은 PyPI 최신이 1.1.1 이라 부딪치지 않는다 (§10 V4). `[export]` 는 런처가 `.spz` 를 기본 version 4 로 쓸 때 필요하다 (§6 exit 4) |
 
 ## 14. 기존 계약 개정 목록
 
@@ -1901,7 +1911,7 @@ R12–R14, 개정 없음 R6·R7, 참고로 코드 행 R10·R15·R16), Phase 3 §
 | R7 | Phase 8 §4.1 `ExportRecord` (`docs/PHASE8_CONTRACT.md:180`) | "frame: \"LOCAL_METRIC\", unit: \"m\"," | 개정 없음 (별도 `VisualExportRecord`) | 개정 없음 (#17 이 별도 record 로 결정됨) |
 | R8 | Phase 3 §1.2 non-goal (`docs/PHASE3_CONTRACT.md:45`) | "viewer/web, multi-epoch, GLUEMAP backend(§14 에서 계속 보류), 임의의 accuracy/coverage 임계값" | 개정 표시: Phase 3 자신의 범위는 그대로다. Phase 8 (viewer) 과 Phase 9 (시각용 viewer·런처) 가 Phase 3 산출물 위에 viewer/web 을 올린다. 그 계약이 각자의 규칙을 정한다 | 항상 (효력: freeze 부터) |
 | R9 | 기존 명령 `dataset centerline-extract` (`cli/dataset.py:217-234`; 계약 문장 없음) | (코드) `frame=pc.frame if pc.frame != "UNKNOWN" else "TLS_GLOBAL"` | `SFM_INTERNAL` 이면 `require_metric_frame` 으로 거부한다 (`FrameError`, 2). `UNKNOWN` 은 R16 을 따른다. 그 밖은 그대로다 | #15 결정됨: 항상. V1 (V-T6) |
-| R10 | 기존 Phase 8 viewer server (`viz/viser_adapter.py:166-170`; 계약 `docs/PHASE8_CONTRACT.md:59` 는 그대로). test-support `tests/phase8_scene.py:137-161` (`install_recording_viser`) | (코드) `server = viser.ViserServer(host=HOST, port=bindable_port(port))` (`viz/viser_adapter.py:169`) | `serve` 가 server 를 `minegs/viz/viser_guard.py` 의 `new_server(viser, host=HOST, port=bindable_port(port))` 로 만든다 (AD-12 (i)): 그 server 에는 첫 listen 부터 share 요청 거부, Share 버튼 숨김, share handler 제거가 걸려 있고, 허용 Origin 밖·Origin 없음은 1008 로 닫고 그 client 의 message (닫힘 전에 도착한 것 포함) 는 처리하지 않는다. Phase 8 AD-9·non-goal 을 지키는 코드 수정이고 측정용 장면의 내용·판정은 그대로다. **기존 테스트 함수·assert 는 바뀌지 않는다. 바뀌는 테스트 파일은 test-support `tests/phase8_scene.py` 하나다**: recording stand-in 에 `new_server` recorder 를 더한다 (아래 "기존 제품 코드의 변경") | #25 결정됨: 항상. **Phase 9 밖의 별도 PR `claude/viewer-guard` 가 V2 전에 한다** (guard 테스트 포함). Phase 9 는 그 모듈을 재사용하고 다시 구현하지 않는다 (AD-12). test-support 변경은 PO 가 그 PR 과 함께 정한다 (**PO 확인**, §13.4 F13) |
+| R10 | 기존 Phase 8 viewer server (`viz/viser_adapter.py:166-170`; 계약 `docs/PHASE8_CONTRACT.md:59` 는 그대로). test-support `tests/phase8_scene.py:137-161` (`install_recording_viser`) | (코드) `server = viser.ViserServer(host=HOST, port=bindable_port(port))` (`viz/viser_adapter.py:169`) | `serve` 가 server 를 `minegs/viz/viser_guard.py` 의 `new_server(viser, host=HOST, port=bindable_port(port))` 로 만든다 (AD-12 (i)): 그 server 는 첫 listen 부터 share 요청을 거부하고, 허용 Origin 밖·Origin 없음은 1008 로 닫고 그 client 의 message (닫힘 전에 도착한 것 포함) 는 처리하지 않는다. `new_server` 가 server 를 돌려주기 전에 (`harden`) Share 버튼을 숨기고 share handler 를 제거한다. Phase 8 AD-9·non-goal 을 지키는 코드 수정이고 측정용 장면의 내용·판정은 그대로다. `viz view` 의 사용법은 둘이 바뀐다: `bindable_port` 가 고른 port 가 80 이면 `ContractError` (2) 이고, SSH port-forward 는 같은 port 번호로만 된다 (다른 local port 로 받으면 page 의 Origin 이 달라 1008 로 닫힌다). 그 PR 이 둘을 Phase 8 §12.2 에, port-forward 를 README·`docs/PHASE8_ACCEPTANCE.md`·`cli/viz.py` 의 `view` docstring (`viz view --help`) 에 적는다. **기존 테스트 함수·assert 는 바뀌지 않는다. 바뀌는 테스트 파일은 test-support `tests/phase8_scene.py` 하나다**: recording stand-in 에 `new_server` recorder 를 더한다 (아래 "기존 제품 코드의 변경") | #25 결정됨: 항상. **Phase 9 밖의 별도 PR `claude/viewer-guard` 가 V2 전에 한다** (guard 테스트 포함). Phase 9 는 그 모듈을 재사용하고 다시 구현하지 않는다 (AD-12). test-support 변경은 PO 가 그 PR 과 함께 정한다 (**PO 확인**, §13.4 F13) |
 | R11 | `eval/geometry/evaluate.py:80-82` (측정 경로 문구) | "cannot evaluate a cloud in frame {pc.frame}; adapters must export LOCAL_METRIC (§3)" | `SFM_INTERNAL` 이면 먼저 `require_metric_frame` 문구. exit 2 그대로 | 개정 없음 (#12 가 (a) 로 결정됨) |
 | R12 | Phase 8 §4.2 `SceneDescription` (`docs/PHASE8_CONTRACT.md:228-229`) | "schema_version \"1.0\", dataset {dataset_id, dataset_hash}, / display {frame: \"LOCAL_METRIC\", offset: [0,0,0], up: …" | 시각용 모드 (`viz view-visual --describe`) 에 한해 `dataset` 대신 `visual {visual_id, visual_json_sha256}` 를 담고 `display.frame` 은 `"SFM_INTERNAL"`, `unit: "arbitrary"`, `metric: false` 다 (§4.4). 측정용 `viz view --describe` 는 그대로다 | 항상 (효력: freeze 부터) |
 | R13 | Phase 8 §5.3.3 그리지 않는 것 (`docs/PHASE8_CONTRACT.md:408-411`) | "… `backend_out/` PLY · `points3D` (COLMAP pose 는 `read_model` 그대로 읽는다. 더 빠른 pose 전용 parser 는 non-goal)." | 시각용 모드에 한해 SfM `points3D` 를 `sparse_points` layer 로 그린다 (지시서 §3.1 V2·§4 V2 "sparse 점"). 측정용 장면은 그대로 그리지 않는다 | 항상 (효력: freeze 부터) |
@@ -1942,10 +1952,14 @@ R12–R14, 개정 없음 R6·R7, 참고로 코드 행 R10·R15·R16), Phase 3 §
 테스트는 고치지 않고 그대로 통과해야 한다. 고쳐야 한다면 지시서 §6 S9 로 멈춘다. 예외는 첫 항목이 적은 test-support
 변경 하나이고, 이 계약이 그것을 명시한다 (**PO 확인**, §13.4 F13). 코드 행 R9·R10·R15·R16 은 표에 있다 (R11 은 개정
 없음).
-* **Phase 9 밖, V2 전** — `viz/viser_adapter.py` 와 새 `minegs/viz/viser_guard.py` (`claude/viewer-guard` PR, #25,
-  R10): `serve` 가 server 를 `new_server` 로 만든다 (`harden` 은 그 안에서 불린다). `serve` 의 서명·반환값과 측정용
-  장면의 내용·판정은 그대로다. guard 테스트 (`tests/test_viewer_guard.py`) 와 Phase 8 T1–T45 는 그 PR 이 지킨다. Phase 9
-  는 이 모듈을 재사용하고 다시 구현하지 않는다 (AD-12).
+* **Phase 9 밖, V2 전** — `viz/viser_adapter.py`, 새 `minegs/viz/viser_guard.py`, `cli/viz.py` 의 `view` docstring
+  (`claude/viewer-guard` PR, PO 결정 #25, R10): `serve` 가 server 를 `new_server` 로 만든다 (`harden` 은 그 안에서
+  불린다). `serve` 의 서명·반환값과 측정용 장면의 내용·판정은 그대로다. `viz view` 의 사용법은 둘이 바뀐다:
+  `bindable_port` 가 고른 port 가 80 이면 `ContractError` (2) 이고, SSH port-forward 는 같은 port 번호로만 된다
+  (다른 local port 로 받으면 page 의 Origin 이 달라 1008 로 닫힌다). 그 PR 은 둘을 Phase 8 §12.2 에, port-forward 를
+  README·`docs/PHASE8_ACCEPTANCE.md`·그 docstring (`viz view --help`) 에 적는다 [read, PR #33 commit `88cf6f6` 의
+  diff]. guard 테스트 (`tests/test_viewer_guard.py`) 와 Phase 8 T1–T45 는 그 PR 이 지킨다. Phase 9 는 이 모듈을
+  재사용하고 다시 구현하지 않는다 (AD-12).
   * **그 PR 이 고치는 기존 테스트 파일 (지시서 §6 S9: 이 계약이 그 변경을 명시한다).** test-support 파일
     `tests/phase8_scene.py` 의 `install_recording_viser` (`:137-161`) 하나다. 기존 Phase 8 테스트 8 개
     (`tests/test_phase8_viewer.py` 7 개, `tests/test_phase8_layers.py` 1 개) 가 `serve` 를 그 recording viser stand-in 으로
@@ -1955,9 +1969,9 @@ R12–R14, 개정 없음 R6·R7, 참고로 코드 행 R10·R15·R16), Phase 3 §
     목록 `hardened` 를 더하는 1 줄 수정과 10 줄 추가). 테스트 함수·assert·다른 테스트 파일은 바뀌지 않는다. guard
     자체는 `tests/test_viewer_guard.py` 가 실제 viser 로 시험한다. 확인: 이 hook 만 base 로 되돌리면 그 8 개가 실패하고
     (`test_phase8_viewer.py`·`test_phase8_layers.py`, MINEGS_REQUIRE_VIZ=1: 8 failed, 62 passed), hook 이 있으면 그 두
-    파일과 `tests/test_viewer_guard.py` 가 모두 통과한다 (147 passed) [ran, PR #33 head `88cf6f6` 의 git archive,
-    hook 만 359c388 로 되돌린 사본과 그대로인 사본]. PO 가 이
-    변경을 viewer-guard PR 과 함께 정한다 (**PO 확인**, §13.4 F13).
+    파일과 `tests/test_viewer_guard.py` 가 모두 통과한다 (147 passed) [ran, PR #33 commit `88cf6f6` 의 git archive,
+    hook 만 359c388 로 되돌린 사본과 그대로인 사본]. PO 가 이 변경을 viewer-guard PR 과 함께 정한다 (**PO 확인**,
+    §13.4 F13).
   * **Phase 9 V1–V4 는 guard 때문에 기존 테스트·test-support 파일을 더 고치지 않는다.** 런처와 시각용 viewer 는 자기
     새 테스트 (V-T36·V-T42·V-T45–V-T47 등) 가 덮고, recording stand-in 이 필요하면 새 테스트 파일 안에서 `new_server` 를
     대체한다. 측정용 `serve` 는 V2 뒤에도 `viz/viser_adapter.py` 의 모듈 이름 `new_server` 를 같은 인자로
@@ -2001,7 +2015,8 @@ R12–R14, 개정 없음 R6·R7, 참고로 코드 행 R10·R15·R16), Phase 3 §
 * Windows 에서 기존 `gate preflight` 의 `check_colmap` 은 `COLMAP.bat` 도 통과시킬 것이다 (W9 [inferred]). gate 9 는
   `.exe` 만 받는다 (§5.8).
 * `gates/preflight.py:269` 의 안내 `pip install gsplat==1.5.3` 은 gsplat release wheel (`1.5.3+pt…`) 이 설치돼 있을 때
-  그것을 바꾸지 않는다 (PEP 440, §2.4 W1a) [ran, metadata 만 있는 stand-in, §2.4 W1a]. 고정값 비교 자체는 옳다. V4 runbook 이 먼저 지우라고 적는다 (§10 V4).
+  그것을 바꾸지 않는다 (PEP 440, §2.4 W1a) [ran, metadata 만 있는 stand-in, §2.4 W1a]. 고정값 비교 자체는 옳다. V4
+  runbook 이 먼저 지우라고 적는다 (§10 V4).
 
 ## 15. 런처 allowlist 와 입력 검증
 

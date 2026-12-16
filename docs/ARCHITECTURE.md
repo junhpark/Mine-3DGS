@@ -529,6 +529,7 @@ end-to-end MVP(v0.1) → **3** 영상·360 독립 재구성 → **4** Advanced G
   (F1–F14) 이고 merge 로 그 읽기대로 freeze 된다. freeze 리뷰에서 찾은 O-18 (metric 소비자의 reference 자리인
   `eval geometry --diagnostic --tls-ply`·`eval register --reference-ply` 가 시각용 PLY 를 거부하지 않음) 은 PO 결정을
   기다리는 열린 항목이고, 닫히기 전에는 "refused by every metric consumer" 가 그 자리를 덮지 않는다 (계약 §11). Phase 9
-  밖의 별도 작업: `claude/viewer-guard` (#25, V2 전), `claude/gates-wsl2` (`docs/GATES.md` 의 WSL2 절, 문서만), GitHub
-  issue #32 (`Dockerfile.gpu` 의 OpenImageIO), #20·#24 의 작은 수정 PR. 근거: [docs/PHASE9_CONTRACT.md](PHASE9_CONTRACT.md).
+  밖의 별도 작업: `claude/viewer-guard` (PO 결정 #25, GitHub PR #33, V2 전), `claude/gates-wsl2` (`docs/GATES.md` 의
+  WSL2 절, 문서만, GitHub PR #34), GitHub issue #32 (`Dockerfile.gpu` 의 OpenImageIO), PO 결정 #20·#24 의 작은 수정 PR.
+  근거: [docs/PHASE9_CONTRACT.md](PHASE9_CONTRACT.md).
 * 보류 — GLUEMAP: 갱도 조건에 특화되나 의존성 무거움. Phase 2 이후 experimental 백엔드.
