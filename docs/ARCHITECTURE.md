@@ -526,7 +526,7 @@ end-to-end MVP(v0.1) → **3** 영상·360 독립 재구성 → **4** Advanced G
   (`dataset centerline-extract` 의 `SFM_INTERNAL` 거부, `to_tls`·centerline 의 frame comment 없는 3DGS PLY 거부) 은 V1,
   R10 (측정용 viewer server guard) 은 아래 별도 PR 이 한다. R17·R18 은 (ii') 가 좁히는 ROADMAP §1A·§1C 의 raw PLY 문장이고 표시는
   V1 의 ROADMAP §6 행이 맡는다. R19 는 README 의 같은 표 행이고 V1 이 고친다. PO 확인이 남은 해석은 계약 §13.4
-  (F1–F12) 이고 merge 로 그 읽기대로 freeze 된다. freeze 리뷰에서 찾은 O-18 (metric 소비자의 reference 자리인
+  (F1–F14) 이고 merge 로 그 읽기대로 freeze 된다. freeze 리뷰에서 찾은 O-18 (metric 소비자의 reference 자리인
   `eval geometry --diagnostic --tls-ply`·`eval register --reference-ply` 가 시각용 PLY 를 거부하지 않음) 은 PO 결정을
   기다리는 열린 항목이고, 닫히기 전에는 "refused by every metric consumer" 가 그 자리를 덮지 않는다 (계약 §11). Phase 9
   밖의 별도 작업: `claude/viewer-guard` (#25, V2 전), `claude/gates-wsl2` (`docs/GATES.md` 의 WSL2 절, 문서만), GitHub
