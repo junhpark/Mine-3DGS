@@ -975,9 +975,10 @@ Phase 10 계약 (`docs/PHASE10_CONTRACT.md` §14.1, §14.3) 이 이 계약에 �
 * view 는 여전히 디렉터리와 stem 둘 다에 있다. 그래서 depth map 이름이 겹치지 않게 한 §17.5 2 의 결정은 그대로다.
   `:376-381` 이 적은 그때의 `image_prefix = "p0y03/"` (`rig.py:46`) 는 이 개정 앞의 기록이다. "이름은 편의이고 기록이
   증거다" (`:380-381`) 는 그대로다: prefix 는 여전히 crop 레코드에서 만들고, 레코드는 crop 의 digest 에 묶여 있다.
-* 이 개정 앞에 쓴 360 frame set (옛 이름) 에 `ingest video sfm` 을 돌리면 rig config 를 만들 때 거부한다
-  (ContractError, exit 2). 메시지는 그 crop 이름을 짚고, frame set 이 P10-14 앞에 쓰였으며 `ingest video frameset`
-  으로 다시 만들어야 한다고 말한다. 새 prefix 가 그 이미지 어느 것에도 맞지 않아 rig 가 아무것도 묶지 못하기 때문이다.
+* 이 개정 앞에 쓴 360 frame set (옛 이름) 에 `ingest video sfm` 을 돌리면 출력 디렉터리를 건드리기 전에 거부한다
+  (ContractError, exit 2). `--overwrite` 도 이전 출력을 지우지 않고, `--dry-run` 도 같은 거부다. 새 prefix 가 그 이미지
+  어느 것에도 맞지 않아 rig 가 아무것도 묶지 못하기 때문이다. 메시지는 prefix 로 시작하지 않는 crop 이름을 짚고, P10-14
+  앞에 쓴 frame set 은 `ingest video frameset` 으로 다시 만들어야 한다고 말한다.
   `check_frameset` 은 옛 이름을 거부하지 않는다. `dataset from-sfm` 이 이미 만든 SfM 의 frame set 을 읽기 때문이다.
   이 거부는 더해진 것이고 기존 거부는 약해지지 않았다 (Phase 10 §13.3 S2).
 * §4.2 `:372` "SfM (fix_intrinsics: true)": Phase 3 CLI 의 기본값 (`--fix-intrinsics` 를 주지 않으면 False,

@@ -1874,8 +1874,8 @@ O-6 이 1952 행이다.
   frame = n_yaw 가 될 것이다 [inferred]. 그 값은 V1 이 기록한다.
 * V1 은 이 개정 뒤에 merge 된다. crop 이름이나 `image_prefix` 에 기대는 V1 의 테스트는 V1 PR 이 새 이름에 맞추고 이
   §12 에 나열한다 (`docs/PHASE10_CONTRACT.md` §13.3 S6).
-* P10-14 앞에 쓴 360 frame set (옛 이름) 은 `run_sfm` 이 rig config 를 만들 때 거부한다 (ContractError, exit 2;
-  `docs/PHASE3_CONTRACT.md` §17.8). 그래서 이 개정 앞의 작업 폴더에서 `visual run` 이 frameset 단계를 완료로 건너뛰고
+* P10-14 앞에 쓴 360 frame set (옛 이름) 은 `run_sfm` 이 출력 디렉터리를 건드리기 전에 거부한다 (ContractError,
+  exit 2; `docs/PHASE3_CONTRACT.md` §17.8). 그래서 이 개정 앞의 작업 폴더에서 `visual run` 이 frameset 단계를 완료로 건너뛰고
   SfM 단계를 돌리면 이 거부를 만난다 (§6 의 단계 판정) [inferred]. main 에는 V1 코드가 아직 없어서 그런 작업 폴더도
   없다.
 

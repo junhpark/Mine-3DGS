@@ -80,6 +80,7 @@ def rig_config_from_crops(crops: list) -> list[dict]:
     written before that change names its crops ``<view>/<stem>_<view>.png``; no image matches
     the new prefix, so such a set is refused here, before COLMAP runs, and has to be rebuilt.
     ``check_frameset`` does not refuse it, because ``dataset from-sfm`` still reads such sets.
+    Every crop is checked, so one stray name among new ones is refused by its name too.
     """
     from minegs.core.frames import SE3
     from minegs.ingest.common.equirect import CropView, RingCropSpec
@@ -89,11 +90,11 @@ def rig_config_from_crops(crops: list) -> list[dict]:
         prefix = f"{crop.view}/{crop.view}_"
         if not crop.name.startswith(prefix):
             raise ContractError(
-                f"crop {crop.name} (view {crop.view}) does not start with {prefix!r}. This frame "
-                "set was written before P10-14 renamed 360 crops to <view>/<view>_<stem>.png, "
-                "and the rig's image_prefix would match none of its images, so no crop of one "
-                "panorama would be bound to the others. Rebuild it with `minegs ingest video "
-                "frameset`."
+                f"crop {crop.name} (view {crop.view}) does not start with {prefix!r}, so the "
+                "rig's image_prefix cannot bind it to the other crops of its panorama. Since "
+                "P10-14, 360 crops are named <view>/<view>_<stem>.png; a frame set written "
+                "before P10-14 names them <view>/<stem>_<view>.png and has to be rebuilt with "
+                "`minegs ingest video frameset`."
             )
         by_view.setdefault(crop.view, crop)
     if not by_view:

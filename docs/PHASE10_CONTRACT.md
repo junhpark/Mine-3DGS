@@ -2741,10 +2741,11 @@ thresholds_id: "phase10-m0"}` 참조만 있다 (AD-28, P10-T123). 주입한 렌�
 
 | checkpoint | 내용 | 테스트 | 같은 PR 의 문서 |
 |---|---|---|---|
-| crop-rig (`claude/phase3-crop-rig`, PO 결정 2026-12-17) | P10-14 (b). `cut_ring_crops` 의 crop 이름 `<view>/<view>_<stem>.png` (`minegs/ingest/video/build.py:287`). `rig_config_from_crops` (`minegs/ingest/video/rig.py:90`) 와 legacy `rig_config_json` 의 기본값 (`rig.py:34`) 의 `image_prefix` `<view>/<view>_`. `rig_config_from_crops` 의 옛 이름 거부 (§12.2 1). docstring·주석 (`build.py:269-271`, `:282-286`, `rig.py:31-32`, `:62-69`, `minegs/ingest/common/equirect.py:1-6`). 이름 있는 테스트 변경 둘 (`tests/video_survey.py:186-188`, `tests/test_phase3_gate.py:433`) | P10-T21 (§12.3): 새 `tests/test_phase3_crop_rig.py` 의 다섯과 다시 쓴 T3 | Phase 3 §17.8, Phase 9 §12.7, 이 §12 |
+| crop-rig (`claude/phase3-crop-rig`, PO 결정 2026-12-17) | P10-14 (b). `cut_ring_crops` 의 crop 이름 `<view>/<view>_<stem>.png` (`minegs/ingest/video/build.py:287`). `rig_config_from_crops` (`minegs/ingest/video/rig.py:90`) 와 legacy `rig_config_json` 의 기본값 (`rig.py:34`) 의 `image_prefix` `<view>/<view>_`. `rig_config_from_crops` 의 옛 이름 거부와, 그 거부를 출력 디렉터리를 건드리기 전에 내는 `run_sfm` 의 호출 (`minegs/ingest/video/sfm/run.py:103` 뒤) 과 `ingest video sfm --dry-run` 의 호출 (`minegs/cli/ingest.py:635` 뒤) (§12.2 1). docstring·주석 (`build.py:269-271`, `:282-286`, `rig.py:31-32`, `:62-69`, `minegs/ingest/common/equirect.py:1-6`). 이름 있는 테스트 변경 둘 (`tests/video_survey.py:186-188`, `tests/test_phase3_gate.py:433`) | P10-T21 (§12.3): 새 `tests/test_phase3_crop_rig.py` 의 다섯과 다시 쓴 T3 | Phase 3 §17.8, Phase 9 §12.7, 이 §12 |
 
-실제 commit: crop-rig 는 commit 하나다 ("Phase 3: bind 360 crops of one panorama into one COLMAP rig frame (P10-14
-b)", base `cc1c2f0`). 이 §12 의 줄 번호도 머리말의 인용 규칙대로 base `441b2f0` 기준이다. `minegs/` 와 `tests/` 는
+실제 commit: crop-rig 는 commit 둘이다. "Phase 3: bind 360 crops of one panorama into one COLMAP rig frame (P10-14 b)"
+(base `cc1c2f0`) 와 그 위의 리뷰 반영 "Phase 3 crop-rig review: refuse old crop names before --overwrite and in
+--dry-run" 이다. 이 §12 의 줄 번호도 머리말의 인용 규칙대로 base `441b2f0` 기준이다. `minegs/` 와 `tests/` 는
 `441b2f0` 과 `cc1c2f0` 사이에 바뀌지 않았다 (`git diff 441b2f0 cc1c2f0 -- minegs tests .github` 가 비어 있다) **[ran]**.
 이 PR 이 더한 코드는 함수 이름으로 적는다.
 
@@ -2758,17 +2759,25 @@ b)", base `cc1c2f0`). 이 §12 의 줄 번호도 머리말의 인용 규칙대�
    이미지를 하나도 갖지 못하고, COLMAP 4.0.4 의 `rig_configurator` 가 "At least one image must exist for each camera in
    the rig" 로 abort 한다 (4.0.4 소스 `src/colmap/scene/rig.cc:384-385` **[read]**; 실행은 §12.5 **[ran]**). 그래서
    `rig_config_from_crops` 가 crop 마다 이름이 `f"{crop.view}/{crop.view}_"` 로 시작하는지 보고, 아니면 ContractError 를
-   낸다. 메시지는 crop 이름, view, 기대한 prefix 를 짚고, frame set 이 P10-14 앞에 쓰였으며
-   `minegs ingest video frameset` 으로 다시 만들어야 한다고 말한다. `run_sfm` 은 rig config 를 backend 앞에서 쓰므로
-   (`minegs/ingest/video/sfm/run.py:142-145`) backend 는 돌지 않고, 실패한 실행이 만든 출력 디렉터리는 지워진다
-   (`run.py:116-126`). CLI `ingest video sfm` 은 exit 2 다. `check_frameset` 에는 넣지 않았다. `dataset from-sfm` 이
-   `check_frameset` 으로 frame set 을 읽으므로 (`minegs/dataset/from_sfm.py:181-182`) 거기 넣으면 이미 만든 SfM 위의
-   dataset 빌드까지 막는다. 검사는 view 마다 하나가 아니라 crop 마다 한다. 그래서 새 이름 사이에 섞인 옛 이름 하나도
-   그 이름으로 짚힌다 (P10-T21). P10-14 에서 나오는 규칙이라 해석 표시를 붙이지 않는다 (머리말의 해석 표시).
+   낸다. 메시지는 crop 이름, view, 기대한 prefix 를 짚고, 그래서 rig 의 prefix 가 그 crop 을 같은 파노라마의 다른 crop
+   과 묶을 수 없다고 말한다. 이어서 P10-14 앞에 쓴 frame set 은 crop 을 `<view>/<stem>_<view>.png` 로 이름 지었고
+   `minegs ingest video frameset` 으로 다시 만들어야 한다고 말한다. 이 frame set 이 P10-14 앞에 쓰였다고 단정하지 않는
+   것은 새 이름 사이에 섞인 이름 하나도 같은 메시지로 거부하기 때문이다 (아래). 거부는 frame set 레코드만으로 정해진다.
+   그래서 `run_sfm` 은 `check_frameset` 바로 뒤 (`minegs/ingest/video/sfm/run.py:103` 뒤), 출력 디렉터리를 보기 전에
+   `rig_config_from_crops` 를 한 번 부른다. `--overwrite` 가 이전 재구성 (예: P10-14 앞에 옛 이름 frame set 으로 만든
+   것. `dataset from-sfm` 은 그것을 아직 읽는다) 을 지운 뒤에 거부하지 않게 하려는 것이다. backend 는 돌지 않고 출력
+   디렉터리는 만들어지지도 바뀌지도 않는다. rig config 파일은 그 뒤 backend 앞에서 같은 함수로 다시 만들어 쓴다
+   (`run.py:142-145`). CLI `ingest video sfm` 은 exit 2 다. `--dry-run` 도 명령을 보이기 전에 같은 함수를 불러 같은
+   거부를 낸다 (`minegs/cli/ingest.py:635` 뒤). 실제 실행이 거부할 frame set 에 명령을 보이지 않게 하려는 것이다.
+   `check_frameset` 에는 넣지 않았다. `dataset from-sfm` 이 `check_frameset` 으로 frame set 을 읽으므로
+   (`minegs/dataset/from_sfm.py:181-182`) 거기 넣으면 이미 만든 SfM 위의 dataset 빌드까지 막는다. 검사는 view 마다
+   하나가 아니라 crop 마다 한다. 그래서 새 이름 사이에 섞인 옛 이름 하나도 그 이름으로 짚힌다 (P10-T21). P10-14 에서 나오는 규칙이라 해석 표시를 붙이지 않는다 (머리말의 해석 표시).
 2. **legacy `rig_config_json` 의 기본 prefix 도 바꿨다.** 손으로 돌리는 COLMAP 용 `minegs ingest video rig`
    (`minegs/cli/ingest.py:576-596`) 가 쓰는 값이다. 옛 기본값 `<view>/` 로는 새 이름의 crop 이 다시 크기 1 frame 이
-   된다 (나머지 이름에 view 가 남는다). 파노라마 12 장 × view 4 의 새 이름에 COLMAP 규칙을 적용하면 옛 prefix 는 크기
-   1 인 frame 48 개, 새 prefix 는 크기 4 인 frame 12 개다 **[ran]** (아래 4 의 `colmap_frames`).
+   된다 (나머지 이름에 view 가 남는다). `test_colmap_binds_one_frame_per_kept_panorama` 가 이것을 본다. 남긴 파노라마
+   4 장 × view 4 의 새 이름에 COLMAP 규칙을 적용하면 새 prefix 는 크기 4 인 frame 4 개이고, 옛 prefix 는 크기 1 인
+   frame 16 개다 (옛 이름에 옛 prefix 도 같다) **[ran]** (아래 4 의 `colmap_frames`). 기본값을 옛 값으로 되돌리는 변이는
+   `test_both_rig_builders_use_the_view_prefix` 가 잡는다 (§12.3).
 3. **T3 은 거부된 프레임이 있는 frame set 도 검사한다.** gate 의 선별 (blur 1.0, hamming 2) 은 파노라마 12 장을 모두
    남긴다 **[ran]** (gate fixture 의 `selection.decisions` 를 읽은 scratch 테스트). 그래서 옛 T3 의 `rsplit` 반복은 이름
    변경 전에도 한 번도 돌지 않았다. 다시 쓴 T3 은 gate frame set 에 더해, gate 의 파노라마 넷째를 한 번 되풀이한 13 장을
@@ -2777,8 +2786,14 @@ b)", base `cc1c2f0`). 이 §12 의 줄 번호도 머리말의 인용 규칙대�
    거부된 프레임이 아닌지, 쓰인 parent 가 남긴 프레임과 같은지, 이미지 이름이 그 레코드의 view 와 parent 에서 나온
    이름인지를 본다. 이름 단언은 레코드와 이름의 일치를 보는 것이고, 이름에서 parent 를 해석하지 않는다.
 4. **COLMAP 없는 frame 묶음 검사.** `tests/test_phase3_crop_rig.py` 의 `colmap_frames` 는 COLMAP 4 의 `ApplyRigConfig`
-   규칙 (`colmap:src/colmap/scene/rig.cc:346-352`) 을 옮긴 것이다. 이미지는 자기 이름을 시작하는 `image_prefix` 의 camera
-   마다 속하고, prefix 를 뗀 나머지가 같은 이미지가 한 frame 이다. 입력은 `run_sfm` 이 backend 에 넘기는 rig config
+   (`colmap:src/colmap/scene/rig.cc:339-352`, 4.0.4 에서도 같다 **[read]**) 를 그대로 옮긴 것이다. rig config 마다 frame
+   표를 따로 둔다 (`:345`). 이미지는 자기 이름을 시작하는 `image_prefix` 의 camera 마다 속하고, frame 이름은 그 prefix
+   가 마지막으로 나온 곳 뒤의 나머지다. 나머지가 같은 이미지가 한 frame 이다. 빈 prefix 는 어느 이미지도 시작하지
+   않는다 (`StringStartsWith`, `colmap:src/colmap/util/string.cc:239-242`; 나머지는 `StringGetAfter` 의 `rfind`,
+   `:219-229`; 4.0.4 에서는 `:257-260`, `:237-247` **[read]**). 어느 camera 에도 맞지 않은 이미지는 크기 1 인 frame 이다
+   (`rig.cc:423-442`). `build_frameset` 이 쓰는 이름에서는 나머지가 `<stem>.png` 이고 `/` 가 없어 prefix 가 다시 나올
+   수 없으므로, 첫 commit 의 단순한 규칙 (prefix 길이만큼 떼기, rig 를 가리지 않는 frame 표, 맞지 않은 이미지는 버림)
+   과 결과가 같다. 리뷰가 그 차이를 짚어 COLMAP 과 같게 고쳤다. 입력은 `run_sfm` 이 backend 에 넘기는 rig config
    파일과 이미지 목록이고, backend 자리의 executor 안에서 읽는다. 실제 COLMAP 의 frame 크기는 §12.5 의 scratch probe 와
    M1a 의 G1-M1a-360-real 이 본다.
 
@@ -2793,25 +2808,31 @@ b)", base `cc1c2f0`). 이 §12 의 줄 번호도 머리말의 인용 규칙대�
 * `test_both_rig_builders_use_the_view_prefix`: `rig_config_from_crops`, `rig_config_json`, `minegs ingest video rig`,
   그리고 `run_sfm` 이 backend 에 넘기는 rig config 의 prefix 가 모두 `<view>/<view>_` 다.
 * `test_colmap_binds_one_frame_per_kept_panorama`: COLMAP 규칙을 적용하면 남긴 파노라마마다 크기 n_yaw 인 frame 이 하나
-  이고, 거부된 파노라마의 frame 은 없다. 대조: 옛 이름과 옛 prefix 는 크기 1 인 frame 이 crop 수만큼이다.
+  이고, 거부된 파노라마의 frame 은 없다. 대조: 옛 prefix `<view>/` 는 옛 이름에도 새 이름에도 크기 1 인 frame 을 crop
+  수만큼 만든다 (§12.2 2).
 * `test_a_frame_set_written_before_p10_14_is_refused_before_sfm`: 같은 바이트를 옛 이름으로 다시 쓴 frame set 은
   `check_frameset` 을 통과하고, `run_sfm` 이 crop 이름·`P10-14`·`minegs ingest video frameset` 을 짚는 ContractError 로
-  거부한다. backend 는 불리지 않고 출력 디렉터리는 남지 않는다. CLI 는 exit 2 이고 traceback 이 없다.
+  거부한다. backend 는 불리지 않고 출력 디렉터리는 남지 않는다. `overwrite=True` 로 이전 출력 디렉터리를 줘도 그 안은
+  그대로다. CLI 는 exit 2 이고 traceback 이 없으며, `--dry-run` 도 명령을 보이지 않고 exit 2 다.
 * `test_one_old_name_among_new_ones_is_refused_by_name`: 마지막 crop 하나만 옛 이름이어도 그 이름으로 거부한다.
 * T3 (`test_t3_a_rejected_frame_cannot_reach_the_reconstruction`): §12.2 3.
 
 규칙을 끈 변이는 저장소 사본 (`cp -a`, scratch) 마다 하나씩 넣고 그 사본의 `minegs` 를 import 하는지 확인한 뒤 돌렸다
-**[ran]**. commit 하지 않았다.
+**[ran]**. commit 하지 않았다. 아래 표는 리뷰 반영 뒤의 트리에서 변이마다 `tests/test_phase3_crop_rig.py`,
+`tests/test_phase3_gate.py` 전체 (49), `tests/test_cli.py` 를 다시 돌린 결과다. 첫 commit 의 기록은 gate 파일에서 T3 만
+골랐고 제품 변이 둘에는 T3 만 돌렸다. 그래서 첫 행과 제품 변이 두 행의 실패가 그 기록보다 많다.
 
 | 변이 | 실패한 테스트 | 비고 |
 |---|---|---|
-| crop 이름을 옛 규칙으로 (`build.py:287`) | `tests/test_phase3_crop_rig.py` 다섯 모두, T3 (gate fixture error) | 옛 이름 frame set 을 옛 이름 거부가 SfM 앞에서 막는다. gate 의 SfM 단계도 같은 거부로 멈춘다 |
-| `rig_config_from_crops` 의 prefix 를 `<view>/` 로 (`rig.py:90`) | `test_both_rig_builders_use_the_view_prefix`, `test_colmap_binds_one_frame_per_kept_panorama`, `test_a_frame_set_written_before_p10_14_is_refused_before_sfm` | 나머지 둘과 T3 은 통과 (이름은 바뀌지 않았다) |
+| crop 이름을 옛 규칙으로 (`build.py:287`) | `tests/test_phase3_crop_rig.py` 다섯 모두; `tests/test_phase3_gate.py` 는 gate fixture 에 기대는 테스트 40 개 (T3 포함, 31 error·9 fail) | 옛 이름 frame set 을 옛 이름 거부가 SfM 앞에서 막는다. gate 의 SfM 단계도 같은 거부로 멈춘다. gate 의 나머지 9 개는 통과 |
+| `rig_config_from_crops` 의 prefix 를 `<view>/` 로 (`rig.py:90`) | `test_both_rig_builders_use_the_view_prefix`, `test_colmap_binds_one_frame_per_kept_panorama`, `test_a_frame_set_written_before_p10_14_is_refused_before_sfm` | 나머지 둘과 gate 파일 전체는 통과 (이름은 바뀌지 않았다) |
 | `rig_config_json` 의 기본값을 `<view>/` 로 (`rig.py:34`) | `test_both_rig_builders_use_the_view_prefix` | `ingest video rig` 이 쓰는 기본값 |
 | 옛 이름 거부를 끔 | `test_a_frame_set_written_before_p10_14_is_refused_before_sfm`, `test_one_old_name_among_new_ones_is_refused_by_name` | |
-| 제품 변이: `build_frameset` 이 거부된 프레임의 crop 도 잘라 SfM 입력에 넣고 crop 레코드는 쓰지 않음 | T3 (레코드 없는 이미지 `p0y00/p0y00_v_000005.png` 등 4 장) | `check_frameset` 은 통과했다 (frame set 이 만들어졌다). 옛 T3 단언 (`k.rsplit("_", 1)[0]`) 을 같은 frame set 에 그대로 돌리면 통과한다. 새 이름에서 그 키는 `p0y00_v`–`p0y03_v` 뿐이다 |
-| 제품 변이: 거부된 프레임의 crop 을 잘라 바로 앞의 남긴 프레임 (`v_000004.png`) 을 parent 로 기록 | T3 (`p0y00/p0y00_v_000005.png` 의 레코드에서 나온 이름은 `p0y00/p0y00_v_000004.png`) | `check_frameset` 은 통과했다. 옛 T3 단언은 같은 frame set 에서 통과한다 |
-| stand-in parser 를 옛 규칙으로 (`tests/video_survey.py:188`) | gate 전체 (`KeyError: 'p0y00_v_000001'`, `tests/video_survey.py:195`) | 이름 있는 변경이 load-bearing 이고, 되돌리면 조용히가 아니라 크게 실패한다 |
+| `run_sfm` 의 이른 거부 호출을 뺌 (거부는 `_reconstruct` 의 rig config 쓰기에만 남음) | `test_a_frame_set_written_before_p10_14_is_refused_before_sfm` (`overwrite=True` 로 준 이전 출력 디렉터리가 사라짐) | 리뷰가 짚은 `--overwrite` 의 삭제. 거부는 그대로 나지만 이전 재구성은 이미 지워졌다 |
+| `ingest video sfm --dry-run` 의 거부 호출을 뺌 | `test_a_frame_set_written_before_p10_14_is_refused_before_sfm` (`--dry-run` 이 exit 0 으로 명령을 보임) | |
+| 제품 변이: `build_frameset` 이 거부된 프레임의 crop 도 잘라 SfM 입력에 넣고 crop 레코드는 쓰지 않음 | T3 (레코드 없는 이미지 `p0y00/p0y00_v_000005.png` 등 4 장); `test_build_frameset_names_each_crop_view_then_panorama_stem`, `test_colmap_binds_one_frame_per_kept_panorama`, `test_a_frame_set_written_before_p10_14_is_refused_before_sfm` | `check_frameset` 은 통과했다 (frame set 이 만들어졌다). 옛 T3 단언 (`k.rsplit("_", 1)[0]`) 을 같은 frame set 에 그대로 돌리면 통과한다. 새 이름에서 그 키는 `p0y00_v`–`p0y03_v` 뿐이다 |
+| 제품 변이: 거부된 프레임의 crop 을 잘라 바로 앞의 남긴 프레임 (`v_000004.png`) 을 parent 로 기록 | T3 (`p0y00/p0y00_v_000005.png` 의 레코드에서 나온 이름은 `p0y00/p0y00_v_000004.png`); `test_build_frameset_names_each_crop_view_then_panorama_stem`, `test_colmap_binds_one_frame_per_kept_panorama` | `check_frameset` 은 통과했다. 옛 T3 단언은 같은 frame set 에서 통과한다 |
+| stand-in parser 를 옛 규칙으로 (`tests/video_survey.py:188`) | `tests/test_phase3_gate.py` 의 gate fixture 에 기대는 테스트 40 개 (31 error·9 fail; `KeyError: 'p0y00_v_000001'`, `tests/video_survey.py:195`). crop-rig 파일과 `tests/test_cli.py` 는 통과 | 이름 있는 변경이 load-bearing 이고, 되돌리면 조용히가 아니라 크게 실패한다 |
 
 ### 12.4 hostile review
 
@@ -2821,13 +2842,16 @@ b)", base `cc1c2f0`). 이 §12 의 줄 번호도 머리말의 인용 규칙대�
 
 (각 단계 PR 이 채운다. 그 단계의 G1 항목 (§10.2) 과 negative test 의 실행 결과, CI job, 도구 버전을 적는다.)
 
-**crop-rig.** G1 항목은 없다 (§1.5). 모두 **[ran]** 이고 2026-12-17 에 돌렸다.
+**crop-rig.** G1 항목은 없다 (§1.5). 모두 **[ran]** 이고 2026-12-17 에 돌렸다. 아래 다섯 항목 (ruff 부터 CI smoke
+까지) 은 리뷰 반영 뒤의 트리에서 다시 돌린 값이다. 실제 COLMAP probe 는 첫 commit 의 트리에서 돌렸고 다시 돌리지
+않았다. 리뷰 반영은 새 이름 frame set 이 backend 에 닿는 길을 바꾸지 않는다 (더한 호출은 같은 rig 를 한 번 더 만들어
+버릴 뿐이다) **[inferred]**.
 * `ruff check .` 과 `ruff format --check .`: 통과 (ruff 0.17.6).
 * `pytest -m "not viz"` (Python 3.11.18, `/root/venv-minegs`, `PYTHONPATH` 로 이 branch 의 `minegs` 를 import 함을
   확인): 1895 passed, 1 skipped (`tests/test_phase6_live.py:20`, live RunPod opt-in. base 와 같은 skip 이다).
 * `MINEGS_REQUIRE_VIZ=1 pytest -m viz`: 26 passed (viser 1.1.1).
-* Python 3.10.20 (scratch venv, torch 없음, pye57 설치): `tests/test_phase3_crop_rig.py` 와 `tests/test_phase3_gate.py`
-  는 54 passed, skip 0.
+* Python 3.10.20 (scratch venv, torch 없음, pye57 설치): `tests/test_phase3_crop_rig.py`, `tests/test_phase3_gate.py`,
+  `tests/test_cli.py` 는 67 passed, skip 0 (첫 commit 에서는 앞의 둘만 돌려 54 passed).
 * CI core job 의 Phase 3 smoke (`.github/workflows/ci.yml:181-237`) 를 이 branch 로 로컬에서 그대로 돌렸다 (`/tmp/p3`
   대신 scratch 경로). frame set smoke (crop 16, stem 16 개 모두 다름), stowaway smoke (`images/p0y00/` 디렉터리는
   그대로다), COLMAP 없는 `ingest video sfm` 의 colmap 사유 거부와 남은 디렉터리 없음, 상응점 없는 `eval register` 의
@@ -2877,15 +2901,27 @@ b)", base `cc1c2f0`). 이 §12 의 줄 번호도 머리말의 인용 규칙대�
 * 기존 빈 곳 (고치지 않음): `check_frameset` 은 360 frame set 의 이미지마다 crop 레코드가 있는지 보지 않는다.
   `_check_crops` 는 레코드를 돌고 `_check_selection_consistency` 는 crop 의 parent 만 본다
   (`minegs/ingest/video/models.py:281-358`). 그래서 거부된 프레임의 crop 을 레코드 없이 SfM 입력에 넣는 제품 변이는
-  `check_frameset` 을 통과했고, 테스트에서는 T3 만 잡았다 (§12.3) **[ran]**. 이 검사를 더하는 것은 P10-14 밖의 새
-  거부라서 이 PR 은 하지 않았다. PO 에게 보고한다.
-* `ingest video sfm --dry-run` 은 rig config 를 만들지 않으므로 (`minegs/cli/ingest.py:635-639`) 옛 이름 frame set 에도
-  명령을 보인다 (base 동작 그대로). 실제 실행은 거부한다.
+  `check_frameset` 을 통과했고, 테스트에서는 T3 과 거부된 프레임이 있는 `tests/test_phase3_crop_rig.py` 의 fixture 를
+  쓰는 셋만 잡았다 (§12.3) **[ran]**. 이 검사를 더하는 것은 P10-14 밖의 새 거부라서 이 PR 은 하지 않았다. PO 에게
+  보고한다.
 * rig 로 묶이는 이름은 sequential matching 짝을 늘린다 (§2.3 #5, #20; §12.5 의 match 시간). Phase 9 V1 의
   `visual-real` 360 clip 크기와 M1a 의 G1-M1a-360-real job 시간에 닿는다.
 * crop 이름이나 `image_prefix` 에 기대는 Phase 9 V1 의 테스트는 V1 PR 이 맞추고 Phase 9 §12 에 나열한다 (§13.3 S6).
-* §13.4 의 열린 항목은 crop-rig 가 닫지 않았다. 자료를 기다리는 넷 (태그 family, E57 inventory, 측량 좌표계, K2 파일
-  목록) 과 LPIPS backbone sha256 의 실측은 그대로 대기다.
+  리뷰와 그 반영이 V1 branch `claude/phase9-v1` 의 `b2080bb` 에서 찾은 자리는 이렇다 **[read]** (줄은 그 commit 기준).
+  `tests/visual_fakes.py:509` 는 stand-in SfM 의 rig 를 `image_prefix` 로 열쇠 삼고, `:544`·`:557`·`:566` 은 그 rig 를
+  `f"{folder}/"` 로 찾는다. `:557` 은 같은 파노라마의 crop 을 view 접미사를 떼어 한 capture 로 묶는다.
+  `tests/test_visual_trainer_input.py:836` 은 옛 이름을 손으로 적는다. 새 prefix `<view>/<view>_` 에서는
+  `f"{folder}/" in rig` 가 거짓이 되어 오류 없이 다른 분기로 간다 (crop 마다 capture 하나, 기본 K, `cam_from_ref` 없음)
+  **[inferred]**. V1 의 rebase 가 이 자리를 새 prefix 로 열쇠 삼고 접미사 대신 접두사를 떼게 맞춘다.
+* §13.4 의 열린 항목 가운데 crop-rig 가 닫은 것은 없다. 자료를 기다리는 넷 (태그 family, E57 inventory, 측량 좌표계,
+  K2 파일 목록) 과 LPIPS backbone sha256 의 실측은 그대로 대기다. §13.4 의 "P10-19 의 단계" 는 열린 항목이 아니다
+  (아래 정정).
+
+**정정 (§13.4, frozen).** §13.4 의 항목 "P10-19 의 단계 (PO 답 대기). PO 의 말은 P10-19 를 M1b 에 적었고, 이 계약은
+S1 때문에 M1a 에 두자고 제안한다 (§13 머리말)." 는 merge 전에 이미 닫혀 있었다. PO 의 답 (나) (2026-12-17) 가 P10-19
+와 그 테스트 P10-T52 를 M1a 로 정했고, §13 머리말과 §1.5 가 그 답을 적었다. M0 실행자가 merge 전에 PO 의 답을 계약에
+옮기며 이 항목을 놓쳤다. §13.4 는 frozen 이라 merge 된 글을 그대로 두고 여기 적는다. 단계 PR 은 이 항목을 §12.6 의
+대기 항목으로 세지 않는다.
 
 ### 12.7 개정 표시 (§14.3)
 

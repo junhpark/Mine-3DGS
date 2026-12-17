@@ -49,25 +49,38 @@ VIEWS = [v.name for v in RING.crops()]
 def colmap_frames(rig_config: list[dict], image_names: list[str]) -> tuple[dict, list[int]]:
     """COLMAP 4's rig frame grouping, without COLMAP.
 
-    ``ApplyRigConfig`` (colmap:src/colmap/scene/rig.cc:346-352, tags 4.0.0 and 4.0.4): an image
-    belongs to every camera whose ``image_prefix`` starts its name, and the images whose names
-    are equal after that prefix is removed form one frame. Returns the frames (remainder ->
-    image names) and, per camera, how many images it matched; COLMAP stops when a camera
-    matches none (rig.cc:384-385 at 4.0.4).
+    ``ApplyRigConfig`` (colmap:src/colmap/scene/rig.cc, the same at tags 4.0.0 and 4.0.4) keeps
+    one frame map per rig config (:339-345). An image belongs to every camera whose
+    ``image_prefix`` starts its name, and its frame name is the text after the *last*
+    occurrence of that prefix (:349-351); the images of one rig with equal frame names form one
+    frame. ``StringStartsWith`` is false for an empty prefix and ``StringGetAfter`` uses
+    ``rfind`` (colmap:src/colmap/util/string.cc:257-260 and :237-247 at 4.0.4, :239-242 and
+    :219-229 at 4.0.0). An image no camera matched gets a frame of its own (rig.cc:423-442), and
+    COLMAP stops when a camera matches no image (rig.cc:384-385).
+
+    Returns the frames, keyed ``(rig index, frame name)`` or ``(None, image name)`` for an
+    image no camera matched, and, per camera, how many images it matched.
     """
-    frames: dict[str, list[str]] = defaultdict(list)
+    frames: dict[tuple, list[str]] = {}
     hits: list[int] = []
-    for rig in rig_config:
+    matched: set[str] = set()
+    for r, rig in enumerate(rig_config):
         cams = rig["cameras"]
         rig_hits = [0] * len(cams)
+        rig_frames: dict[str, list[str]] = defaultdict(list)
         for name in image_names:
             for k, cam in enumerate(cams):
                 prefix = cam["image_prefix"]
-                if name.startswith(prefix):
-                    frames[name[len(prefix) :]].append(name)
+                if prefix and name.startswith(prefix):
+                    rig_frames[name[name.rfind(prefix) + len(prefix) :]].append(name)
                     rig_hits[k] += 1
+                    matched.add(name)
+        frames.update({(r, key): members for key, members in rig_frames.items()})
         hits.extend(rig_hits)
-    return dict(frames), hits
+    for name in image_names:
+        if name not in matched:
+            frames[(None, name)] = [name]
+    return frames, hits
 
 
 def old_name(crop) -> str:
@@ -189,7 +202,9 @@ def test_colmap_binds_one_frame_per_kept_panorama(built, tmp_path):
     assert sorted(parents) == sorted(built.kept)
     assert not set(parents) & set(built.rejected)
 
-    # Contrast: the names and prefix before P10-14 give every crop a frame of its own.
+    # Contrast: the prefix before P10-14 (the bare view directory) gives every crop a frame of
+    # its own, with the names before P10-14 and with the new names alike: the remainder after
+    # `<view>/` still carries the view. Hence the legacy rig_config_json default changed too.
     old_rig = [
         {
             "cameras": [
@@ -198,10 +213,11 @@ def test_colmap_binds_one_frame_per_kept_panorama(built, tmp_path):
             ]
         }
     ]
-    old_frames, old_hits = colmap_frames(old_rig, sorted(old_name(c) for c in built.rec.crops))
-    assert old_hits == [len(built.kept)] * N_YAW
-    assert len(old_frames) == N_YAW * len(built.kept)
-    assert {len(members) for members in old_frames.values()} == {1}
+    for names in (sorted(old_name(c) for c in built.rec.crops), seen.images):
+        old_frames, old_hits = colmap_frames(old_rig, names)
+        assert old_hits == [len(built.kept)] * N_YAW
+        assert len(old_frames) == N_YAW * len(built.kept)
+        assert {len(members) for members in old_frames.values()} == {1}
 
 
 def _rewrite_with_old_names(src: Path, dst: Path) -> Path:
@@ -259,12 +275,31 @@ def test_a_frame_set_written_before_p10_14_is_refused_before_sfm(built, tmp_path
     assert calls == []
     assert not (tmp_path / "sfm").exists()
 
+    # The refusal comes from the record alone, so --overwrite does not get to remove a
+    # reconstruction made from this set before P10-14 first.
+    prior = tmp_path / "prior"
+    prior.mkdir()
+    (prior / "sfm.json").write_text("{}", encoding="utf-8")
+    with pytest.raises(ContractError, match="P10-14"):
+        run_sfm(old_dir, prior, executor=executor, overwrite=True)
+    assert calls == []
+    assert sorted(p.name for p in prior.iterdir()) == ["sfm.json"]
+    assert (prior / "sfm.json").read_text(encoding="utf-8") == "{}"
+
     result = CliRunner().invoke(
         app, ["ingest", "video", "sfm", str(old_dir), str(tmp_path / "sfm_cli"), "--no-gpu"]
     )
     assert result.exit_code == 2, result.output
     assert "P10-14" in result.output and "Traceback" not in result.output
     assert not (tmp_path / "sfm_cli").exists()
+
+    # The preview refuses what the run refuses, instead of printing commands for it.
+    dry = CliRunner().invoke(
+        app, ["ingest", "video", "sfm", str(old_dir), str(tmp_path / "sfm_dry"), "--dry-run"]
+    )
+    assert dry.exit_code == 2, dry.output
+    assert "P10-14" in dry.output and "Traceback" not in dry.output
+    assert not (tmp_path / "sfm_dry").exists()
 
 
 def test_one_old_name_among_new_ones_is_refused_by_name(built):
