@@ -216,6 +216,15 @@ def evaluate_geometry(
         )
         if not diagnostic:
             raise ContractError(wrong_frame)
+        # Two kinds of reference are refused even here (Phase 9 §5.1 2b, R20): an SfM
+        # reconstruction's own arbitrary-scale coordinates, and a trained Gaussian model that
+        # lost its frame comment. Every other frame keeps the note, as before.
+        from minegs.core.frames import Frame, require_metric_frame
+        from minegs.core.gaussian_ply import refuse_commentless_gaussians
+
+        if ref.frame == Frame.SFM_INTERNAL.value:
+            require_metric_frame(ref.frame, f"{tls_ply}: the reference cloud")
+        refuse_commentless_gaussians(ref, str(tls_ply), reference=True, diagnostic_clause=True)
         notes.append(wrong_frame)
 
     pxyz, rxyz = pred_pc.xyz, ref.xyz

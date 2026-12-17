@@ -179,3 +179,93 @@ def relabel_frame(src: str | Path, dst: str | Path, frame: str) -> Path:
     dst.parent.mkdir(parents=True, exist_ok=True)
     dst.write_bytes(b"\n".join(lines) + b"\n" + rest)
     return dst
+
+
+# ---------------------------------------------------------------- WP6b: the reference places
+#
+# docs/PHASE9_CONTRACT.md §5.1 2b, §8 V-T62, V-T63. The PLY variants above serve as references
+# too; what the two reference places need besides them is a prediction ``eval geometry`` reaches
+# the reference with when ``--diagnostic`` is not given (a raw PLY is refused before the
+# reference is read), and a registration scene for ``eval register``.
+
+#: Where ``verified_surface``'s run keeps its checkpoint (the last step of a 7000-step run).
+CHECKPOINT_REL = "ckpt/ckpt_6999_rank0.pt"
+
+
+def verified_surface(dataset_dir: str | Path, run_dir: str | Path, *, depth_m: float = 3.0):
+    """A surface ``eval geometry`` accepts without ``--diagnostic``: a succeeded gsplat run over
+    *dataset_dir* with a checkpoint on disk, depth rendered from it by a stand-in presenting as
+    the pinned rasteriser, fused by ``build_depth_surface`` (the ``tests/test_depth_render.py``
+    chain ``make_run`` → ``render_depths`` → ``build_depth_surface``, written out here rather
+    than imported from a test module). Returns ``(SurfaceRecord, surface_dir)``."""
+    from minegs.core.manifest import Manifest
+    from minegs.core.provenance import ProvenanceRecord, sha256_tree
+    from minegs.eval.surface.depth import build_depth_surface
+    from minegs.eval.surface.render import DepthRenderer, GsplatDepthRenderer, render_depths
+    from minegs.train.backends.gsplat import PINNED_GSPLAT
+    from minegs.train.runner.base import DATASET_HASH_PATTERNS, RunRecord, RunStatus
+
+    class PinnedStandInRenderer(DepthRenderer):
+        """Constant depth in every view (one pixel that hit nothing), under the name and
+        version of the renderer this build ships: promotion requires both."""
+
+        name = GsplatDepthRenderer.name
+        backend = GsplatDepthRenderer.backend
+        pinned_version = GsplatDepthRenderer.pinned_version
+
+        def version(self) -> str:
+            return GsplatDepthRenderer.pinned_version
+
+        def require_available(self) -> None:
+            return None
+
+        def settings(self) -> dict:
+            return {"render_mode": "ED", "min_alpha": 0.5}
+
+        def render(self, checkpoint, cameras, images, expected_step=None):
+            for im in images.values():
+                cam = cameras[im.camera_id]
+                arr = np.full((cam.height, cam.width), depth_m, np.float32)
+                arr[0, 0] = np.nan
+                yield im, arr
+
+    dataset_dir, run_dir = Path(dataset_dir), Path(run_dir)
+    m = Manifest.load_dataset(dataset_dir)
+    rec = RunRecord(
+        run_id=run_dir.name,
+        dataset_id=m.dataset_id,
+        dataset_hash=sha256_tree(dataset_dir, DATASET_HASH_PATTERNS),
+        backend={"name": "gsplat", "version": PINNED_GSPLAT},
+        profile={"name": "light"},
+        runner="local",
+        status=RunStatus.SUCCEEDED,
+        provenance=ProvenanceRecord(),
+        T_local_from_internal=np.eye(4).tolist(),
+        final_checkpoint=CHECKPOINT_REL,
+        checkpoint_step=6999,
+    )
+    run_dir.mkdir(parents=True, exist_ok=True)
+    rec.save(run_dir / "run.json")
+    ckpt = run_dir / CHECKPOINT_REL
+    ckpt.parent.mkdir(parents=True, exist_ok=True)
+    ckpt.write_bytes(b"weights would live here; the renderer is substituted")
+    _, depth_dir = render_depths(run_dir, dataset_dir, renderer=PinnedStandInRenderer())
+    return build_depth_surface(depth_dir, dataset_dir, run_dir, run_dir / "surface" / "v1")
+
+
+def register_scene(root: str | Path):
+    """The inputs of ``eval register --basis known_target``: ``tests/phase4_scene.py``'s
+    ``video_scene`` (imported, unmodified) builds a stand-in SfM artifact of a synthetic drift,
+    survey control in both frames and the ``TLS_GLOBAL`` reference ``raw/tls_full.ply`` (``f8``).
+    Returns ``sfm_dir``, ``targets_sfm``, ``targets_tls``, ``tls``."""
+    from types import SimpleNamespace
+
+    from phase4_scene import video_scene
+
+    s = video_scene(Path(root))
+    return SimpleNamespace(
+        sfm_dir=Path(s.sfm_dir),
+        targets_sfm=Path(s.survey.targets_sfm),
+        targets_tls=Path(s.survey.targets_tls),
+        tls=Path(s.tls),
+    )
