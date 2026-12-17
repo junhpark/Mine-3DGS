@@ -10,19 +10,30 @@ dead process, and only then may it be deleted (§4.2).
 The lock file carries no state: it is never read and nothing is written into it (opened in
 binary append mode, so no text encoding is involved and existing bytes are never truncated).
 It is left in place after release; deleting it would race with a process that has just opened
-it. Its descriptor is not inheritable (PEP 446), so a child process started under the lock does
-not hold it.
+it. Its descriptor is not inheritable (PEP 446), so a child process does not hold it unless it is
+handed over on purpose.
 
 A lock is held per open file, not per process: a process must not take the same directory's
 lock twice (the second attempt is refused like any other writer's).
 
-Two limits of the premise above, both open (recorded for §12):
+**A writing child holds the lock too.** A child process that writes in a ``.partial`` (the
+native trainer) must not outlive the lock: if the holder were killed (SIGKILL, OOM) while the
+child kept writing, the next holder would see that ``.partial`` as a dead process's leftover and
+delete it under a live writer. So the code that starts such a child passes it the descriptors of
+every lock this process holds (``held_lock_fds()``, POSIX ``Popen(pass_fds=…)``). A ``flock``
+belongs to the open file, which the child then shares: the lock is released only when the holder
+*and* every process holding that file have exited, so "the lock is free" again means "every
+writer is dead". ``holds_lock`` lets a function that writes under a lock check that its caller
+took it.
 
-* A child process started under the lock does not hold it. If the holder is killed (SIGKILL,
-  OOM) while a child it started (the native trainer, ffmpeg or COLMAP) keeps writing in a
-  ``.partial``, the next holder sees that ``.partial`` as a dead process's leftover. Tying a
-  long-running child's lifetime to the lock is decided where children are started (the
-  training gate and the stage runners), not here.
+Limits of the premise above, open (recorded for §12):
+
+* Windows: ``msvcrt.locking`` locks a byte range for the process that took it and
+  ``subprocess`` cannot hand a descriptor to a child there (``pass_fds`` is POSIX only), so a
+  child does not hold the lock on native Windows. The PO's route is WSL2 Linux (#2 (d)).
+* A child started by code that closes every other descriptor (Phase 3's ffmpeg and COLMAP calls,
+  ``subprocess`` defaults, ``close_fds=True``) does not hold the lock, and Phase 3 code is not
+  changed (#18). The stage runner decides what that means for its ``.partial``.
 * Deleting ``.minegs-write.lock`` while a writer holds it is not detected: the next writer
   creates a new file at the same path and locks that one. Comparing the locked descriptor's
   inode with the path's afterwards does not see it (both name the new file), and locking the
@@ -35,6 +46,7 @@ from __future__ import annotations
 import contextlib
 import errno
 import os
+import threading
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
@@ -42,6 +54,10 @@ from pathlib import Path
 from minegs.core.errors import ContractError
 
 LOCK_FILE = ".minegs-write.lock"
+
+#: The locks this process holds now: descriptor → the locked directory (resolved).
+_HELD: dict[int, Path] = {}
+_HELD_GUARD = threading.Lock()
 
 
 @dataclass(frozen=True)
@@ -140,13 +156,36 @@ def write_lock(directory: str | Path) -> Iterator[Path]:
                     "or deleted"
                 ) from e
             raise _not_taken(directory, e) from e
+        fd = fh.fileno()
+        with _HELD_GUARD:
+            _HELD[fd] = Path(os.path.realpath(directory))
         try:
             yield path
         finally:
+            with _HELD_GUARD:
+                _HELD.pop(fd, None)
             # Closing the file releases the lock as well; the explicit unlock also covers a
-            # descriptor that a forked child still shares.
+            # descriptor that a child still shares (``held_lock_fds``): by the time the block
+            # ends the writer that started the child has waited for it.
             with contextlib.suppress(OSError):
-                impl.unlock(fh.fileno())
+                impl.unlock(fd)
 
 
-__all__ = ["LOCK_FILE", "write_lock"]
+def held_lock_fds() -> tuple[int, ...]:
+    """The descriptors of every write lock this process holds now, for ``Popen(pass_fds=…)``.
+
+    A child given these shares the locked files, so the OS keeps each lock until this process
+    and the child have both exited (see the module text).
+    """
+    with _HELD_GUARD:
+        return tuple(sorted(_HELD))
+
+
+def holds_lock(directory: str | Path) -> bool:
+    """Whether this process holds ``directory``'s write lock now (taken with ``write_lock``)."""
+    want = Path(os.path.realpath(directory))
+    with _HELD_GUARD:
+        return want in _HELD.values()
+
+
+__all__ = ["LOCK_FILE", "held_lock_fds", "holds_lock", "write_lock"]
