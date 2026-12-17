@@ -10,6 +10,7 @@ from pathlib import Path
 
 import numpy as np
 
+from minegs.core.errors import ContractError
 from minegs.core.frames import SE3
 from minegs.ingest.common import colmap_io
 from minegs.ingest.common.equirect import RingCropSpec
@@ -29,9 +30,15 @@ def rig_from_ring(spec: RingCropSpec, camera_ids: list[int] | None = None) -> co
 
 
 def rig_config_json(spec: RingCropSpec, image_prefixes: list[str] | None = None) -> list[dict]:
-    """COLMAP ``rig_config.json``: one rig, one camera per crop, cam_from_rig from the ring."""
+    """COLMAP ``rig_config.json``: one rig, one camera per crop, cam_from_rig from the ring.
+
+    The default prefix of a view is ``<view>/<view>_``, the head of the names
+    ``cut_ring_crops`` writes (Phase 10 P10-14 b). COLMAP groups into one rig frame the images
+    whose names are equal once their prefix is removed, so with this prefix the crops of one
+    panorama form one frame; with the bare directory every crop was a frame of its own.
+    """
     crops = spec.crops()
-    prefixes = image_prefixes or [f"{v.name}/" for v in crops]
+    prefixes = image_prefixes or [f"{v.name}/{v.name}_" for v in crops]
     rig = rig_from_ring(spec)
     cams = []
     for view, prefix, sensor in zip(crops, prefixes, rig.sensors, strict=True):
@@ -64,15 +71,30 @@ def rig_config_from_crops(crops: list) -> list[dict]:
     The ring spec says what a crop *would* be; the records say what each crop is. Deriving the
     rig from the records is what keeps the two from drifting: a crop cut at a different yaw, or
     a view whose images were replaced, changes the rig this produces instead of being silently
-    described by the old one. ``image_prefix`` is still the per-view directory, because that is
-    how COLMAP addresses images — but it is read off the records here, and
-    ``check_frameset`` has already tied each record to the bytes of its crop.
+    described by the old one. ``check_frameset`` has already tied each record to the bytes of
+    its crop.
+
+    ``image_prefix`` is ``<view>/<view>_`` (Phase 10 P10-14 b), read off the records. COLMAP
+    puts into one rig frame the images whose names are equal once their prefix is removed, so
+    the crops of one panorama, named ``<view>/<view>_<stem>.png``, form one frame. A frame set
+    written before that change names its crops ``<view>/<stem>_<view>.png``; no image matches
+    the new prefix, so such a set is refused here, before COLMAP runs, and has to be rebuilt.
+    ``check_frameset`` does not refuse it, because ``dataset from-sfm`` still reads such sets.
     """
     from minegs.core.frames import SE3
     from minegs.ingest.common.equirect import CropView, RingCropSpec
 
     by_view: dict[str, object] = {}
     for crop in crops:
+        prefix = f"{crop.view}/{crop.view}_"
+        if not crop.name.startswith(prefix):
+            raise ContractError(
+                f"crop {crop.name} (view {crop.view}) does not start with {prefix!r}. This frame "
+                "set was written before P10-14 renamed 360 crops to <view>/<view>_<stem>.png, "
+                "and the rig's image_prefix would match none of its images, so no crop of one "
+                "panorama would be bound to the others. Rebuild it with `minegs ingest video "
+                "frameset`."
+            )
         by_view.setdefault(crop.view, crop)
     if not by_view:
         raise ValueError("no crop records to build a rig from")
@@ -87,7 +109,7 @@ def rig_config_from_crops(crops: list) -> list[dict]:
     T_ref = rotation(ref)
     cams = []
     for crop in views:
-        entry: dict = {"image_prefix": f"{crop.view}/"}
+        entry: dict = {"image_prefix": f"{crop.view}/{crop.view}_"}
         if crop is ref:
             entry["ref_sensor"] = True
         else:

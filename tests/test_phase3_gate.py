@@ -426,11 +426,51 @@ def test_t2_lengths_are_refused_while_the_reconstruction_is_unitless():
 # ---------------------------------------------------------------- T3-T6: the frame set
 
 
-def test_t3_a_rejected_frame_cannot_reach_the_reconstruction(frameset):
-    rejected = [d.name for d in frameset.rec.selection.decisions if not d.keep]
-    kept = {Path(i.name).stem for i in frameset.rec.images}
-    for name in rejected:
-        assert Path(name).stem not in {k.rsplit("_", 1)[0] for k in kept}
+def test_t3_a_rejected_frame_cannot_reach_the_reconstruction(frameset, scene, tmp_path):
+    from minegs.ingest.video.build import build_frameset
+
+    def only_kept_frames_reach_sfm(rec) -> set[str]:
+        """What SfM is given, traced through ``crops[].parent_frame`` (P10-T21).
+
+        Not through the file name's layout: P10-14 (b) changed it, and a stem parsed from the
+        old layout matched nothing under the new one, so the check passed whatever it saw.
+        """
+        decisions = rec.selection.decisions
+        rejected = {d.name for d in decisions if not d.keep}
+        crop_of = {c.name: c for c in rec.crops}
+        assert [i.name for i in rec.images if i.name not in crop_of] == []
+        used = {crop_of[i.name].parent_frame for i in rec.images}
+        assert used.isdisjoint(rejected)
+        assert used == {d.name for d in decisions if d.keep}
+        # Each image is filed under the name cut from its record's panorama, so a crop of a
+        # rejected frame cannot sit in the set under a kept frame's record either.
+        for i in rec.images:
+            c = crop_of[i.name]
+            assert i.name == f"{c.view}/{c.view}_{Path(c.parent_frame).stem}.png"
+        return rejected
+
+    only_kept_frames_reach_sfm(frameset.rec)
+    # The gate's selection keeps every panorama, so its frame set has no rejected frame to trace.
+    # The same panoramas with one repeated, as a camera that stood still repeats it, through the
+    # gate's own settings: selection rejects the repeat, and none of its crops may reach SfM.
+    frames = tmp_path / "frames"
+    frames.mkdir()
+    src = sorted(scene.survey.frames_dir.glob("*.png"))
+    for i, path in enumerate([*src[:4], src[3], *src[4:]], start=1):
+        shutil.copy2(path, frames / f"v_{i:06d}.png")
+    p3 = phase3_config(scene, tmp_path).phase3
+    rec, _ = build_frameset(
+        tmp_path / "fs",
+        kind="video360",
+        video=scene.survey.video,
+        blur_threshold=p3.blur_threshold,
+        hamming_threshold=p3.hamming_threshold,
+        ring=p3.ring,
+        pano_convention=p3.pano_convention,
+        nadir_el_deg=p3.nadir_el_deg,
+        extractor=copy_extractor(frames),
+    )
+    assert only_kept_frames_reach_sfm(rec) == {"v_000005.png"}
     # And the layout, not only the record: `images/` holds crops of kept frames and nothing else.
     parents = {c.parent_frame for c in frameset.rec.crops}
     assert parents == {d.name for d in frameset.rec.selection.decisions if d.keep}

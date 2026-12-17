@@ -2,8 +2,10 @@
 
 A ring crop is a set of virtual pinhole cameras sharing the panorama's optical centre,
 at yaw steps around the vertical axis (optionally several pitches). Since the intrinsics
-are synthetic they are known exactly (``fix_intrinsics: true``) and all crops of one frame
-form a COLMAP rig (``rig.py``).
+are synthetic they are known exactly; SfM keeps them fixed only when asked to
+(``--fix-intrinsics``, off by default in the Phase 3 CLI). The crops of one frame are bound
+into one COLMAP rig frame by their names: a crop is ``<view>/<view>_<stem>.png`` and the
+rig's ``image_prefix`` is ``<view>/<view>_`` (``rig.py``, Phase 10 P10-14 b).
 
 Camera convention (COLMAP/OpenCV): x right, y down, z forward. ``R_scanner_from_cam``
 maps camera rays into the scanner/pano frame (z up).
