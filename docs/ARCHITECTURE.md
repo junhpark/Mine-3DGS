@@ -532,4 +532,23 @@ end-to-end MVP(v0.1) → **3** 영상·360 독립 재구성 → **4** Advanced G
   3DGS PLY 를 reference 로 받지 않는다 (코드 행 R20, V1, 계약 §5.1 2b). Phase 9 밖의 별도 작업: `claude/viewer-guard` (PO 결정
   #25, GitHub PR #33, merge 됨), `claude/gates-wsl2` (`docs/GATES.md` §11, 문서만, PR #34, merge 됨), GitHub issue #32
   (`Dockerfile.gpu` 의 OpenImageIO), PO 결정 #20·#24 의 작은 수정 PR. 근거: [docs/PHASE9_CONTRACT.md](PHASE9_CONTRACT.md).
+* 2026-12-17 — Phase 10 계약 freeze (M0, 다중 센서 비교, PO 결정 2026-12-17; 효력은 PO 가 merge 한 때부터, 구현 없음):
+  네 센서 (Matterport E57, XGRIDS K2, Ricoh Theta, iPhone) 의 3DGS 를 한 좌표계·같은 구간·같은 검사 사진에서 재는 도구를
+  둔다. 도구는 숫자·구간·표본 수·영역만 내고 순위 문구를 쓰지 않는다 (새 `wording.RANKING`; Phase 8 의 FORBIDDEN 은
+  그대로). TLS_GLOBAL 은 E57 0C dataset 이 선언한 frame 이고, 측량 좌표는 통제 태그 중심 (`.ctr`) 에 맞춘 SE3 하나로
+  들어온다 (DatumRecord, 새 Frame 값 없음). 정합·검사의 점은 `.ctr` 이고 태그 모서리는 진단·PnP 용이다. `eval register`
+  의 fit 과 RegistrationRecord 는 그대로이고, Phase 10 타깃 CSV 의 frame 열이 역할과 어긋나면 거부하는 추가 거부 하나만
+  더한다 (P10-19). `site register-check` 가 sha 로 묶인 CSV 로 변환을 다시 유도해 RANSAC 제외·거울상·퇴화 배치를 잡고,
+  비교 명령은 그 결과와 dataset 의 registration 결속을 요구한다. Phase 10 비교는 protocol Claim 을 내지 않고 정합의
+  claim_allowed 를 요구하지 않는다 (P10-17). reference 점군은 정확히 TLS_GLOBAL 만 받는다 (O-18 보다 엄격하며 새 명령
+  안에서만). 검사 사진 지표는 어느 센서의 학습에도 쓰지 않은 사진에서 재고, 색 보정값은 `*_cc` 이름이며
+  Claim.RENDER_QUALITY 가 아니다. 출력은 write-once 세트 (레코드를 마지막에, `--out-root` 아래 내용 id 디렉터리) 다.
+  임계값은 M0 에서 고정한다 (`thresholds_id = "phase10-m0"`; 근거는 계약 §5 의 행마다이고 대부분 합성 자료다). M1 은
+  M1a·M1b 로 나뉜다 (파일럿에는 M1a 만 필요하다). 개정 (주요 항목; 전체는 계약 §14.1·§14.3): Phase 3 360 crop 이름·rig
+  (P10-14, Phase 9 V1 전의 `claude/phase3-crop-rig`), Phase 9 #13·O-6 이 P10-14 로 닫힘 (같은 PR), register
+  CSV frame 열 거부 (P10-19, 추가 거부만, M1a), CI core job 의 `tags` extra (M1a), 이 문서 §3 의 SOURCE → TLS_GLOBAL
+  문에 K2 의 측정 SE3 (MetricRegistrationRecord, M2, P10-9 뒤), Phase 4 cc 이름·Q9 app_opt 메모 (M4), `image360_set`
+  (source video360, M5), Phase 9 §15.1 허용 목록 L7–L17·§15.2·§5.8·§5.2·§6 (M5). Phase 3 결정 "360 crop 이름은 view 를
+  품는다" (이 문서 Phase 3 항목) 는 P10-14 뒤에도 참이다 (view 가 디렉터리와 이름 앞쪽에 있다). 기존 빈 곳 Phase 3 AD-2
+  조건 1 (inlier·잔차 기록) 은 register 밖의 레코드가 채운다. 근거: [docs/PHASE10_CONTRACT.md](PHASE10_CONTRACT.md).
 * 보류 — GLUEMAP: 갱도 조건에 특화되나 의존성 무거움. Phase 2 이후 experimental 백엔드.
