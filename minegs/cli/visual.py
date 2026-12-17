@@ -202,7 +202,7 @@ def run(
             echo=_say,
         )
         if result.projection_evidence is not None:
-            _say(describe_evidence(result.projection_evidence))
+            _say(describe_evidence(result.projection_evidence, is_file=result.source_is_file))
         if result.record is not None:
             _say_record(result.record)
         _say(NOT_METRIC_BANNER)

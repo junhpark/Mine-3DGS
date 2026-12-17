@@ -2120,3 +2120,20 @@ def jpeg_with_metadata(
     p.parent.mkdir(parents=True, exist_ok=True)
     PILImage.fromarray(img).save(p, format="JPEG", quality=95)
     return add_jpeg_metadata(p, **metadata)
+
+
+# ---------------------------------------------------------------- WP5 review: a tag listed twice
+
+
+def ricoh_tiff_listing_image_type_twice(first: int, second: int, *, byte_order: str = "<") -> bytes:
+    """``ricoh_tiff(first)`` whose RICOH THETA IFD (the last structure in it) lists tag 0x0001
+    Image Type (SHORT) twice, ``first`` then ``second`` in that order, and nothing else: a TIFF
+    that cannot be read one way."""
+    o = byte_order
+    base = ricoh_tiff(first, byte_order=o)
+    entries = b"".join(struct.pack(o + "HHIH", 0x0001, 3, 1, v) + b"\0\0" for v in (first, second))
+    theta = struct.pack(o + "H", 2) + entries + struct.pack(o + "I", 0)
+    old = base[-len(theta) :]
+    if struct.unpack(o + "HH", old[:4]) != (2, 0x0001):
+        raise AssertionError("ricoh_tiff no longer ends with its two-entry RICOH THETA IFD")
+    return base[: -len(theta)] + theta

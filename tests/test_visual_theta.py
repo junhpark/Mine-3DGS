@@ -60,11 +60,14 @@ from visual_fakes import (
     StandInTrainer,
     add_jpeg_metadata,
     dummy_video,
+    fake_ffmpeg_script,
+    install_fake_tool,
     isolated_path,
     jpeg_with_metadata,
     mp4_box,
     mp4_with_boxes,
     ricoh_tiff,
+    ricoh_tiff_listing_image_type_twice,
     spherical_v1_xml,
     textured_frames,
 )
@@ -79,6 +82,16 @@ RICOH = "ricoh_image_type_equirectangular"
 SPHERICAL = "spherical_v1_equirectangular"
 GPANO = "gpano_equirectangular"
 ABSENT = "absent"
+#: XML that ``ET.fromstring`` cannot parse without a ``ParseError``: a declaration naming an
+#: encoding Python does not know (LookupError) and one expat does not take (ValueError).
+UNKNOWN_ENCODING_XML = (
+    b'<?xml version="1.0" encoding="x-unknown"?><x:xmpmeta xmlns:x="adobe:ns:meta/"/>'
+)
+UTF32_XML = b'<?xml version="1.0" encoding="UTF-32"?><x:xmpmeta xmlns:x="adobe:ns:meta/"/>'
+SPHERICAL_UNREADABLE = (
+    "the spherical video XML (Spherical Video RFC v1 uuid box) is there but cannot be read"
+)
+XMP_UNREADABLE = "the XMP packet (APP1) that would hold GPano is there but cannot be read"
 
 
 def _folded(text: object) -> str:
@@ -261,17 +274,19 @@ def test_vt25_a_spherical_xml_that_is_not_stitched_equirectangular_is_refused(tm
     assert "spherical video XML" in msg and "not a stitched equirectangular video" in msg
 
 
+@pytest.mark.parametrize(
+    "xml",
+    [b"<GSpherical:Stitched>true</GSpherical:Stitched>", UNKNOWN_ENCODING_XML, UTF32_XML],
+    ids=["undeclared_prefix", "unknown_encoding", "utf32_declared"],
+)
 @pytest.mark.parametrize("where", ["video", "audio"])
-def test_an_unparseable_spherical_xml_is_refused(tmp_path, where):
-    """D17: a present ``uuid`` XML that cannot be parsed may be the contrary evidence → 2."""
-    xml = b"<GSpherical:Stitched>true</GSpherical:Stitched>"  # an undeclared prefix
+def test_an_unparseable_spherical_xml_is_refused(tmp_path, where, xml):
+    """D17: a present ``uuid`` XML that cannot be parsed may be the contrary evidence → 2 (a
+    ``ContractError``, whatever the XML parser raises: also an encoding it does not know)."""
     clip = mp4_with_boxes(tmp_path / "clip.mp4", spherical_xml=xml, spherical_in=where)
     with pytest.raises(ContractError) as e:
         mp4_projection_evidence(clip)
-    assert (
-        "the spherical video XML (Spherical Video RFC v1 uuid box) is there but cannot be read"
-        in _folded(e.value)
-    )
+    assert SPHERICAL_UNREADABLE in _folded(e.value)
 
 
 @pytest.mark.parametrize(
@@ -283,6 +298,14 @@ def test_an_unparseable_spherical_xml_is_refused(tmp_path, where):
         (ricoh_tiff(1, image_type_kind=4), "not one SHORT"),
         (ricoh_tiff(1, theta_ifd=False), "it holds no RICOH THETA IFD Image Type"),
         (ricoh_tiff(1, makernote_header=b"Pentax\0\0"), "it holds no RICOH THETA IFD Image Type"),
+        (
+            ricoh_tiff_listing_image_type_twice(2, 1),
+            "the RICOH THETA IFD lists tag 0x0001 twice",
+        ),
+        (
+            ricoh_tiff_listing_image_type_twice(2, 1, byte_order=">"),
+            "the RICOH THETA IFD lists tag 0x0001 twice",
+        ),
     ],
     ids=[
         "not_tiff",
@@ -291,11 +314,14 @@ def test_an_unparseable_spherical_xml_is_refused(tmp_path, where):
         "long_image_type",
         "no_0x4001",
         "other_maker",
+        "image_type_twice",
+        "image_type_twice_MM",
     ],
 )
 def test_a_present_rmkn_that_cannot_be_read_is_refused(tmp_path, raw, why):
     """D17: an RMKN box that is there and does not give one Image Type cannot show that the
-    input is not fisheye → 2, never ``"absent"``."""
+    input is not fisheye → 2, never ``"absent"``. An IFD that lists the Image Type twice (2,
+    then 1) is not read as its last value."""
     clip = mp4_with_boxes(tmp_path / "clip.mp4", rmkn_raw=raw, spherical_xml=spherical_v1_xml())
     with pytest.raises(ContractError) as e:
         mp4_projection_evidence(clip)
@@ -325,6 +351,9 @@ def _hdlr_trak(handler_payload: bytes) -> bytes:
         (_iso(mp4_box(b"moov", mp4_box(b"mvhd", b"\0" * 8) + b"\x01\x02")), "stray bytes"),
         (_iso(mp4_box(b"moov", _hdlr_trak(b"\0" * 6))), "an hdlr box of 6 bytes"),
         (_iso(struct.pack(">I4s", 1, b"moov") + b"\0\0"), "inside a box header"),
+        (struct.pack(">I4s", 4096, b"ftyp") + b"isom" + b"\0" * 16, "past the end of the file"),
+        (struct.pack(">I4s", 1 << 20, b"mdat") + b"\0" * 64, "past the end of the file"),
+        (struct.pack(">I4s", 1 << 20, b"uuid") + bytes(16) + b"\0" * 64, "past the end of"),
     ],
     ids=[
         "truncated_moov",
@@ -334,11 +363,16 @@ def _hdlr_trak(handler_payload: bytes) -> bytes:
         "stray_bytes",
         "short_hdlr",
         "cut_largesize",
+        "cut_in_ftyp",
+        "cut_in_a_first_mdat",
+        "cut_in_a_first_uuid",
     ],
 )
 def test_an_mp4_whose_boxes_cannot_be_walked_through_moov_is_refused(tmp_path, data, why):
     """D17: an ISO base media file whose structure cannot be walked through ``moov`` cannot
-    show that no contrary evidence is there → 2."""
+    show that no contrary evidence is there → 2. That includes a file cut inside its first box
+    (``ftyp``, an ``mdat`` or a ``uuid`` written first): a box type such a file starts with is
+    walked whatever size it gives."""
     clip = tmp_path / "clip.mp4"
     if data is None:
         mp4_with_boxes(clip, rmkn_image_type=1, truncate_at=-20)
@@ -363,15 +397,68 @@ def test_what_follows_a_complete_moov_is_not_read(tmp_path):
 
 def test_a_file_that_is_not_iso_base_media_is_absent(tmp_path):
     """D17: no boxes to read → ``"absent"``: the stand-in video, an empty file, a file shorter
-    than a box header, a PNG and a JPEG named like a video."""
+    than a box header, a PNG, a JPEG named like a video, the heads of an AVI, a Matroska file and
+    an MPEG program stream, and eight bytes that read as an unknown box type whose size runs
+    past the end of the file."""
     files = [dummy_video(tmp_path / "stand_in.mp4")]
-    (tmp_path / "empty.mp4").write_bytes(b"")
-    (tmp_path / "short.mp4").write_bytes(b"\0\0\0\x08fty")
-    files += [tmp_path / "empty.mp4", tmp_path / "short.mp4"]
+    heads = {
+        "empty.mp4": b"",
+        "short.mp4": b"\0\0\0\x08fty",
+        "riff.avi": b"RIFF" + struct.pack("<I", 4 + 12 + 56) + b"AVI LIST" + b"\0" * 64,
+        "ebml.mkv": bytes.fromhex(
+            "1a45dfa3a34286810142f7810142f2810442f381084282886d6174726f736b61"
+        ),
+        # a type no ISO base media file starts with, and a size past the end of the file
+        "past_end.mp4": struct.pack(">I4s", 4096, b"abcd") + b"\0" * 16,
+        # an MPEG program stream pack header: its first word reads as the size 442, its next
+        # four bytes are no box type
+        "program.mpg": bytes.fromhex("000001ba4400040004010189c3f8") + b"\xff" * 600,
+    }
+    for name, data in heads.items():
+        (tmp_path / name).write_bytes(data)
+        files.append(tmp_path / name)
     files += textured_frames(tmp_path / "png", 1, (64, 32), suffix=".png")
     jpeg = jpeg_with_metadata(tmp_path / "photo.mp4", gpano_projection="cylindrical")
     files.append(jpeg)
     assert [mp4_projection_evidence(f) for f in files] == [ABSENT] * len(files)
+
+
+#: Boxes an ISO base media file may start with other than ``ftyp`` (D17: a file is ISO base
+#: media when it starts with a box header, whatever the box).
+FIRST_BOXES = {
+    "uuid": mp4_box(b"uuid", bytes(range(16)) + b"another vendor's box"),
+    "styp": mp4_box(b"styp", b"msdh\0\0\0\0msdhmsix"),
+    "junk": mp4_box(b"junk", b"\0" * 8),
+    "free_64bit": mp4_box(b"free", b"\0" * 8, large=True),
+}
+
+
+@pytest.mark.parametrize("first", sorted(FIRST_BOXES))
+def test_an_mp4_that_starts_with_another_box_than_ftyp_is_read(tmp_path, first):
+    """D17: a file whose first box is not ``ftyp`` (a ``uuid``, ``styp``, ``junk`` or 64-bit
+    ``free`` box) is ISO base media all the same and is read through ``moov``: RMKN Image Type
+    2 and a spherical XML with ``Stitched=false`` are refused there, Image Type 1 is read, and
+    a cut ``moov`` behind such a box is refused (never ``"absent"``)."""
+
+    def clip(name: str, **boxes) -> Path:
+        path = mp4_with_boxes(tmp_path / f"{name}.mp4", **boxes)
+        path.write_bytes(FIRST_BOXES[first] + path.read_bytes())
+        return path
+
+    with pytest.raises(ContractError) as e:
+        mp4_projection_evidence(clip("fisheye", rmkn_image_type=2))
+    assert "the RICOH Image Type in moov/udta/RMKN is 2 (DualFisheye)" in _folded(e.value)
+    with pytest.raises(ContractError) as e:
+        mp4_projection_evidence(
+            clip("unstitched", spherical_xml=spherical_v1_xml(stitched="false"))
+        )
+    assert "says Spherical 'true'; Stitched 'false'" in _folded(e.value)
+    assert mp4_projection_evidence(clip("equirect", rmkn_image_type=1)) == RICOH
+    assert mp4_projection_evidence(clip("uuid", spherical_xml=spherical_v1_xml())) == SPHERICAL
+    assert mp4_projection_evidence(clip("neither")) == ABSENT
+    with pytest.raises(ContractError) as e:
+        mp4_projection_evidence(clip("cut", rmkn_image_type=1, truncate_at=-20))
+    assert "boxes cannot be walked through moov" in _folded(e.value)
 
 
 # ---------------------------------------------------------------- JPEG and folders (unit)
@@ -437,11 +524,25 @@ def test_a_jpeg_with_contrary_evidence_is_refused(tmp_path, metadata, fragment):
             "the Exif APP1 segment (and any RICOH MakerNote) is there but cannot be read",
         ),
         ({"exif_raw": ricoh_tiff(None)}, "has no tag 0x0001 (Image Type)"),
+        ({"gpano_raw": UNKNOWN_ENCODING_XML}, f"{XMP_UNREADABLE} (unknown encoding: x-unknown)"),
+        ({"gpano_raw": UTF32_XML}, XMP_UNREADABLE),
+        (
+            {"exif_raw": ricoh_tiff_listing_image_type_twice(2, 1, byte_order=">")},
+            "the RICOH THETA IFD lists tag 0x0001 twice",
+        ),
     ],
-    ids=["xmp", "exif", "theta_ifd_without_image_type"],
+    ids=[
+        "xmp",
+        "exif",
+        "theta_ifd_without_image_type",
+        "xmp_unknown_encoding",
+        "xmp_utf32_declared",
+        "image_type_twice",
+    ],
 )
 def test_a_jpeg_whose_metadata_cannot_be_read_is_refused(tmp_path, metadata, fragment):
-    """D17: an XMP packet or an Exif structure that is there and cannot be read → 2."""
+    """D17: an XMP packet or an Exif structure that is there and cannot be read → 2 (a
+    ``ContractError``, whatever the XML parser raises)."""
     jpeg = jpeg_with_metadata(tmp_path / "a.jpg", **metadata)
     with pytest.raises(ContractError) as e:
         jpeg_projection_evidence(jpeg)
@@ -473,9 +574,12 @@ def test_photos_without_theta_metadata_are_absent(tmp_path):
     assert [jpeg_projection_evidence(f) for f in files] == [ABSENT] * 4
 
 
-def test_a_folder_is_positive_only_when_every_image_says_so_by_one_kind(tmp_path):
+def test_a_folder_is_positive_only_when_every_image_says_so(tmp_path):
     """§5.5 "사진 폴더": every image GPano equirectangular → ``"gpano_equirectangular"``; every
-    image Image Type 1 → ``"ricoh_image_type_equirectangular"``; anything less → ``"absent"``."""
+    image Image Type 1 (not every one GPano) → ``"ricoh_image_type_equirectangular"``; every
+    image positive, some by GPano and some by the Image Type alone → the photo folder's label
+    ``"gpano_equirectangular"`` (evidence on every image is not ``"absent"``); one image with
+    neither → ``"absent"``."""
     g = [
         jpeg_with_metadata(tmp_path / f"g{i}.jpg", gpano_projection="equirectangular")
         for i in range(2)
@@ -490,7 +594,10 @@ def test_a_folder_is_positive_only_when_every_image_says_so_by_one_kind(tmp_path
     assert folder_projection_evidence([*g, both]) == GPANO
     assert folder_projection_evidence(r) == RICOH
     assert folder_projection_evidence([*r, both]) == RICOH
-    assert folder_projection_evidence([g[0], r[0]]) == ABSENT
+    assert folder_projection_evidence([g[0], r[0]]) == GPANO
+    assert folder_projection_evidence([*r, g[0]]) == GPANO
+    assert folder_projection_evidence([*g, *r, both]) == GPANO
+    assert folder_projection_evidence([g[0], r[0], plain]) == ABSENT
     assert folder_projection_evidence([*g, plain]) == ABSENT
     assert folder_projection_evidence([*g, png]) == ABSENT
     assert folder_projection_evidence([]) == ABSENT
@@ -594,8 +701,9 @@ def test_vt25_a_folder_whose_images_are_not_2_to_1_is_refused_before_anything_is
         ),
         ({"rmkn_raw": b"not a TIFF structure"}, "moov/udta/RMKN is there but cannot be read"),
         ({"rmkn_image_type": 1, "truncate_at": -20}, "boxes cannot be walked through moov"),
+        ({"spherical_xml": UNKNOWN_ENCODING_XML}, SPHERICAL_UNREADABLE),
     ],
-    ids=["image_type_2", "not_stitched", "unreadable_rmkn", "truncated_moov"],
+    ids=["image_type_2", "not_stitched", "unreadable_rmkn", "truncated_moov", "unknown_encoding"],
 )
 @pytest.mark.parametrize("last", ["frameset", "train"])
 def test_vt25_contrary_or_unreadable_evidence_refuses_the_run_before_anything_is_written(
@@ -626,18 +734,53 @@ def test_vt25_contrary_or_unreadable_evidence_refuses_the_run_before_anything_is
 
 
 @pytest.mark.parametrize(
-    "bad",
-    [{"gpano_projection": "cylindrical"}, {"ricoh_image_type": 2}, {"gpano_raw": b"<x:xmpmeta"}],
-    ids=["gpano_cylindrical", "makernote_image_type_2", "unparseable_xmp"],
+    ("bad", "fragment"),
+    [
+        ({"gpano_projection": "cylindrical"}, "GPano ProjectionType 'cylindrical'"),
+        ({"ricoh_image_type": 2}, "the RICOH Image Type in the Exif MakerNote is 2"),
+        ({"gpano_raw": b"<x:xmpmeta"}, XMP_UNREADABLE),
+        ({"gpano_raw": UNKNOWN_ENCODING_XML}, XMP_UNREADABLE),
+    ],
+    ids=["gpano_cylindrical", "makernote_image_type_2", "unparseable_xmp", "unknown_encoding"],
 )
-def test_vt25_a_contrary_panorama_folder_is_refused_before_anything_is_written(tmp_path, bad):
+def test_vt25_a_contrary_panorama_folder_is_refused_before_anything_is_written(
+    tmp_path, monkeypatch, bad, fragment
+):
+    """§5.5, D17: one contrary or unreadable panorama refuses the folder before WORKDIR exists,
+    in the library and through the command (exit 2, never a traceback's 1)."""
     folder = tmp_path / "panoramas"
     _panoramas(folder, 1, gpano_projection="equirectangular")
     jpeg_with_metadata(folder / "v_000009.jpg", seed=9, **bad)
     wd = tmp_path / "workdir"
     with pytest.raises(ContractError) as e:
         _run(folder, wd, stop_after="frameset")
-    assert str(folder / "v_000009.jpg") in _folded(e.value)
+    msg = _folded(e.value)
+    assert str(folder / "v_000009.jpg") in msg and fragment in msg and msg.endswith(NOTHING)
+    assert not wd.exists()
+    isolated_path(monkeypatch, tmp_path / "empty_bin")
+    res = _cli(folder, wd, "--kind", "video360", "--camera", "theta", "--stop-after", "frameset")
+    assert res.exit_code == 2 and res.exit_code != 1, res.output
+    text = _plain(res.output)
+    assert fragment in text and NOTHING in text and NOT_METRIC_BANNER not in text
+    assert not wd.exists()
+
+
+@pytest.mark.parametrize("first", ["uuid", "styp"])
+def test_vt25_an_mp4_that_starts_with_another_box_is_refused_by_the_command(
+    tmp_path, monkeypatch, first
+):
+    """D17 through the command: an MP4 whose first box is ``uuid`` or ``styp`` and whose
+    ``moov/udta/RMKN`` says Image Type 2 → exit 2 before WORKDIR exists (no ffmpeg is on the
+    PATH, and none is needed)."""
+    clip = mp4_with_boxes(tmp_path / "clip.mp4", rmkn_image_type=2)
+    clip.write_bytes(FIRST_BOXES[first] + clip.read_bytes())
+    wd = tmp_path / "workdir"
+    isolated_path(monkeypatch, tmp_path / "empty_bin")
+    res = _cli(clip, wd, "--kind", "video360", "--camera", "theta", "--stop-after", "frameset")
+    assert res.exit_code == 2 and res.exit_code != 1, res.output
+    text = _plain(res.output)
+    assert "the RICOH Image Type in moov/udta/RMKN is 2 (DualFisheye)" in text
+    assert NOTHING in text and NOT_METRIC_BANNER not in text
     assert not wd.exists()
 
 
@@ -769,38 +912,61 @@ def test_g1a_a_360_panorama_folder_runs_end_to_end_and_an_edited_one_differs(tmp
 # ---------------------------------------------------------------- the command's screen
 
 
-def test_the_command_says_the_preset_is_unverified_and_what_evidence_source_carries(tmp_path):
+def test_the_command_says_the_preset_is_unverified_and_what_evidence_source_carries(
+    tmp_path, monkeypatch
+):
     """§5.5 "unverified preset" 표시 and #23 (an ``"absent"`` input is said on the screen as in
-    the record): a panorama folder run to the frame stage prints its stage line, the preset and
-    its evidence, then the banner. The lines pass the §5.2 guard."""
+    the record): a panorama folder and a video file run to the frame stage print their stage
+    line, the preset and the evidence, then the banner. An ``"absent"`` line says what was not
+    found: in a folder, evidence on every image; in a video file, the spherical XML of a video
+    ``trak`` and the RMKN Image Type. The lines pass the §5.2 guard."""
+    bin_dir = isolated_path(monkeypatch, tmp_path / "bin")
+    frames = tmp_path / "frames"
+    textured_frames(frames, 1, (256, 128), equirect=True)
+    install_fake_tool(bin_dir, "ffmpeg", fake_ffmpeg_script(frames))
     shown: list[str] = []
     for name, metadata, evidence in [
         ("gpano", {"gpano_projection": "equirectangular"}, GPANO),
         ("plain", {}, ABSENT),
+        ("one_plain", None, ABSENT),
+        ("clip", None, ABSENT),
     ]:
-        folder = tmp_path / name / "panoramas"
-        _panoramas(folder, 1, **metadata)
         wd = tmp_path / name / "workdir"
+        if name == "clip":
+            source = mp4_with_boxes(tmp_path / name / "clip.mp4")
+            count = 8
+        else:
+            source = tmp_path / name / "panoramas"
+            if metadata is None:  # one image with GPano, one with nothing
+                add_jpeg_metadata(_panoramas(source, 2)[0], gpano_projection="equirectangular")
+            else:
+                _panoramas(source, 1, **metadata)
+            count = 8 * len(list(source.iterdir()))
         res = _cli(
-            folder, wd, "--kind", "video360", "--camera", "theta", "--stop-after", "frameset"
+            source, wd, "--kind", "video360", "--camera", "theta", "--stop-after", "frameset"
         )
         assert res.exit_code == 0, res.output
         rec_fs, _ = load_frameset(wd / "frameset")
         lines = res.output.splitlines()
         assert lines == [
-            f"frameset: written {wd / 'frameset'} (frame set {rec_fs.frameset_id}, 8 images)",
-            describe_evidence(evidence),
+            f"frameset: written {wd / 'frameset'} (frame set {rec_fs.frameset_id}, {count} images)",
+            describe_evidence(evidence, is_file=name == "clip"),
             NOT_METRIC_BANNER,
         ]
-        shown += lines[:-1]
-    assert (
-        shown[1]
-        == "camera preset theta (unverified preset), projection evidence: gpano_equirectangular"
+        shown.append(lines[1])
+    assert shown[0] == (
+        "camera preset theta (unverified preset), projection evidence: gpano_equirectangular"
     )
+    folder_absent = (
+        "camera preset theta (unverified preset), projection evidence: absent (not every image "
+        "carries GPano equirectangular or RICOH Image Type 1, so a dual-fisheye input cannot be "
+        "told from a stitched equirectangular one)"
+    )
+    assert shown[1] == shown[2] == folder_absent
     assert shown[3] == (
-        "camera preset theta (unverified preset), projection evidence: absent (SOURCE carries no "
-        "spherical video XML, RICOH Image Type or GPano projection, so a dual-fisheye input "
-        "cannot be told from a stitched equirectangular one)"
+        "camera preset theta (unverified preset), projection evidence: absent (SOURCE has no "
+        "spherical video XML in a video trak and no RICOH Image Type in moov/udta/RMKN, so a "
+        "dual-fisheye input cannot be told from a stitched equirectangular one)"
     )
     assert visual_violations(shown) == []
 
@@ -810,5 +976,9 @@ def test_every_theta_message_passes_the_visual_wording_guard():
     makes."""
     strings = _non_docstring_literals(Path(theta_mod.__file__))
     assert strings and visual_violations(strings) == []
-    lines = [describe_evidence(v) for v in (RICOH, SPHERICAL, GPANO, ABSENT)]
+    lines = [
+        describe_evidence(v, is_file=is_file)
+        for v in (RICOH, SPHERICAL, GPANO, ABSENT)
+        for is_file in (True, False)
+    ]
     assert visual_violations(lines) == []

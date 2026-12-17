@@ -28,15 +28,24 @@ Input checks of ``--camera theta`` (§5.5 "입력 검사"), all read-only and wi
 
 * ``jpeg_projection_evidence`` / ``folder_projection_evidence``: a photo's APP1 XMP
   ``GPano:ProjectionType`` (THETA writes Photo Sphere XMP into equirectangular JPEGs only) and its
-  APP1 Exif MakerNote's same RICOH Image Type. A folder is ``"gpano_equirectangular"`` when every
-  image says equirectangular in GPano, ``"ricoh_image_type_equirectangular"`` when every image
-  says so by its Image Type, and ``"absent"`` otherwise; a PNG carries neither.
+  APP1 Exif MakerNote's same RICOH Image Type. A folder whose every image carries positive
+  evidence is ``"ricoh_image_type_equirectangular"`` when every image says so by its Image Type
+  and not every one by GPano, else ``"gpano_equirectangular"`` (§5.5 "사진 폴더": the photo
+  folder's label, read from GPano and the MakerNote both); a folder with one image that carries
+  neither is ``"absent"``. A PNG carries neither.
 
 Fail-closed reading (D17): a box or segment that is present but cannot be read may be the
 contrary evidence, so it is refused, as is an MP4 whose box structure cannot be walked through
-``moov`` (absence cannot be shown there). A file that is not an ISO base media file at all, or
-not a JPEG, has no boxes or segments to read: ``"absent"``. ``"absent"`` is recorded and the run
-goes on (#23): such an input may be dual fisheye, and nothing here can tell.
+``moov`` (absence cannot be shown there). A video file is read as ISO base media when its first
+eight bytes are a box header: a box type an ISO base media file or a QuickTime movie starts
+with (``ftyp``, ``styp``, ``uuid``, ``moov``, ``mdat``, ``free``, ``skip``, ``wide``, ``pnot``)
+whatever its size (one past the end of the file is a cut file, refused by the walk), or any
+other type of four printable ASCII characters with a size of 0, 1 or 8 up to the file's size. A
+video file that does not start so (an AVI, a Matroska file, an MPEG stream), or a photo that is
+not a JPEG (a PNG), has no boxes or segments to read: ``"absent"``. ``"absent"`` is recorded and
+the run goes on (#23): such an input may be dual fisheye, and nothing here can tell. A file of
+another format whose first eight bytes happen to read as a box header is walked, and refused
+when the walk fails (fail-closed).
 
 TIFF offsets are counted from the TIFF header, as in every Exif IFD. The README does not say
 what the MakerNote's 0x4001 offset counts from; the header is assumed there too [inferred]. A
@@ -96,9 +105,13 @@ RICOH_EQUIRECTANGULAR = 1
 #: The Photo Sphere XMP namespace (GPano).
 GPANO_NS = "http://ns.google.com/photos/1.0/panorama/"
 
-#: Box types an ISO base media file (or a QuickTime movie) starts with. A file starting with
-#: anything else is not one, and has no boxes to read.
-_FIRST_BOXES = frozenset({b"ftyp", b"moov", b"mdat", b"free", b"skip", b"wide", b"pnot"})
+#: Box types an ISO base media file (or a QuickTime movie, or a media segment) starts with: a
+#: file that starts with one is walked whatever the box's size says.
+_FIRST_BOXES = frozenset(
+    {b"ftyp", b"styp", b"uuid", b"moov", b"mdat", b"free", b"skip", b"wide", b"pnot"}
+)
+#: The bytes any other first box type is made of: printable ASCII.
+_BOX_TYPE_BYTES = frozenset(range(0x20, 0x7F))
 #: The largest box payloads read into memory: the spherical XML and the RMKN TIFF.
 _MAX_XML = 1 << 20
 _MAX_RMKN = 1 << 26
@@ -315,12 +328,17 @@ def _local(tag: object) -> str | None:
     return tag.rsplit("}", 1)[-1] if isinstance(tag, str) else None
 
 
+#: What ``ET.fromstring`` raises for bytes it cannot parse: a syntax error, an XML declaration
+#: naming an encoding Python does not know (LookupError) or one expat does not take (ValueError).
+_XML_ERRORS = (ET.ParseError, LookupError, ValueError)
+
+
 def _check_spherical(path: Path, xml: bytes) -> None:
     """A Spherical Video RFC v1 XML that does not say a stitched equirectangular video, or that
     cannot be parsed, is refused (§5.5)."""
     try:
         root = ET.fromstring(xml)
-    except ET.ParseError as e:
+    except _XML_ERRORS as e:
         where = "the spherical video XML (Spherical Video RFC v1 uuid box)"
         raise _unreadable(path, where, e) from e
     said: dict[str, list[str]] = {"Spherical": [], "Stitched": [], "ProjectionType": []}
@@ -387,6 +405,18 @@ def _mp4_evidence(f: BinaryIO, size: int, path: Path) -> str:
     return EVIDENCE_ABSENT
 
 
+def _box_header(head: bytes, file_size: int) -> bool:
+    """Whether a file of ``file_size`` bytes that starts with ``head`` (8 bytes) starts with an
+    ISO base media box header: one of ``_FIRST_BOXES`` (its size is checked by the walk), or a
+    type of four printable ASCII characters and a size of 0 (to the end of the file), 1 (a 64-bit
+    size follows) or from 8 to the file's size."""
+    if head[4:8] in _FIRST_BOXES:
+        return True
+    size = struct.unpack(">I", head[:4])[0]
+    plausible_size = size in (0, 1) or 8 <= size <= file_size
+    return plausible_size and all(b in _BOX_TYPE_BYTES for b in head[4:8])
+
+
 def mp4_projection_evidence(path: str | Path) -> str:
     """The projection evidence of a video file (§5.5, D17): ``"ricoh_image_type_equirectangular"``,
     ``"spherical_v1_equirectangular"`` or ``"absent"``; ``ContractError`` for contrary evidence
@@ -396,7 +426,7 @@ def mp4_projection_evidence(path: str | Path) -> str:
         with open(p, "rb") as f:
             size = os.fstat(f.fileno()).st_size
             head = f.read(8)
-            if len(head) < 8 or head[4:8] not in _FIRST_BOXES:
+            if len(head) < 8 or not _box_header(head, size):
                 return EVIDENCE_ABSENT  # not an ISO base media file: no boxes to read
             try:
                 return _mp4_evidence(f, size, p)
@@ -451,7 +481,7 @@ def _app1_segments(f: BinaryIO) -> list[bytes] | None:
 def _gpano_projections(path: Path, xmp: bytes) -> list[str]:
     try:
         root = ET.fromstring(xmp)
-    except ET.ParseError as e:
+    except _XML_ERRORS as e:
         raise _unreadable(path, "the XMP packet (APP1) that would hold GPano", e) from e
     key = f"{{{GPANO_NS}}}ProjectionType"
     found: list[str] = []
@@ -511,16 +541,18 @@ def jpeg_projection_evidence(path: str | Path) -> str:
 
 
 def folder_projection_evidence(paths: Sequence[str | Path]) -> str:
-    """A panorama folder's evidence (§5.5 "사진 폴더"): every image is read (any refusal stands);
-    ``"gpano_equirectangular"`` when every image's GPano says equirectangular,
-    ``"ricoh_image_type_equirectangular"`` when every image's Image Type is 1, else
-    ``"absent"``."""
+    """A panorama folder's evidence (§5.5 "사진 폴더"): every image is read (any refusal stands).
+    When every image carries positive evidence: ``"ricoh_image_type_equirectangular"`` when every
+    image's Image Type is 1 and not every image's GPano says equirectangular, else
+    ``"gpano_equirectangular"`` (the contract's photo-folder label, also for a folder whose images
+    say so some by GPano and some by the Image Type alone). ``"absent"`` when one image carries
+    neither, or there is no image."""
     per_image = [_jpeg_kinds(Path(p)) for p in paths]
-    if per_image and all("gpano" in k for k in per_image):
-        return GPANO_EQUIRECTANGULAR
-    if per_image and all("ricoh" in k for k in per_image):
+    if not per_image or not all(per_image):
+        return EVIDENCE_ABSENT
+    if all("ricoh" in k for k in per_image) and not all("gpano" in k for k in per_image):
         return RICOH_IMAGE_TYPE_EQUIRECTANGULAR
-    return EVIDENCE_ABSENT
+    return GPANO_EQUIRECTANGULAR
 
 
 def source_projection_evidence(source: str | Path, *, is_file: bool) -> str:
@@ -531,14 +563,21 @@ def source_projection_evidence(source: str | Path, *, is_file: bool) -> str:
     return folder_projection_evidence(find_images(source))
 
 
-def describe_evidence(evidence: str) -> str:
+def describe_evidence(evidence: str, *, is_file: bool) -> str:
     """The console line of a THETA run (§5.5 "unverified preset" 표시; #23: an ``"absent"``
-    result is said on the screen as in the record)."""
+    result is said on the screen as in the record, with what was not found in a video file
+    (``is_file``) or in a panorama folder)."""
     line = f"camera preset theta ({PRESET_UNVERIFIED} preset), projection evidence: {evidence}"
     if evidence == EVIDENCE_ABSENT:
+        missing = (
+            "SOURCE has no spherical video XML in a video trak and no RICOH Image Type in "
+            "moov/udta/RMKN"
+            if is_file
+            else "not every image carries GPano equirectangular or RICOH Image Type 1"
+        )
         line += (
-            " (SOURCE carries no spherical video XML, RICOH Image Type or GPano projection, so "
-            "a dual-fisheye input cannot be told from a stitched equirectangular one)"
+            f" ({missing}, so a dual-fisheye input cannot be told from a stitched "
+            "equirectangular one)"
         )
     return line
 

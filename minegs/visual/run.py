@@ -806,6 +806,9 @@ class VisualRunResult:
     record: VisualRunRecord | None = None
     #: SOURCE's projection evidence for a ``--camera theta`` run (§5.5), else None.
     projection_evidence: str | None = None
+    #: Whether SOURCE is a video file (else a folder of images): the evidence line says what
+    #: was looked for in it.
+    source_is_file: bool = False
 
 
 def source_facts(
@@ -889,7 +892,9 @@ def visual_run(
     except OSError as e:
         raise ContractError(f"cannot create WORKDIR {wd} ({e}); nothing was written") from e
 
-    result = VisualRunResult(workdir=wd, projection_evidence=evidence)
+    result = VisualRunResult(
+        workdir=wd, projection_evidence=evidence, source_is_file=req.source_is_file
+    )
     with write_lock(wd):
         _clean_stale_stage_partials(wd, echo)
         digest = None if req.source_is_file else tree_digest(req.source)
