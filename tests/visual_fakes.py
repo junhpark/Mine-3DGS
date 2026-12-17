@@ -1876,3 +1876,247 @@ def isolated_path(monkeypatch: Any, bin_dir: str | Path) -> Path:
     bin_dir.mkdir(parents=True, exist_ok=True)
     monkeypatch.setenv("PATH", str(bin_dir))
     return bin_dir
+
+
+# ---------------------------------------------------------------- WP5: THETA metadata in test files
+#
+# Files made by the test that carry what docs/PHASE9_CONTRACT.md §5.5 reads, written here from
+# the published layouts, never from minegs's reader (``minegs.visual.theta``): ISO base media
+# boxes (32-bit size, four-character type, payload; ``uuid`` adds a 16-byte user type; size 1
+# adds a 64-bit size), the RICOH THETA metadata README (theta-api-specs 15d1910,
+# ``theta-metadata/README.md``: ``moov/udta/RMKN`` has the structure of the photo metadata, a TIFF
+# header, the 0th IFD, the Exif IFD (0x8769), the MakerNote (0x927C) starting ``Ricoh\0\0\0``, its
+# tag 0x4001 (LONG, the offset of the RICOH THETA IFD) and that IFD's tag 0x0001 Image Type
+# (SHORT: 1 Equirectangular, 2 and 3 DualFisheye, 4 to 6 SingleFisheye)), the Spherical Video RFC
+# v1 XML in a ``uuid`` box of the video ``trak`` (``ffcc8263-f855-4a93-8814-587a02521fdd``) and
+# Photo Sphere XMP (GPano) in a JPEG APP1 segment. Every TIFF offset counts from the TIFF header
+# (the Exif rule; the README does not say what the 0x4001 offset counts from). These are not
+# real THETA files and are no evidence that real THETA files read this way (§5.5 "시험").
+
+#: The Spherical Video RFC v1 box's user type.
+SPHERICAL_V1_UUID_BYTES = bytes.fromhex("ffcc8263f8554a938814587a02521fdd")
+#: The Photo Sphere XMP namespace.
+GPANO_NAMESPACE = "http://ns.google.com/photos/1.0/panorama/"
+
+
+def mp4_box(kind: bytes, payload: bytes = b"", *, large: bool = False) -> bytes:
+    """One ISO base media box: size, type, payload (``large``: size 1 and a 64-bit size)."""
+    if len(kind) != 4:
+        raise ValueError(f"a box type is four bytes, not {kind!r}")
+    if large:
+        return struct.pack(">I4sQ", 1, kind, 16 + len(payload)) + payload
+    return struct.pack(">I4s", 8 + len(payload), kind) + payload
+
+
+def spherical_v1_xml(
+    *, stitched: str = "true", projection: str = "equirectangular", spherical: str | None = "true"
+) -> bytes:
+    """The Spherical Video RFC v1 XML (``rdf:SphericalVideo`` with ``GSpherical:`` elements);
+    ``spherical=None`` leaves the ``Spherical`` element out."""
+    parts = [
+        '<?xml version="1.0"?>',
+        '<rdf:SphericalVideo xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" '
+        'xmlns:GSpherical="http://ns.google.com/videos/1.0/spherical/">',
+    ]
+    if spherical is not None:
+        parts.append(f"<GSpherical:Spherical>{spherical}</GSpherical:Spherical>")
+    if stitched is not None:
+        parts.append(f"<GSpherical:Stitched>{stitched}</GSpherical:Stitched>")
+    parts.append("<GSpherical:StitchingSoftware>minegs test file</GSpherical:StitchingSoftware>")
+    if projection is not None:
+        parts.append(f"<GSpherical:ProjectionType>{projection}</GSpherical:ProjectionType>")
+    parts.append("</rdf:SphericalVideo>")
+    return "".join(parts).encode("utf-8")
+
+
+def _tiff_ifd(order: str, entries: list[tuple[int, int, int, bytes]], at: int) -> bytes:
+    """An IFD at offset ``at`` of its TIFF: (tag, type, count, value bytes) sorted by tag; a value
+    longer than four bytes goes right behind the IFD, at the offset the entry names."""
+    entries = sorted(entries)
+    table = struct.pack(order + "H", len(entries))
+    extra = b""
+    tail = at + 2 + 12 * len(entries) + 4
+    for tag, kind, count, value in entries:
+        if len(value) <= 4:
+            field = value.ljust(4, b"\0")
+        else:
+            field = struct.pack(order + "I", tail + len(extra))
+            extra += value + (b"\0" if len(value) % 2 else b"")
+        table += struct.pack(order + "HHI", tag, kind, count) + field
+    return table + struct.pack(order + "I", 0) + extra
+
+
+def ricoh_tiff(
+    image_type: int | None,
+    *,
+    byte_order: str = "<",
+    makernote_header: bytes = b"Ricoh\0\0\0",
+    image_type_kind: int = 3,
+    theta_ifd: bool = True,
+) -> bytes:
+    """A TIFF structure as RICOH THETA writes it (README "Photo Metadata"): header, 0th IFD
+    (Make "RICOH", the Exif IFD pointer), Exif IFD (MakerNote), the MakerNote (its 8-byte header,
+    tag 0x0005 and tag 0x4001), and the RICOH THETA IFD (tag 0x0001 Image Type, tag 0x0007
+    Zenith Correction 1). ``image_type=None`` leaves tag 0x0001 out; ``theta_ifd=False`` leaves
+    tag 0x4001 out; ``image_type_kind`` 4 writes the Image Type as a LONG."""
+    o = byte_order
+    head = (b"II*\0" if o == "<" else b"MM\0*") + struct.pack(o + "I", 8)
+    make = b"RICOH\0"
+    ifd0_at = 8
+    ifd0_len = 2 + 12 * 2 + 4 + len(make)
+    exif_at = ifd0_at + ifd0_len
+    exif_len = 2 + 12 + 4
+    mn_at = exif_at + exif_len
+    mn_entries = 2 if theta_ifd else 1
+    mn_len = len(makernote_header) + 2 + 12 * mn_entries + 4
+    theta_at = mn_at + mn_len
+    ifd0 = _tiff_ifd(
+        o,
+        [(0x010F, 2, len(make), make), (0x8769, 4, 1, struct.pack(o + "I", exif_at))],
+        ifd0_at,
+    )
+    theta_entries = [(0x0007, 3, 1, struct.pack(o + "H", 1))]
+    if image_type is not None:
+        value = struct.pack(o + ("H" if image_type_kind == 3 else "I"), image_type)
+        theta_entries.append((0x0001, image_type_kind, 1, value))
+    theta = _tiff_ifd(o, theta_entries, theta_at)
+    mn_tags = [(0x0005, 3, 1, struct.pack(o + "H", 0))]
+    if theta_ifd:
+        mn_tags.append((0x4001, 4, 1, struct.pack(o + "I", theta_at)))
+    makernote = makernote_header + _tiff_ifd(o, mn_tags, mn_at + len(makernote_header))
+    if len(makernote) != mn_len:
+        raise AssertionError("MakerNote layout")
+    exif = _tiff_ifd(o, [(0x927C, 7, len(makernote), struct.pack(o + "I", mn_at))], exif_at)
+    data = head + ifd0 + exif + makernote + theta
+    if len(head + ifd0) != exif_at or len(head + ifd0 + exif) != mn_at:
+        raise AssertionError("TIFF layout")
+    return data
+
+
+def _trak(handler: bytes, extra: bytes) -> bytes:
+    hdlr = mp4_box(b"hdlr", b"\0" * 8 + handler + b"\0" * 12 + b"minegs test handler\0")
+    mdia = mp4_box(b"mdia", mp4_box(b"mdhd", b"\0" * 24) + hdlr)
+    return mp4_box(b"trak", mp4_box(b"tkhd", b"\0" * 84) + mdia + extra)
+
+
+def mp4_with_boxes(
+    path: str | Path,
+    *,
+    spherical_xml: bytes | None = None,
+    spherical_in: str = "video",
+    rmkn_image_type: int | None = None,
+    rmkn_raw: bytes | None = None,
+    byte_order: str = "<",
+    truncate_at: int | None = None,
+    large_mdat: bool = False,
+    udta_terminator: bool = False,
+) -> Path:
+    """An MP4 laid out as the README's THETA video: ``ftyp``, ``mdat``, then ``moov`` with
+    ``mvhd``, a video ``trak`` and an audio ``trak`` (``mdia/hdlr`` ``vide`` / ``soun``) and
+    ``udta`` (``@mod`` and, when asked, ``RMKN``). ``spherical_xml`` goes into a ``uuid`` box of
+    the ``spherical_in`` trak ("video" or "audio"); ``rmkn_image_type`` writes ``ricoh_tiff`` into
+    ``RMKN``, ``rmkn_raw`` writes those bytes instead; ``truncate_at`` keeps ``data[:n]``
+    (negative: drops the last bytes, which are ``moov``'s). It has no decodable video."""
+    if spherical_in not in ("video", "audio"):
+        raise ValueError(f"spherical_in {spherical_in!r}")
+    uuid = (
+        b"" if spherical_xml is None else mp4_box(b"uuid", SPHERICAL_V1_UUID_BYTES + spherical_xml)
+    )
+    video = _trak(b"vide", uuid if spherical_in == "video" else b"")
+    audio = _trak(b"soun", uuid if spherical_in == "audio" else b"")
+    udta = mp4_box(b"\xa9mod", struct.pack(">HH", 13, 0) + b"RICOH THETA X")
+    if rmkn_raw is not None:
+        udta += mp4_box(b"RMKN", rmkn_raw)
+    elif rmkn_image_type is not None:
+        udta += mp4_box(b"RMKN", ricoh_tiff(rmkn_image_type, byte_order=byte_order))
+    if udta_terminator:
+        udta += b"\0\0\0\0"
+    moov = mp4_box(b"moov", mp4_box(b"mvhd", b"\0" * 100) + video + audio + mp4_box(b"udta", udta))
+    data = (
+        mp4_box(b"ftyp", b"isom\0\0\x02\0isomiso2avc1mp41")
+        + mp4_box(b"mdat", b"\0" * 64, large=large_mdat)
+        + moov
+    )
+    if truncate_at is not None:
+        data = data[:truncate_at]
+    p = Path(path)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_bytes(data)
+    return p
+
+
+def _xmp_packet(projection: str, form: str) -> bytes:
+    if form == "attribute":
+        desc = (
+            f'<rdf:Description rdf:about="" xmlns:GPano="{GPANO_NAMESPACE}" '
+            f'GPano:ProjectionType="{projection}" GPano:UsePanoramaViewer="True"/>'
+        )
+    elif form == "element":
+        desc = (
+            f'<rdf:Description rdf:about="" xmlns:GPano="{GPANO_NAMESPACE}">'
+            f"<GPano:UsePanoramaViewer>True</GPano:UsePanoramaViewer>"
+            f"<GPano:ProjectionType>{projection}</GPano:ProjectionType></rdf:Description>"
+        )
+    else:
+        raise ValueError(f"form {form!r}")
+    return (
+        '<?xpacket begin="\ufeff" id="W5M0MpCehiHzreSzNTczkc9d"?>'
+        '<x:xmpmeta xmlns:x="adobe:ns:meta/">'
+        '<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">'
+        f"{desc}</rdf:RDF></x:xmpmeta>"
+        '<?xpacket end="w"?>'
+    ).encode()
+
+
+def _app1(body: bytes) -> bytes:
+    if len(body) + 2 > 0xFFFF:
+        raise ValueError("an APP1 segment holds at most 65533 bytes")
+    return b"\xff\xe1" + struct.pack(">H", len(body) + 2) + body
+
+
+def add_jpeg_metadata(
+    path: str | Path,
+    *,
+    gpano_projection: str | None = None,
+    gpano_form: str = "attribute",
+    gpano_raw: bytes | None = None,
+    ricoh_image_type: int | None = None,
+    exif_raw: bytes | None = None,
+) -> Path:
+    """Put APP1 segments right behind the SOI of the JPEG at ``path``: Exif (``ricoh_tiff`` of
+    ``ricoh_image_type``, or ``exif_raw``) and XMP (GPano ``ProjectionType``, or ``gpano_raw`` as
+    the packet). The image data is not touched."""
+    p = Path(path)
+    data = p.read_bytes()
+    if data[:2] != b"\xff\xd8":
+        raise ValueError(f"{p} is not a JPEG")
+    segments = b""
+    if exif_raw is not None:
+        segments += _app1(b"Exif\0\0" + exif_raw)
+    elif ricoh_image_type is not None:
+        segments += _app1(b"Exif\0\0" + ricoh_tiff(ricoh_image_type, byte_order=">"))
+    if gpano_raw is not None:
+        segments += _app1(b"http://ns.adobe.com/xap/1.0/\0" + gpano_raw)
+    elif gpano_projection is not None:
+        segments += _app1(
+            b"http://ns.adobe.com/xap/1.0/\0" + _xmp_packet(gpano_projection, gpano_form)
+        )
+    p.write_bytes(data[:2] + segments + data[2:])
+    return p
+
+
+def jpeg_with_metadata(
+    path: str | Path, size: tuple[int, int] = (256, 128), *, seed: int = 0, **metadata: Any
+) -> Path:
+    """A JPEG of a random block texture of ``size`` (width, height) with ``add_jpeg_metadata``'s
+    segments."""
+    from PIL import Image as PILImage
+
+    w, h = size
+    rng = np.random.default_rng(seed)
+    cells = rng.integers(0, 256, size=(-(-h // 4), -(-w // 4), 3), dtype=np.uint8)
+    img = np.ascontiguousarray(cells.repeat(4, axis=0).repeat(4, axis=1)[:h, :w])
+    p = Path(path)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    PILImage.fromarray(img).save(p, format="JPEG", quality=95)
+    return add_jpeg_metadata(p, **metadata)

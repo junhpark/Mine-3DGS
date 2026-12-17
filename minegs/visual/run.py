@@ -13,7 +13,9 @@ are (#18) and then the training gate (``minegs.visual.train``), into the layout 
 Order (every refusal of the first three steps comes with nothing written):
 
 1. ``check_run_args``: the request alone (kind, camera, nadir, SOURCE, fps, max frames, data
-   factor, profile, SOURCE vs WORKDIR).
+   factor, profile, SOURCE vs WORKDIR). With ``--camera theta`` (§5.5), SOURCE's projection
+   evidence is read (``minegs.visual.theta``: a contrary or unreadable one is refused) and a
+   panorama folder's images must be 2:1.
 2. A run that reaches the train stage with the native trainer: CUDA (``NoGpuError``) and the
    pinned trainer file, so the frame and SfM stages are never spent on a run that must stop at
    training (D24).
@@ -27,7 +29,9 @@ Order (every refusal of the first three steps comes with nothing written):
    missing, truncated or fails its checker) → ``ContractError`` naming it, "move or delete it,
    then run again", never removed; **absent** → the stage runs in ``<stage>.partial/`` and is
    renamed (AD-10). A handled failure (``MinegsError``, ffmpeg's ``CalledProcessError``,
-   ``KeyboardInterrupt``) removes the ``.partial``; a failed rename leaves it.
+   ``KeyboardInterrupt``) removes the ``.partial``; a failed rename leaves it. A 360 frame set's
+   frames must be 2:1 (§5.5): checked in ``frameset.partial/`` ahead of its rename, and in a
+   complete ``frameset/`` that is skipped.
 6. The train stage reads and checks (``prepare_visual_training``), then takes the lock of
    ``WORKDIR/visual``, removes stale ``visual/<id>.partial`` there, and judges: a run of the same
    ``sfm_id``, profile and data factor that passes ``check_visual`` is done (the newest
@@ -72,7 +76,7 @@ from minegs.core.errors import ContractError, MinegsError
 from minegs.core.provenance import sha256_file
 from minegs.ingest.common.equirect import RingCropSpec
 from minegs.ingest.common.geometry import PanoConvention
-from minegs.ingest.video.build import FRAMES_DIRNAME, Extractor, build_frameset
+from minegs.ingest.video.build import FRAMES_DIRNAME, Extractor, build_frameset, find_images
 from minegs.ingest.video.frames import extract_command
 from minegs.ingest.video.models import FrameSetRecord, check_frameset, load_frameset
 from minegs.ingest.video.sfm.base import SfMOptions
@@ -82,7 +86,13 @@ from minegs.visual.lock import write_lock
 from minegs.visual.profiles import load_visual_profile, resolve_data_factor
 from minegs.visual.records import PARTIAL_SUFFIX, VISUAL_ID_RE, VisualRunRecord, check_visual
 from minegs.visual.stage_process import run_stage_process
-from minegs.visual.theta import PRESET_UNVERIFIED, THETA_CAMERA_PRESET, THETA_PRESET
+from minegs.visual.theta import (
+    PRESET_UNVERIFIED,
+    THETA_CAMERA_PRESET,
+    THETA_PRESET,
+    check_two_to_one,
+    source_projection_evidence,
+)
 from minegs.visual.train import (
     PreparedTraining,
     SourceFacts,
@@ -434,6 +444,16 @@ def judge_frameset(
     diffs = _frameset_diffs(rec, root, req, source_digest)
     if diffs:
         raise _differs(d, f"frame set {rec.frameset_id}", diffs)
+    if req.kind == "video360":
+        frames = root / FRAMES_DIRNAME
+        if not frames.is_dir():
+            raise _damaged(
+                d, "frameset", f"frame set {rec.frameset_id} has no {FRAMES_DIRNAME}/ to check 2:1"
+            )
+        try:
+            check_two_to_one(find_images(frames))
+        except ContractError as e:
+            raise ContractError(f"{e}; the frame set {d} is kept as it is") from e
     return rec
 
 
@@ -651,6 +671,11 @@ def _run_frameset_stage(
                 rec, _ = load_frameset(partial)
             else:
                 rec = _phase3_frameset(req, extractor)
+            if req.kind == "video360":
+                try:
+                    check_two_to_one(find_images(partial / FRAMES_DIRNAME))
+                except ContractError as e:
+                    raise ContractError(f"{e}; no frame set was written") from e
             if not req.source_is_file:
                 copied = tree_digest(partial / FRAMES_DIRNAME)
                 if copied != source_digest:
@@ -779,18 +804,38 @@ class VisualRunResult:
     stages: dict[str, str] = field(default_factory=dict)
     visual_dir: Path | None = None
     record: VisualRunRecord | None = None
+    #: SOURCE's projection evidence for a ``--camera theta`` run (§5.5), else None.
+    projection_evidence: str | None = None
 
 
-def source_facts(req: RunRequest, source_digest: str | None) -> SourceFacts:
-    """``VisualRunRecord.source`` values only ``visual run`` knows (it sees SOURCE)."""
+def source_facts(
+    req: RunRequest, source_digest: str | None, evidence: str | None = None
+) -> SourceFacts:
+    """``VisualRunRecord.source`` values only ``visual run`` knows (it sees SOURCE): the tree
+    digest of a folder, and for ``--camera theta`` the preset and SOURCE's projection evidence."""
     theta = req.camera == THETA_CAMERA_PRESET
     return SourceFacts(
         source_type="file" if req.source_is_file else "directory",
         source_tree_sha256=source_digest,
         camera_preset=THETA_CAMERA_PRESET if theta else None,
         preset_status=PRESET_UNVERIFIED if theta else None,
-        projection_evidence=None,
+        projection_evidence=evidence if theta else None,
     )
+
+
+def theta_checks(req: RunRequest) -> str | None:
+    """``--camera theta`` on SOURCE, writing nothing (§5.5, D17): the projection evidence of
+    the video file or of the panorama folder's images, and every image of a folder 2:1 (a video
+    file's frames are checked once extracted). None for a run without the preset."""
+    if req.camera != THETA_CAMERA_PRESET:
+        return None
+    try:
+        evidence = source_projection_evidence(req.source, is_file=req.source_is_file)
+        if not req.source_is_file:
+            check_two_to_one(find_images(req.source))
+    except ContractError as e:
+        raise ContractError(f"{e}; nothing was written") from e
+    return evidence
 
 
 def visual_run(
@@ -832,6 +877,7 @@ def visual_run(
             "an extractor stands in for ffmpeg on a video file; SOURCE is a directory, whose "
             "images are copied as they are; nothing was written"
         )
+    evidence = theta_checks(req)  # data refusals of §5.5, ahead of CUDA (D24)
     if trainer_executor is not None:
         executor_runner(trainer_executor)
     elif req.runs("train"):
@@ -843,7 +889,7 @@ def visual_run(
     except OSError as e:
         raise ContractError(f"cannot create WORKDIR {wd} ({e}); nothing was written") from e
 
-    result = VisualRunResult(workdir=wd)
+    result = VisualRunResult(workdir=wd, projection_evidence=evidence)
     with write_lock(wd):
         _clean_stale_stage_partials(wd, echo)
         digest = None if req.source_is_file else tree_digest(req.source)
@@ -883,7 +929,8 @@ def visual_run(
         if not req.runs("train"):
             return result
 
-        outcome, rec, d = _train_stage(req, source_facts(req, digest), trainer_executor, echo)
+        facts = source_facts(req, digest, evidence)
+        outcome, rec, d = _train_stage(req, facts, trainer_executor, echo)
         result.stages["train"] = outcome
         result.visual_dir, result.record = d, rec
         if outcome == WRITTEN:
@@ -917,6 +964,7 @@ __all__ = [
     "request_payload",
     "run_stage_in_child",
     "source_facts",
+    "theta_checks",
     "visual_run",
     "visual_sfm_options",
 ]

@@ -209,9 +209,10 @@ def test_g1a_a_photo_folder_runs_end_to_end(tmp_path):
 
 
 def test_a_360_run_carries_the_theta_preset_through_every_stage(tmp_path):
-    """360 plumbing (the evidence and 2:1 checks are later work): the frame set is cut with the
-    THETA preset and Phase 3's CLI ring, SfM fixes the crop intrinsics, the record says theta,
-    unverified, data factor 1. A resume asking for a nadir mask differs."""
+    """360 plumbing: the frame set is cut with the THETA preset and Phase 3's CLI ring, SfM fixes
+    the crop intrinsics, the record says theta, unverified, data factor 1, and the evidence
+    ``"absent"`` (the stand-in video is no MP4; the evidence and 2:1 checks are pinned in
+    ``tests/test_visual_theta.py``). A resume asking for a nadir mask differs."""
     case = Case(tmp_path, "video360", n=2)
     res = case.run()
     assert res.stages == {"frameset": "written", "sfm": "written", "train": "written"}
@@ -226,7 +227,7 @@ def test_a_360_run_carries_the_theta_preset_through_every_stage(tmp_path):
     assert rec_sfm.options["extra"] == {"GlobalMapper.skip_retriangulation": "1"}
     rec = res.record
     assert (rec.source.camera_preset, rec.source.preset_status) == ("theta", "unverified")
-    assert rec.source.projection_evidence is None
+    assert rec.source.projection_evidence == "absent"
     assert rec.source.pano_convention.model_dump() == dataclasses.asdict(THETA_PRESET)
     assert rec.trainer_input.data_factor == 1
     before = _listing(case.wd)
@@ -620,7 +621,10 @@ def test_vt27_a_damaged_stage_is_refused_named_and_kept(tmp_path, what):
     assert f"{stage_dir}:" in msg and DAMAGED in msg
     assert _listing(tmp_path) == before
     assert len(case.sfm.calls) == 1 and case.trainer.calls == []
-    res = _cli(case.source, case.wd, "--kind", "image_set", "--stop-after", "sfm")
+    argv = ["visual", "run", str(case.source), str(case.wd), "--kind", "image_set"]
+    # A terminal wide enough that rich never breaks the path in its error line, however long
+    # the test's tmp path is (the default 80 columns split it).
+    res = runner.invoke(app, [*argv, "--stop-after", "sfm"], env={"COLUMNS": "4096"})
     assert res.exit_code == 2 and res.exit_code != 1, res.output
     text = _plain(res.output)
     assert str(stage_dir) in text and DAMAGED in text and NOT_METRIC_BANNER not in text

@@ -15,7 +15,9 @@ and the trainer file first.
 
 What it prints passes the §5.2 wording guard: lines are written as they are (no markup, never
 wrapped), counts only, no length and no unit, and a successful run ends with the
-``NOT_METRIC_BANNER`` line (§1, D43). ``--help`` never says "metric" at all.
+``NOT_METRIC_BANNER`` line (§1, D43). A ``--camera theta`` run also says that the preset is
+unverified and what projection evidence SOURCE carries, ``absent`` included (§5.5, #23).
+``--help`` never says "metric" at all.
 """
 
 from __future__ import annotations
@@ -183,6 +185,7 @@ def run(
 
     def go() -> None:
         from minegs.visual.run import visual_run
+        from minegs.visual.theta import describe_evidence
 
         result = visual_run(
             source,
@@ -198,6 +201,8 @@ def run(
             stop_after=stop_after.value,
             echo=_say,
         )
+        if result.projection_evidence is not None:
+            _say(describe_evidence(result.projection_evidence))
         if result.record is not None:
             _say_record(result.record)
         _say(NOT_METRIC_BANNER)
