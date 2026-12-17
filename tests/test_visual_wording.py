@@ -8,9 +8,10 @@ Phase 8 guard is unchanged.
 WP8, the guard where V1 has visual strings: the ``visual.json`` of a visual run of each kind
 (every key, every minegs-written value), the ``--help`` of ``minegs visual``, ``visual train``
 and ``visual run``, what the two commands print when they succeed, and every message literal of
-the visual code. The exemptions are exact: the ``NOT_METRIC_BANNER`` line (a whole console line,
-nothing near it), and the option name ``--stop-after`` (§6 freezes it) taken out of the text that
-the Phase 8 words are checked against, and out of nothing else (D27).
+the visual code (every module under ``minegs/visual/``, subpackages included, and
+``minegs/cli/visual.py``). The exemptions are exact: the ``NOT_METRIC_BANNER`` line (a whole
+console line, nothing near it), and the option name ``--stop-after`` (§6 freezes it) taken out
+of the text that the Phase 8 words are checked against, and out of nothing else (D27).
 """
 
 from __future__ import annotations
@@ -18,6 +19,7 @@ from __future__ import annotations
 import ast
 import enum
 import json
+import os
 import re
 import typing
 from collections.abc import Iterable, Iterator
@@ -633,14 +635,32 @@ def _message_literals(path: Path) -> list[str]:
     ]
 
 
-VISUAL_CODE = [*sorted((PKG / "visual").glob("*.py")), PKG / "cli" / "visual.py"]
+#: Every module under ``minegs/visual/``, subpackages included (``profiles/__init__.py`` holds the
+#: ``--data-factor`` and profile refusals ``visual run`` and ``visual train`` print), and the CLI.
+VISUAL_CODE = [*sorted((PKG / "visual").rglob("*.py")), PKG / "cli" / "visual.py"]
+
+
+def test_vt7_the_literal_scan_reads_every_module_of_the_visual_package():
+    """The scan below is recursive: it reads every ``.py`` file that a walk of ``minegs/visual/``
+    finds, so a refusal in a subpackage is checked like one in ``run.py`` (batch 4 review: the
+    first scan was ``glob`` and never read ``profiles/__init__.py``)."""
+    walked = {
+        (Path(root) / name).relative_to(PKG).as_posix()
+        for root, _dirs, files in os.walk(PKG / "visual")
+        for name in files
+        if name.endswith(".py")
+    }
+    assert "visual/profiles/__init__.py" in walked
+    assert {p.relative_to(PKG).as_posix() for p in VISUAL_CODE} == walked | {"cli/visual.py"}
 
 
 @pytest.mark.parametrize("path", VISUAL_CODE, ids=lambda p: p.relative_to(PKG).as_posix())
 def test_vt7_every_message_of_the_visual_code_passes_both_guards(path):
-    """Beyond a successful run: whatever the visual commands can print, refusals included, is
-    built from these literals. §5.2 over all of them; the Phase 8 words over all but the option
-    name ``--stop-after`` (D27), which only ``minegs/cli/visual.py`` holds, once."""
+    """Beyond a successful run: every message that minegs' visual code itself writes, refusals
+    included, is built from these literals. (A refusal raised by the Phase 3 or training code
+    that the visual commands call is that code's own text and is not read here.) §5.2 over all
+    of them; the Phase 8 words over all but the option name ``--stop-after`` (D27), which only
+    ``minegs/cli/visual.py`` holds, once."""
     strings = _message_literals(path)
     assert visual_unit_violations(strings) == []
     exempt = [s for s in strings if s == PHASE8_EXEMPT_TOKEN]

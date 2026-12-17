@@ -1855,7 +1855,8 @@ rebase 했다 (PO 결정 2026-12-17, §12.7). 아래 hash 는 rebase 뒤의 것�
 | `ea4204c` | WP7 | V-T50 (visual-real), conftest hook, `visual-real` job, Phase 9 CI smoke | run `50070524307`: core 3.10·3.11·3.12 red (각 17 failed, 아래), visual-real·viz·dockerfiles green |
 | `0cd9be5` | WP7 CI | help·usage 를 읽기 전에 SGR 색 코드를 지움 (branch 에서 새로 만든 테스트 셋과 smoke) | run `50075817439`: 여섯 job green |
 | `4234fb6` | WP8 | V-T7 (record·help·화면), `visual` group help, README:383, ROADMAP §6 행 | run `50089356084`: 여섯 job green |
-| 이 commit | WP9 | 이 §12 기록, 새 테스트 docstring 하나의 정정 (§12.3) | push 뒤에 확인한다 (이 표에 적지 않는다) |
+| `4a4d6bc` | WP9 | 이 §12 기록, 새 테스트 docstring 하나의 정정 (§12.3) | run `50111410309`: 여섯 job green |
+| 이 commit | batch 4 review | V-T7 literal 검사를 `minegs/visual/` 아래 전체로 (재귀), COLMAP recipe 파일과 그 hash 의 캐시 key, 매 실행의 COLMAP commit 확인, §12 정정 (§12.4) | push 뒤에 확인한다 (이 표에 적지 않는다) |
 
 `ea4204c` 의 red 는 한 원인이다: GitHub Actions 에서 typer 가 색을 강제해 (`GITHUB_ACTIONS` → `rich_utils` 의
 `FORCE_TERMINAL`) help·usage 의 option 이름을 SGR 코드로 나눴고, V1 CLI 테스트 17 개가 `--kind` 같은 조각을 찾지
@@ -2192,15 +2193,32 @@ Sim(3) 은 파노라마마다 crop 중심의 평균으로 맞추고, 방향은 m
 `rig_frames`·`crop_intrinsics_drift` 는 있는지만 보고 값은 log 에 남긴다 (판정 없음, #13). pinhole 의 방향 각도는
 기록만 한다. 수집 hook (`MINEGS_REQUIRE_VISUAL_REAL=1`): ffmpeg·colmap 없음, banner 에 버전 없음, 4.0.4 미만,
 `global_mapper` 없음은 수집 실패 (exit 4) 다. 이 marker 를 이름 짓지 않는 `-m` 에서는 skip 이 아니라 deselect 한다
-(Phase 8 의 viz hook 은 그대로). CI job: ubuntu-24.04, 90 분, 4.0.4 `doc/install.rst` 의 apt 목록 그대로 + ffmpeg, D9
-flag, tag commit `9c23f69` 고정, `actions/cache/restore@v4`·`save@v4` (D10 key
-`colmap-4.0.4-cpu-Linux-X64-ubuntu-24.04-flags-v1`).
+(Phase 8 의 viz hook 은 그대로).
+
+**visual-real CI job (WP7, batch 4 review; §5.10).** ubuntu-24.04, 90 분. COLMAP 4.0.4 의 recipe 는 한 파일
+`.github/colmap-4.0.4.sh` 다: apt 목록, tag `4.0.4` 와 그 commit `9c23f6942fe69962e06030905e77067c8673382f` (clone 뒤
+`rev-parse` 로 확인), D9 의 cmake flag. apt 목록은 4.0.4 `doc/install.rst` 의 Ubuntu 목록 그대로에 ffmpeg 를 더했다:
+`git cmake ninja-build build-essential libboost-program-options-dev libboost-graph-dev libboost-system-dev
+libeigen3-dev libopenimageio-dev openimageio-tools libmetis-dev libgoogle-glog-dev libgtest-dev libgmock-dev
+libsqlite3-dev libglew-dev qt6-base-dev libqt6opengl6-dev libqt6openglwidgets6 libcgal-dev libceres-dev
+libsuitesparse-dev libcurl4-openssl-dev libssl-dev libmkl-full-dev ffmpeg` 와 `sudo mkdir -p /usr/include/opencv4`
+(install.rst 의 OpenImageIO 우회). apt 는 매번 돈다 (캐시한 binary 가 그 공유 library 를 link 함). install prefix 는
+`actions/cache/restore@v4`·`save@v4` 로 캐시하고, key 는 `colmap-4.0.4-cpu-<os>-<arch>-ubuntu-24.04-<recipe 파일의
+hashFiles>` 다 (D10). 그래서 목록·commit·flag 를 고치면 cache miss 이고 새로 빌드한다. 캐시를 복원했든 빌드했든
+매 실행에서 recipe 의 `check` 가 PATH 의 `colmap -h` banner 첫 줄이 `COLMAP 4.0.4 ` 로 시작하고, 둘째 줄의
+`Commit <hash>` (7 자 이상) 가 고정 commit 의 앞부분이며, `colmap help` 에 `global_mapper` 가 있음을 단언한다.
+batch 4 review 전에는 key 가 손으로 쓴 `…-ubuntu-24.04-flags-v1` 이었고 commit 은 cache miss 일 때만 확인했다
+(§12.4). 4.0.4 의 첫 cold 빌드 (run `50070524307`, runner 4 core): apt 133 s, configure·build·install 649 s, 캐시
+19.3 MB, job 20 분 47 초 (§12.5).
 
 **V-T7 의 V1 범위 (WP8).** (1) `visual.json` 의 모든 깊이의 key 와 minegs 가 쓴 값 (`VERBATIM_PATHS` 의 값은 빼고, key
 는 `sfm.options.extra` 의 COLMAP option 이름만 뺌). (2) `minegs visual`·`visual train`·`visual run` 의 `--help`
 (`typer.rich_utils.MAX_WIDTH` 1024, SGR 코드와 상자 문자를 지우고 공백을 접음; 줄바꿈이 없음을 단언). (3) 성공한 두
-명령의 화면 (배너는 정확히 그 상수인 마지막 한 줄일 때만 면제; tmp 경로와 id 는 verbatim). (4) `minegs/visual/*.py`·
-`minegs/cli/visual.py` 의 모든 문자열 literal (docstring 과 pydantic `mode=` 는 뺌). 각각 §5.2 와 Phase 8 guard 둘 다
+명령의 화면 (배너는 정확히 그 상수인 마지막 한 줄일 때만 면제; tmp 경로와 id 는 verbatim). (4) `minegs/visual/` 아래의
+모든 `.py` (하위 package `profiles/` 포함, 12 개) 와 `minegs/cli/visual.py`, 모두 13 module 의 문자열 literal
+(docstring 과 pydantic `mode=` 는 뺌). 처음 검사는 `glob` 이라 `profiles/__init__.py` 의 `--data-factor`·프로파일
+거부를 읽지 않았고, batch 4 review 가 재귀로 고치고 그 범위를 테스트로 고정했다 (§12.4). 시각용 명령이 부르는
+Phase 3·학습 코드의 거부 문구는 그 코드의 것이라 이 검사 밖이다 (§12.6). (1)–(4) 각각 §5.2 와 Phase 8 guard 둘 다
 본다. view-visual·export-visual·gui·`visual_export.json`·시각용 SceneDescription·런처 문구는 V2/V3 다. `visual` group
 help 는 "visual-only 3DGS in SfM coordinates (arbitrary scale), for display: train, run" 이고, 테스트가 그 목록을
 group 의 명령 순서와 같게 고정한다. README:383 의 `--diagnostic` 셀 (R19) 과 ROADMAP §6 의 7 행 (실제 test node id
@@ -2228,7 +2246,7 @@ docstring 에도 두지 않은 V1 테스트 (CLI 표면, 잠금·도구·프로�
 | V-T3 | `tests/test_visual_separation.py`: `test_vt3_eval_volume_refuses_visual_json_as_sections` (6), `test_vt3_eval_change_refuses_visual_json` (3), `test_vt3_change_pair_refuses_a_visual_tree_as_an_epoch_dataset` (12) | 3: WP6c: E4-E5-not-a-section-deleted, WP6c: E6-build-config-verified-deleted, WP6c: V3-record-has-section_id |
 | V-T4 | `tests/test_visual_separation.py`: `test_vt4_e2e_run_finds_no_config_in_a_visual_tree` (6), `test_vt4_e2e_run_refuses_visual_json_as_its_config` (3), `test_vt4_e2e_status_and_report_find_no_workflow` (12), `test_vt4_golden_gate_finds_no_manifest` (6) | 5: WP6c: E7-config-not-found-deleted, WP6c: E7-config-validation-refusal-deleted, WP6c: E7a-status-refusal-deleted, WP6c: E7a-report-refusal-deleted … |
 | V-T6 | `tests/test_visual_refusals.py`: `test_vt6_centerline_extract_refuses_the_visual_model` (1), `test_vt6_any_cloud_labelled_sfm_internal_is_refused_by_its_frame` (1); `tests/test_visual_train.py`: `test_the_model_means_are_the_sfm_points` (1) | 3: WP6a: r9-deleted, WP6a: r9-only-with-gaussian-properties, WP6a: r9-other-wording |
-| V-T7 | `tests/test_visual_run.py`: `test_the_help_of_visual_run_names_no_unit_and_no_metric` (1); `tests/test_visual_wording.py`: `test_vt7_the_contract_probes_are_all_caught` (1), `test_vt7_the_record_of_a_visual_run_passes_both_guards` (3), `test_vt7_the_help_passes_section_5_2_over_every_token` (3), `test_vt7_the_help_passes_the_phase8_words_without_only_stop_after` (3), `test_vt7_the_phase8_exemption_takes_out_exactly_the_one_option_name` (3), `test_vt7_what_visual_train_prints_passes_both_guards` (2), `test_vt7_what_visual_run_prints_passes_both_guards` (1), `test_vt7_what_a_theta_run_prints_passes_both_guards` (1), `test_vt7_every_message_of_the_visual_code_passes_both_guards` (12) | 16: WP8: help-unit-m, WP8: record-key-tail-m, WP8: record-key-accuracy, WP8: option-span-m … |
+| V-T7 | `tests/test_visual_run.py`: `test_the_help_of_visual_run_names_no_unit_and_no_metric` (1); `tests/test_visual_wording.py`: `test_vt7_the_contract_probes_are_all_caught` (1), `test_vt7_the_record_of_a_visual_run_passes_both_guards` (3), `test_vt7_the_help_passes_section_5_2_over_every_token` (3), `test_vt7_the_help_passes_the_phase8_words_without_only_stop_after` (3), `test_vt7_the_phase8_exemption_takes_out_exactly_the_one_option_name` (3), `test_vt7_what_visual_train_prints_passes_both_guards` (2), `test_vt7_what_visual_run_prints_passes_both_guards` (1), `test_vt7_what_a_theta_run_prints_passes_both_guards` (1), `test_vt7_the_literal_scan_reads_every_module_of_the_visual_package` (1), `test_vt7_every_message_of_the_visual_code_passes_both_guards` (13) | 16: WP8: help-unit-m, WP8: record-key-tail-m, WP8: record-key-accuracy, WP8: option-span-m …; batch 4 review 의 변이 4 개 (§12.5) |
 | V-T8 | `tests/test_visual_separation.py`: `test_the_scan_finds_a_name_and_a_nested_key_by_content` (1), `test_vt8_a_visual_run_writes_none_of_the_names_the_refusals_rely_on` (3) | 4: WP6c: V8-record-has-nested-section_id, WP6c: V8-visual-dir-writes-run.json, WP6c: V8-visual-dir-writes-phase2_report.json, WP6c: V8-frameset-stage-writes-export.json |
 | V-T9 | `tests/test_visual_separation.py`: `test_vt9_manifest_readers_refuse_a_visual_tree` (72), `test_vt9_sync_push_refuses_a_visual_tree` (6), `test_vt9_run_readers_refuse_a_visual_tree` (24) | 3: WP6c: E13-sync-not-a-dataset-deleted, WP6c: E13a-check_run-no-run-json-deleted, WP6c: E13a-load_record-no-run-json-deleted |
 | V-T10 | `tests/test_visual_separation.py`: `test_vt10_dataset_migrate_refuses_visual_json_and_leaves_its_bytes` (6) | — (V-T10 의 변종 E13b `Manifest.load` 가 받아들임은 연쇄로 V-T2 테스트에서 먼저 실패한다; WP6c 의 원래 실행에서는 V-T10 의 6 경우 모두 실패) |
@@ -2304,13 +2322,18 @@ record 와 모델 sha 불변). G1 (a) 의 library 실행 (§9 (a)) 은 다음 �
   집합을 같음으로 비교하므로 색 코드 그대로면 빈 집합이 되어 통과할 수 없다.
 * WP8 `4234fb6`: `tests/test_visual_wording.py` (WP1a) 에 WP8 의 절과 autouse fixture (`MINEGS_GSPLAT_TRAINER` 를 없는
   파일로, `CUDA_VISIBLE_DEVICES` 를 지움) 를 더하고 module docstring 을 다시 씀.
-* 이 commit (WP9):
+* WP9 `4a4d6bc`:
   `tests/test_visual_run_tools.py::test_phase3_tools_run_under_the_workdir_lock_and_hold_no_descriptor_of_it` 의
   docstring 과, module docstring·덧붙인 절의 주석을 stage process (batch 2 review) 에 맞춰 고쳤다. 옛 docstring 은
   SIGKILL 된 run 의 도구가 "WORKDIR 를 잠근 채 두지 않는다" 고 했지만, 지금은 그 도구를 띄운 stage process 가 잠금을 쥐고
   기다린다 (`test_a_tool_that_outlives_its_killed_visual_run_keeps_workdir_locked`). 남은 한계는 stage process 자체의
   SIGKILL 이다 (`test_a_stage_process_killed_on_its_own_is_reported_and_its_partial_removed`, §12.6). 단언은 바꾸지
   않았다 (도구 자신은 잠금 descriptor 를 쥐지 않는다).
+* 이 commit (batch 4 review): `tests/test_visual_wording.py` (WP1a) 의 `VISUAL_CODE` 가 `glob` → `rglob` (12 → 13
+  module, `visual/profiles/__init__.py` 가 더해짐). `::test_vt7_every_message_of_the_visual_code_passes_both_guards` 의
+  docstring 은 "시각용 명령이 보일 수 있는 모든 것" 에서 "시각용 코드가 스스로 쓰는 문구" 로 고쳤고 (§12.6), module
+  docstring 에 범위를 적었다. 새 테스트 `::test_vt7_the_literal_scan_reads_every_module_of_the_visual_package` 는 검사
+  대상이 `os.walk` 로 찾은 `minegs/visual/` 의 `.py` 전체와 `minegs/cli/visual.py` 임을 단언한다.
 
 ### 12.4 hostile review
 
@@ -2319,14 +2342,14 @@ record 와 모델 sha 불변). G1 (a) 의 library 실행 (§9 (a)) 은 다음 �
 
 **V1 의 batch review.** V4 의 hostile review (위 범위) 는 아직이다. V1 은 batch 마다 적대적 review 를 한 번씩 했다:
 구현과 다른 agent 가 읽기만 하고 (worktree 는 고치지 않음), 의심은 scratch probe 와 scratch 사본의 변이로 확인했다
-(사본마다 `minegs.__file__` 가 사본 아래인지 단언). 발견은 다음 commit (batch review fix) 이 반영했다. batch 4
-(WP-R·WP7·WP8·WP9) 의 review 는 이 기록 뒤의 일이라 여기 없다.
+(사본마다 `minegs.__file__` 가 사본 아래인지 단언). 발견은 다음 commit (batch review fix) 이 반영했다.
 
 | batch (범위) | 발견 | 처리 |
 |---|---|---|
 | 1 (WP1a–WP2b; §4.1·§4.2·§4.6·§5.2·§5.3·§5.6·§5.7·§5.9, AD-2·5·7·10·15) | must 0, should 6, nit 4. (1) `check_visual` 이 `metric`·`frame`·`unit`·`purpose`·`claims` 없는 `visual.json` 과 `metric: 0` 을 받음 (기본값과 lax Literal). (2) `.partial` 거부가 경로 이름만 봄 (`.`·`<id>.partial/model/..`·symlink 로 통과). (3) tree walk 가 목록을 못 읽는 디렉터리를 조용히 건너뜀. (4) AD-9 의 runner 절을 지워도 모든 테스트 통과. (5) §5.2 정규식이 한글에 붙은 단위·낱말 (`5m입니다`·`metric으로`) 을 놓침. (6) 상속되지 않는 잠금 fd 는 부모가 SIGKILL 되고 자식 (trainer·COLMAP·ffmpeg) 이 살아 있으면 §4.1 의 전제를 깸. nit: 검증기 넷이 테스트로 고정되지 않음; 쥔 잠금 파일을 지우면 두 번째 writer 가 들어옴; `sparse/0` 의 여분 파일·`sparse/1` 통과; data_factor·`mean_up` 교차 검사 없음 (fixture 의 `mean_up` norm 3) | `8c6581e`: (1)(2)(3)(4) 와 nit 셋 반영, 테스트와 변이 20 개 (§12.5). (5) 는 ASCII·NFKC 판으로 반영 (`area m2`·camelCase 는 V2, §12.6). (6) 은 WP3a 가 `pass_fds` 로, batch 2 review 가 stage process 로 닫음. 잠금 파일 삭제 nit 은 거부: 제안된 fstat/stat 비교는 그 경우를 잡지 못함 (scratch probe: 지운 뒤 두 번째 writer 의 fd 와 경로가 같은 새 inode) — 한계로 기록 (§12.6) |
 | 2 (WP3a–WP4b; 계약 동작, 잠금 묶음, 실행 record) | must 0, should 4, nit 2. (1) train 단계의 `sfm_id` 비교를 지워도 통과 (다른 SfM 의 run 을 재사용). (2) 공통 비교 kind·pano_convention·crop_spec·nadir 범위가 테스트로 고정되지 않음. (3) ffmpeg·COLMAP 의 잠금 한계를 "Phase 3 를 바꾸거나 대체해야만 닫힌다" 고 적었으나 자식 interpreter 로 닫을 수 있음 (probe); "reaps" 도 틀림. (4) train 단계 거부가 frameset/·sfm/ 을 방금 쓴 뒤에도 "nothing was written". nit: group help 가 `run` 을 나열하지 않음; rename 직전 최종 이름 재검사가 테스트로 고정되지 않음 | `d14b5ff`: (1)(2)(4) 와 rename nit 반영 (테스트·변이), (3) 은 권고안대로 stage process 구현. group help nit 은 WP8 이 반영 (`4234fb6`) |
 | 3 (WP5–WP6c; §2.3·§2.6·§5.1·§5.5·§7·§8·§14 R9·R15·R16·R20) | must 0, should 2, nit 2. 측정 경로: reviewer 자신의 base-vs-head harness 35 경우에서 comment 없는 Gaussian PLY 11 경우만 바뀜 (exit 0 → 2, 출력 없음), 나머지는 exit·출력·JSON·CSV 가 같음. (1) 첫 box 7 종 목록 때문에 `uuid`·`styp`·`junk` 로 시작하는 MP4 가 absent 가 되어 RMKN Image Type 2 를 놓침 (fail-open). (2) XML 선언의 모르는 encoding 이 `LookupError` 로 새어 exit 1. nit: tag 중복 거부가 테스트로 고정되지 않음; 모두 양성이지만 종류가 섞인 폴더가 absent 이고 화면 문구가 틀림 | `d891ecc`: 넷 다 반영. (1) 은 다듬어 반영: 알려진 첫 box 는 크기와 상관없이 walk (파일이 첫 box 안에서 잘린 경우를 absent 로 만들지 않으려고), 다른 type 만 크기·인쇄 가능 검사 |
+| 4 (WP-R·WP7·WP8·WP9; §5.10·§9 (b)(d)·§10 V1·§12) | must 0, should 2, nit 3. (1) V-T7 의 literal 검사가 `glob` 이라 `minegs/visual/profiles/__init__.py` 를 읽지 않음: `--data-factor` 거부에 단위를 넣은 변이 ("…, a 2 m step …") 를 CLI 가 그대로 보이고 (exit 2) V1 테스트 369 개가 통과. (2) COLMAP 캐시 key 가 flag·commit 을 담지 않는 손 token (`flags-v1`) 이고 tag 의 commit 확인은 cache miss 일 때만 돎: cmake 줄이나 고정 commit 만 고치고 `v1` 을 올리지 않은 PR 은 옛 binary 를 복원해 green. nit: §12.5 의 CI CLI 시간 범위가 셋째 실행 (22.7 s, 259.5 s) 을 빠뜨림; 4.0.4 빌드 시간이 §5.10 이 말한 §12.2 가 아니라 §12.5 에만 있음; §12.5 에 host 경로 하나. 그 밖에 §12.3 의 테스트 참조와 경우 수, §12.5 의 수와 CI 결과, diff 범위, 인용 줄 번호는 맞음 | 이 commit: 다섯 다 반영. (1) `rglob` (13 module) 과 그 범위를 고정하는 테스트, 변이 4 개 (§12.5). (2) recipe 를 `.github/colmap-4.0.4.sh` 한 파일로 옮기고 key 끝에 그 hashFiles 를 넣음; 매 실행 banner 의 version·commit 과 `global_mapper` 를 확인 (§12.2). nit 셋은 §12.2·§12.5 정정 |
 
 같은 날의 `claude/phase3-crop-rig` review (V1 이 아닌 Phase 3 PR) 의 F7 은 V1 의 이름 의존 자리 셋을 짚었고, WP-R 이 그
 목록 (와 둘 더) 을 맞췄다 (§12.3).
@@ -2335,10 +2358,11 @@ record 와 모델 sha 불변). G1 (a) 의 library 실행 (§9 (a)) 은 다음 �
 
 (구현 단계에서 채운다. §8 의 "끄면" 결과, 부모 commit 실패, 실제 ffmpeg·COLMAP 버전·등록 수·Sim(3) 잔차, 브라우저 smoke.)
 
-**V1.** 따로 적지 않으면 2026-12-17 에 **[ran]**, Python 3.11 (`/root/venv-minegs`, torch CPU, CUDA·gsplat 없음,
+**V1.** 따로 적지 않으면 2026-12-17 에 **[ran]**, Python 3.11 (세션의 venv: torch CPU, CUDA·gsplat 없음,
 `PYTHONPATH` 로 시험하는 트리의 `minegs` 를 import 함을 `minegs.__file__` 로 먼저 단언). base 는 V1 의 base 인 main
-`cc1c2f0` + `claude/phase3-crop-rig` (`cbd1730`) 의 `git archive` 이고, head 는 이 commit 의 트리 (contract 문서만 다름;
-contract 를 읽는 테스트는 없다) 다.
+`cc1c2f0` + `claude/phase3-crop-rig` (`cbd1730`) 의 `git archive` 이고, head 는 WP9 commit `4a4d6bc` 의 트리
+(contract 문서만 다름; contract 를 읽는 테스트는 없다) 다. batch 4 review (이 commit) 가 바꾼 수는 이 절 끝의
+"batch 4 review" 에 따로 적었다.
 
 *검사와 테스트 수*
 
@@ -2353,6 +2377,7 @@ contract 를 읽는 테스트는 없다) 다.
 | 테스트 수 | base 1922 collected → head 3106 (V1 이 더한 것 1184 = core 1182 + visual_real 2). 지운 테스트 없음. 처음 base `441b2f0` 은 `-m "not viz"` 1891, viz 26 |
 | EncodingWarning (지시서 §5.4 의 명령, `-m "not viz and not visual_real"`) | exit 0. `grep EncodingWarning \| grep 'minegs/'` 는 0 줄이다. 경고 391 줄은 모두 이 branch 전부터 있던 test 파일 (`tests/test_cli.py`·`tests/test_e57_mapping.py` 등) 의 `open` 에서 나오고, `minegs/` 와 V1 의 test·test-support 파일에서는 0 이다 |
 | CI (`4234fb6`, run `50089356084`) | 여섯 job green: core 3.10 (22 분 19 초)·3.11 (20 분 50 초)·3.12 (14 분 07 초) 각 3077 passed·1 skipped·28 deselected 와 Phase 9 smoke 두 줄 (`phase 9 visual frame set smoke ok`, `phase 9 visual smoke ok`); viz 26 passed; visual-real 2 passed (캐시 warm, 7 분 42 초); dockerfiles |
+| CI (`4a4d6bc`, run `50111410309`) | 여섯 job green: core 3.10 (24 분 14 초)·3.11 (15 분 18 초)·3.12 (23 분 23 초) 각 3077 passed·1 skipped·28 deselected 와 Phase 9 smoke 두 줄; viz 26 passed; visual-real 2 passed (캐시 warm, 9 분 43 초); dockerfiles |
 
 *부모 commit 에서 실패하는 새 테스트 (지시서 §5.5).* V1 의 테스트 파일과 test-support 파일 (`tests/test_visual_*.py`,
 `tests/visual_fakes.py`, `tests/visual_scene.py`, `tests/phase9_scene.py`) 을 base 의 사본에 복사하고 base 의
@@ -2375,7 +2400,8 @@ contract 를 읽는 테스트는 없다) 다.
 
 *규칙을 끈 변이 (지시서 §5.5, 계약 §8).* WP 마다 scratch 사본 (`cp -a`) 에 변이 하나를 넣고 사본의 `minegs` 를 import
 함을 단언한 뒤 해당 테스트를 돌렸다 (commit 하지 않음). WP9 는 WP1a–WP8·세 batch review·WP-R 의 변이 407 개를
-이 commit 의 트리에서 한 번 더 돌렸다 (사본마다 단언, 해당 파일을 `-x` 로; want/keep 을 가진 WP8 변이는 `-x` 없이).
+WP9 commit (`4a4d6bc`) 의 트리에서 한 번 더 돌렸다 (사본마다 단언, 해당 파일을 `-x` 로; want/keep 을 가진 WP8
+변이는 `-x` 없이). batch 4 review 의 변이 4 개는 이 절 끝에 적었다.
 
 | 묶음 | 변이 | 잡힘 | 통제 (변이 없음, 통과) | 옛 글자가 이 트리에 없음 | 살아남음 |
 |---|---|---|---|---|---|
@@ -2413,8 +2439,8 @@ review 가 `theta.py`·`cli/visual.py` 를 고침). WP9 는 16 개를 이 트리
 interpreter 에서 돌아 그 변이는 아무것도 넘기지 않는다. 변이가 뜻을 잃은 것이지 테스트가 무뎌진 것이 아니다. 같은
 뜻 ("Phase 3 가 도구에게 잠금을 넘긴다") 을 이 트리에서 `close_fds=False` 로 다시 쓰면
 `tests/test_visual_run_tools.py::test_phase3_tools_run_under_the_workdir_lock_and_hold_no_descriptor_of_it` 의 마지막
-단언 (`assert not any(e["holds_lock_fd"] for e in seen)`) 이 실패한다 [ran]. 이 commit 이 고친 그 테스트의 docstring
-이 말하는 대로다.
+단언 (`assert not any(e["holds_lock_fd"] for e in seen)`) 이 실패한다 [ran]. WP9 (`4a4d6bc`) 가 고친 그 테스트의
+docstring 이 말하는 대로다.
 
 지시서 §5.5 의 최소 목록 (V1 에 해당하는 것):
 
@@ -2425,7 +2451,7 @@ interpreter 에서 돌아 그 변이는 아무것도 넘기지 않는다. 변이
 | | 2a 삭제: `to_tls` 에서·centerline 에서·helper 에서 (WP6a) | `test_vt59_eval_geometry_diagnostic_refuses_a_gaussian_ply_without_a_frame_comment`, `test_vt60_centerline_extract_refuses_a_gaussian_ply_without_a_frame_comment`, `test_the_refusal_wording_is_the_one_section_12_2_records` |
 | | 2b 삭제: `eval geometry`·`eval register` (WP6b) | `tests/test_visual_reference.py::test_vt62_eval_geometry_diagnostic_refuses_a_sfm_internal_reference`, `::test_vt63_eval_register_refuses_a_sfm_internal_reference` |
 | `metric: false` 기록 생략 | `metric` 필드 삭제 (WP1a, 다시 씀); 없는 key 를 기본값으로 읽음 (batch 1 review `load-presence-dropped`); `"metric": 0` 을 받음 (`metric-exact-type-dropped`) | `tests/test_visual_records.py::test_vt21_the_saved_record_always_holds_metric_false_and_its_frame_and_unit`, `::test_vt21_a_file_without_a_defaulted_key_does_not_load`, `::test_vt21_a_constant_is_read_with_its_own_json_type` |
-| 시각용 문구에 단위 추가 | WP8: help 에 " m", record key 꼬리 `_m`, 화면 줄·배너 줄·거부 문구·프로파일 출처에 단위, option `--span-m`, choice `metric` (8 개, want/keep 대로) | `tests/test_visual_wording.py` 의 V-T7 테스트 (§12.3) |
+| 시각용 문구에 단위 추가 | WP8: help 에 " m", record key 꼬리 `_m`, 화면 줄·배너 줄·거부 문구·프로파일 출처에 단위, option `--span-m`, choice `metric` (8 개, want/keep 대로); batch 4 review: `profiles/__init__.py` 의 `--data-factor` 거부에 단위 (`profiles-refusal-unit`) | `tests/test_visual_wording.py` 의 V-T7 테스트 (§12.3) |
 | Theta preset 의 출처 기록 생략 | WP5 `preset-source-emptied`, `preset-source-without-unverified` | `tests/test_visual_theta.py::test_vt25_the_preset_is_the_contract_s_convention_and_says_it_is_unverified` |
 | (V-T50 의 반전 검출기) | WP7 `theta-az-sign-plus` (실제 ffmpeg·COLMAP 4.0.4), `scene-planar-pano-path` | `tests/test_visual_real.py::test_vt50_real_ffmpeg_and_colmap_then_the_library_trains_in_the_same_workdir[video360]` |
 | 런처 allowlist 밖 명령·`shell=True`·HOST·취소 시 자식 | V3 (V1 에는 런처가 없다) | — |
@@ -2462,8 +2488,8 @@ rms 0.58) 와 up 179.1° 로 실패했다. 등록 수와 점 수로는 거울상
 `registration.json` (6), `frameset/` 에 `export.json` (3), 모델 라벨을 지움 (6, 2a 문구로 바뀜), 라벨과 2a 를 함께
 지움 (6, exit 0: `mean A = nan m²`, `acc median=1000.0mm`).
 
-*V-T6 의 변이가 실제로 exit 0 에 닿는다 (D45).* R9 를 지운 사본 (이 commit 의 트리) 에서 시각용 모델에 `dataset
-centerline-extract` 는 `centerline length=10.0 m vertices=6 -> …/centerline.csv` 를 쓰고 exit 0 이다 (xyz
+*V-T6 의 변이가 실제로 exit 0 에 닿는다 (D45).* R9 를 지운 사본 (WP9 `4a4d6bc` 의 트리) 에서 시각용 모델에
+`dataset centerline-extract` 는 `centerline length=10.0 m vertices=6 -> …/centerline.csv` 를 쓰고 exit 0 이다 (xyz
 `SFM_INTERNAL` 사본은 `centerline length=88.6 m vertices=45`) [ran]. 대체 trainer 의 Gaussian 중심이 대체 SfM 의 점
 (x 방향으로 늘어남) 이라서다.
 
@@ -2479,12 +2505,13 @@ centerline-extract` 는 `centerline length=10.0 m vertices=6 -> …/centerline.c
 | 방향 max (τ_rot 0.95484°) | 0.200° (기록만) | 0.170° (forward 0.153°, up 0.170°) |
 | `rig_frames` | null | {frame_count 12, max_frame_size 8} (판정 없음; P10-14 이름, §12.7 의 probe 와 같음. P10-14 앞의 이름으로 돌린 첫 scratch probe 는 {96, 1}) |
 | `crop_intrinsics_drift` | null | 8 항목, record K 와 model K 가 같음 (fx = fy = 600) |
-| CLI (`--stop-after sfm`) 시간 | 80.0 s (CI 27–28 s) | 681.7 s (CI 354–362 s) |
+| CLI (`--stop-after sfm`) 시간 | 80.0 s (CI 네 실행 22.7–29.3 s) | 681.7 s (CI 네 실행 259.5–361.8 s) |
 
-CI 의 visual-real job 은 세 번 모두 통과했다: run `50070524307` (`ea4204c`, cold 20 분 47 초: apt 133 s, configure·build·
+CI 의 visual-real job 은 네 번 모두 통과했다: run `50070524307` (`ea4204c`, cold 20 분 47 초: apt 133 s, configure·build·
 install 649 s, 캐시 19.3 MB 저장), `50075817439` (`0cd9be5`, warm 9 분 49 초), `50089356084` (`4234fb6`, warm 7 분 42
-초). 세 실행의 video Sim(3) max 는 0.00544–0.00546 (0.093 τ), video360 은 0.00201–0.00365 (0.045–0.081 τ), 방향 max
-0.154–0.365°, `rig_frames` {12, 8} 이었다. CI 의 COLMAP 은 MKL 을 BLAS 로 찾았다. 도구가 없을 때의 동작: `colmap` 이
+초), `50111410309` (`4a4d6bc`, warm 9 분 43 초). 네 실행의 video Sim(3) max 는 0.00543–0.00546 (0.092–0.093 τ), 점
+9 946–9 970 개, video360 은 0.00201–0.00365 (0.045–0.081 τ), 점 48 899–49 227 개, 방향 max 0.154–0.365°,
+`rig_frames` {12, 8} 이었다. CI 의 COLMAP 은 MKL 을 BLAS 로 찾았다. 도구가 없을 때의 동작: `colmap` 이
 PATH 에 없으면 `-m visual_real` 은 2 failed (CLI exit 4 "colmap is required") 이지 skip 이 아니다 [ran, WP7].
 
 *측정 경로의 바이트 (§9 (a), 지시서 §4 V1 완료 조건; 계획의 측정 경로 동일성 검사).*
@@ -2513,8 +2540,28 @@ PATH 에 없으면 `-m visual_real` 은 2 failed (CLI exit 4 "colmap is required
 `docs/PHASE8_CONTRACT.md`·`docs/PHASE10_CONTRACT.md`·`docs/ARCHITECTURE.md`·`minegs/viz/formats/ply3dgs.py` 는 그대로.
 README 는 383 행 하나, ROADMAP 은 마지막 행 뒤의 더하기 하나. V1 테스트 파일에 skip·xfail·`importorskip` 없음, 테스트에
 더한 host 경로 없음. 금지 표현 grep (지시서 §1·§7.2 의 Theta·Windows 표현, "모든 metric 소비자가 거부" 의 영어 문구,
-§9 의 G1 성숙도 문구, §11 의 설계상 불가능 문구, G2·사람 gate 를 통과로 적는 줄) 은 이 commit 까지 더한 줄에서 0 건이다. 지시서 §1 이
-시각용 결과에 금지한 세 영어 낱말도 문서·CI·pyproject 의 더한 줄에 없다 (§12.2 의 정규식 인용은 낱말 그대로가 아니다).
+§9 의 G1 성숙도 문구, §11 의 설계상 불가능 문구, G2·사람 gate 를 통과로 적는 줄) 은 WP9 commit 까지 더한 줄에서
+0 건이다. 지시서 §1 이 시각용 결과에 금지한 세 영어 낱말도 문서·CI·pyproject 의 더한 줄에 없다 (§12.2 의 정규식
+인용은 낱말 그대로가 아니다).
+
+*batch 4 review (이 commit).* V1 테스트가 2 개 늘었다: 새
+`tests/test_visual_wording.py::test_vt7_the_literal_scan_reads_every_module_of_the_visual_package` 와 parametrize 경우
+`::test_vt7_every_message_of_the_visual_code_passes_both_guards[visual/profiles/__init__.py]`. 위의 수는 WP9 트리의
+것이고, 이 commit 의 트리에서 `-m "not viz and not visual_real"` 은 3079 passed, 1 skipped, 28 deselected, exit 0
+(21 분 39 초) 이다 (V1 의 core 테스트 1184). 두 테스트는 base 에서 같은 파일의 수집 ImportError 로 실패한다
+(k/K 1157/1186) [ran].
+* review 의 변이 (`--data-factor` 거부에 "…, a 2 m step …") 를 고치기 전 트리 (`4a4d6bc`) 에 넣으면 CLI 는 그 문구를
+  보이고 `tests/test_visual_wording.py` 는 53 passed 다 [ran].
+* 이 commit 의 트리에서 변이 4 개 (WP8 목록에 더함) 는 모두 기대한 테스트에서 실패했다 [ran]: `profiles-refusal-unit`
+  과 `profiles-refusal-phase8-word` (`--data-factor must be an integer before training`) →
+  `::test_vt7_every_message_of_the_visual_code_passes_both_guards[visual/profiles/__init__.py]`; 검사를 `glob` 으로
+  되돌림 → `::test_vt7_the_literal_scan_reads_every_module_of_the_visual_package`; 되돌림과 단위 변이를 함께 → 같은
+  테스트 (그때 module 별 경우는 단위를 보지 못하고 통과한다).
+* recipe 파일 (`.github/colmap-4.0.4.sh`): `check` 를 가짜 `colmap` 여덟으로 돌렸다 [ran]. banner 가 4.0.4·`Commit
+  9c23f69` (또는 더 긴 hash) 이고 `global_mapper` 가 있으면 exit 0, 다른 commit·`Commit Unknown`·7 자보다 짧은 hash·
+  4.0.3·4.0.40·`global_mapper` 없음은 exit 1 이다. 로컬 COLMAP 4.0.4 (같은 commit) 도 통과한다. `build` 는 stub
+  `git`·`cmake`·`ninja` 로 돌려 cmake 인자가 이전 YAML 과 같은 flag 임을 보았고, tag 의 commit 이 다르면 exit 1 이다.
+  실제 빌드는 key 가 바뀐 이 commit 의 push 에서 CI 가 한다 (cold).
 
 *실행하지 않은 것.* 브라우저 smoke (V1 에는 브라우저 화면이 없다), 실제 GPU 학습, Windows·WSL2, 실데이터, 사람 gate.
 
@@ -2556,7 +2603,9 @@ README 는 383 행 하나, ROADMAP 은 마지막 행 뒤의 더하기 하나. V1
 * **R20 의 e2e 결과는 시험하지 않았다.** `--through ingest` 가 시각용·comment 없는 Gaussian reference 를 이제 INGEST
   에서 거부하는 것 (§12.2 3, D38) 에는 테스트가 없어서 ROADMAP 행에 적지 않았다.
 * **§5.2 guard 가 잡지 못하는 것.** 숫자 없는 `area m2`, 따로 선 `m2`, camelCase key (`lengthMeters`). 목록 (§5.2) 을
-  바꾸는 일이라 V2 의 정규식 작업에 남겼다.
+  바꾸는 일이라 V2 의 정규식 작업에 남겼다. V-T7 의 literal 검사는 시각용 코드 (`minegs/visual/` 아래 전체와
+  `minegs/cli/visual.py`) 의 문구만 읽는다. 시각용 명령이 부르는 Phase 3·학습 코드가 내는 거부 (예: PATH 에 COLMAP
+  없음) 는 그 코드의 문구이고 이 검사 밖이다.
 * **O-16 (S6 위험).** 합성 clip 에서 실제 COLMAP 4.0.4 는 video 37/40 (점 9 946–9 971 개), video360 96/96 을 등록했다 (§12.5).
   실데이터에서는 돌리지 않았다.
 * **기존 테스트의 rich 줄바꿈 취약성.** `tests/test_depth_render.py::test_a_reference_cloud_in_the_wrong_frame_is_refused`
