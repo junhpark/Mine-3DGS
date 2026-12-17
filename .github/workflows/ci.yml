@@ -373,10 +373,13 @@ jobs:
           # tool, so a visual run directory is written by the library with stand-ins injected.
           # Every refusal is checked for its exit code and its reason (a typer usage error exits
           # 2 too), on the text with rich's line breaks folded, and leaves nothing behind.
-          has() { tr '\n' ' ' < "$1" | tr -s ' ' | grep -q -- "$2"; }
+          # Typer forces colour when GITHUB_ACTIONS is set and then writes an option name in
+          # its help as "-" and "-stop-after" with SGR codes between them, so codes are dropped.
+          plain() { sed 's/\x1b\[[0-9;]*m//g' "$@"; }
+          has() { plain "$1" | tr '\n' ' ' | tr -s ' ' | grep -q -- "$2"; }
           mkdir -p /tmp/p9/photos
           minegs visual --help > /tmp/p9/help.out
-          minegs visual run --help | tr -d '\n' | grep -q -- '--stop-after'
+          minegs visual run --help | plain | tr -d '\n' | grep -q -- '--stop-after'
           python -c "
           import numpy as np
           from PIL import Image

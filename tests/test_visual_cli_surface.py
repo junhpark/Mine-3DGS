@@ -38,6 +38,10 @@ from visual_fakes import build_inputs
 runner = CliRunner()
 
 _BOX = re.compile("[\u2500-\u257f]")
+#: SGR colour codes. Typer forces a colour terminal when GITHUB_ACTIONS / FORCE_COLOR /
+#: PY_COLORS is set, and its help then splits each option name such as "--kind" into "-" and
+#: "-kind" with codes between them (as tests/test_change_pair_cli.py notes).
+_SGR = re.compile(r"\x1b\[[0-9;]*m")
 
 #: §6: ``visual train FRAMESET_DIR SFM_DIR OUT_ROOT --profile {preview,full} [--data-factor
 #: {1,2,4}]``. (kind, name or option strings, required, flag)
@@ -85,7 +89,7 @@ RUN_PLAIN = {
 
 
 def _plain(text: str) -> str:
-    return " ".join(_BOX.sub(" ", text).split())
+    return " ".join(_BOX.sub(" ", _SGR.sub("", text)).split())
 
 
 def _listing(root: Path) -> dict[str, str | None]:
@@ -119,7 +123,7 @@ def _surface(cmd) -> list[tuple]:
 def _help_options(*command: str) -> set[str]:
     res = runner.invoke(app, ["visual", *command, "--help"])
     assert res.exit_code == 0, res.output
-    return set(re.findall(r"(?<![\w-])--[a-z][a-z-]*", res.output))
+    return set(re.findall(r"(?<![\w-])--[a-z][a-z-]*", _SGR.sub("", res.output)))
 
 
 # ---------------------------------------------------------------- the parameters

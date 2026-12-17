@@ -23,6 +23,7 @@ import inspect
 import json
 import math
 import os
+import re
 import shutil
 import signal
 import subprocess
@@ -75,6 +76,10 @@ runner = CliRunner()
 CONTENTION = "another minegs process is writing in"
 DAMAGED = "move or delete it, then run again"
 DIFFERS = "differs from this request"
+#: SGR colour codes. Typer forces a colour terminal when GITHUB_ACTIONS / FORCE_COLOR /
+#: PY_COLORS is set, and its help and usage panels then split option names such as "--kind"
+#: into "-" and "-kind" with codes between them (as tests/test_change_pair_cli.py notes).
+_SGR = re.compile(r"\x1b\[[0-9;]*m")
 
 
 def _folded(text: object) -> str:
@@ -82,8 +87,8 @@ def _folded(text: object) -> str:
 
 
 def _plain(text: str) -> str:
-    """CLI output with rich's box drawing removed and whitespace folded."""
-    return _folded("".join(" " if "\u2500" <= c <= "\u257f" else c for c in text))
+    """CLI output with colour codes and rich's box drawing removed and whitespace folded."""
+    return _folded("".join(" " if "\u2500" <= c <= "\u257f" else c for c in _SGR.sub("", text)))
 
 
 @pytest.fixture(autouse=True)

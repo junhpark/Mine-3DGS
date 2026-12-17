@@ -60,6 +60,10 @@ SOURCE_OF = {"video": "file", "image_set": "folder", "video360": "file"}
 FIXED_ID = "visual_20261217_abcdef"
 STAND_IN_LAST_LINE = "[stand_in_trainer] exiting with code 1 during training"
 _BOX = re.compile("[\u2500-\u257f]")
+#: SGR colour codes. Typer forces a colour terminal when GITHUB_ACTIONS / FORCE_COLOR /
+#: PY_COLORS is set, and its help and usage panels then split option names such as "--profile"
+#: into "-" and "-profile" with codes between them (as tests/test_change_pair_cli.py notes).
+_SGR = re.compile(r"\x1b\[[0-9;]*m")
 
 
 def _folded(text: object) -> str:
@@ -67,9 +71,9 @@ def _folded(text: object) -> str:
 
 
 def _plain(text: str) -> str:
-    """CLI output with rich's box drawing removed and whitespace folded (rich wraps and boxes
-    usage errors)."""
-    return _folded(_BOX.sub(" ", text))
+    """CLI output with colour codes and rich's box drawing removed and whitespace folded (rich
+    wraps and boxes usage errors)."""
+    return _folded(_BOX.sub(" ", _SGR.sub("", text)))
 
 
 @pytest.fixture(autouse=True)
@@ -358,8 +362,9 @@ def test_the_help_says_nothing_the_wording_guard_refuses():
     for argv in (["visual", "--help"], ["visual", "train", "--help"]):
         res = runner.invoke(app, argv)
         assert res.exit_code == 0, res.output
-        assert "metric" not in res.output.lower()
-        assert visual_violations([_plain(res.output), *res.output.splitlines()]) == []
+        text = _SGR.sub("", res.output)
+        assert "metric" not in text.lower()
+        assert visual_violations([_plain(text), *text.splitlines()]) == []
     assert "--data-factor" in _plain(runner.invoke(app, ["visual", "train", "--help"]).output)
 
 
