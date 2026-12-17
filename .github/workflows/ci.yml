@@ -38,7 +38,8 @@ jobs:
       - name: Format check
         run: ruff format --check .
       - name: "Tests (Phase 0A gate: synthetic dataset must pass the contract)"
-        run: pytest -m "not viz" --cov=minegs --cov-report=term-missing
+        # visual_real (real ffmpeg + COLMAP 4.0.4) runs in its own job below (PHASE9 §5.10)
+        run: pytest -m "not viz and not visual_real" --cov=minegs --cov-report=term-missing
       - name: CLI smoke
         run: |
           minegs --help
@@ -367,6 +368,65 @@ jobs:
           test "$rc2" -eq 2 || { echo "an export without --format exited $rc2, not 2"; exit 1; }
           test ! -e /tmp/p8/x.json
           echo 'phase 8 fail-closed smoke ok'
+          # Phase 9 (V1): the visual path as far as a runner without COLMAP, ffmpeg or a GPU can
+          # go (docs/PHASE9_CONTRACT.md §9 (d)). The command has no option that substitutes a
+          # tool, so a visual run directory is written by the library with stand-ins injected.
+          # Every refusal is checked for its exit code and its reason (a typer usage error exits
+          # 2 too), on the text with rich's line breaks folded, and leaves nothing behind.
+          has() { tr '\n' ' ' < "$1" | tr -s ' ' | grep -q -- "$2"; }
+          mkdir -p /tmp/p9/photos
+          minegs visual --help > /tmp/p9/help.out
+          minegs visual run --help | tr -d '\n' | grep -q -- '--stop-after'
+          python -c "
+          import numpy as np
+          from PIL import Image
+          rng = np.random.default_rng(9)
+          for i in range(6):
+              img = rng.integers(0, 256, (48, 64, 3), dtype=np.uint8)
+              Image.fromarray(img).save(f'/tmp/p9/photos/img_{i:02d}.png')"
+          minegs visual run --kind image_set --stop-after frameset -- /tmp/p9/photos /tmp/p9/wd \
+            > /tmp/p9/fs.out
+          has /tmp/p9/fs.out 'NOT METRIC' || { cat /tmp/p9/fs.out; exit 1; }
+          python -c "
+          from minegs.ingest.video.models import check_frameset, load_frameset
+          rec, root = load_frameset('/tmp/p9/wd/frameset')
+          check_frameset(rec, root)
+          assert rec.kind == 'image_set' and len(rec.images) == 6, (rec.kind, len(rec.images))
+          assert rec.extraction.method == 'none', rec.extraction
+          print('phase 9 visual frame set smoke ok')"
+          # no COLMAP here: exit 4, the reason, and no SfM directory left behind
+          rc=0
+          minegs visual run --kind image_set --stop-after sfm -- /tmp/p9/photos /tmp/p9/wd \
+            > /tmp/p9/sfm.out 2>&1 || rc=$?
+          { test "$rc" -eq 4 && has /tmp/p9/sfm.out "'colmap' is required for SfM"; } \
+            || { echo "visual run without COLMAP exited $rc:"; cat /tmp/p9/sfm.out; exit 1; }
+          test ! -e /tmp/p9/wd/sfm && test ! -e /tmp/p9/wd/sfm.partial \
+            || { echo 'a refused SfM stage left a directory'; exit 1; }
+          rc=0
+          minegs visual run --kind video --nadir-el-deg -30 --stop-after frameset -- \
+            /tmp/p9/photos/img_00.png /tmp/p9/wd2 > /tmp/p9/nadir.out 2>&1 || rc=$?
+          { test "$rc" -eq 2 && has /tmp/p9/nadir.out '--nadir-el-deg is only for --kind video360'; } \
+            || { echo "--nadir-el-deg on a video exited $rc:"; cat /tmp/p9/nadir.out; exit 1; }
+          rc=0
+          minegs visual run --kind image_set --fps 2 --stop-after frameset -- /tmp/p9/photos \
+            /tmp/p9/wd3 > /tmp/p9/fps.out 2>&1 || rc=$?
+          { test "$rc" -eq 2 && has /tmp/p9/fps.out '--fps is only for a video file'; } \
+            || { echo "--fps on a folder exited $rc:"; cat /tmp/p9/fps.out; exit 1; }
+          test ! -e /tmp/p9/wd2 && test ! -e /tmp/p9/wd3 \
+            || { echo 'a refused visual run created its work folder'; exit 1; }
+          python -c "
+          import sys; sys.path.insert(0, 'tests')
+          from visual_fakes import build_visual_run
+          wd, run_dir, rec = build_visual_run('/tmp/p9/lib', 'image_set')
+          assert rec.execution.real_training_execution is False
+          print(run_dir / rec.model.path)" > /tmp/p9/model.txt
+          rc=0
+          minegs eval sections "$(cat /tmp/p9/model.txt)" /tmp/syn/dataset --out /tmp/p9/sec.json \
+            > /tmp/p9/sec.out 2>&1 || rc=$?
+          { test "$rc" -eq 2 && has /tmp/p9/sec.out 'cannot evaluate a cloud in frame SFM_INTERNAL'; } \
+            || { echo "eval sections on a visual model exited $rc:"; cat /tmp/p9/sec.out; exit 1; }
+          test ! -e /tmp/p9/sec.json || { echo 'a refused evaluation wrote its output'; exit 1; }
+          echo 'phase 9 visual smoke ok'
 
   viz:
     # Phase 8 viewer: the real viser package, a 127.0.0.1 server and the signatures the adapter
@@ -390,6 +450,92 @@ jobs:
         env:
           MINEGS_REQUIRE_VIZ: "1"
         run: pytest -m viz
+
+  visual-real:
+    # Phase 9 V-T50 (docs/PHASE9_CONTRACT.md §5.10, §9 (b)): the real ffmpeg and the real COLMAP
+    # CLI (CPU) on synthetic clips the test renders and encodes; only the trainer is substituted.
+    # No Ubuntu package has a COLMAP with the global mapper (24.04 ships 3.9.1), so COLMAP 4.0.4
+    # (#10) is built from source with its doc/install.rst package list and cached by version and
+    # flags. apt runs every time: the cached binary links those shared libraries.
+    # MINEGS_REQUIRE_VISUAL_REAL=1 makes a missing tool, a COLMAP older than 4.0.4 or one
+    # without global_mapper a collection failure, never a skip.
+    runs-on: ubuntu-24.04  # pinned: the package list and the cache key assume 24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: apt (COLMAP 4.0.4 doc/install.rst dependencies, and ffmpeg)
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: |
+          start=$(date +%s)
+          sudo apt-get update
+          sudo -E apt-get install -y \
+            git cmake ninja-build build-essential \
+            libboost-program-options-dev libboost-graph-dev libboost-system-dev \
+            libeigen3-dev libopenimageio-dev openimageio-tools libmetis-dev \
+            libgoogle-glog-dev libgtest-dev libgmock-dev libsqlite3-dev libglew-dev \
+            qt6-base-dev libqt6opengl6-dev libqt6openglwidgets6 \
+            libcgal-dev libceres-dev libsuitesparse-dev libcurl4-openssl-dev libssl-dev \
+            libmkl-full-dev \
+            ffmpeg
+          # install.rst: Ubuntu's OpenImageIO CMake config wants the OpenCV include directory
+          sudo mkdir -p /usr/include/opencv4
+          echo "apt took $(( $(date +%s) - start )) s"
+      - name: COLMAP 4.0.4 (restore the cached install)
+        id: colmap-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/colmap-4.0.4
+          key: colmap-4.0.4-cpu-${{ runner.os }}-${{ runner.arch }}-ubuntu-24.04-flags-v1
+      - name: COLMAP 4.0.4 (CPU source build, on a cache miss)
+        if: steps.colmap-cache.outputs.cache-hit != 'true'
+        run: |
+          start=$(date +%s)
+          git clone --depth 1 --branch 4.0.4 https://github.com/colmap/colmap.git /tmp/colmap-src
+          # the tag must still name the commit the local 4.0.4 build was checked against
+          test "$(git -C /tmp/colmap-src rev-parse HEAD)" = 9c23f6942fe69962e06030905e77067c8673382f
+          # GUI, OpenGL, CUDA and tests off (§5.10); ccache and ONNX (learned features, unused
+          # by SIFT and the global mapper) off too. faiss and PoseLib come by FetchContent.
+          cmake -S /tmp/colmap-src -B /tmp/colmap-build -GNinja -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_INSTALL_PREFIX="$HOME/colmap-4.0.4" \
+            -DGUI_ENABLED=OFF -DOPENGL_ENABLED=OFF -DCUDA_ENABLED=OFF -DTESTS_ENABLED=OFF \
+            -DCCACHE_ENABLED=OFF -DONNX_ENABLED=OFF > /tmp/colmap-configure.log 2>&1 \
+            || { cat /tmp/colmap-configure.log; exit 1; }
+          grep -E 'Found (BLAS|LAPACK)|ONNX|Build type' /tmp/colmap-configure.log || true
+          echo "configure took $(( $(date +%s) - start )) s"
+          ninja -C /tmp/colmap-build install > /tmp/colmap-build.log 2>&1 \
+            || { tail -n 200 /tmp/colmap-build.log; exit 1; }
+          echo "COLMAP 4.0.4 configure + build + install took $(( $(date +%s) - start )) s on $(nproc) cores"
+      - name: COLMAP 4.0.4 (save the install to the cache)
+        if: steps.colmap-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/colmap-4.0.4
+          key: ${{ steps.colmap-cache.outputs.cache-primary-key }}
+      - name: Put COLMAP on PATH
+        run: echo "$HOME/colmap-4.0.4/bin" >> "$GITHUB_PATH"
+      - name: Tool versions (log)
+        run: |
+          command -v colmap ffmpeg
+          colmap -h > /tmp/colmap-h.txt 2>&1
+          head -n 2 /tmp/colmap-h.txt
+          colmap help > /tmp/colmap-help.txt 2>&1
+          grep -E '^\s*global_mapper\s*$' /tmp/colmap-help.txt
+          ffmpeg -version > /tmp/ffmpeg-version.txt 2>&1
+          head -n 1 /tmp/ffmpeg-version.txt
+      - name: Install (core + dev + e57 + export, CPU torch so every test module collects)
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev,e57,export]"
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - name: "visual_real tests (V-T50: real ffmpeg + COLMAP 4.0.4 on synthetic clips)"
+        env:
+          MINEGS_REQUIRE_VISUAL_REAL: "1"
+        run: pytest -m visual_real -v -s
 
   dockerfiles:
     # Lint both images explicitly (their names are Dockerfile.cpu / Dockerfile.gpu, which the
