@@ -74,6 +74,12 @@ def to_tls(pc: PointCloud, m, notes: list[str] | None = None) -> PointCloud:
     if pc.frame == "TLS_GLOBAL":
         return pc
     if pc.frame in ("LOCAL_METRIC", "UNKNOWN"):
+        if pc.frame == "UNKNOWN":
+            # No frame comment and a 3D Gaussian property: a trained model that lost its label,
+            # not a scanner cloud, so it is not assumed LOCAL_METRIC (Phase 9 §5.1 2a, R15).
+            from minegs.core.gaussian_ply import refuse_commentless_gaussians
+
+            refuse_commentless_gaussians(pc, "")
         if pc.frame == "UNKNOWN" and notes is not None:
             notes.append("PLY has no frame comment; assuming LOCAL_METRIC")
         return pc.transformed(m.T_tls_from_local, "TLS_GLOBAL")

@@ -222,10 +222,20 @@ def centerline_extract(
 ) -> None:
     """Extract a centerline from a TLS cloud (fallback when no design line exists, §10)."""
     from minegs.core.centerline import Centerline
+    from minegs.core.frames import Frame, require_metric_frame
+    from minegs.core.gaussian_ply import refuse_commentless_gaussians
     from minegs.core.pointcloud import read_ply
 
     def go() -> None:
         pc = read_ply(ply)
+        # An SfM reconstruction's own arbitrary-scale coordinates have no length (Phase 9 #15,
+        # R9). Only SFM_INTERNAL: require_metric_frame would also refuse SOURCE and the other
+        # frames this command has always read.
+        if pc.frame == Frame.SFM_INTERNAL.value:
+            require_metric_frame(pc.frame, str(ply))
+        # No frame comment and a 3D Gaussian property: not a scanner cloud, so not read as
+        # TLS_GLOBAL below (Phase 9 §5.1 2a, R16). Nothing is written.
+        refuse_commentless_gaussians(pc, str(ply))
         cl = Centerline.extract_from_points(
             pc.xyz, bin_m=bin_m, frame=pc.frame if pc.frame != "UNKNOWN" else "TLS_GLOBAL"
         )
