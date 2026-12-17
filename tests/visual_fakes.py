@@ -1588,3 +1588,51 @@ def plant_colmap_bin(sfm_dir: str | Path) -> Path:
     sparse = Path(sfm_dir) / "sparse" / "0"
     model = read_model(sparse)
     return write_model_binary(ColmapModel(model.cameras, model.images, model.points3D), sparse)
+
+
+# ---------------------------------------------------------------- WP4a: a whole ``visual run``
+
+
+def build_visual_run(
+    root: str | Path,
+    kind: str = "image_set",
+    *,
+    n: int = 3,
+    size: tuple[int, int] = (64, 48),
+    pano: tuple[int, int] = (256, 128),
+    sfm: StandInSfm | None = None,
+    trainer: StandInTrainer | None = None,
+    seed: int = 0,
+    **run_kw: Any,
+) -> tuple[Path, Path, VisualRunRecord]:
+    """A complete ``visual run`` made by the library ``visual_run`` into ``<root>/workdir``:
+    *n* textured frames (2:1 panoramas of size *pano* for video360) in ``<root>/source``, given
+    as a folder (image_set) or as the stand-in video ``<root>/clip.mp4`` with the copy extractor
+    (video, video360 with ``camera="theta"``); SfM ``sfm`` (default ``StandInSfm()``), trainer
+    ``trainer`` (default ``StandInTrainer()``), profile ``preview`` unless ``run_kw`` names one.
+    Returns (workdir, visual_dir, record)."""
+    from minegs.visual.run import visual_run
+
+    root = Path(root)
+    src = root / "source"
+    frame_size = pano if kind == "video360" else size
+    textured_frames(src, n, frame_size, equirect=kind == "video360", seed=seed)
+    kw: dict[str, Any] = {"profile": "preview", "echo": lambda _line: None, **run_kw}
+    if kind == "video360":
+        kw.setdefault("camera", "theta")
+    if kind == "image_set":
+        source: Path = src
+    else:
+        source = dummy_video(root / "clip.mp4")
+        kw.setdefault("extractor", copy_extractor(src))
+    result = visual_run(
+        source,
+        root / "workdir",
+        kind=kind,
+        sfm_executor=sfm if sfm is not None else StandInSfm(),
+        trainer_executor=trainer if trainer is not None else StandInTrainer(),
+        **kw,
+    )
+    if result.visual_dir is None or result.record is None:
+        raise RuntimeError(f"visual_run stopped at {list(result.stages)}; no visual run")
+    return result.workdir, result.visual_dir, result.record

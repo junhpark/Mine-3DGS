@@ -311,6 +311,40 @@ def _executor_name(executor: Any) -> str:
     return name
 
 
+def executor_runner(executor: TrainerExecutor | None) -> str:
+    """``execution.runner`` for this executor: ``"native"`` or ``"substituted_<name>"``; an
+    injected executor without a valid name is refused (nothing is written)."""
+    return "native" if executor is None else f"substituted_{_executor_name(executor)}"
+
+
+def require_cuda() -> bool:
+    """The native trainer's CUDA precondition (§5.3 9): the probe's True, else ``NoGpuError``."""
+    cuda = torch_cuda_available()
+    if cuda is not True:
+        why = "torch does not import here" if cuda is None else "torch.cuda.is_available() is False"
+        raise NoGpuError(
+            f"CUDA is not available ({why}): the native trainer needs a CUDA device "
+            f"({_REF} §5.3 9); nothing was written"
+        )
+    return cuda
+
+
+def pinned_trainer() -> tuple[Path, str]:
+    """The native trainer file and its sha256: located (``MINEGS_GSPLAT_TRAINER`` or the
+    installed gsplat), a file, and the pinned upstream one (§5.3 8, AD-9); else refused."""
+    script = locate_trainer(require=True)
+    if script is None or not script.is_file():
+        raise ContractError(f"the upstream trainer {script} is not a file; nothing was written")
+    sha = sha256_file(script)
+    if sha != UPSTREAM_TRAINER_SHA256:
+        raise ContractError(
+            f"{script} hashes to {sha}, not the pinned upstream trainer "
+            f"{UPSTREAM_TRAINER_SHA256} (gsplat v{PINNED_GSPLAT} examples/simple_trainer.py; "
+            f"{_REF} §5.3 8, AD-9); nothing was written"
+        )
+    return script, sha
+
+
 def prepare_visual_training(
     frameset_dir: str | Path,
     sfm_dir: str | Path,
@@ -321,10 +355,7 @@ def prepare_visual_training(
 ) -> PreparedTraining:
     """Read and check everything a visual run needs; write nothing (see the module text)."""
     prof = load_visual_profile(profile)
-    if trainer_executor is None:
-        runner = "native"
-    else:
-        runner = f"substituted_{_executor_name(trainer_executor)}"
+    runner = executor_runner(trainer_executor)
     rec_fs, fs_dir = load_frameset(frameset_dir)
     check_frameset(rec_fs, fs_dir)
     rec_sfm, sfm_root = load_sfm(sfm_dir)
@@ -343,31 +374,14 @@ def prepare_visual_training(
     sfm_block = _sfm_block(rec_fs, rec_sfm, sfm_root)
 
     native = trainer_executor is None
-    cuda = torch_cuda_available()
     if native:
-        if cuda is not True:
-            why = (
-                "torch does not import here"
-                if cuda is None
-                else "torch.cuda.is_available() is False"
-            )
-            raise NoGpuError(
-                f"CUDA is not available ({why}): the native trainer needs a CUDA device "
-                f"({_REF} §5.3 9); nothing was written"
-            )
-        script = locate_trainer(require=True)
-        if script is None or not script.is_file():
-            raise ContractError(f"the upstream trainer {script} is not a file; nothing was written")
-        sha = sha256_file(script)
-        if sha != UPSTREAM_TRAINER_SHA256:
-            raise ContractError(
-                f"{script} hashes to {sha}, not the pinned upstream trainer "
-                f"{UPSTREAM_TRAINER_SHA256} (gsplat v{PINNED_GSPLAT} examples/simple_trainer.py; "
-                f"{_REF} §5.3 8, AD-9); nothing was written"
-            )
+        cuda: bool | None = require_cuda()
+        script, sha = pinned_trainer()
     else:
-        script = locate_trainer(require=False)
-        sha = sha256_file(script) if script is not None and script.is_file() else None
+        cuda = torch_cuda_available()
+        found = locate_trainer(require=False)
+        script = found
+        sha = sha256_file(found) if found is not None and found.is_file() else None
     return PreparedTraining(
         rec_fs=rec_fs,
         fs_dir=fs_dir,
@@ -838,7 +852,10 @@ __all__ = [
     "SourceFacts",
     "TrainerExecutor",
     "clean_stale_visual_partials",
+    "executor_runner",
+    "pinned_trainer",
     "prepare_visual_training",
+    "require_cuda",
     "run_prepared_training",
     "source_facts_from_frameset",
     "train_visual",
