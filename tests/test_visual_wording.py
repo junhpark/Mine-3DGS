@@ -1,20 +1,45 @@
-"""Phase 9 V1 (WP1a): the visual wording guard (docs/PHASE9_CONTRACT.md §5.2), probe part of V-T7.
+"""Phase 9 V1: the visual wording guard (docs/PHASE9_CONTRACT.md §5.2) and V-T7's V1 part.
 
-The guard itself: every §5.2 pattern bites on a probe that only it catches, the contract's four
-probes are caught, keys are checked by pattern, unit tail and the Phase 8 words with only the
-key ``metric`` exempt, the two whitelist constants pass and are the only exemptions, and the
-Phase 8 guard is unchanged. The record, ``--help`` and console parts of V-T7 come with the
-commands.
+WP1a, the guard itself: every §5.2 pattern bites on a probe that only it catches, the contract's
+four probes are caught, keys are checked by pattern, unit tail and the Phase 8 words with only
+the key ``metric`` exempt, the two whitelist constants pass and are the only exemptions, and the
+Phase 8 guard is unchanged.
+
+WP8, the guard where V1 has visual strings: the ``visual.json`` of a visual run of each kind
+(every key, every minegs-written value), the ``--help`` of ``minegs visual``, ``visual train``
+and ``visual run``, what the two commands print when they succeed, and every message literal of
+the visual code. The exemptions are exact: the ``NOT_METRIC_BANNER`` line (a whole console line,
+nothing near it), and the option name ``--stop-after`` (§6 freezes it) taken out of the text that
+the Phase 8 words are checked against, and out of nothing else (D27).
 """
 
 from __future__ import annotations
 
+import ast
+import enum
 import json
 import re
+import typing
+from collections.abc import Iterable, Iterator
 from pathlib import Path
 
 import pytest
-from minegs.visual.records import VISUAL_FILE, VisualRunRecord, minegs_strings, record_keys
+import typer.main
+import typer.rich_utils
+from minegs.cli import visual as cli_visual
+from minegs.cli.main import app
+from minegs.core.provenance import sha256_file
+from minegs.ingest.video.models import load_frameset
+from minegs.ingest.video.sfm.models import load_sfm
+from minegs.visual import train as train_mod
+from minegs.visual.records import (
+    VISUAL_FILE,
+    VisualRunRecord,
+    find_visual_runs,
+    minegs_strings,
+    record_keys,
+)
+from minegs.visual.run import visual_run
 from minegs.viz import wording
 from minegs.viz.wording import (
     FORBIDDEN,
@@ -30,10 +55,19 @@ from minegs.viz.wording import (
     visual_unit_violations,
     visual_violations,
 )
+from typer.testing import CliRunner
 
-from visual_fakes import minimal_visual_tree
+from visual_fakes import (
+    StandInSfm,
+    StandInTrainer,
+    build_inputs,
+    build_visual_run,
+    minimal_visual_tree,
+    textured_frames,
+)
 
 PKG = Path(__file__).resolve().parents[1] / "minegs"
+runner = CliRunner()
 
 #: §5.2's list, as V1 writes it (recorded verbatim in the contract's §12.2).
 V1_PATTERNS = (
@@ -253,3 +287,362 @@ def test_korean_strings_without_a_unit_pass():
         "5분 12초",
     ]
     assert visual_violations(clean) == []
+
+
+# ---------------------------------------------------------------- WP8: V-T7 (V1) on the commands
+#
+# §5.2 "대상" as far as V1 has it: ``visual.json``, the ``--help`` of the ``visual`` group and its
+# two commands, and the commands' console. The verbatim values of a record (VERBATIM_PATHS: ids,
+# digests, times, versions, the input's own names) and of a console line (the paths the caller
+# gave, the ids) are the input's words and are set aside, never checked against the guard.
+
+KINDS = ("video", "video360", "image_set")
+#: Typer's help is rendered by rich at this fixed width: no line of the three helps wraps, so
+#: no option name, choice or sentence is split.
+HELP_WIDTH = 1024
+#: SGR colour codes (typer forces a colour terminal under GITHUB_ACTIONS, FORCE_COLOR or
+#: PY_COLORS) and rich's box drawing.
+_SGR = re.compile(r"\x1b\[[0-9;]*m")
+_BOX = re.compile("[\u2500-\u257f]")
+_OPTION = re.compile(r"(?<![\w-])--[a-z][a-z0-9-]*")
+#: The one token the Phase 8 words are not checked against (D27): §6 freezes this option name,
+#: and Phase 8's ``\bafter\b`` matches it. Every §5.2 pattern still reads it.
+PHASE8_EXEMPT_TOKEN = "--stop-after"
+#: Keys of a record that are not minegs' words: COLMAP's option names (§5.4), held verbatim.
+FOREIGN_KEY_HOLDERS = {("sfm", "options", "extra")}
+
+
+def _folded(text: object) -> str:
+    return " ".join(str(text).split())
+
+
+def _flat(text: str) -> str:
+    """Help or console text as the guard reads it: colour codes and box drawing removed,
+    whitespace folded."""
+    return _folded(_BOX.sub(" ", _SGR.sub("", text)))
+
+
+def _phase8_view(text: str) -> str:
+    """The text the Phase 8 words are checked against: ``text`` without the whole-token
+    occurrences of PHASE8_EXEMPT_TOKEN, and nothing else removed."""
+    return " ".join(t for t in text.split() if t != PHASE8_EXEMPT_TOKEN)
+
+
+def _every_key(node: object, at: tuple[str, ...] = ()) -> Iterator[str]:
+    """Every key of a JSON document at every depth (verbatim values included), except the keys
+    of FOREIGN_KEY_HOLDERS."""
+    if isinstance(node, dict):
+        for k, v in node.items():
+            if at not in FOREIGN_KEY_HOLDERS:
+                yield k
+            yield from _every_key(v, (*at, k))
+    elif isinstance(node, list):
+        for v in node:
+            yield from _every_key(v, (*at, "[]"))
+
+
+@pytest.fixture(autouse=True)
+def _no_host_trainer(tmp_path, monkeypatch):
+    """Host-independent: no upstream trainer file and no GPU selection of the host is seen."""
+    monkeypatch.setenv("MINEGS_GSPLAT_TRAINER", str(tmp_path / "no_such_trainer.py"))
+    monkeypatch.delenv("CUDA_VISIBLE_DEVICES", raising=False)
+
+
+def _assert_record_passes(raw: dict) -> None:
+    """V-T7 on one ``visual.json``: the guard's view (every key, every minegs-written value)
+    passes §5.2 and the Phase 8 words, and so does every key of the file at every depth."""
+    keys, strings = record_keys(raw), minegs_strings(raw)
+    assert raw["metric"] is False and "metric" in keys
+    assert visual_key_violations(keys) == []
+    assert visual_violations(strings) == []
+    assert violations(strings) == []
+    every = list(_every_key(raw))
+    assert set(keys) <= set(every)
+    assert visual_key_violations(every) == []
+    # The view is not empty by accident: each block's minegs-written words are in it.
+    for key in ("purpose", "frame", "unit", "source", "sfm", "trainer_input", "trainer"):
+        assert key in keys, key
+    for key in ("execution", "model", "display", "claims", "provenance", "argv", "runner"):
+        assert key in keys, key
+    for value in (
+        VISUAL_RUN_PURPOSE,
+        "SFM_INTERNAL",
+        "arbitrary",
+        raw["source"]["kind"],
+        raw["sfm"]["backend"],
+        raw["trainer_input"]["sparse_source"],
+        "<python>",
+        raw["execution"]["runner"],
+        raw["display"]["method"],
+        *raw["trainer"]["profile"]["sources"],
+    ):
+        assert value in strings, value
+
+
+@pytest.mark.parametrize("kind", KINDS)
+def test_vt7_the_record_of_a_visual_run_passes_both_guards(tmp_path, kind):
+    """``visual.json`` of a library ``visual run`` of each kind, with the blocks that kind fills:
+    the 360 run with COLMAP's rig frames (``sfm.rig_frames``), the crop drift and the THETA
+    preset; the others with a downscaled trainer input (factor 4)."""
+    sfm = StandInSfm(frames="rig_config") if kind == "video360" else StandInSfm()
+    n = 2 if kind == "video360" else 3  # two panoramas are 16 crops of 1200 x 1200
+    _wd, run_dir, rec = build_visual_run(tmp_path, kind, n=n, sfm=sfm)
+    raw = json.loads((run_dir / VISUAL_FILE).read_text(encoding="utf-8"))
+    _assert_record_passes(raw)
+    keys, strings = record_keys(raw), minegs_strings(raw)
+    if kind == "video360":
+        assert rec.sfm.rig_frames is not None and rec.trainer_input.crop_intrinsics_drift
+        for key in ("rig_frames", "frame_count", "max_frame_size", "record_K", "model_K"):
+            assert key in keys, key
+        for key in ("pano_convention", "camera_preset", "preset_status", "projection_evidence"):
+            assert key in keys, key
+        assert {"theta", "unverified", "absent"} <= set(strings)
+    else:
+        assert rec.trainer_input.data_factor == 4
+        assert raw["trainer_input"]["downscale"]["rule"] in strings
+        assert raw["trainer_input"]["downscale"]["folder"] in strings
+
+
+@pytest.fixture
+def help_text(monkeypatch):
+    """``help_text(*command)`` -> the ``--help`` output of ``minegs *command`` rendered at
+    HELP_WIDTH, colour codes removed (box drawing kept: ``_flat`` removes it)."""
+    monkeypatch.setattr(typer.rich_utils, "MAX_WIDTH", HELP_WIDTH)
+
+    def _help(*command: str) -> str:
+        res = runner.invoke(app, [*command, "--help"])
+        assert res.exit_code == 0, res.output
+        return _SGR.sub("", res.output)
+
+    return _help
+
+
+def _visual_group():
+    return typer.main.get_command(app).commands["visual"]
+
+
+HELPS = {"visual": ("visual",), "train": ("visual", "train"), "run": ("visual", "run")}
+
+
+def _words_of(command: tuple[str, ...]) -> list[str]:
+    """What the help of ``command`` must show: each option name of the command and each choice
+    (the values of the Enum a parameter is typed by), or for the group, each command name."""
+    group = _visual_group()
+    if command == ("visual",):
+        return list(group.commands)
+    cmd = group.commands[command[-1]]
+    words = [o for p in cmd.params if p.param_type_name == "option" for o in p.opts]
+    hints = typing.get_type_hints(getattr(cli_visual, command[-1]))
+    for hint in hints.values():
+        for one in typing.get_args(hint) or (hint,):
+            if isinstance(one, type) and issubclass(one, enum.Enum):
+                words += [m.value for m in one]
+    return words
+
+
+@pytest.mark.parametrize("name", list(HELPS))
+def test_vt7_the_help_passes_section_5_2_over_every_token(help_text, name):
+    """§5.2's patterns over the whole help, unmodified: the description, every option name,
+    choice, metavar and default. The help is one line per row at HELP_WIDTH (each parameter's
+    help is found whole on one line), and it never says "metric" (D43)."""
+    raw = help_text(*HELPS[name])
+    flat = _flat(raw)
+    for word in _words_of(HELPS[name]):
+        assert word in flat, word
+    if name != "visual":
+        lines = raw.splitlines()
+        for p in _visual_group().commands[name].params:
+            if p.help:
+                assert any(p.help in ln for ln in lines), p.help  # not wrapped
+    assert "metric" not in flat.lower()
+    assert visual_unit_violations([flat]) == []
+    assert visual_unit_violations(raw.splitlines()) == []
+
+
+@pytest.mark.parametrize("name", list(HELPS))
+def test_vt7_the_help_passes_the_phase8_words_without_only_stop_after(help_text, name):
+    """The Phase 8 words over the same text with the one frozen option name taken out (D27);
+    both the Phase 8 guard as it is and the visual guard's Hangul- and underscore-aware reading
+    of it."""
+    view = _phase8_view(_flat(help_text(*HELPS[name])))
+    assert violations([view]) == []
+    assert visual_violations([view]) == []
+
+
+@pytest.mark.parametrize("name", list(HELPS))
+def test_vt7_the_phase8_exemption_takes_out_exactly_the_one_option_name(help_text, name):
+    """D27 is exact: the view the Phase 8 words read is the help's token list without the
+    tokens equal to ``--stop-after``, every other option name kept; ``--stop-after`` is in
+    ``visual run``'s help only, once; and it is the only reason that help hits a Phase 8 word."""
+    flat = _flat(help_text(*HELPS[name]))
+    view = _phase8_view(flat)
+    tokens = flat.split()
+    assert view.split() == [t for t in tokens if t != PHASE8_EXEMPT_TOKEN]
+    assert set(_OPTION.findall(view)) == set(_OPTION.findall(flat)) - {PHASE8_EXEMPT_TOKEN}
+    want = 1 if name == "run" else 0
+    assert tokens.count(PHASE8_EXEMPT_TOKEN) == flat.count(PHASE8_EXEMPT_TOKEN) == want
+    hits = [m.group() for m in FORBIDDEN.finditer(flat)]
+    assert hits == ["after"] * want
+    assert violations([flat]) == ([flat] if want else [])
+
+
+def test_the_visual_group_help_names_its_two_commands_and_passes_both_guards(help_text):
+    """The group's one-line help (``minegs --help`` and ``minegs visual --help``) ends with the
+    group's commands, in the order the group lists them, and says nothing either guard refuses."""
+    group = _visual_group()
+    lead, sep, listed = group.help.rpartition(": ")
+    assert sep and listed.split(", ") == list(group.commands) == ["train", "run"]
+    assert lead == "visual-only 3DGS in SfM coordinates (arbitrary scale), for display"
+    assert visual_violations([group.help]) == [] and violations([group.help]) == []
+    for command in ((), ("visual",)):
+        assert group.help in _flat(help_text(*command)), command
+
+
+def _console_rest(output: str, verbatim: Iterable[str]) -> list[str]:
+    """A successful command's console lines without the banner and with the verbatim
+    substrings replaced. The banner is exempt only as a whole line: exactly one, the last."""
+    lines = [ln for ln in output.splitlines() if ln.strip()]
+    assert lines and _folded(lines[-1]) == NOT_METRIC_BANNER, output
+    assert [_folded(ln) for ln in lines].count(NOT_METRIC_BANNER) == 1, output
+    rest = [ln for ln in lines if _folded(ln) != NOT_METRIC_BANNER]
+    for v in sorted({str(v) for v in verbatim}, key=len, reverse=True):
+        rest = [ln.replace(v, "<verbatim>") for ln in rest]
+    return rest
+
+
+def _assert_console_passes(rest: list[str]) -> None:
+    assert rest
+    assert visual_violations(rest) == []
+    assert violations(rest) == []
+
+
+_FIXTURE_TRAINER = "# fixture trainer file: its digest stands for the pinned upstream one\n"
+
+
+@pytest.fixture
+def native(tmp_path, monkeypatch):
+    """The native route on a CPU host, in process (the CLI substitutes nothing): a fixture
+    trainer file in ``tmp_path`` is the pinned one, CUDA is reported available, gsplat is
+    absent, and ``NativeTrainer`` is a recorder that hands the command to a StandInTrainer."""
+    script = tmp_path / "trainer_file" / "simple_trainer.py"
+    script.parent.mkdir()
+    script.write_text(_FIXTURE_TRAINER, encoding="utf-8")
+    monkeypatch.setenv("MINEGS_GSPLAT_TRAINER", str(script))
+    monkeypatch.setattr(train_mod, "UPSTREAM_TRAINER_SHA256", sha256_file(script))
+    monkeypatch.setattr(train_mod, "torch_cuda_available", lambda: True)
+    monkeypatch.setattr(train_mod, "gsplat_version", lambda: None)
+    monkeypatch.setattr(train_mod, "cuda_gpu_model", lambda: None)
+    stand_in = StandInTrainer()
+
+    class Recorder:
+        name = "native"
+
+        def __call__(self, argv, env, log_path):
+            return stand_in(argv, env, log_path)
+
+    monkeypatch.setattr(train_mod, "NativeTrainer", Recorder)
+    return stand_in
+
+
+@pytest.mark.parametrize(("kind", "source"), [("video", "file"), ("image_set", "folder")])
+def test_vt7_what_visual_train_prints_passes_both_guards(tmp_path, native, kind, source):
+    """``visual train`` through the native route: its lines, the banner last, and the record
+    it wrote pass both guards."""
+    fs, sfm = build_inputs(tmp_path / "inputs", kind, source=source)
+    out = tmp_path / "out"
+    res = runner.invoke(app, ["visual", "train", str(fs), str(sfm), str(out), "--profile", "full"])
+    assert res.exit_code == 0, res.output
+    ((rec, run_dir),) = find_visual_runs(out)
+    assert rec.execution.runner == "native" and len(native.calls) == 1
+    rest = _console_rest(res.output, [tmp_path, tmp_path.resolve(), rec.visual_id])
+    assert len(rest) == 3 and "<verbatim>" in rest[0]
+    _assert_console_passes(rest)
+    _assert_record_passes(json.loads((run_dir / VISUAL_FILE).read_text(encoding="utf-8")))
+
+
+def test_vt7_what_visual_run_prints_passes_both_guards(tmp_path, native):
+    """``visual run`` on a photo folder: up to the frame set (needs no tool), then, with the SfM
+    stage completed by the library and the SfM stand-in, to the train stage through the native
+    route, then again (every stage skipped). Each time the lines and the banner last."""
+    src = tmp_path / "photos"
+    textured_frames(src, 3, (64, 48))
+    wd = tmp_path / "workdir"
+    argv = ["visual", "run", str(src), str(wd), "--kind", "image_set"]
+    first = runner.invoke(app, [*argv, "--stop-after", "frameset"])
+    assert first.exit_code == 0, first.output
+    visual_run(src, wd, kind="image_set", stop_after="sfm", sfm_executor=StandInSfm())
+    second = runner.invoke(app, [*argv, "--profile", "preview"])
+    assert second.exit_code == 0, second.output
+    third = runner.invoke(app, [*argv, "--profile", "preview"])
+    assert third.exit_code == 0, third.output
+    ((rec, run_dir),) = find_visual_runs(wd / "visual")
+    ids = [load_frameset(wd / "frameset")[0].frameset_id, load_sfm(wd / "sfm")[0].sfm_id]
+    verbatim = [tmp_path, tmp_path.resolve(), rec.visual_id, *ids]
+    shown = [_console_rest(r.output, verbatim) for r in (first, second, third)]
+    assert [len(s) for s in shown] == [1, 5, 5]
+    assert shown[0][0].startswith("frameset: written <verbatim>")
+    assert [ln.split(":")[0] for ln in shown[1][:3]] == ["frameset", "sfm", "train"]
+    assert shown[1][2].startswith("train: written <verbatim>")
+    assert shown[2][2].startswith("train: skipped, <verbatim>")
+    for rest in shown:
+        _assert_console_passes(rest)
+    assert len(native.calls) == 1
+    _assert_record_passes(json.loads((run_dir / VISUAL_FILE).read_text(encoding="utf-8")))
+
+
+def test_vt7_what_a_theta_run_prints_passes_both_guards(tmp_path):
+    """``visual run --kind video360 --camera theta`` on a panorama folder, up to the frame set:
+    the preset line (unverified, and what projection evidence was not found) passes too."""
+    src = tmp_path / "panoramas"
+    textured_frames(src, 1, (256, 128), equirect=True)
+    wd = tmp_path / "workdir"
+    argv = ["visual", "run", str(src), str(wd), "--kind", "video360", "--camera", "theta"]
+    res = runner.invoke(app, [*argv, "--stop-after", "frameset"])
+    assert res.exit_code == 0, res.output
+    fs_id = load_frameset(wd / "frameset")[0].frameset_id
+    rest = _console_rest(res.output, [tmp_path, tmp_path.resolve(), fs_id])
+    assert len(rest) == 2 and rest[1].startswith("camera preset theta (unverified preset)")
+    _assert_console_passes(rest)
+
+
+def _message_literals(path: Path) -> list[str]:
+    """Every string literal of a module but its docstrings (``--help`` shows the commands'
+    docstrings; the help tests read those) and pydantic's ``mode=`` argument of
+    ``model_validator``/``field_validator`` (an argument, not a word minegs says)."""
+    tree = ast.parse(path.read_text(encoding="utf-8"))
+    skip: set[int] = set()
+    for node in ast.walk(tree):
+        body = getattr(node, "body", None)
+        if (
+            isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef))
+            and body
+            and isinstance(body[0], ast.Expr)
+            and isinstance(body[0].value, ast.Constant)
+        ):
+            skip.add(id(body[0].value))
+        if (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Name)
+            and node.func.id in ("model_validator", "field_validator")
+        ):
+            skip.update(id(k.value) for k in node.keywords if k.arg == "mode")
+    return [
+        n.value
+        for n in ast.walk(tree)
+        if isinstance(n, ast.Constant) and isinstance(n.value, str) and id(n) not in skip
+    ]
+
+
+VISUAL_CODE = [*sorted((PKG / "visual").glob("*.py")), PKG / "cli" / "visual.py"]
+
+
+@pytest.mark.parametrize("path", VISUAL_CODE, ids=lambda p: p.relative_to(PKG).as_posix())
+def test_vt7_every_message_of_the_visual_code_passes_both_guards(path):
+    """Beyond a successful run: whatever the visual commands can print, refusals included, is
+    built from these literals. §5.2 over all of them; the Phase 8 words over all but the option
+    name ``--stop-after`` (D27), which only ``minegs/cli/visual.py`` holds, once."""
+    strings = _message_literals(path)
+    assert visual_unit_violations(strings) == []
+    exempt = [s for s in strings if s == PHASE8_EXEMPT_TOKEN]
+    assert len(exempt) == (1 if path == PKG / "cli" / "visual.py" else 0)
+    assert visual_violations([s for s in strings if s != PHASE8_EXEMPT_TOKEN]) == []

@@ -62,7 +62,7 @@ app.add_typer(
 app.add_typer(
     visual.app,
     name="visual",
-    help="visual-only 3DGS in SfM coordinates (arbitrary scale), for display: train",
+    help="visual-only 3DGS in SfM coordinates (arbitrary scale), for display: train, run",
 )
 
 
