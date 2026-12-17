@@ -221,8 +221,9 @@ def test_the_full_profile_trains_to_its_own_last_step(make, tmp_path):
 
 def test_a_360_run_records_colmap_s_frame_list(make, tmp_path):
     """#13: with a ``frames.txt`` beside the SfM model (COLMAP 4.0 writes one), a 360 run records
-    its frame count and largest frame; recorded only."""
-    fs, sfm = make("video360", sfm=StandInSfm(frames="per_pano"))
+    its frame count and largest frame; recorded only. The stand-in groups frames by COLMAP's rule
+    under the rig config's prefix, so since P10-14 each kept panorama's crops are one frame."""
+    fs, sfm = make("video360", sfm=StandInSfm(frames="rig_config"))
     rec, _, _ = _train(fs, sfm, tmp_path / "out")
     assert rec.sfm.rig_frames is not None
     assert rec.sfm.rig_frames.model_dump() == {"frame_count": 3, "max_frame_size": 8}

@@ -13,7 +13,9 @@ from __future__ import annotations
 
 import ast
 import copy
+import json
 import os
+import posixpath
 import re
 import shutil
 from dataclasses import dataclass
@@ -53,15 +55,18 @@ from minegs.visual.trainer_input import (
 from minegs.visual.up_axis import estimate_up_axis
 from minegs.viz.wording import visual_key_violations, visual_violations
 
+from test_phase3_crop_rig import colmap_frames
 from visual_fakes import (
     STAND_IN_RING,
     StandInSfm,
     build_inputs,
+    colmap_rig_frames,
     dummy_video,
     plant_bin_component,
     plant_cameras_bin,
     textured_frames,
     tiny_model,
+    view_directory_rig_config,
 )
 
 
@@ -183,6 +188,103 @@ def test_stand_in_sfm_gives_crops_their_rig_cameras(make):
         assert (cam.width, cam.height) == (crop.width, crop.height)
         assert np.allclose(cam.params, crop.camera_params(), rtol=1e-9)
     assert np.allclose(estimate_up_axis(model).rotation, np.eye(3), atol=1e-9)
+
+
+def test_stand_in_sfm_groups_rig_frames_as_colmap_does(make):
+    """The stand-in's ``rigs.txt``/``frames.txt`` follow COLMAP 4's ``ApplyRigConfig`` over the
+    rig config ``run_sfm`` wrote. With Phase 3's crop names and prefix (P10-14 b) each frame holds
+    exactly the crops of one panorama, by ``crops[].parent_frame`` rather than by name, and each
+    crop's pose is its sensor's ``cam_from_rig`` after its frame's ``rig_from_world``. With the
+    prefix cut back to ``<view>/`` (before P10-14) every crop is a frame of its own, and the
+    digest-covered model is the same."""
+    inp = make("video360", sfm={"frames": "rig_config"})
+    assert inp.rec_sfm.options["rig_config"] == "rig_config.json"
+    config = json.loads((inp.sfm / "rig_config.json").read_text(encoding="utf-8"))
+    views = [v.name for v in STAND_IN_RING.crops()]
+    assert [c["image_prefix"] for c in config[0]["cameras"]] == [f"{v}/{v}_" for v in views]
+    model = read_model(inp.sfm / "sparse" / "0")
+    images = model.images
+    names = [images[i].name for i in sorted(images)]
+    panoramas: dict[str, set[str]] = {}
+    for crop in inp.rec_fs.crops:
+        panoramas.setdefault(crop.parent_frame, set()).add(crop.name)
+    assert len(panoramas) == 3 and {len(v) for v in panoramas.values()} == {len(views)}
+    frames = [{images[i].name for _cid, i in f.image_ids} for f in model.frames.values()]
+    assert sorted(map(sorted, frames)) == sorted(map(sorted, panoramas.values()))
+
+    (rig,) = model.rigs.values()
+    camera_of = {posixpath.dirname(images[i].name): images[i].camera_id for i in images}
+    ref = next(c for c in config[0]["cameras"] if c.get("ref_sensor"))
+    assert rig.sensors[0].sensor_from_rig is None
+    assert rig.sensors[0].camera_id == camera_of[posixpath.dirname(ref["image_prefix"])]
+    assert sorted(s.camera_id for s in rig.sensors) == sorted(model.cameras)
+    sensor = {s.camera_id: s.sensor_from_rig for s in rig.sensors}
+    for f in model.frames.values():
+        assert f.rig_id == rig.id
+        for cid, iid in f.image_ids:
+            assert cid == images[iid].camera_id
+            pose = f.rig_from_world if sensor[cid] is None else sensor[cid] @ f.rig_from_world
+            # each pose went through the TXT model's 10 significant digits (colmap_io._fmt)
+            assert np.allclose(pose.matrix(), images[iid].cam_from_world.matrix(), atol=1e-8)
+
+    # The stand-in's rule is the one tests/test_phase3_crop_rig.py states for COLMAP.
+    groups, hits = colmap_rig_frames(config, names)
+    assert (groups, hits) == colmap_frames(config, names)
+    assert [set(g) for g in groups.values()] == frames
+    assert hits == [3] * len(views)
+
+    bare = make("video360", sfm={"frames": "view_directory"})
+    assert bare.rec_sfm.model_sha256 == inp.rec_sfm.model_sha256
+    bare_model = read_model(bare.sfm / "sparse" / "0")
+    bare_frames = [[i for _c, i in f.image_ids] for f in bare_model.frames.values()]
+    assert sorted(bare_frames) == [[i] for i in sorted(images)]
+    old = view_directory_rig_config(config)
+    assert [c["image_prefix"] for c in old[0]["cameras"]] == [f"{v}/" for v in views]
+    assert colmap_rig_frames(old, names) == colmap_frames(old, names)
+    assert [len(g) for g in colmap_rig_frames(old, names)[0].values()] == [1] * len(names)
+
+    video = make("video", sfm={"frames": "rig_config"})
+    video_model = read_model(video.sfm / "sparse" / "0")
+    assert [len(r.sensors) for r in video_model.rigs.values()] == [1]
+    assert [[i] for i in sorted(video_model.images)] == [
+        [i for _c, i in f.image_ids] for f in video_model.frames.values()
+    ]
+    with pytest.raises(ValueError, match="frames 'per_pano'"):
+        StandInSfm(frames="per_pano")
+
+
+@pytest.mark.parametrize(
+    ("rig_config", "names", "frames"),
+    [
+        # the frame name is what follows the *last* occurrence of the prefix (rfind)
+        (
+            [{"cameras": [{"image_prefix": "a/a_"}]}],
+            ["a/a_a/a_x.png", "a/a_x.png"],
+            {(0, "x.png"): ["a/a_a/a_x.png", "a/a_x.png"]},
+        ),
+        # an empty prefix starts no name; an image no camera holds is a frame of its own
+        (
+            [{"cameras": [{"image_prefix": ""}, {"image_prefix": "b/"}]}],
+            ["x.png", "b/x.png", "c/x.png"],
+            {(0, "x.png"): ["b/x.png"], (None, "x.png"): ["x.png"], (None, "c/x.png"): ["c/x.png"]},
+        ),
+        # each rig keeps its own frame map, in frame-name order
+        (
+            [{"cameras": [{"image_prefix": "a/"}]}, {"cameras": [{"image_prefix": "b/"}]}],
+            ["b/2.png", "a/2.png", "a/1.png", "b/1.png"],
+            {
+                (0, "1.png"): ["a/1.png"],
+                (0, "2.png"): ["a/2.png"],
+                (1, "1.png"): ["b/1.png"],
+                (1, "2.png"): ["b/2.png"],
+            },
+        ),
+    ],
+)
+def test_the_stand_in_frame_rule_is_colmaps(rig_config, names, frames):
+    groups, hits = colmap_rig_frames(rig_config, names)
+    assert groups == frames and list(groups) == list(frames)
+    assert (groups, hits) == colmap_frames(rig_config, names)
 
 
 def test_stand_in_sfm_records_its_calls_and_can_fail(tmp_path):
@@ -557,7 +659,7 @@ def test_a_write_failure_is_a_contract_error(make, monkeypatch):
 
 @pytest.mark.parametrize("kind", ["video", "video360"])
 def test_vt53_colmaps_bin_is_never_what_the_trainer_reads(make, kind):
-    inp = make(kind, sfm={"frames": "per_pano"} if kind == "video360" else {})
+    inp = make(kind, sfm={"frames": "rig_config"} if kind == "video360" else {})
     sparse = inp.sfm / "sparse" / "0"
     txt = read_model(sparse)
     planted = [999.0, 1.0, 2.0] if kind == "video" else [999.0, 998.0, 1.0, 2.0]
@@ -775,12 +877,14 @@ def test_the_facts_are_the_records_trainer_input_block(make, kind, factor):
 
 
 def test_rig_frames_reads_colmaps_frame_list_for_360_only(make):
-    per_pano = make("video360", sfm={"frames": "per_pano"})
+    """One frame per panorama under the rig config's prefix (P10-14), one per crop under the
+    bare view directory (§2.1 A4): the count is read off ``frames.txt``, not off the frame set."""
+    per_pano = make("video360", sfm={"frames": "rig_config"})
     assert rig_frames(per_pano.sfm, per_pano.rec_sfm, kind="video360") == {
         "frame_count": 3,
         "max_frame_size": 8,
     }
-    per_image = make("video360", sfm={"frames": "per_image"})
+    per_image = make("video360", sfm={"frames": "view_directory"})
     assert rig_frames(per_image.sfm, per_image.rec_sfm, kind="video360") == {
         "frame_count": 24,
         "max_frame_size": 1,
@@ -788,7 +892,7 @@ def test_rig_frames_reads_colmaps_frame_list_for_360_only(make):
     absent = make("video360")
     assert not (absent.sfm / "sparse" / "0" / "frames.txt").exists()
     assert rig_frames(absent.sfm, absent.rec_sfm, kind="video360") is None
-    video = make("video", sfm={"frames": "per_image"})
+    video = make("video", sfm={"frames": "rig_config"})
     assert (video.sfm / "sparse" / "0" / "frames.txt").is_file()
     assert rig_frames(video.sfm, video.rec_sfm, kind="video") is None
     assert rig_frames(video.sfm, video.rec_sfm, kind="image_set") is None
@@ -799,7 +903,7 @@ def test_rig_frames_reads_colmaps_frame_list_for_360_only(make):
     ["7 1 1 0 0 0 0 0 0 2 CAMERA 1 1", "7 1 1 0 0 0 0 0 0 x", "7 1 1 0", "7 1 1 0 0 0 0 0 0 -1"],
 )
 def test_a_frame_list_that_does_not_parse_is_refused(make, line):
-    inp = make("video360", sfm={"frames": "per_pano"})
+    inp = make("video360", sfm={"frames": "rig_config"})
     frames = inp.sfm / "sparse" / "0" / "frames.txt"
     with open(frames, "a", encoding="utf-8") as f:
         f.write(line + "\n")
@@ -833,8 +937,10 @@ def test_a_drifted_crop_focal_is_recorded_not_refused(make):
 
 
 def test_an_unregistered_view_has_no_drift_entry(make):
-    view = [f"p0y03/v_{i:06d}_p0y03.png" for i in (1, 2, 3)]
+    view = [f"p0y03/p0y03_v_{i:06d}.png" for i in (1, 2, 3)]  # Phase 3's crop names (P10-14)
     inp = make("video360", sfm={"unregistered": tuple(view)})
+    assert set(view) <= _record_names(inp)
+    assert not set(view) & {im.name for im in read_model(inp.sfm / "sparse" / "0").images.values()}
     facts = inp.build(1)
     assert len(facts.crop_intrinsics_drift) == 7
     assert facts.images == 24  # the unregistered crops are still trainer images (§5.3 3)

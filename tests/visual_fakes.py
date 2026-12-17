@@ -345,7 +345,7 @@ def resave_record(run_dir: Path, **changes) -> None:
 import json  # noqa: E402
 import posixpath  # noqa: E402
 from collections.abc import Sequence  # noqa: E402
-from typing import Any  # noqa: E402
+from typing import Any, NamedTuple  # noqa: E402
 
 from minegs.core.errors import ContractError  # noqa: E402
 from minegs.ingest.common.colmap_io import (  # noqa: E402
@@ -450,26 +450,111 @@ def _default_params(model: str, w: int, h: int) -> list[float]:
     return [f, f, cx, cy] + [0.0] * (count - 4)
 
 
+def colmap_rig_frames(
+    rig_config: Sequence[dict], image_names: Sequence[str]
+) -> tuple[dict[tuple[int | None, str], list[str]], list[int]]:
+    """COLMAP 4's rig frame grouping (``ApplyRigConfig``), without COLMAP.
+
+    The rule of ``colmap:src/colmap/scene/rig.cc`` (the same at tags 4.0.0 and 4.0.4), as
+    ``tests/test_phase3_crop_rig.py::colmap_frames`` states it: each rig config keeps a frame map
+    of its own (:339-345). An image belongs to every camera whose ``image_prefix`` starts its
+    name, and its frame name is the text after the *last* occurrence of that prefix (:349-352;
+    ``StringStartsWith`` is false for an empty prefix and ``StringGetAfter`` uses ``rfind``,
+    ``colmap:src/colmap/util/string.cc:257-260`` and ``:237-247`` at 4.0.4). The images of one
+    rig with equal frame names form one frame; an image no camera matched gets a frame of its
+    own (rig.cc:423-442).
+
+    Returns the frames in COLMAP's order: rig by rig, frame names sorted as its ``std::map``
+    holds them, keyed ``(rig index, frame name)``; then ``(None, image name)`` for each image no
+    camera matched. Members keep the order of *image_names*. Also returns, per camera, how many
+    images it matched (COLMAP stops when one matched none, rig.cc:384-385).
+    """
+    frames: dict[tuple[int | None, str], list[str]] = {}
+    hits: list[int] = []
+    matched: set[str] = set()
+    for r, rig in enumerate(rig_config):
+        cams = rig["cameras"]
+        rig_hits = [0] * len(cams)
+        rig_frames: dict[str, list[str]] = {}
+        for name in image_names:
+            for k, cam in enumerate(cams):
+                prefix = cam["image_prefix"]
+                if prefix and name.startswith(prefix):
+                    frame_name = name[name.rfind(prefix) + len(prefix) :]
+                    rig_frames.setdefault(frame_name, []).append(name)
+                    rig_hits[k] += 1
+                    matched.add(name)
+        frames.update({(r, key): rig_frames[key] for key in sorted(rig_frames)})
+        hits.extend(rig_hits)
+    for name in image_names:
+        if name not in matched:
+            frames[(None, name)] = [name]
+    return frames, hits
+
+
+def view_directory_rig_config(rig_config: Sequence[dict]) -> list[dict]:
+    """*rig_config* with each ``image_prefix`` cut back to its view directory ``<view>/``: the
+    prefix both rig builders wrote before P10-14 (``ingest/video/rig.py``)."""
+    return [
+        {
+            **rig,
+            "cameras": [
+                {**cam, "image_prefix": posixpath.dirname(cam["image_prefix"]) + "/"}
+                for cam in rig["cameras"]
+            ],
+        }
+        for rig in rig_config
+    ]
+
+
+class _RigCamera(NamedTuple):
+    """One camera of the rig config ``run_sfm`` hands the backend (``opts.rig_config``)."""
+
+    key: tuple[int, int]  # (rig index, camera index)
+    prefix: str
+    params: list[float]
+    cam_from_ref: SE3
+
+
+#: ``StandInSfm(frames=...)``: which ``image_prefix`` COLMAP's grouping rule is applied with.
+STAND_IN_FRAME_MODES = (None, "rig_config", "view_directory")
+
+
 class StandInSfm:
     """A substituted SfM executor ``(images_dir, work_dir, opts) -> SfMRun`` for ``run_sfm``.
 
     It writes the TXT model a successful reconstruction would leave in ``work_dir/sparse/0``,
-    consistent with the images (sizes read with PIL), and runs no command (``commands=[]``):
+    consistent with the images (sizes read with PIL), and runs no command (``commands=[]``).
+    It reads the rig config ``opts.rig_config`` the way COLMAP 4's ``ApplyRigConfig`` does: a
+    rig camera holds the images its ``image_prefix`` starts (``colmap_rig_frames``).
 
-    * cameras: one per image folder (COLMAP's ``single_camera_per_folder``). A folder that
-      ``opts.rig_config`` names (360 crops) gets ``PINHOLE`` with the rig config's parameters,
+    * cameras: one per image folder (COLMAP's ``single_camera_per_folder``). A folder whose
+      images one rig camera holds (360 crops) gets ``PINHOLE`` with that camera's parameters,
       i.e. the crop records' K, times ``crop_k_scale`` (fx, fy) for a drift; any other folder gets
-      ``camera_model`` (default ``opts.camera_model``) with COLMAP-style initial parameters.
+      ``camera_model`` (default ``opts.camera_model``) with COLMAP-style initial parameters. A rig
+      camera holding images of two folders (COLMAP: "Inconsistent cameras", rig.cc:354-360), or
+      a folder with images of two rig cameras, or of one and of none, raises ``ValueError``.
     * poses: cameras look along world +x with their up (−y) along world +z, centres spread along
-      x. 360 crops share their panorama's centre and are turned by the rig config's
-      ``cam_from_rig`` (the reference view looks along +x).
+      x, one centre per capture. A rig camera's image is captured at its COLMAP frame name: for
+      a 360 crop ``<view>/<view>_<stem>.png`` under the prefix ``<view>/<view>_`` that is its
+      panorama's ``<stem>.png``, so a panorama's crops share one centre and are turned by the rig
+      config's ``cam_from_rig`` (the reference view looks along +x). Any other image is a capture
+      of its own.
     * points: ``points`` points spaced evenly along x over ``extent`` with small y/z jitter
       (about 100 per 2-unit bin at the default), each observed by two images (synthetic 2-D
       points inside the image), so tracks and 2-D points are not empty.
     * ``unregistered``: image names (relative to ``images_dir``) left out of the model.
-    * ``frames``: also write ``rigs.txt``/``frames.txt`` as COLMAP 4.0 does: ``"per_image"`` (one
-      frame per image, the rig constraint never engaged, §2.1 A4) or ``"per_pano"`` (one frame
-      per panorama holding all its crops); None writes neither (a substituted SfM).
+    * ``frames``: also write ``rigs.txt``/``frames.txt`` as COLMAP 4.0 does, the frames grouped by
+      COLMAP's rule (``colmap_rig_frames``) over the registered images: a rig per rig config (its
+      reference camera, then the others with their ``cam_from_rig``) and a frame per frame name;
+      a one-camera rig per camera and a frame per image for the images no rig camera holds.
+      ``"rig_config"`` applies the rule with the prefixes of the rig config ``run_sfm`` wrote:
+      since P10-14 a 360 frame set gives one frame per panorama holding its crops, as real COLMAP
+      4.0.4 did on a synthetic 360 clip (Phase 10 §12.5). ``"view_directory"`` applies it with
+      each prefix cut back to ``<view>/`` (``view_directory_rig_config``), the prefix before
+      P10-14: a crop's remainder keeps its view, so every crop is a frame of its own and the rig
+      constraint never engages (§2.1 A4). Cameras, poses and points are the same either way.
+      Video and image_set get one frame per image. None writes neither file (a substituted SfM).
     * ``fail``: raise ``ContractError`` before writing anything.
 
     ``calls`` records ``(images_dir, work_dir, opts)`` per call.
@@ -487,7 +572,7 @@ class StandInSfm:
         frames: str | None = None,
         seed: int = 0,
     ) -> None:
-        if frames not in (None, "per_image", "per_pano"):
+        if frames not in STAND_IN_FRAME_MODES:
             raise ValueError(f"frames {frames!r}")
         self.points = points
         self.extent = extent
@@ -499,21 +584,38 @@ class StandInSfm:
         self.seed = seed
         self.calls: list[tuple[Path, Path, Any]] = []
 
-    def _rig(self, opts: Any) -> dict[str, dict[str, Any]]:
+    @staticmethod
+    def _rig_config(opts: Any) -> list[dict]:
         if getattr(opts, "rig_config", None) is None:
-            return {}
-        config = json.loads(Path(opts.rig_config).read_text(encoding="utf-8"))
-        out: dict[str, dict[str, Any]] = {}
-        for entry in config[0]["cameras"]:
-            rot = entry.get("cam_from_rig_rotation", [1.0, 0.0, 0.0, 0.0])
-            out[entry["image_prefix"]] = {
-                "params": [float(v) for v in entry["camera_params"]],
-                "cam_from_ref": SE3.from_quat_t(
-                    rot, entry.get("cam_from_rig_translation", [0.0] * 3)
-                ),
-                "ref": bool(entry.get("ref_sensor", False)),
-            }
+            return []
+        return json.loads(Path(opts.rig_config).read_text(encoding="utf-8"))
+
+    @staticmethod
+    def _rig_cameras(rig_config: list[dict]) -> list[_RigCamera]:
+        out: list[_RigCamera] = []
+        for r, rig in enumerate(rig_config):
+            for k, entry in enumerate(rig["cameras"]):
+                rot = entry.get("cam_from_rig_rotation", [1.0, 0.0, 0.0, 0.0])
+                out.append(
+                    _RigCamera(
+                        key=(r, k),
+                        prefix=entry["image_prefix"],
+                        params=[float(v) for v in entry["camera_params"]],
+                        cam_from_ref=SE3.from_quat_t(
+                            rot, entry.get("cam_from_rig_translation", [0.0] * 3)
+                        ),
+                    )
+                )
         return out
+
+    @staticmethod
+    def _holder(name: str, rig_cams: list[_RigCamera]) -> _RigCamera | None:
+        """The rig camera whose ``image_prefix`` starts *name* (COLMAP's ``StringStartsWith``:
+        never an empty prefix); an image two rig cameras hold is outside the stand-in."""
+        held = [c for c in rig_cams if c.prefix and name.startswith(c.prefix)]
+        if len(held) > 1:
+            raise ValueError(f"stand-in SfM: {name} starts {len(held)} rig cameras' image_prefix")
+        return held[0] if held else None
 
     def __call__(self, images_dir: Path, work_dir: Path, opts: Any) -> SfMRun:
         from PIL import Image as PILImage
@@ -522,27 +624,39 @@ class StandInSfm:
         self.calls.append((images_dir, work_dir, opts))
         if self.fail:
             raise ContractError("stand-in SfM: asked to fail; nothing was reconstructed")
-        rig = self._rig(opts)
+        rig_config = self._rig_config(opts)
+        rig_cams = self._rig_cameras(rig_config)
         rels = [
             p.relative_to(images_dir).as_posix()
             for p in find_images(images_dir)
             if p.relative_to(images_dir).as_posix() not in self.unregistered
         ]
+        holder = {r: self._holder(r, rig_cams) for r in rels}
+        for rc in rig_cams:
+            held_in = sorted({posixpath.dirname(r) for r in rels if holder[r] is rc})
+            if len(held_in) > 1:
+                raise ValueError(
+                    f"stand-in SfM: rig camera {rc.prefix!r} holds images of folders {held_in}, "
+                    "which have cameras of their own (COLMAP: Inconsistent cameras)"
+                )
         folders = sorted({posixpath.dirname(r) for r in rels})
         cameras: dict[int, Camera] = {}
         camera_of: dict[str, int] = {}
         for cid, folder in enumerate(folders, start=1):
+            members = [r for r in rels if posixpath.dirname(r) == folder]
             sizes = set()
-            for r in rels:
-                if posixpath.dirname(r) == folder:
-                    with PILImage.open(images_dir / r) as im:
-                        sizes.add(im.size)
+            for r in members:
+                with PILImage.open(images_dir / r) as im:
+                    sizes.add(im.size)
             if len(sizes) != 1:
                 raise ValueError(f"stand-in SfM: folder {folder!r} holds sizes {sorted(sizes)}")
             ((w, h),) = sizes
-            prefix = f"{folder}/" if folder else ""
-            if prefix in rig:
-                fx, fy, cx, cy = rig[prefix]["params"]
+            held_by = {None if holder[r] is None else holder[r].key for r in members}
+            if len(held_by) != 1:
+                raise ValueError(f"stand-in SfM: folder {folder!r} holds images of {held_by}")
+            rc = holder[members[0]]
+            if rc is not None:
+                fx, fy, cx, cy = rc.params
                 sx, sy = self.crop_k_scale
                 cameras[cid] = Camera(cid, "PINHOLE", w, h, [fx * sx, fy * sy, cx, cy])
             else:
@@ -550,22 +664,24 @@ class StandInSfm:
                 cameras[cid] = Camera(cid, model, w, h, _default_params(model, w, h))
             camera_of[folder] = cid
 
-        # Poses: one centre per capture (a panorama's crops share it).
+        # Poses: one centre per capture. A rig camera's image is captured at its COLMAP frame
+        # name (colmap_rig_frames' rule), so a panorama's crops share its centre.
         def capture(rel: str) -> str:
-            folder = posixpath.dirname(rel)
-            stem = Path(rel).stem
-            return stem.removesuffix(f"_{folder}") if f"{folder}/" in rig else rel
+            rc = holder[rel]
+            return rel if rc is None else rel[rel.rfind(rc.prefix) + len(rc.prefix) :]
 
         captures = sorted({capture(r) for r in rels})
         xs = np.linspace(-4.5, 4.5, len(captures)) if len(captures) > 1 else np.zeros(len(captures))
         centre = {c: np.array([x, 0.0, 0.0]) for c, x in zip(captures, xs, strict=True)}
         images: dict[int, Image] = {}
+        rig_from_world: dict[int, SE3] = {}
         for iid, rel in enumerate(rels, start=1):
             folder = posixpath.dirname(rel)
             ref_from_world = SE3(_R_LOOK_X, centre[capture(rel)]).inverse()
-            cam_from_ref = rig[f"{folder}/"]["cam_from_ref"] if f"{folder}/" in rig else None
-            cfw = ref_from_world if cam_from_ref is None else cam_from_ref @ ref_from_world
+            rc = holder[rel]
+            cfw = ref_from_world if rc is None else rc.cam_from_ref @ ref_from_world
             images[iid] = Image(iid, cfw.quat(), cfw.t, camera_of[folder], rel)
+            rig_from_world[iid] = ref_from_world
 
         # Points along x, each seen by two images (one when there is only one).
         rng = np.random.default_rng(self.seed)
@@ -597,40 +713,69 @@ class StandInSfm:
                 images[iid].point3D_ids = arr[:, 2].astype(np.int64)
         model = ColmapModel(cameras, images, points)
         if self.frames is not None:
-            self._add_frames(model, rig, capture)
+            config = rig_config
+            if self.frames == "view_directory":
+                config = view_directory_rig_config(rig_config)
+            self._add_frames(model, config, rig_from_world)
         write_model(model, work_dir / "sparse" / "0")
         return SfMRun(sparse_root=work_dir / "sparse", commands=[], log=None)
 
-    def _add_frames(self, model: ColmapModel, rig: dict, capture) -> None:
-        """``rigs.txt``/``frames.txt`` content: one rig of all cameras (the rig config's reference
-        view first) for 360 crops, else one single-camera rig per camera."""
-        cams = sorted(model.cameras)
-        if rig:
-            prefix_of = {
-                model.images[i].camera_id: posixpath.dirname(model.images[i].name)
-                for i in model.images
-            }
-            ref = next(c for c in cams if rig[f"{prefix_of[c]}/"]["ref"])
-            sensors = [RigSensor(ref, None)] + [
-                RigSensor(c, rig[f"{prefix_of[c]}/"]["cam_from_ref"]) for c in cams if c != ref
-            ]
-            model.rigs = {1: Rig(1, sensors)}
-            rig_of = dict.fromkeys(cams, 1)
-        else:
-            model.rigs = {c: Rig(c, [RigSensor(c, None)]) for c in cams}
-            rig_of = {c: c for c in cams}
-        groups: dict[str, list[int]] = {}
-        for iid in sorted(model.images):
-            key = capture(model.images[iid].name) if self.frames == "per_pano" else str(iid)
-            groups.setdefault(key, []).append(iid)
-        model.frames = {}
-        for fid, (_key, members) in enumerate(sorted(groups.items()), start=1):
-            first = model.images[members[0]]
+    @staticmethod
+    def _add_frames(
+        model: ColmapModel, rig_config: list[dict], rig_from_world: dict[int, SE3]
+    ) -> None:
+        """``rigs.txt``/``frames.txt`` content as ``ApplyRigConfig`` builds it (rig.cc:330-442):
+        a rig per rig config, its reference camera first, each sensor the camera of the images its
+        prefix starts; a frame per frame name of ``colmap_rig_frames`` in its order; for the images
+        no rig camera holds, a one-camera rig per camera and a frame per image. A frame's pose is
+        its capture's ``rig_from_world``."""
+        order = sorted(model.images)
+        names = [model.images[i].name for i in order]
+        iid_of = {model.images[i].name: i for i in order}
+        groups, _hits = colmap_rig_frames(rig_config, names)
+        model.rigs, model.frames = {}, {}
+        rig_id_of: dict[int, int] = {}
+        for r, rig in enumerate(rig_config):
+            sensors: list[RigSensor] = []
+            for entry in rig["cameras"]:
+                prefix = entry["image_prefix"]
+                cids = {
+                    model.images[iid_of[n]].camera_id
+                    for n in names
+                    if prefix and n.startswith(prefix)
+                }
+                if len(cids) != 1 or cids & {s.camera_id for s in sensors}:
+                    raise ValueError(
+                        f"stand-in SfM: rig camera {prefix!r} holds images of cameras "
+                        f"{sorted(cids)}; COLMAP binds one camera per rig camera (rig.cc:354-391)"
+                    )
+                (cid,) = cids
+                if entry.get("ref_sensor", False):
+                    sensors.insert(0, RigSensor(cid, None))
+                else:
+                    cam_from_rig = SE3.from_quat_t(
+                        entry["cam_from_rig_rotation"], entry["cam_from_rig_translation"]
+                    )
+                    sensors.append(RigSensor(cid, cam_from_rig))
+            rig_id_of[r] = len(model.rigs) + 1
+            model.rigs[rig_id_of[r]] = Rig(rig_id_of[r], sensors)
+        trivial: dict[int, int] = {}  # camera id -> its one-camera rig
+        for (r, _frame_name), members in groups.items():
+            iids = [iid_of[n] for n in members]
+            first = model.images[iids[0]]
+            if r is None:
+                rid = trivial.get(first.camera_id)
+                if rid is None:
+                    rid = trivial[first.camera_id] = len(model.rigs) + 1
+                    model.rigs[rid] = Rig(rid, [RigSensor(first.camera_id, None)])
+            else:
+                rid = rig_id_of[r]
+            fid = len(model.frames) + 1
             model.frames[fid] = Frame(
                 fid,
-                rig_of[first.camera_id],
-                first.cam_from_world,
-                [(model.images[i].camera_id, i) for i in members],
+                rid,
+                rig_from_world[iids[0]],
+                [(model.images[i].camera_id, i) for i in iids],
             )
 
 
