@@ -14,8 +14,9 @@ WP4b; docs/PHASE9_CONTRACT.md §4.1, §5.9, §6, §7, §8 V-T23, V-T28, V-T30, V
   child's ``.partial``, says so and runs the stage.
 * V-T23 (run part): without CUDA the command is refused with ``NoGpuError`` (2) whatever the
   WORKDIR holds, and so is the library without an injected trainer, before anything is written.
-* A recorded limit (§12): what Phase 3 starts (ffmpeg, COLMAP) runs while WORKDIR is locked, but
-  holds no descriptor of the lock (Phase 3 is not changed, #18).
+* What Phase 3 starts (ffmpeg, COLMAP) runs while WORKDIR is locked but holds no descriptor of
+  the lock (Phase 3 is not changed, #18); the stage process that starts it holds the lock and
+  waits for it. The limit left (§12.6): a SIGKILL of the stage process alone.
 """
 
 from __future__ import annotations
@@ -428,11 +429,16 @@ def test_the_lock_probe_sees_a_descriptor_handed_over_and_one_taken_elsewhere(tm
 
 def test_phase3_tools_run_under_the_workdir_lock_and_hold_no_descriptor_of_it(tmp_path, tools):
     """§4.1 for the frame and SfM stages: every ffmpeg and COLMAP call Phase 3 makes during a
-    ``visual run`` happens while the run holds WORKDIR's lock. The recorded limit (§12, #18):
-    Phase 3 starts them with ``subprocess`` defaults (``close_fds``), so they hold no
-    descriptor of the lock, and one that outlived a SIGKILL of the run alone would not keep
-    WORKDIR locked. Phase 3 is not changed to hand it over; if it ever is, the last assertion
-    fails and the record of the limit is to be updated."""
+    ``visual run`` happens while the run holds WORKDIR's lock. Phase 3 starts them with
+    ``subprocess`` defaults (``close_fds``) and is not changed (#18), so the tools themselves
+    hold no descriptor of the lock. The stage process that starts them is handed the lock
+    (``minegs.visual.stage_process``, ``pass_fds``) and waits for them, so a tool that outlives
+    a SIGKILL of the ``visual run`` keeps WORKDIR locked through it
+    (``test_a_tool_that_outlives_its_killed_visual_run_keeps_workdir_locked``). The limit left
+    (§12.6): a SIGKILL of the stage process itself leaves its tool running without the lock
+    (``test_a_stage_process_killed_on_its_own_is_reported_and_its_partial_removed``). If Phase 3
+    ever hands the lock to its tools, the last assertion fails and that record is to be
+    updated."""
     case = Case(tmp_path, "video")
     report = tmp_path / "probe.jsonl"
     probe = (case.wd / LOCK_FILE, report)
@@ -719,8 +725,7 @@ def test_vt23_the_library_without_an_injected_trainer_is_refused_without_cuda(
 # call until the test releases it, and holds a lock of its own on ``alive`` while it lives, so the
 # test can tell, without timing, whether the tool still runs. (The tools themselves still hold no
 # descriptor of the lock, as ``test_phase3_tools_run_under_the_workdir_lock_and_hold_no_descriptor_
-# of_it`` asserts; what its docstring says of a run killed by SIGKILL predates the stage process,
-# which now keeps WORKDIR locked for them: the first test below.)
+# of_it`` asserts; the stage process keeps WORKDIR locked for them: the first test below.)
 
 import errno  # noqa: E402
 import threading  # noqa: E402

@@ -1827,7 +1827,40 @@ Human review:                             NOT PERFORMED
 | V3 | `minegs gui`, allowlist·validator·취소·상태, gate 9 | V-T11, V-T22 (런처 부분), V-T37–V-T49, V-T54 (런처 부분)–V-T58 | §10 V3 |
 | V4 | hostile review 한 번, `PHASE9_ACCEPTANCE.md`, 문서 마감 | 전체 G1 | §10 V4 |
 
-실제 commit: (구현 단계에서 채운다)
+실제 commit (단계마다 채운다).
+
+**V1** (branch `claude/phase9-v1`). batch 1–3 (WP1a–WP6c 와 세 batch review) 은 main `441b2f0` 위에서 만들었고, 그
+뒤 main `cc1c2f0` (Phase 10 M0) 과 그 위의 `claude/phase3-crop-rig` (`3d72fd5`·`cbd1730`, PR #38, P10-14 (b)) 위로
+rebase 했다 (PO 결정 2026-12-17, §12.7). 아래 hash 는 rebase 뒤의 것이고, 괄호 안은 WP 의 hand-back 과 scratch log 가
+쓰는 rebase 앞의 hash 다. branch push 는 모든 job 을 돌리므로 (`ci.yml:3-6`) CI 는 push 한 commit 에서만 돌았다.
+
+| commit | WP | 내용 | CI |
+|---|---|---|---|
+| `37db733` (`4b55680`) | WP1a | `VisualRunRecord`·`check_visual`, 모델 PLY 라벨, §5.2 wording guard, 첫 test fakes | push 하지 않음 |
+| `c34dfc1` (`6dbf12c`) | WP1b | 쓰기 잠금, 도구 probe, 표시용 up 축, 시각용 프로파일 | push 하지 않음 |
+| `7475ed6` (`5844e81`) | WP2a | `trainer_input/` builder 와 입력 쪽 대체 실행 (`StandInSfm`) | push 하지 않음 |
+| `b9129e5` (`6b81c8e`) | WP2b | gsplat v1.5.3 Parser·trainer 를 흉내 내는 `StandInTrainer` | push 하지 않음 |
+| `8c6581e` (`6857ebd`) | batch 1 review | strict record load, `.partial`·tree walk 수정, 한글을 아는 guard | push 하지 않음 |
+| `bd267f5` (`f72b265`) | WP3a | 학습 문 library (`train_visual`) | push 하지 않음 |
+| `928f119` (`db748a2`) | WP3b | `visual train` CLI, 실패 경로, write-once, CUDA 확인, native 경로 | push 하지 않음 |
+| `b907faa` (`2b4fc41`) | WP4a | `visual run` 단계 실행·판정·재개 | push 하지 않음 |
+| `85f0927` (`07cb1fc`) | WP4b | 도구 경계, 잠금 경합, `visual run` 의 CUDA, CLI 표면 (테스트만) | push 하지 않음 |
+| `d14b5ff` (`4975003`) | batch 2 review | 잠금 아래의 stage process, 재개 고정, train 단계 거부 문구 | push 하지 않음 |
+| `d1d1e6e` (`7a15eab`) | WP5 | THETA 투영 증거, 2:1, video360 의 G1 (a) | push 하지 않음 |
+| `ba3c416` (`a8c989b`) | WP6a | `to_tls`·`centerline-extract` 의 2a·R9 거부 (R9·R15·R16) | push 하지 않음 |
+| `7ee96f3` (`a915cfd`) | WP6b | `eval geometry --diagnostic`·`eval register` 의 R20 거부 | push 하지 않음 |
+| `3c0edb9` (`683d3d2`) | WP6c | 기존 측정 경로 거부 위의 분리 테스트 (테스트만) | push 하지 않음 |
+| `d891ecc` (`b2080bb`) | batch 3 review | THETA 증거 reader 가 어떤 첫 box·XML 오류에도 fail-closed | push 하지 않음 |
+| `109bebb` | WP-R | P10-14 crop 이름에 V1 테스트를 맞춤 (테스트만, §12.3) | push 하지 않음 |
+| `ea4204c` | WP7 | V-T50 (visual-real), conftest hook, `visual-real` job, Phase 9 CI smoke | run `50070524307`: core 3.10·3.11·3.12 red (각 17 failed, 아래), visual-real·viz·dockerfiles green |
+| `0cd9be5` | WP7 CI | help·usage 를 읽기 전에 SGR 색 코드를 지움 (branch 에서 새로 만든 테스트 셋과 smoke) | run `50075817439`: 여섯 job green |
+| `4234fb6` | WP8 | V-T7 (record·help·화면), `visual` group help, README:383, ROADMAP §6 행 | run `50089356084`: 여섯 job green |
+| 이 commit | WP9 | 이 §12 기록, 새 테스트 docstring 하나의 정정 (§12.3) | push 뒤에 확인한다 (이 표에 적지 않는다) |
+
+`ea4204c` 의 red 는 한 원인이다: GitHub Actions 에서 typer 가 색을 강제해 (`GITHUB_ACTIONS` → `rich_utils` 의
+`FORCE_TERMINAL`) help·usage 의 option 이름을 SGR 코드로 나눴고, V1 CLI 테스트 17 개가 `--kind` 같은 조각을 찾지
+못했다. 같은 17 개가 로컬에서 `GITHUB_ACTIONS=true` 로 재현됐고 `0cd9be5` 가 고쳤다 (S11 에 닿지 않음). V1 PR 은 아직
+열지 않았다.
 
 ### 12.2 구현하며 정한 것
 
@@ -1835,22 +1868,713 @@ Human review:                             NOT PERFORMED
 배치·문구, 로그 줄 수, 합성 장면, up 축 추정 방식 — 과 이 문서가 V 단계로 넘긴 값 (grace, L, τ, τ_rot, 합성 경로의
 특이값 비율 하한, 정확한 정규식, preset 문자열, `trainer/ckpts/` 보존 여부) 을 근거와 함께 적는다.)
 
+**V1.** WP 마다 hand-back 에 적은 결정을 모았다 (D 번호는 V1 구현 계획의 결정 번호다). 모두 fail-closed 쪽이다.
+"**PO 확인**" 은 계약의 빈틈이나 충돌을 해석으로 메운 것이라 PO 가 정한다 (지시서 §7.3 "PO 결정 필요").
+
+*1. 이 문서가 V 단계로 넘긴 값*
+
+* **L, τ, τ_rot, 특이값 비율 하한 (D3–D6).** 공식과 배수는 실제 도구를 처음 돌리기 전 (2026-12-16) 에 정했고 관측 뒤에
+  바꾸지 않았다 (지시서 §6 S6·S10). 값은 테스트가 도구를 부르기 전에 장면 정의에서 계산한다
+  (`tests/visual_scene.py::thresholds`).
+  * **L** = ⌈0.75 × 렌더한 view 수⌉ (pinhole 은 프레임, 360 은 파노라마 × crop 8): video 40 → **30**, video360 96 →
+    **72**. 모든 view 가 이웃과 겹치게 만든 장면이고, 25 % 는 프레임 선택 (blur 60·dHash 6, `visual run` 이 바꾸지
+    못함) 이 떨어뜨릴 몫이다. 이 합성 장면에 대한 fixture 기대치이지 품질 threshold 가 아니다 (§9 (b) 3, §13.4 F11).
+  * **τ** = 10 · d̄ / f (render 단위, view 전체의 최댓값과 비교). d̄ 는 pinhole 에서 프레임마다 주점 광선 길이의
+    중앙값, 360 에서 파노라마마다 heading 기준 8 방향 (yaw k·45°, pitch 0) 광선 길이의 중앙값이다. f 는 pinhole 500,
+    360 crop 600. video **τ = 0.058772** (d̄ 2.93861), video360 **τ = 0.044904** (d̄ 2.69426). 깊이 d 에서 중심 오차
+    δ 는 이미지 점을 약 f·δ/d px 옮기므로 τ 는 10 px 이동 예산이고, SIFT 와 bundle adjustment 의 약 1 px 재투영
+    잡음의 10 배쯤이다 (§9 (b) 5). 360 의 8 방향을 world yaw 로 읽으면 d̄ 2.7326·τ 0.04554 (1.4 % 느슨) 이고, V1 은
+    crop 광축인 heading 기준을 쓴다.
+  * **τ_rot** = atan(10 / 600) = **0.95484°**: 같은 10 px 예산을 crop focal 에서 각도로 쓴 것이다. 거울상은 약 180°,
+    직선 경로의 roll 모호성은 3.6° (§9 (b) 6) 라 둘 다 멀리 밖이다. 첫 scratch probe 에서 `az_sign` 을 +1 로 바꾼 거울상은
+    up 이 179.8° 뒤집히고 forward 는 0.2° 였다 [ran]. forward 만 보면 거울상을 통과시키므로 V-T50 은 up 과 forward 를
+    함께 본다.
+  * **특이값 비율 하한**: s_k = 렌더한 파노라마 중심의 중심화 N×3 행렬의 k 번째 특이값 / √N. **s3/s1 ≥ 0.05**, 그리고
+    도구를 부르기 전의 장면 자체 검사로 **s3 ≥ 4τ**. det +1 정렬은 거울상 rank-3 집합에 RMS 약 2·s3 를 남기므로
+    s3 ≥ 4τ 면 거울상의 잔차는 8τ 이상이다 (§9 (b) 6 (i)). video360 경로는 s3/s1 = 0.1165, s3 = 6.51τ, 특이값
+    (2.5116, 0.3230, 0.2925) 이다. pinhole 경로의 특이값 (2.6644, 0.2507, 0.2029) 은 기록만 한다. 첫 360 경로 후보는
+    s3/s1 0.079·s3 4.35τ 였고, 도구를 부르기 전에 (`thresholds()` 만 보고) 지금 경로로 바꿨다. 관측 뒤의 변경이 아니다.
+* **합성 장면 (D2, 지시서 §6 "STOP 이 아닌 것").** 반폭 (6, 2, 1.5) 의 상자 방, 3 octave hash 텍스처 (cell
+  0.5/0.17/0.06, 가중 0.45/0.35/0.20), 픽셀마다 광선 추적. pinhole: 40 프레임 640×480, f 500, x = linspace(−4.5, 4.5),
+  y = −0.8 + 0.30 sin(2πk/13), z = 0.35 sin(2πk/17 + 0.7), yaw 90 + 25 sin(k/3)°, 수평. 360: 파노라마 12 장 2048×1024,
+  x = linspace(−4, 4), y = 0.45 cos(2πk/4.4), z = 0.40 cos(2πk/5.5), heading 20 sin(2πk/7)°. 둘 다 2 fps (추출 기본값,
+  추출 프레임 k = 렌더 k−1) 로 libx264 crf 12 yuv420p 인코딩. 360 렌더는 `PanoConvention` 을 쓰지 않고 GPano 정의로
+  따로 구현했다 (경도 = u/W·360 − 180, heading 기준 +z 에서 시계방향; 위도 = 90 − v/H·180). 클립은 테스트가
+  `tmp_path` 에 만든다.
+* **정확한 정규식 (D28, 이 문서는 V2 에 넘김; PO 확인).** V-T7 의 V1 부분에 필요해서 §5.2 의 목록을 그대로
+  `viz/wording.py` 에 먼저 더했다. §14 의 "`viz/wording.py` (V2, §5.2)" 와 §5.2 의 "정확한 정규식은 V2 가 … §12.2 에
+  적는다" 보다 앞선다. 모두 `re.IGNORECASE`: `\d\s*(mm|cm|km|m)\b`, `\d\s*(m²|m³|m\^?[23])`, `\b(metre|meter)s?\b`,
+  `\bm(²|³)?\b`, `\bmetric\b`, `\baccurate\b`, `\baccuracy\b`, `\bvalidat(e|ed|es|ion)\b`,
+  `\bmeasur(e|ed|es|ement|ing)\b`, `측정됨`, `정확`, `검증됨`. key 꼬리 `_m$|_m2$|_m3$` (대소문자 무시).
+  * 읽는 방식 (batch 1 review 추가): 문자열 하나를 넷으로 읽는다. 쓴 그대로, `_` 를 공백으로, 그리고 둘의 NFKC. 각
+    pattern 과 Phase 8 `FORBIDDEN` 은 Unicode 판과 `re.ASCII` 판으로 시도한다. `\b` 는 snake_case 를 나누지 않아
+    `span_m`·`measured_count` 가 빠지고, Python 의 Unicode `\b` 는 한글을 단어 문자로 세어 `5m입니다`·`metric으로`·
+    `after로` 가 빠진다. NFKC 는 `5㎡`·전각 `３ｍ` 를 일반 표기로 바꾼다. ASCII 글에서 ASCII 판은 hit 를 늘리지 않는다.
+  * whitelist 는 `NOT_METRIC_BANNER` ("NOT METRIC — arbitrary scale") 와 `VISUAL_RUN_PURPOSE` 둘이고 `viz/wording.py`
+    에만 있다. key 는 정확히 `metric` 하나만 면제다 (`Metric`·`is_metric` 은 걸린다). Phase 8 `WHITELIST` 는 시각용
+    검사에서 아무것도 면제하지 않는다. Phase 8 의 `FORBIDDEN`·`WHITELIST`·`violations` 는 그대로다.
+  * 이 목록이 잡지 못하는 것은 §12.6 에 적었다.
+* **preset 문자열 (D1).** `THETA_PRESET_SOURCE = "theta preset v1 (unverified; docs/PHASE9_CONTRACT.md §5.5)"`,
+  `THETA_PRESET = PanoConvention(az_sign=-1, el_flip=False, az_offset_deg=180.0, source=THETA_PRESET_SOURCE,
+  vendor="RICOH THETA")`. "theta preset" 과 "unverified" 를 담고 두 guard 를 통과한다.
+* **`trainer/ckpts/` 보존 (D12).** upstream 이 쓴 것 가운데 `ply/` 만 지우고 나머지 (`ckpts/`, `stats/`, `cfg.yml`,
+  renders, videos, tb) 는 남긴다. 그 파일들은 `read_ply` 의 첫 줄 규칙으로 PLY 가 아니어서 트리 walk 가 PLY 로 읽지
+  않고, ckpt 는 upstream 실행의 증거다. `stats/` 의 어떤 값도 record 에 들어가지 않는다.
+* **grace.** 런처 취소의 grace (AD-16) 는 V3 의 값이다. V1 에는 둘이 있다: `TRAINER_STOP_GRACE` 10 s (interrupt 뒤
+  trainer 자식을 SIGKILL 하기 전) 와 `STAGE_STOP_GRACE` 10 s (stage process, 아래 3).
+* **로그 줄 수 (D18).** 처리된 학습 실패는 `visual/<id>.failed.log` 를 남기고 끝 20 줄을 화면에 보인다.
+* **up 축 추정 (D7, `mean_camera_up_v1`, §5.6).** 등록된 이미지마다 (360 은 crop 마다) digest 가 덮는 TXT 모델에서
+  `R_world_from_cam @ (0, −1, 0)` 을 구해 가중 없이 평균한다. `inputs.mean_up` 은 정규화 전 평균, `inputs.camera_count`
+  는 이미지 수다. R 은 u = mean/|mean| 을 +z 로 보내는 Rodrigues 회전 (축 u×z, 각 atan2(|u×z|, u·z)) 이다. 축의
+  길이 |u×z| 가 1e-9 보다 작으면 u·z > 0 에서 단위 행렬, u·z < 0 에서 x 축 반 바퀴 diag(1, −1, −1) 이다 (거울
+  diag(1, 1, −1) 이 아니다). 평균의 길이가 1e-6 보다 작거나, 등록 이미지가 없거나, 회전이 유한하지 않으면 쓰기 전에
+  ContractError 다. record 는 정규직교·det +1 (1e-6), 0 < |mean_up| ≤ 1 + 1e-9, R·(mean_up/|mean_up|) = +z
+  (atol 1e-6) 를 검사한다. 모델 파일은 돌리지 않는다.
+* **K 고정 probe (D11, §5.4).** COLMAP 4.0.4 는 `ba_refine_*` 가 0 이면 `GlobalMapper.skip_retriangulation` 없이도
+  crop K 를 600 그대로 둔다 [ran, scratch probe]. 옵션은 §5.4 대로 넘긴다. visual-real 의 360 실행에서 crop camera
+  8 개는 모두 600 이고 `crop_intrinsics_drift` 의 차이는 0 이다 (§12.5).
+
+*2. 해석 (PO 확인)*
+
+* **D21 video360 은 `--camera theta` 가 있어야 한다.** 없으면 쓰기 전에 `a 360 run needs --camera theta` 로 거부한다.
+  다른 convention 이 없고, `--pano-*` 는 열지 않으며 (§15.1), `build_frameset` 은 암묵 convention 을 거부한다. 결과로
+  런처에서 360 에 preset `none` 을 고르면 언제나 거부된다 (V3).
+* **D27 `--stop-after` 와 Phase 8 의 `\bafter\b`.** §6 이 option 이름을 freeze 했고, §5.2 가 적용하는 Phase 8
+  `FORBIDDEN` 은 `after` 를 거부한다. V1 은 Phase 8 검사에 주는 help 에서 낱말 그대로의 토큰 `--stop-after` 하나만
+  뺀다. §5.2 의 모든 pattern 은 고치지 않은 help 전체 (option 이름·choice·metavar·기본값) 를 읽는다. 테스트가 면제를
+  그 한 토큰으로 묶는다: `--stop-after` 는 `visual run` 의 help 에만 한 번 나오고, 거기서 Phase 8 에 걸리는 것은
+  `after` 하나뿐이다. 코드의 문자열 literal 에서도 그 literal 하나만 Phase 8 단어에서 면제다 (`cli/visual.py` 에만).
+* **D28** (위 1 의 정규식): V2 표시보다 먼저 V1 에 넣었고 한글·NFKC·`_` 읽기를 더했다.
+* **D39 ROADMAP 의 Phase 9 상태 행 (:35).** "계약 frozen (C0), NOT IMPLEMENTED" 그대로 둔다. §10 V1 이 그 행을 나열하지
+  않고 §10 V4 가 다시 쓰며, Phase 7 의 C1–C3 선례와 같다. V4 까지 그 행은 V1 의 실제 상태보다 뒤처진다.
+* **D9 COLMAP 빌드 flag.** §5.10 의 넷 (`GUI_ENABLED`·`OPENGL_ENABLED`·`CUDA_ENABLED`·`TESTS_ENABLED` 를 OFF) 에
+  `-DONNX_ENABLED=OFF`·`-DCCACHE_ENABLED=OFF` 를 더했다 (Release, Ninja). ONNX 는 SIFT·global 경로가 쓰지 않는
+  learned-feature 지원이고, 켜 두면 configure 가 onnxruntime 을 내려받는다. 실제 도구를 처음 돌린 로컬 4.0.4 도 같은
+  flag 로 빌드했다.
+* **stage process (batch 2 review, 아래 3 의 "쓰기 잠금").** Phase 3 코드를 바꾸지 않고 (#18) Phase 3 이 띄우는
+  ffmpeg·COLMAP 을 잠금 아래 두려고, frame·SfM 단계를 잠금을 넘겨받은 자식 interpreter 에서 돌린다. 계약에 없던
+  process 구조이고 V3 런처의 취소 (AD-16) 와 이어지므로 PO 에게 보인다.
+
+*3. 구현 결정*
+
+**record 와 `check_visual` (WP1a, batch 1 review; §4.2, AD-2, AD-10).**
+* `VisualRunRecord.from_dict` 는 최상위 key 가 하나라도 없으면 "the record does not carry <key>" 로 거부한다. 기본값은
+  keyword 생성에만 쓴다. Literal·bool 필드 (metric, config_matches_request, normalize_world_space, viewer_disabled,
+  masks_used_by_trainer, applied_to_model_file, exit_code, data_factor 둘, sh_degree, `real_*_execution`, el_flip,
+  fix_intrinsics, torch_cuda_available) 는 JSON 타입 그대로만 받는다 (`"metric": 0` 은 거부). pydantic 2.14 는
+  Literal 에 `strict` 를 걸 수 없어 (RuntimeError) 정확한 타입을 보는 `BeforeValidator` 를 썼다.
+* schema 가 지키는 불변식 (손으로 고친 record 는 `check_visual` 이 거부): `model.path == model/<visual_id>.ply`;
+  `parent_ids == [frameset_id, sfm_id]`; provenance asset 은 run 디렉터리 안의 상대 경로; `profile.data_factor ==
+  trainer_input.data_factor ∈ DATA_FACTORS[kind]`; `downscale.mode` 가 none ⇔ data_factor 1; `sparse_txt_model_sha256
+  == sfm.model_sha256`; `rig_frames`·`crop_intrinsics_drift` 는 video360 만; `camera_preset`·`preset_status` 는 함께
+  있거나 함께 없음; theta 는 video360 과 `pano_convention` 이 있을 때만; `projection_evidence` 는 theta 일 때만;
+  `source_tree_sha256` 은 디렉터리 SOURCE 만; `exit_code` 0; runner `^(native|substituted_<name>)$`; argv 는
+  `<python>`·`<upstream_trainer>` 로 시작하고 `--data_dir trainer_input`·`--result_dir trainer` 가 한 번씩, 절대 경로
+  없음; `claims == []`; 개수는 0 보다 큼.
+* AD-9: `real_training_execution` 은 runner native, `torch_cuda_available` true, gsplat `PINNED_GSPLAT`, trainer sha
+  `UPSTREAM_TRAINER_SHA256`, exit 0 일 때만 true 다. 대체 runner 의 record 는 언제나 false 다.
+* `check_visual` 은 경로를 resolve 한 뒤 `.partial` 이름을 본다 (`.`·`<id>.partial/model/..`·symlink 로 닿아도 거부).
+  트리 walk 는 목록을 읽지 못하면 거부하고 (`os.walk(onerror=…)`), 디렉터리 symlink 와 FIFO 같은 비정규 파일도
+  거부한다. `trainer_input/sparse` 는 `0/` 하나, `sparse/0` 은 `.bin` 셋만 담아야 한다.
+* PLY 판정 (D32): `read_ply` 의 첫 줄 규칙 그대로 (`readline().strip() == b"ply"`, 확장자 무관, 앞부분만 읽음). 계약
+  문구 ("첫 바이트가 `ply` + 줄바꿈") 보다 많은 파일을 PLY 로 본다. 라벨은 header 에 `comment minegs frame=SFM_INTERNAL`
+  줄이 있고 `read_ply` 의 규칙 (마지막 `comment <w> frame=`) 으로도 `SFM_INTERNAL` 일 때만 인정한다.
+* `label_sfm_internal` 은 format 줄 바로 뒤에 한 줄을 넣고 나머지 바이트를 그대로 복사한다. frame comment 가 이미
+  있으면 거부, 출력은 배타적 생성, header 는 줄 64 KiB·전체 1 MiB 까지.
+* `VERBATIM_PATHS` (guard 가 값을 보지 않는 자리) 에 `source.pano_convention.vendor` (사용자의 `--pano-vendor` 일 수
+  있음), `trainer_input.downscale.pillow` (버전), `trainer_input.sparse_bin_sha256.*` (값만; key 는 검사) 를 더했다.
+* `crop_intrinsics_drift` 의 K 는 [fx, fy, cx, cy] 목록이다 (모양은 계약이 정하지 않음). 등록된 crop 만, (camera_id,
+  record K) 마다 한 항목, 판정 없이 기록한다.
+
+**쓰기 잠금 (WP1b, WP3a, batch 2 review; §4.1, D42).**
+* POSIX 는 `flock(LOCK_EX|LOCK_NB)` 의 `BlockingIOError` 만 경합이다. Windows 는 `msvcrt.locking(LK_NBLCK, 1)` 을
+  offset 0 에 걸고 EACCES·EDEADLK 가 경합이다. 경합은 "another minegs process is writing in <dir>; nothing was
+  written or deleted", 그 밖의 OSError 는 "could not take the write lock in <dir> (<strerror>); …" 이고 둘 다
+  ContractError (2) 다.
+* 잠금 파일은 'ab'·buffering 0 으로 열고, 읽거나 쓰지 않으며, 해제 뒤에도 지우지 않는다 (지우면 방금 그것을 연
+  process 와 경쟁한다). 디렉터리는 만들지 않는다. descriptor 는 상속되지 않는다 (PEP 446).
+* 자식과 잠금 (batch 1 review finding 6 을 WP3a 가 닫음): process 가 쥔 잠금의 registry (`held_lock_fds()`,
+  `holds_lock()`) 를 두고, native trainer 는 `Popen(pass_fds=held_lock_fds())` 로 잠금을 받는다. flock 은 열린 파일
+  description 에 붙으므로 minegs 가 SIGKILL 되어도 trainer (와 그 자식) 가 끝날 때까지 잠금이 남는다.
+  `run_prepared_training`·`clean_stale_visual_partials` 는 호출자가 그 잠금을 쥐지 않았으면 거부한다.
+* stage process (batch 2 review finding 3; WP4a 가 "닫을 수 없는 한계" 로 적었던 것을 대신함): POSIX 에서 주입한
+  추출기가 없는 동영상 파일의 frame 단계와 주입한 SfM executor 가 없는 SfM 단계는 `sys.executable -c <boot>` →
+  `minegs.visual.stage_process.child_main` → `run.run_stage_in_child` 로 자식 interpreter 에서 돈다. 자식은
+  `pass_fds = (held_lock_fds(), 결과 pipe)`, stdin DEVNULL, 상속한 환경으로 뜨고 Phase 3 의 `build_frameset`·`run_sfm`
+  을 바꾸지 않고 `<stage>.partial` 에 부른다. `visual run` 은 기다렸다가 `.partial` 의 record 를 읽고 이름 바꾸기와
+  지우기를 직접 한다 (AD-10 그대로). 결과는 pipe 의 JSON 한 개이고, 오류는 종류대로 다시 올린다 (minegs 오류는 가장
+  가까운 class 라서 exit 2·4 가 그대로, `CalledProcessError` 는 경계에서 2, OSError, KeyboardInterrupt, 그 밖은 자식
+  traceback 을 단 RuntimeError 로 exit 1 = 버그). 결과가 없으면 (죽음·crash·깨진 출력) signal 이나 exit code 를 짚는
+  ContractError 다. interrupt 에는 SIGINT → `STAGE_STOP_GRACE` → SIGKILL 뒤 거둔다. 자식은 부모와 같은 `minegs`
+  package 를 쓰고 다르면 거부한다. 주입한 seam, 디렉터리 SOURCE (도구 없음), native Windows (`pass_fds` 없음) 는
+  process 안에서 돈다.
+
+**도구 probe 와 프로파일 (WP1b, WP3a; §5.7, §5.9).**
+* `ffmpeg_version_probe` (D14): PATH 에 ffmpeg 가 없으면 null, `-version` 이 0 이 아니거나 OSError·timeout (30 s)·빈
+  stdout 이면 `"unknown"`, 아니면 stdout 의 첫 비어 있지 않은 줄 (자르지 않음). probe 가 null 이 아니면 `"unknown"`
+  까지 `stamp(tools={"ffmpeg": …})` 에 넘긴다 (계획은 "줄을 읽었을 때만" 이었고 §4.2 의 "같은 값" 을 따랐다). 그래서
+  `provenance.tool_versions.ffmpeg` 와 `source.ffmpeg_version_probe` 는 언제나 같고 "Hyper fast …" 가 들어가지 않는다.
+* `torch_cuda_available`: torch import 실패 → null, `cuda.is_available()` 예외 → false. gsplat·torch 버전은
+  `importlib.metadata` 로 읽고 gsplat 을 import 하지 않는다.
+* 프로파일 `preview`·`full` 은 `minegs/visual/profiles/*.yaml` (schema_version, name, description, backend,
+  max_steps 7000/30000, backend_args) 이고 `data_factor`·`requests` key 가 없다. 이름 둘만 받고 (경로는 거부) 부를
+  때마다 새 Profile 이다. `trainer.profile.sources` 는 값마다 `<locator> (<key> <value>: <note>)` 이다 (예:
+  `gsplat:examples/simple_trainer.py:80 (max_steps 30000: upstream default)`). 출처가 없는 값은 거부한다.
+* `DATA_FACTORS = {video360: (1,), video: (4, 2), image_set: (4, 2)}` (첫 값이 기본값, 읽기 전용). 밖의 값은
+  "--data-factor {v} is not allowed for kind {kind} (allowed: …)", bool·비정수는 따로 거부한다.
+
+**trainer 입력 (WP2a; §5.3 1–5).**
+* `check_sfm_model` 은 `check_sfm` 을 다시 부른 뒤 digest 가 덮는 TXT 모델을 읽는다. model 디렉터리는 binary 든 text
+  든 직접 세어 정확히 하나이고 record 의 것이어야 한다 (O-11). camera model 은 id 0–5 의 이름만 받는다.
+* 계약 목록 밖의 fail-closed 거부 (쓰기 전): 등록 이미지 없음; upstream 이 따라가는 참조가 풀리지 않음 (이미지 이름
+  중복, 없는 camera, 없는 이미지를 가리키는 track); frame set record 에 없는 모델 이미지 이름; record digest 와 다른
+  이미지; 정규형이 아닌 이름 (`./x.png`); 이미 있는 `trainer_input`; {1, 2, 4} 의 int 가 아닌 data_factor.
+* 나누어떨어짐은 이미지가 쓰지 않는 camera 까지 모든 camera 에 대해 쓰기 전에 본다 (`train/staging.py:305-320` 과 같은
+  규칙).
+* `sparse/0` 의 `.bin` 셋은 TXT 모델의 camera·image·point 로 `write_model_binary` 가 쓰고 (rig·frame 은 넣지 않음),
+  다시 읽어 필드마다 정확히 비교한다. `cameras_as_read` 는 다시 읽은 binary 에서 온다.
+* 파일 셋 비교는 upstream 의 목록 규칙 (`os.walk`, 모든 파일, 상대 POSIX 경로) 을 쓴다. `stage_downscaled` 의 반환값은
+  통째로 기록한다 (D19; factor 1 은 `{mode: none, rule: null, folder: null}`). `.jpg` 모드는 학습 뒤
+  `images_<f>_png/` 셋을 본다. `link_mode` 는 이미지마다 `os.path.samefile` 로 다시 읽어 hardlink·copy·mixed 다. mask
+  는 넣지 않는다 (AD-6).
+* `rig_frames` 는 video360 이고 `<model_dir>/frames.txt` 가 있을 때만 {frame_count, max_frame_size} 다. COLMAP frame
+  목록으로 읽히지 않는 줄은 null 이 아니라 거부다 (null 은 파일이 없다는 뜻이다).
+
+**test 의 대체 실행 (WP2b, WP-R).**
+* `StandInTrainer` 는 gsplat v1.5.3 의 Parser 와 trainer 를 흉내 낸다. 고정된 reader (rmbrualla/pycolmap@cc7ea4b) 를
+  다시 구현해 minegs 의 writer 와 독립으로 `.bin` 을 읽는다. 그 reader 는 Python 3 에서 `images.txt`·`points3D.txt` 를
+  읽지 못한다 [ran, scratch]. 그래서 §5.3 4 가 언제나 쓰는 `.bin` 은 upstream 에 필수다. tyro 의 argv 규칙, `cfg.yml`,
+  출력 순서와 exit code, `ply_steps` 의 PLY (means 는 `points3D.bin` 의 xyz, D45) 를 따른다.
+* `StandInSfm` (WP-R 에서 다시 씀): COLMAP 4.0.4 의 `ApplyRigConfig` 규칙 (`rig.cc:339-352`·`:423-442`,
+  `util/string.cc:237-247`·`:257-260`) 으로 rig frame 을 묶는다. mode 는 'rig_config' (`run_sfm` 의 rig config, prefix
+  `<view>/<view>_`) 와 'view_directory' (P10-14 앞의 `<view>/`; 크기 1 인 frame 을 시험하려고 남김) 둘이다. crop 의
+  capture 는 prefix 를 뗀 frame 이름이고, frame pose 는 COLMAP 이 기록하듯 capture 의 rig_from_world 다. camera·pose·
+  point 는 mode 와 무관하다 (`model_sha256` 같음). 대체 실행이 다룰 수 없는 조합은 ValueError 다.
+
+**학습 문 (WP3a, WP3b; §5.3, AD-9, AD-10).**
+* 순서: binding (`check_frameset`, `check_sfm(…, images_sha256=…)`, 같은 frameset_id) → 모델 검사 → kind 의
+  data_factor → (native 만) CUDA (`NoGpuError`) → trainer 파일 sha → 쓰기. 데이터 거부가 의존성 거부보다 먼저다.
+* `CUDA_VISIBLE_DEVICES` (D13): 부모 값의 첫 비어 있지 않은 항목, 없으면 "0".
+* argv: `build_command` 가 준 `entrypoint "upstream"`·argv[0] "python" 을 `sys.executable` 로 바꾼다. trainer 를
+  부르기 전에 `--data_dir`·`--result_dir` 가 이 run 의 `<id>.partial/trainer_input`·`trainer` 인지 본다.
+* `cfg.yml` 비교 (D20 확장): `expected_config` + `disable_viewer: true`, `save_ply: true`, `ply_steps`, `data_dir`,
+  `result_dir`. `cfg.yml` 이 없거나 읽히지 않으면 거부. 최종 PLY 는 `point_cloud_{max_steps-1}.ply`.
+* 모델: upstream PLY 를 `load_gaussians` 로 읽어 property 계약을 보고, 라벨을 붙인 뒤 `require_sfm_internal_ply`·
+  `read_ply`·`load_gaussians` 가 모두 `SFM_INTERNAL` 로 읽고 개수·SH 차수·payload sha 가 같은지 본다. 그 다음
+  `rmtree(trainer/ply)` 이고 실패는 거부다.
+* write-once: 처리된 실패는 MinegsError, KeyboardInterrupt, 쓰다 난 OSError 다. `log/train.log` 가 있으면
+  `<id>.failed.log` 로 복사하고 끝 20 줄을 보인 뒤 `.partial` 을 지운다 (지우기 실패는 출력만 한다). rename 직전에 최종
+  이름을 다시 보고, rename 실패는 `.partial` 을 남기고 재시도하지 않는다. 그 밖의 예외 (crash) 는 `.partial` 을 남긴다.
+* NativeTrainer: stdin DEVNULL, stdout·stderr 는 `log/train.log` 에 binary 로 덧붙인다. interrupt 에는 grace 뒤
+  SIGKILL 하고 거둔 다음 다시 올린다. Popen 의 OSError 는 "could not start the trainer" ContractError 다.
+* runner 이름은 `[A-Za-z0-9_]+` 만 받는다. 주입한 실행은 `gpu_model` null, `upstream_trainer_sha256` 은 trainer 파일이
+  있으면 그 sha, 없으면 null 이다 (D37).
+* `sfm.mapper` 는 `SfmRecord.backend` 에서 유도하고, mapper 를 이름 짓지 않는 backend 는 거부한다.
+* `visual train` 의 source 사실: `source_tree_sha256` null (D44), `camera_preset "theta"` 는 다섯 필드가 모두
+  `THETA_PRESET` 과 같을 때만 (D41).
+* `visual train` CLI: `--profile` 은 필수 Enum, `--data-factor` 는 Enum '1'·'2'·'4' (밖은 typer 사용 오류 2), kind 의
+  집합 밖은 CUDA 거부보다 먼저 ContractError 2. 어느 option 에도 envvar 가 없다. 화면 줄은 markup·highlight·emoji
+  없이 한 줄씩 쓴다. 성공하면 세 줄 (쓴 곳, `real_training_execution`·runner, profile·data_factor·개수) 뒤 마지막 줄에
+  `NOT_METRIC_BANNER` 를 보인다 (D43). 거부·실패에는 배너가 없다.
+
+**`visual run` (WP4a, batch 2 review; §6, AD-14).**
+* 순서 (D24 확장): `check_run_args` (요청의 거부 전부) → THETA 검사 (WP5) → 주입 executor 이름, 또는 train 까지 가는
+  native 실행이면 CUDA 와 trainer 파일 → WORKDIR 생성 (D40) 과 잠금 → 단계. CPU host 에서 CLI 재실행은 train 단계를
+  건너뛸 수 있어도 `NoGpuError` 다 (§7 "CLI 는 언제나").
+* 요청 (D21–D23): video·video360 은 파일 또는 디렉터리, image_set 은 디렉터리만 (D22); nadir 는 video360 만·유한;
+  `--fps` 는 파일만·유한·0 보다 큼·기본 2.0 을 명시해 넘김; max_frames ≥ 1; data_factor 는 train 에 닿지 않아도 검사;
+  준 profile 은 언제나 검사하고 train 까지 가면 필수; 디렉터리 SOURCE 는 resolve 한 WORKDIR 과 같거나 서로 안에
+  있으면 거부; WORKDIR 이 파일이면 거부. 내부 이름은 `check_run_args` 다 (계획의 `validate_run_args` 는 V-T7 guard 의
+  `validat…` 에 걸리는 literal 이다).
+* 단계 판정: 손상은 최종 이름이 symlink·비디렉터리이거나, record 가 load·checker 를 통과하지 못하거나, 디렉터리 입력
+  frame set 에 `frames/` 가 없는 것이다. 지우지 않는다. 다름은 비교 차이가 하나라도 있는 것이고 차이마다 "recorded X,
+  requested Y" 로 이름 짓는다. `frameset/` 이 없는데 `sfm/` 이 있으면 frame 단계 전에 거부한다.
+* 비교: 공통 kind, max_frames, pano_convention (video360 은 `THETA_PRESET`), nadir 값 (이미지마다 nadir_crop mask 하나·
+  parameter 하나, float). 파일 SOURCE 는 source_sha256 과 fps, 디렉터리는 method none 과 tree digest. D16 의 더함:
+  selection 60/6, crop_spec (video360 은 `VISUAL_RING`, 아니면 null), 파일 추출의 scale_width·start_s·duration_s null,
+  pattern `v_%06d.png`. SfM 은 frameset_id·images_sha256 binding, backend 끝 `colmap_global` (`substituted_` 허용),
+  options (camera_model, fix_intrinsics, camera_params, matcher, extra, vocab_tree null). `use_gpu` 는 비교하지 않는다.
+* train 단계 (D25, D26): `visual/` 잠금 안에서 stale `.partial` 을 지우고, 시각용 id 이름의 symlink 나 `check_visual`
+  을 통과하지 못하는 디렉터리는 손상이다. 같은 sfm_id·profile·data_factor 의 run 이 있으면 완료이고, 가장 최근
+  `created_at` (UTC offset 이 없으면 손상) 을, 같으면 이름 순으로 고른다. runner 는 비교하지 않는다.
+* SOURCE tree digest (D15): 실행마다 WORKDIR 잠금 아래 한 번 계산하고, `build_frameset` 뒤 rename 전에 `frames/` 의
+  digest 와 비교한다 ("SOURCE was edited while it was read"). 같은 값이 `source.source_tree_sha256` 이다.
+* frame·SfM 단계는 `<stage>.partial` 에 쓰고 `os.replace` 한다. 단계 중 최종 이름이 생기면 처리된 실패로 거부하고 그
+  디렉터리는 둔다. stale `frameset.partial`·`sfm.partial` 은 WORKDIR 잠금 아래 지우고 출력한다. `visual/*.partial` 은
+  거기서 건드리지 않는다.
+* SfM 설정 (§5.4): video·image_set `SfMOptions(camera_model="SIMPLE_PINHOLE")`, video360
+  `SfMOptions(fix_intrinsics=True, extra={"GlobalMapper.skip_retriangulation": "1"})`, `use_gpu = not sfm_cpu`, backend
+  colmap, mapper global. 360 ring 은 Phase 3 CLI 의 기본값 (n_yaw 8, fov 90, 1200×1200, pitch 0) 이고 테스트가 CLI
+  기본값과 같은지 고정한다.
+* train 단계 거부 문구 (batch 2 review finding 4): train 단계에서 나온 "nothing was written[ or deleted]" 는 "… in the
+  train stage; frameset/ and sfm/ in <WORKDIR> are kept as they are" 로 바꿔 올린다 (class·cause·traceback 은 그대로).
+  `visual train` 의 문구는 그대로다.
+* 화면: 단계마다 한 줄 (`frameset: written …` / `frameset: skipped, … is complete for this request …`, sfm·train 도
+  같음), visual run 이 있으면 요약 두 줄, THETA 이면 `camera preset theta (unverified preset), projection evidence: <값>`
+  한 줄 (absent 이면 무엇을 찾았는지 덧붙임), 마지막 줄 `NOT_METRIC_BANNER`. `--stop-after frameset|sfm` 의 성공에도
+  배너가 나온다.
+
+**도구 경계 (WP4b; §5.9, §6).** 테스트는 Phase 3 의 실제 코드 경로 (`extract_frames`, COLMAP backend 의 버전 검사) 를
+PATH 를 격리한 대체 실행 파일 (`/bin/sh` 가 `sys.executable -I` 로 stdlib 스크립트를 부름) 로 돌리고 host 의 도구에
+기대지 않는다. 대체 ffmpeg 6.1.1 은 `--version` 이 8 로 끝나고 `-h` 가 "Hyper fast Audio and Video encoder" 를 먼저
+보이며, 대체 COLMAP 4.0.4 는 `--version` 을 모르고 (exit 1) `-h` 가 banner 를 먼저 보인다 (이 host 에서 관찰). CLI 표면
+테스트는 option·choice 를 click 객체와 Enum 에서 읽고, 환경 변수 읽기를 AST 로 `CUDA_VISIBLE_DEVICES`·
+`MINEGS_GSPLAT_TRAINER` 두 literal 과 `NativeTrainer.__call__` 의 dict 하나로 묶는다 (R44).
+
+**THETA 증거 (WP5, batch 3 review; §5.5, D17).**
+* SOURCE 의 증거는 `check_run_args` 바로 뒤, CUDA probe 와 WORKDIR 앞에서 읽는다 (그래서 모든 거부가 "nothing was
+  written"). 재개 실행도 다시 읽어 기록한다.
+* 2:1 (PIL 이 읽은 header 의 width == 2 × height): 폴더 SOURCE 는 앞에서, `frameset.partial/frames` 는 rename 전에
+  (process 안·stage process 둘 다), 건너뛸 완료 video360 frame set 도 (지우지 않고 거부). 마지막 것은 계획 밖이다:
+  없으면 Phase 3 CLI 가 1:1 프레임에 preset·ring 으로 써 둔 frame set 이 §6 의 비교를 모두 통과한다.
+* ISO base media: 첫 8 바이트가 box header 여야 walk 한다. 알려진 첫 box (ftyp, styp, uuid, moov, mdat, free, skip,
+  wide, pnot) 는 크기와 상관없이 walk 하고, 다른 type 은 인쇄 가능한 ASCII 넷이고 크기가 0·1·8–파일 크기일 때만 walk
+  한다. 나머지 (AVI, Matroska, MPEG, PNG, JPEG, 대체 영상) 는 absent 다. moov 까지의 구조 오류 (부모를 넘는 크기,
+  header 보다 작은 크기, 잘린 header, 0 이 아닌 8 바이트 미만의 남은 바이트, moov 없음, 12 바이트 미만 hdlr) 는 거부다.
+  payload 한도: spherical XML 1 MiB, RMKN 64 MiB, hdlr 64 KiB.
+* spherical v1 XML (uuid `ffcc8263-f855-4a93-8814-587a02521fdd`, trak 의 직속 자식, ElementTree, 지역 이름으로 비교):
+  Stitched 가 있고 모두 true, ProjectionType 이 있고 모두 equirectangular (대소문자 무시), Spherical 은 있으면 true 일
+  때만 받는다. 그 밖은 어느 trak 에서든 거부. 양성 라벨 `spherical_v1_equirectangular` 은 handler `vide` 의 trak 에서만.
+* RMKN·Exif MakerNote: TIFF (II/MM) → 0x8769 → Exif IFD → 0x927C ('Ricoh\0\0\0') → 8 바이트 뒤 IFD → 0x4001 →
+  RICOH THETA IFD → 0x0001 (SHORT). offset 은 모두 TIFF header 기준이다. 0x4001 에 대해서는 README 가 말하지 않는다
+  [inferred]; 다르게 놓인 실제 파일은 absent 가 아니라 거부된다. 같은 tag 가 두 번이면 거부. Image Type 1 은
+  `ricoh_image_type_equirectangular` (uuid 라벨보다 우선), 그 밖의 값은 README 이름과 함께 거부한다.
+* JPEG: SOI 부터 SOS·EOI 까지 segment 를 걷는다. XMP 의 GPano ProjectionType 이 equirectangular 가 아니면 거부, 확장
+  XMP 는 읽지 않는다. XML 파싱 실패 (`ParseError`, `LookupError`, `ValueError`) 는 모두 "is there but cannot be read"
+  로 exit 2 다.
+* 폴더 라벨: 모든 이미지가 양성일 때, 모두 Image Type 1 이고 모두 GPano 는 아니면 `ricoh_image_type_equirectangular`,
+  그 밖은 `gpano_equirectangular` (§5.5 의 사진 폴더 라벨, 둘이 섞인 폴더 포함). 증거 없는 이미지가 하나라도 있거나
+  이미지가 없으면 absent. 반대이거나 읽을 수 없는 사진 하나가 폴더 전체를 거부한다.
+* D8 에 더한 거부 조각 (모두 `visual_violations` 통과, 테스트): `not 2:1`, `the RICOH Image Type in moov/udta/RMKN is
+  <n> (<name>), not 1 (Equirectangular)`, `the RICOH Image Type in the Exif MakerNote is`, `spherical video XML
+  (Spherical Video RFC v1 uuid box) says … not a stitched equirectangular video`, `is there but cannot be read`, `boxes
+  cannot be walked through moov`, `GPano ProjectionType <v> is not equirectangular`.
+
+**측정 경로의 거부 추가 (WP6a, WP6b; §5.1 2a·2b, §14 R9·R15·R16·R20).**
+* 2a (계획 D8 그대로): "{prefix}PLY has no frame comment and carries 3D Gaussian properties ({names}): it is a trained
+  Gaussian model, not a scanner point cloud, so its coordinates are not read in any frame (docs/PHASE9_CONTRACT.md §5.1
+  2a)." `to_tls` 는 경로 인자가 없어 (서명 그대로) prefix 가 비고, `dataset centerline-extract` 는 `<ply>: ` 다.
+  names 는 `GAUSSIAN_PROPERTIES` 순서 (f_dc_0, opacity, scale_0, rot_0).
+* 2b: "<path>: the reference cloud PLY has no frame comment and carries 3D Gaussian properties (<names>): a trained
+  Gaussian model cannot be the reference[, with or without --diagnostic] (docs/PHASE9_CONTRACT.md §5.1 2b)." 괄호 절은
+  `eval geometry` 만 붙인다 (`eval register` 에는 `--diagnostic` 이 없다). `SFM_INTERNAL` reference 는
+  `require_metric_frame(frame, f"{path}: the reference cloud")`, R9 는 `require_metric_frame(pc.frame, str(ply))` 다.
+* 자리: `to_tls` 의 UNKNOWN 분기 안, "assuming LOCAL_METRIC" note 앞 (notes 를 넘기지 않는 e2e 호출 모양도 거부).
+  `centerline_extract` 는 `read_ply` → R9 (`SFM_INTERNAL` 만) → 2a → 추출·CSV. `evaluate_geometry` 는
+  `if not diagnostic: raise ContractError(wrong_frame)` 뒤, note 자리 (prediction 검사 뒤라서 prediction 의 2a 가
+  먼저). `register_sfm` 은 `reference = read_ply(ref_path)` 바로 뒤, `diagnose()`·`out.mkdir` 앞 (ICP 단계 뒤; ICP
+  target 분기는 그대로). helper import 는 바뀐 분기 안에서만 (lazy) 해서 측정 경로의 diff 가 §14 가 이름 지은 자리를
+  벗어나지 않는다.
+* 그대로인 것: `--diagnostic` 없는 문구, `resolve_prediction` 의 "raw PLY accepted only as diagnostic" 경고,
+  `SURFACE_REQUIRED` 의 안내, TLS_GLOBAL·LOCAL_METRIC·SOURCE·BACKEND_INTERNAL·xyz 만의 UNKNOWN·frame 을 단 Gaussian
+  PLY 의 판정.
+* 사용자에게 보이는 변화 (#14 (ii') 가 받아들임): Phase 8 `.ply` export, upstream gsplat PLY, 네 property 가운데
+  하나라도 가진 comment 없는 PLY 는 이제 `eval geometry --diagnostic`·`eval sections`·`dataset centerline-extract` 가
+  거부한다.
+* e2e 결과 (D38, 테스트 없음): phase3 INGEST 가 `tls_reference_ply` 를 `register_sfm` 에 넘기므로
+  (`e2e/phase3.py:217-227`) 시각용 모델이나 comment 없는 Gaussian reference 는 이제 INGEST 에서 `registration.json`
+  전에 거부된다 (전에는 DATASET 단계의 golden gate). `--through ingest` 에는 새 거부다. full suite 의 in-process 추적
+  에서 기존 테스트의 `register_sfm` 호출 22 개는 모두 TLS_GLOBAL reference 였고, `evaluate_geometry` 호출 27 개의
+  reference 는 TLS_GLOBAL 25·LOCAL_METRIC 2 였다 [ran]. §14 R20 의 [ran] 수 (20·21) 보다 큰 것은 추적기가 reference
+  를 읽기 전에 멈춘 호출과 fixture 호출까지 세기 때문이다.
+
+**분리 테스트 (WP6c; §5.1 4, §2.3).** 모든 경우의 입력은 세 kind 의 library visual run 이다. 디렉터리 자리는
+`visual/<id>/` 와 WORKDIR, 파일 자리는 `visual.json`, 모델 자리는 `model/<id>.ply`, V-T1 의 REGISTRATION 은
+`WORKDIR/sfm` 도 받는다. 기대 문구는 HEAD 의 문구 그대로다 (#12 (a)). 문구를 정하기 전에 base `441b2f0` 에서 명령마다
+첫 거부가 exit 2 인지 확인했다 (3·4 없음). V-T8 의 금지 이름에 `phase2_report.json` (§4.6) 과 `workflow.json` (E7a 가
+그 부재에 기댐) 을 더했고, `section_id` 는 JSON 으로 읽히는 모든 파일을 목록까지 재귀로 훑는다. "아무것도 쓰지 않음"
+은 출력 경로의 부재, 테스트별 출력 디렉터리 불변, WORKDIR snapshot 불변 셋이다.
+
+**visual-real (WP7; §5.10, §9 (b)).** V-T50 은 두 단계다. subprocess `python -m minegs.cli.main visual run --kind K
+[--camera theta] --sfm-cpu --stop-after sfm -- CLIP WD` (exit 0, `visual/` 없음) 다음, 같은 WD 에서 trainer 만 주입한
+library `visual_run` (frameset·sfm 은 record sha·파일 크기·mtime 이 그대로인 채 건너뛰고, train 은 쓴다). 360 의
+Sim(3) 은 파노라마마다 crop 중심의 평균으로 맞추고, 방향은 minegs 가 샘플링한 픽셀의 장면 자체 GPano 방향과 비교한다.
+`rig_frames`·`crop_intrinsics_drift` 는 있는지만 보고 값은 log 에 남긴다 (판정 없음, #13). pinhole 의 방향 각도는
+기록만 한다. 수집 hook (`MINEGS_REQUIRE_VISUAL_REAL=1`): ffmpeg·colmap 없음, banner 에 버전 없음, 4.0.4 미만,
+`global_mapper` 없음은 수집 실패 (exit 4) 다. 이 marker 를 이름 짓지 않는 `-m` 에서는 skip 이 아니라 deselect 한다
+(Phase 8 의 viz hook 은 그대로). CI job: ubuntu-24.04, 90 분, 4.0.4 `doc/install.rst` 의 apt 목록 그대로 + ffmpeg, D9
+flag, tag commit `9c23f69` 고정, `actions/cache/restore@v4`·`save@v4` (D10 key
+`colmap-4.0.4-cpu-Linux-X64-ubuntu-24.04-flags-v1`).
+
+**V-T7 의 V1 범위 (WP8).** (1) `visual.json` 의 모든 깊이의 key 와 minegs 가 쓴 값 (`VERBATIM_PATHS` 의 값은 빼고, key
+는 `sfm.options.extra` 의 COLMAP option 이름만 뺌). (2) `minegs visual`·`visual train`·`visual run` 의 `--help`
+(`typer.rich_utils.MAX_WIDTH` 1024, SGR 코드와 상자 문자를 지우고 공백을 접음; 줄바꿈이 없음을 단언). (3) 성공한 두
+명령의 화면 (배너는 정확히 그 상수인 마지막 한 줄일 때만 면제; tmp 경로와 id 는 verbatim). (4) `minegs/visual/*.py`·
+`minegs/cli/visual.py` 의 모든 문자열 literal (docstring 과 pydantic `mode=` 는 뺌). 각각 §5.2 와 Phase 8 guard 둘 다
+본다. view-visual·export-visual·gui·`visual_export.json`·시각용 SceneDescription·런처 문구는 V2/V3 다. `visual` group
+help 는 "visual-only 3DGS in SfM coordinates (arbitrary scale), for display: train, run" 이고, 테스트가 그 목록을
+group 의 명령 순서와 같게 고정한다. README:383 의 `--diagnostic` 셀 (R19) 과 ROADMAP §6 의 7 행 (실제 test node id
+56 개, R17·R18 표시 행 포함) 을 더했다. ROADMAP :1179 의 "`NoGpuError` (exit 4)" 행은 범위 밖이라 고치지 않았다
+(§12.6).
+
+**P10-14 이름 (WP-R, §12.7).** V1 의 360 테스트는 새 crop 이름 `<view>/<view>_<stem>.png` 과 prefix `<view>/<view>_`
+로 돈다. 대체 SfM 은 COLMAP 과 같은 frame 묶음 규칙을 쓴다 (위 "test 의 대체 실행"). 바뀐 테스트 목록은 §12.3 에 있다.
+pose 비교는 atol 1e-8 을 쓴다: `rigs.txt`·`frames.txt`·`images.txt` 가 유효숫자 10 자리로 쓰이기 때문이고
+(`colmap_io._fmt`), 틀린 pose 는 O(1) 만큼 (변이에서 약 0.8) 다르다.
+
 ### 12.3 negative test 대응 (§8)
 
 (구현 단계에서 채운다.)
+
+**V1.** V-T 마다 그 행을 단언하는 테스트 함수다 (이름에 `vt<n>` 이 있거나 docstring 이 그 V-T 를 이름 짓는 것; 괄호는
+parametrize 경우 수). 셋째 열은 §12.5 의 변이 재실행에서 처음 실패한 테스트가 그 V-T 의 테스트였던 변이다 (`-x` 로
+돌려 변이마다 첫 실패 하나만 센다; 각 WP 의 원래 실행은 파일 전체를 돌려 더 많은 테스트를 잡았다). V-T 번호를 이름에도
+docstring 에도 두지 않은 V1 테스트 (CLI 표면, 잠금·도구·프로파일 단위, 대체 실행의 자기 시험, 2a·2b helper 등) 는 이 표에 없다.
+
+| V-T | 테스트 (경우 수) | sweep 에서 처음 실패한 테스트가 이 V-T 인 변이 (수: 예) |
+|---|---|---|
+| V-T1 | `tests/test_visual_separation.py`: `test_vt1_from_sfm_refuses_an_sfm_dir_or_a_visual_tree_as_registration` (9), `test_vt1_from_sfm_refuses_a_visual_tree_as_frame_set` (6), `test_vt1_from_sfm_refuses_a_visual_tree_as_sfm` (6) | 4: WP6c: E1-registration-refusal-deleted, WP6c: E1a-frameset-refusal-deleted, WP6c: sfm-refusal-deleted, WP6c: V8-sfm-stage-writes-registration.json |
+| V-T2 | `tests/test_visual_separation.py`: `test_vt2_eval_geometry_requires_a_surface_artifact` (6), `test_vt2_diagnostic_paths_say_not_a_surface_artifact` (12), `test_vt2_the_visual_model_is_refused_by_its_frame` (6), `test_vt2_a_visual_tree_as_the_dataset_has_no_manifest` (18) | 9: WP6c: E2-surface-required-deleted, WP6c: E2-E3-not-a-surface-deleted, WP6c: E2a-E3a-frame-refusal-deleted, WP6c: E2c-E8-E13-no-manifest-deleted … |
+| V-T3 | `tests/test_visual_separation.py`: `test_vt3_eval_volume_refuses_visual_json_as_sections` (6), `test_vt3_eval_change_refuses_visual_json` (3), `test_vt3_change_pair_refuses_a_visual_tree_as_an_epoch_dataset` (12) | 3: WP6c: E4-E5-not-a-section-deleted, WP6c: E6-build-config-verified-deleted, WP6c: V3-record-has-section_id |
+| V-T4 | `tests/test_visual_separation.py`: `test_vt4_e2e_run_finds_no_config_in_a_visual_tree` (6), `test_vt4_e2e_run_refuses_visual_json_as_its_config` (3), `test_vt4_e2e_status_and_report_find_no_workflow` (12), `test_vt4_golden_gate_finds_no_manifest` (6) | 5: WP6c: E7-config-not-found-deleted, WP6c: E7-config-validation-refusal-deleted, WP6c: E7a-status-refusal-deleted, WP6c: E7a-report-refusal-deleted … |
+| V-T6 | `tests/test_visual_refusals.py`: `test_vt6_centerline_extract_refuses_the_visual_model` (1), `test_vt6_any_cloud_labelled_sfm_internal_is_refused_by_its_frame` (1); `tests/test_visual_train.py`: `test_the_model_means_are_the_sfm_points` (1) | 3: WP6a: r9-deleted, WP6a: r9-only-with-gaussian-properties, WP6a: r9-other-wording |
+| V-T7 | `tests/test_visual_run.py`: `test_the_help_of_visual_run_names_no_unit_and_no_metric` (1); `tests/test_visual_wording.py`: `test_vt7_the_contract_probes_are_all_caught` (1), `test_vt7_the_record_of_a_visual_run_passes_both_guards` (3), `test_vt7_the_help_passes_section_5_2_over_every_token` (3), `test_vt7_the_help_passes_the_phase8_words_without_only_stop_after` (3), `test_vt7_the_phase8_exemption_takes_out_exactly_the_one_option_name` (3), `test_vt7_what_visual_train_prints_passes_both_guards` (2), `test_vt7_what_visual_run_prints_passes_both_guards` (1), `test_vt7_what_a_theta_run_prints_passes_both_guards` (1), `test_vt7_every_message_of_the_visual_code_passes_both_guards` (12) | 16: WP8: help-unit-m, WP8: record-key-tail-m, WP8: record-key-accuracy, WP8: option-span-m … |
+| V-T8 | `tests/test_visual_separation.py`: `test_the_scan_finds_a_name_and_a_nested_key_by_content` (1), `test_vt8_a_visual_run_writes_none_of_the_names_the_refusals_rely_on` (3) | 4: WP6c: V8-record-has-nested-section_id, WP6c: V8-visual-dir-writes-run.json, WP6c: V8-visual-dir-writes-phase2_report.json, WP6c: V8-frameset-stage-writes-export.json |
+| V-T9 | `tests/test_visual_separation.py`: `test_vt9_manifest_readers_refuse_a_visual_tree` (72), `test_vt9_sync_push_refuses_a_visual_tree` (6), `test_vt9_run_readers_refuse_a_visual_tree` (24) | 3: WP6c: E13-sync-not-a-dataset-deleted, WP6c: E13a-check_run-no-run-json-deleted, WP6c: E13a-load_record-no-run-json-deleted |
+| V-T10 | `tests/test_visual_separation.py`: `test_vt10_dataset_migrate_refuses_visual_json_and_leaves_its_bytes` (6) | — (V-T10 의 변종 E13b `Manifest.load` 가 받아들임은 연쇄로 V-T2 테스트에서 먼저 실패한다; WP6c 의 원래 실행에서는 V-T10 의 6 경우 모두 실패) |
+| V-T12 | `tests/test_visual_train.py`: `test_vt12_a_frame_set_of_the_same_images_is_not_the_sfm_s_frame_set` (1), `test_vt12_an_sfm_of_another_image_set_is_refused` (1), `test_vt12_a_frame_set_whose_images_were_edited_is_refused` (1) | 2: WP3a: images-binding-removed, WP3a: frameset-id-binding-removed |
+| V-T13 | `tests/test_visual_fakes.py`: `test_a1_an_sfm_directory_fails_for_lack_of_images` (2); `tests/test_visual_train.py`: `test_vt13_the_trainer_reads_the_trainer_input_never_the_sfm_directory` (2) | 3: WP2b: image-folder-check-removed, WP2b: image-folders-checked-other-order, WP2b: runner-dirs-not-made |
+| V-T14 | `tests/test_visual_trainer_input.py`: `test_vt14_stray_files_in_the_frame_set_never_reach_the_trainer` (1), `test_vt14_stray_files_in_a_360_view_folder_never_reach_the_trainer` (1), `test_vt14_a_file_injected_into_the_downscaled_folder_is_refused` (4), `test_vt14_a_file_missing_from_the_downscaled_folder_is_refused` (1) | 2: WP2a: set-comparison-removed, WP2a: images-dir-copied-whole |
+| V-T15 | `tests/test_visual_run.py`: `test_a_train_stage_refusal_says_the_frame_and_sfm_stages_are_kept` (1); `tests/test_visual_train_failures.py`: `test_vt15_a_factor_that_does_not_divide_the_cameras_writes_nothing` (1); `tests/test_visual_trainer_input.py`: `test_vt15_a_factor_that_does_not_divide_a_camera_size_is_refused` (1) | 2: WP2a: divisibility-removed, WP3-4 review: train-refusal-not-qualified |
+| V-T16 | `tests/test_visual_train_failures.py`: `test_vt16_an_sfm_without_points_writes_nothing` (1); `tests/test_visual_trainer_input.py`: `test_vt16_a_model_without_3d_points_is_refused_and_nothing_is_written` (1) | 1: WP2a: points-check-removed |
+| V-T17 | `tests/test_visual_trainer_input.py`: `test_vt17_a_second_model_directory_is_refused` (4) | — (WP2a `txt-only-count` 는 이름에 vt 가 없는 그 단위 테스트 `test_count_model_dirs_counts_binary_and_text_model_directories` 에서 먼저 실패) |
+| V-T18 | `tests/test_visual_trainer_input.py`: `test_vt18_a_camera_model_outside_ids_zero_to_five_is_refused` (2) | 1: WP2a: id-check-removed |
+| V-T19 | `tests/test_visual_fakes.py`: `test_argv_the_gate_must_not_drop_shows_in_cfg_yml` (1); `tests/test_visual_train.py`: `test_vt19_the_trainer_command_is_upstream_default_on_one_gpu` (6) | 3: WP3a: python-kept, WP3a: cuda-visible-devices-dropped, WP3a: all-visible-devices |
+| V-T20 | `tests/test_visual_records.py`: `test_vt20_the_tree_walk_refuses_an_unlabelled_ply_whatever_its_name` (5), `test_vt20_the_frame_is_read_the_way_read_ply_reads_it` (1); `tests/test_visual_train.py`: `test_vt20_every_ply_of_the_run_reads_as_sfm_internal` (1) | 4: WP1a: walk-dot-ply-only, WP1a: detector-startswith-ply-newline, WP1a: frame-by-label-presence-only, WP1a: label-line-not-required |
+| V-T21 | `tests/test_visual_records.py`: `test_vt21_the_saved_record_always_holds_metric_false_and_its_frame_and_unit` (1), `test_vt21_a_record_that_says_otherwise_does_not_load` (9), `test_vt21_every_nested_block_refuses_an_unknown_key` (1), `test_vt21_a_file_without_a_defaulted_key_does_not_load` (6), `test_vt21_a_constant_is_read_with_its_own_json_type` (18), `test_vt21_a_bool_of_a_360_convention_is_read_with_its_own_json_type` (1); `tests/test_visual_train.py`: `test_vt21_the_saved_record_says_metric_false_and_names_no_outside_path` (1) | 9: WP1-2 review: metric-exact-type-dropped, WP1a: claims-may-be-nonempty, WP1-2 review: load-presence-dropped, WP1-2 review: exit-code-exact-type-dropped … |
+| V-T22 | `tests/test_visual_records.py`: `test_vt22_a_partial_directory_is_never_a_result` (1), `test_vt22_a_partial_directory_is_refused_by_whatever_path_reaches_it` (1); `tests/test_visual_train_failures.py`: `test_vt22_an_existing_target_is_refused_and_left_as_it_is` (4), `test_vt22_a_crash_before_visual_json_leaves_only_a_partial_no_reader_takes` (1), `test_vt22_a_final_name_that_appears_while_training_is_not_written_over` (1) | 5: WP1a: accept-partial, WP1-2 review: partial-name-unresolved, WP3b: target-exists-check-removed, WP3b: target-exists-both-checks-removed … |
+| V-T23 | `tests/test_visual_run_tools.py`: `test_vt23_the_command_without_cuda_is_refused_and_writes_nothing` (6), `test_vt23_the_command_says_when_torch_does_not_import` (1), `test_vt23_the_library_without_an_injected_trainer_is_refused_without_cuda` (4); `tests/test_visual_train_failures.py`: `test_vt23_visual_train_without_cuda_is_refused_and_writes_nothing` (2) | 2: WP4b: cuda-not-checked-up-front, WP4b: cuda-check-removed-everywhere |
+| V-T24 | `tests/test_visual_train.py`: `test_vt24_a_cfg_yml_other_than_the_request_is_refused` (8) | 2: WP3a: cfg-comparison-removed, WP3a: cfg-data-dir-not-compared |
+| V-T25 | `tests/test_visual_theta.py`: `test_vt25_the_preset_is_the_contract_s_convention_and_says_it_is_unverified` (1), `test_vt25_ricoh_image_type_1_is_ricoh_and_comes_ahead_of_the_uuid` (4), `test_vt25_a_stitched_equirectangular_uuid_in_the_video_trak_is_spherical_v1` (1), `test_vt25_an_mp4_with_neither_box_is_absent` (3), `test_vt25_a_ricoh_image_type_other_than_1_is_refused` (8), `test_vt25_a_spherical_xml_that_is_not_stitched_equirectangular_is_refused` (7), `test_vt25_camera_theta_on_another_kind_is_refused` (1), `test_vt25_a_video_whose_frames_are_not_2_to_1_leaves_no_frame_set` (1), `test_vt25_a_folder_whose_images_are_not_2_to_1_is_refused_before_anything_is_written` (1), `test_vt25_contrary_or_unreadable_evidence_refuses_the_run_before_anything_is_written` (10), `test_vt25_a_contrary_panorama_folder_is_refused_before_anything_is_written` (4), `test_vt25_an_mp4_that_starts_with_another_box_is_refused_by_the_command` (2), `test_g1a_a_360_video_file_runs_end_to_end_and_records_its_evidence` (3) | 9: WP5: preset-source-emptied, WP5: preset-source-without-unverified, WP5: rmkn-refusal-removed, WP5: stage-two-to-one-removed … |
+| V-T26 | `tests/test_visual_run.py`: `test_vt26_a_nadir_mask_is_refused_outside_video360` (2) | 1: WP4a: nadir-check-removed |
+| V-T27 | `tests/test_visual_run.py`: `test_vt27_a_directory_source_takes_no_fps` (1), `test_vt27_source_and_workdir_must_not_hold_each_other` (4), `test_vt27_each_stage_is_skipped_once_it_is_complete` (2), `test_vt27_a_frame_stage_left_by_a_dead_process_is_removed_and_run_again` (1), `test_vt27_an_sfm_stage_left_by_a_dead_process_is_removed_and_run_again` (1), `test_vt27_a_damaged_stage_is_refused_named_and_kept` (9), `test_vt27_a_damaged_visual_run_is_refused_named_and_kept` (3), `test_vt27_a_visual_run_whose_time_the_gate_did_not_write_is_damaged` (2), `test_vt27_a_request_with_another_input_or_setting_is_refused` (7), `test_vt27_stages_written_with_other_phase3_settings_differ` (1), `test_vt27_a_video_frame_set_with_other_extraction_settings_differs` (5), `test_vt27_an_sfm_without_its_frame_set_is_refused_before_the_frame_stage` (1), `test_vt27_an_sfm_of_another_frame_set_differs` (1), `test_vt27_sfm_cpu_alone_is_not_compared` (1), `test_vt27_the_train_stage_is_judged_by_its_profile` (1), `test_vt27_a_visual_run_of_another_sfm_is_not_the_train_stage_of_this_one` (1), `test_vt27_a_folder_written_as_another_kind_differs` (1), `test_vt27_a_360_frame_set_of_another_convention_or_ring_differs` (2), `test_vt27_nadir_masks_on_some_images_only_differ` (1); `tests/test_visual_theta.py`: `test_g1a_a_360_panorama_folder_runs_end_to_end_and_an_edited_one_differs` (1) | 26: WP4a: fps-compared-for-directory-input, WP4a: damaged-dir-deleted, WP4a: train-skip-without-checker, WP4a: train-damaged-ignored … |
+| V-T28 | `tests/test_visual_run_tools.py`: `test_vt28_the_ffmpeg_version_is_the_first_line_of_dash_version_in_both_places` (2); `tests/test_visual_tools.py`: `test_the_help_banner_is_never_the_version` (1) | 5: WP4b: stamp-without-ffmpeg-tool, WP4b: workdir-lock-removed, WP4b: default-fps-not-passed, WP4b: probe-via-cli-version … |
+| V-T29 | `tests/test_visual_train.py`: `test_vt29_the_display_up_axis_is_recorded_and_the_model_is_not_turned` (1); `tests/test_visual_up_axis.py`: `test_the_mean_up_is_turned_to_plus_z_by_the_minimal_rotation` (16), `test_the_record_refuses_what_the_estimate_must_never_produce` (1) | 3: WP1b: up-identity, WP1b: up-householder-reflection, WP1b: up-antiparallel-mirror |
+| V-T30 | `tests/test_visual_run_tools.py`: `test_vt30_no_ffmpeg_on_path_is_a_missing_dependency` (2), `test_vt30_no_colmap_on_path_is_a_missing_dependency` (2), `test_vt30_colmap_3_9_1_is_refused_before_any_command` (1), `test_vt30_a_colmap_without_global_mapper_fails_and_nothing_else_is_tried` (1) | 4: WP4b: missing-ffmpeg-swallowed, WP4b: missing-colmap-swallowed, WP4b: frame-stage-failure-keeps-partial, WP3-4 review: stage-error-class-lost |
+| V-T31 | `tests/test_visual_run_tools.py`: `test_vt31_ffmpeg_that_exits_non_zero_is_refused_with_2_not_1` (2) | 1: WP4b: called-process-error-not-converted |
+| V-T50 | `tests/test_visual_real.py`: `test_vt50_real_ffmpeg_and_colmap_then_the_library_trains_in_the_same_workdir` (2); `tests/test_visual_real_hooks.py`: `test_naming_visual_real_collects_the_vt50_items` (1) | 2: WP7: scene-planar-pano-path, WP7: theta-az-sign-plus |
+| V-T51 | `tests/test_visual_lock.py`: `test_a_second_writer_is_refused_until_the_holder_is_killed` (1); `tests/test_visual_run_tools.py`: `test_vt51_a_run_is_refused_while_another_holds_workdir_and_cleans_up_after_it_dies` (1), `test_vt51_a_run_is_refused_while_visual_train_holds_the_visual_folder` (1) | 2: WP1b: lock-noop, WP4b: visual-partials-cleaned-under-workdir-lock |
+| V-T52 | `tests/test_visual_train_failures.py`: `test_vt52_a_trainer_that_fails_leaves_a_failed_log_and_no_partial` (1), `test_vt52_the_command_shows_the_failed_log_s_last_lines` (1) | 2: WP3b: partial-kept-on-failure, WP3b: failed-log-not-kept |
+| V-T53 | `tests/test_visual_trainer_input.py`: `test_vt53_colmaps_bin_is_never_what_the_trainer_reads` (2) | 1: WP2a: colmap-bin-used |
+| V-T59 | `tests/test_visual_refusals.py`: `test_vt59_eval_geometry_diagnostic_refuses_a_gaussian_ply_without_a_frame_comment` (7), `test_vt59_the_library_refusal_is_a_contract_error_and_adds_no_note` (1), `test_vt59_a_scanner_cloud_without_a_frame_comment_is_still_assumed_local_metric` (1), `test_vt59_a_labelled_gaussian_model_keeps_its_old_reading` (1), `test_vt59_eval_sections_refuses_a_gaussian_ply_without_a_frame_comment` (7), `test_vt59_eval_sections_still_cuts_a_scanner_cloud_without_a_frame_comment` (1) | 3: WP6a: 2a-deleted-in-to_tls, WP6a: to_tls-refusal-only-with-a-notes-list, WP6a: to_tls-note-before-refusal |
+| V-T60 | `tests/test_visual_refusals.py`: `test_vt60_centerline_extract_refuses_a_gaussian_ply_without_a_frame_comment` (7), `test_vt60_a_scanner_cloud_without_a_frame_comment_is_still_read_as_tls_global` (1) | 3: WP6a: r9-require-metric-frame-for-every-frame, WP6a: 2a-deleted-in-centerline, WP6a: centerline-refusal-after-the-csv |
+| V-T61 | `tests/test_visual_run.py`: `test_vt61_run_a_data_factor_outside_the_kind_s_set_is_refused_before_anything` (4), `test_vt61_run_library_refuses_a_data_factor_outside_the_set` (1), `test_vt61_a_data_factor_only_rerun_writes_a_new_visual_run` (1); `tests/test_visual_train_failures.py`: `test_vt61_a_data_factor_outside_the_kind_s_set_is_refused_before_anything` (4), `test_vt61_the_data_factor_reaches_the_trainer_and_the_record` (7) | 4: WP3b: train-level-set-check-removed, WP3b: cuda-before-data, WP4a: data-factor-not-in-train-comparison, WP4a: run-level-set-check-removed |
+| V-T62 | `tests/test_visual_reference.py`: `test_vt62_eval_geometry_diagnostic_refuses_a_sfm_internal_reference` (2), `test_vt62_eval_geometry_diagnostic_refuses_a_gaussian_reference_without_a_frame_comment` (7), `test_vt62_a_verified_surface_with_diagnostic_meets_the_same_refusals` (1), `test_vt62_the_prediction_is_judged_before_the_reference` (1), `test_vt62_the_library_refusals_are_a_frame_error_and_a_contract_error` (1), `test_vt62_the_surface_prediction_reaches_the_reference_judgement` (1), `test_vt62_without_diagnostic_the_refusal_is_the_base_one` (9), `test_vt62_other_references_keep_their_reading` (4), `test_vt62_a_labelled_gaussian_reference_keeps_its_old_reading` (1) | 14: WP6b: geometry-2b-deleted, WP6b: geometry-sfm-internal-check-deleted, WP6b: geometry-gaussian-check-deleted, WP6b: geometry-2b-needs-all-four … |
+| V-T63 | `tests/test_visual_reference.py`: `test_vt63_eval_register_refuses_a_sfm_internal_reference` (3), `test_vt63_eval_register_refuses_a_gaussian_reference_without_a_frame_comment` (7), `test_vt63_the_library_refusals_are_a_frame_error_and_a_contract_error` (1), `test_vt63_other_references_keep_their_reading` (5), `test_vt63_a_labelled_gaussian_reference_keeps_its_old_reading` (1) | 10: WP6b: register-2b-deleted, WP6b: register-sfm-internal-check-deleted, WP6b: register-gaussian-check-deleted, WP6b: register-sfm-internal-only-with-gaussian-properties … |
+
+V1 범위 밖: V-T5 (V2), V-T11 (V3), V-T32–V-T49·V-T54–V-T58 (V2·V3). V-T7·V-T22·V-T29 는 V1 부분만이다 (V-T7 은
+`visual.json`·세 `--help`·두 명령의 화면·시각용 코드의 문자열, V-T22 는 `visual train`·`check_visual`, V-T29 는
+record 와 모델 sha 불변). G1 (a) 의 library 실행 (§9 (a)) 은 다음 넷이다:
+`tests/test_visual_run.py::test_g1a_a_video_file_runs_end_to_end_with_every_tool_substituted`,
+`tests/test_visual_run.py::test_g1a_a_photo_folder_runs_end_to_end`,
+`tests/test_visual_theta.py::test_g1a_a_360_video_file_runs_end_to_end_and_records_its_evidence` (3 경우),
+`tests/test_visual_theta.py::test_g1a_a_360_panorama_folder_runs_end_to_end_and_an_edited_one_differs`.
+
+**P10-14 이름에 맞춘 V1 테스트 (§12.7, `docs/PHASE10_CONTRACT.md` §13.3 S6; WP-R `109bebb`).** 모두 이 branch 에서
+새로 만든 파일이고, 단언은 전과 같이 엄격하다. 이 branch 전부터 있던 테스트·test-support 파일은 건드리지 않았다.
+* `tests/test_visual_trainer_input.py::test_rig_frames_reads_colmaps_frame_list_for_360_only`: 대체 SfM 의 frames mode
+  `per_pano` → `rig_config` (여전히 frame 3 개, 가장 큰 것 8), `per_image` → `view_directory` (여전히 크기 1 인 frame
+  24 개), video 의 `per_image` → `rig_config`. docstring 을 더함.
+* `::test_a_frame_list_that_does_not_parse_is_refused` (4 경우): `per_pano` → `rig_config`.
+* `::test_vt53_colmaps_bin_is_never_what_the_trainer_reads[video360]`: `per_pano` → `rig_config`.
+* `::test_an_unregistered_view_has_no_drift_entry`: 손으로 쓴 crop 이름 `p0y03/v_00000i_p0y03.png` →
+  `p0y03/p0y03_v_00000i.png`. 그 이름이 frame set record 의 이름이고 모델에 없다는 단언을 더함 (옛 이름에서는 모든 crop
+  이 등록된 채로 조용히 통과했다: drift 항목 8 개).
+* `tests/test_visual_train.py::test_a_360_run_records_colmap_s_frame_list`: `StandInSfm(frames="per_pano")` →
+  `frames="rig_config"`, 기대 {3, 8} 그대로, docstring 은 COLMAP 의 규칙이라고 적음.
+* 새 테스트: `tests/test_visual_trainer_input.py::test_stand_in_sfm_groups_rig_frames_as_colmap_does`,
+  `::test_the_stand_in_frame_rule_is_colmaps` (3 경우). test-support: `tests/visual_fakes.py` 에
+  `colmap_rig_frames`·`view_directory_rig_config`·`STAND_IN_FRAME_MODES` 를 더하고 `StandInSfm` 의 rig 처리를 다시 씀.
+  `StandInSfm` 의 `frames` 값은 `per_pano`/`per_image` → `rig_config`/`view_directory` 로 바뀌었고 옛 값은
+  ValueError 다 (부르는 곳은 같은 commit 에서 모두 바꿈).
+* rebase 뒤 실패했다가 자기 변경 없이 대체 SfM 을 고쳐 다시 통과한 테스트: `test_stand_in_sfm_gives_crops_their_rig_cameras`,
+  crop drift 테스트들, 같은 파일의 downscale·jpg·facts 테스트 (module 캐시의 연쇄), `tests/test_visual_train.py` 의
+  theta preset·preset convention·source type 테스트 (연쇄).
+
+**그 밖에 이 branch 의 새 테스트를 고친 기록** (모두 이 branch 에서 새로 만든 파일, 기대값은 그대로).
+* batch 1 review `8c6581e`: `tests/visual_fakes.py::visual_record_dict` 의 `mean_up` [0, 0, 3] → [0, 0, 1] (tiny model 의
+  +z camera up 셋의 실제 평균; 새 `DisplayBlock` 검사가 norm 3 을 거부). 나머지 batch 1 파일은 더하기만.
+* WP5 `d1d1e6e`: `tests/test_visual_run.py::test_a_360_run_carries_the_theta_preset_through_every_stage` 의 기대
+  `projection_evidence` None (WP4a 의 자리표시) → "absent". `::test_vt27_a_damaged_stage_is_refused_named_and_kept` 는
+  CLI 를 `COLUMNS=4096` 로 불러 rich 가 오류 줄을 접지 않게 함 (긴 basetemp 에서 9 경우가 모두 실패했고, 단언은 그대로).
+* batch 3 review `d891ecc`: `tests/test_visual_theta.py::test_a_folder_is_positive_only_when_every_image_says_so` (이름에서
+  `_by_one_kind` 를 뺌) 의 섞인 폴더 기대 absent → `gpano_equirectangular`.
+* WP7 CI `0cd9be5`: `tests/test_visual_cli_surface.py`·`tests/test_visual_run.py`·`tests/test_visual_train_failures.py`
+  의 `_plain`/`_help_options` 가 SGR 코드를 지움 (`tests/test_change_pair_cli.py:210` 과 같은 정규식). help 의 option
+  집합을 같음으로 비교하므로 색 코드 그대로면 빈 집합이 되어 통과할 수 없다.
+* WP8 `4234fb6`: `tests/test_visual_wording.py` (WP1a) 에 WP8 의 절과 autouse fixture (`MINEGS_GSPLAT_TRAINER` 를 없는
+  파일로, `CUDA_VISIBLE_DEVICES` 를 지움) 를 더하고 module docstring 을 다시 씀.
+* 이 commit (WP9):
+  `tests/test_visual_run_tools.py::test_phase3_tools_run_under_the_workdir_lock_and_hold_no_descriptor_of_it` 의
+  docstring 과, module docstring·덧붙인 절의 주석을 stage process (batch 2 review) 에 맞춰 고쳤다. 옛 docstring 은
+  SIGKILL 된 run 의 도구가 "WORKDIR 를 잠근 채 두지 않는다" 고 했지만, 지금은 그 도구를 띄운 stage process 가 잠금을 쥐고
+  기다린다 (`test_a_tool_that_outlives_its_killed_visual_run_keeps_workdir_locked`). 남은 한계는 stage process 자체의
+  SIGKILL 이다 (`test_a_stage_process_killed_on_its_own_is_reported_and_its_partial_removed`, §12.6). 단언은 바꾸지
+  않았다 (도구 자신은 잠금 descriptor 를 쥐지 않는다).
 
 ### 12.4 hostile review
 
 (V4 에서 채운다. 범위: 시각용 결과가 측정 경로로 새는 길, 런처가 allowlist 밖 명령을 실행하는 길, loopback 밖 bind,
 단위가 붙은 시각용 숫자, 규칙을 끄면 실패하지 않는 테스트 — 지시서 §4 V4.)
 
+**V1 의 batch review.** V4 의 hostile review (위 범위) 는 아직이다. V1 은 batch 마다 적대적 review 를 한 번씩 했다:
+구현과 다른 agent 가 읽기만 하고 (worktree 는 고치지 않음), 의심은 scratch probe 와 scratch 사본의 변이로 확인했다
+(사본마다 `minegs.__file__` 가 사본 아래인지 단언). 발견은 다음 commit (batch review fix) 이 반영했다. batch 4
+(WP-R·WP7·WP8·WP9) 의 review 는 이 기록 뒤의 일이라 여기 없다.
+
+| batch (범위) | 발견 | 처리 |
+|---|---|---|
+| 1 (WP1a–WP2b; §4.1·§4.2·§4.6·§5.2·§5.3·§5.6·§5.7·§5.9, AD-2·5·7·10·15) | must 0, should 6, nit 4. (1) `check_visual` 이 `metric`·`frame`·`unit`·`purpose`·`claims` 없는 `visual.json` 과 `metric: 0` 을 받음 (기본값과 lax Literal). (2) `.partial` 거부가 경로 이름만 봄 (`.`·`<id>.partial/model/..`·symlink 로 통과). (3) tree walk 가 목록을 못 읽는 디렉터리를 조용히 건너뜀. (4) AD-9 의 runner 절을 지워도 모든 테스트 통과. (5) §5.2 정규식이 한글에 붙은 단위·낱말 (`5m입니다`·`metric으로`) 을 놓침. (6) 상속되지 않는 잠금 fd 는 부모가 SIGKILL 되고 자식 (trainer·COLMAP·ffmpeg) 이 살아 있으면 §4.1 의 전제를 깸. nit: 검증기 넷이 테스트로 고정되지 않음; 쥔 잠금 파일을 지우면 두 번째 writer 가 들어옴; `sparse/0` 의 여분 파일·`sparse/1` 통과; data_factor·`mean_up` 교차 검사 없음 (fixture 의 `mean_up` norm 3) | `8c6581e`: (1)(2)(3)(4) 와 nit 셋 반영, 테스트와 변이 20 개 (§12.5). (5) 는 ASCII·NFKC 판으로 반영 (`area m2`·camelCase 는 V2, §12.6). (6) 은 WP3a 가 `pass_fds` 로, batch 2 review 가 stage process 로 닫음. 잠금 파일 삭제 nit 은 거부: 제안된 fstat/stat 비교는 그 경우를 잡지 못함 (scratch probe: 지운 뒤 두 번째 writer 의 fd 와 경로가 같은 새 inode) — 한계로 기록 (§12.6) |
+| 2 (WP3a–WP4b; 계약 동작, 잠금 묶음, 실행 record) | must 0, should 4, nit 2. (1) train 단계의 `sfm_id` 비교를 지워도 통과 (다른 SfM 의 run 을 재사용). (2) 공통 비교 kind·pano_convention·crop_spec·nadir 범위가 테스트로 고정되지 않음. (3) ffmpeg·COLMAP 의 잠금 한계를 "Phase 3 를 바꾸거나 대체해야만 닫힌다" 고 적었으나 자식 interpreter 로 닫을 수 있음 (probe); "reaps" 도 틀림. (4) train 단계 거부가 frameset/·sfm/ 을 방금 쓴 뒤에도 "nothing was written". nit: group help 가 `run` 을 나열하지 않음; rename 직전 최종 이름 재검사가 테스트로 고정되지 않음 | `d14b5ff`: (1)(2)(4) 와 rename nit 반영 (테스트·변이), (3) 은 권고안대로 stage process 구현. group help nit 은 WP8 이 반영 (`4234fb6`) |
+| 3 (WP5–WP6c; §2.3·§2.6·§5.1·§5.5·§7·§8·§14 R9·R15·R16·R20) | must 0, should 2, nit 2. 측정 경로: reviewer 자신의 base-vs-head harness 35 경우에서 comment 없는 Gaussian PLY 11 경우만 바뀜 (exit 0 → 2, 출력 없음), 나머지는 exit·출력·JSON·CSV 가 같음. (1) 첫 box 7 종 목록 때문에 `uuid`·`styp`·`junk` 로 시작하는 MP4 가 absent 가 되어 RMKN Image Type 2 를 놓침 (fail-open). (2) XML 선언의 모르는 encoding 이 `LookupError` 로 새어 exit 1. nit: tag 중복 거부가 테스트로 고정되지 않음; 모두 양성이지만 종류가 섞인 폴더가 absent 이고 화면 문구가 틀림 | `d891ecc`: 넷 다 반영. (1) 은 다듬어 반영: 알려진 첫 box 는 크기와 상관없이 walk (파일이 첫 box 안에서 잘린 경우를 absent 로 만들지 않으려고), 다른 type 만 크기·인쇄 가능 검사 |
+
+같은 날의 `claude/phase3-crop-rig` review (V1 이 아닌 Phase 3 PR) 의 F7 은 V1 의 이름 의존 자리 셋을 짚었고, WP-R 이 그
+목록 (와 둘 더) 을 맞췄다 (§12.3).
+
 ### 12.5 검증
 
 (구현 단계에서 채운다. §8 의 "끄면" 결과, 부모 commit 실패, 실제 ffmpeg·COLMAP 버전·등록 수·Sim(3) 잔차, 브라우저 smoke.)
 
+**V1.** 따로 적지 않으면 2026-12-17 에 **[ran]**, Python 3.11 (`/root/venv-minegs`, torch CPU, CUDA·gsplat 없음,
+`PYTHONPATH` 로 시험하는 트리의 `minegs` 를 import 함을 `minegs.__file__` 로 먼저 단언). base 는 V1 의 base 인 main
+`cc1c2f0` + `claude/phase3-crop-rig` (`cbd1730`) 의 `git archive` 이고, head 는 이 commit 의 트리 (contract 문서만 다름;
+contract 를 읽는 테스트는 없다) 다.
+
+*검사와 테스트 수*
+
+| 항목 | 결과 |
+|---|---|
+| `ruff check .` / `ruff format --check .` | 둘 다 통과 (289 파일) |
+| `-m "not viz and not visual_real"`, head | 3077 passed, 1 skipped (같은 RunPod opt-in), 28 deselected (viz 26 + visual_real 2), exit 0 (26 분 55 초, 다른 실행과 함께 돌아 느림). 경고는 base 에도 있는 torch UserWarning 하나 |
+| 같은 표현식, base (`cbd1730`) | 1895 passed, 1 skipped, 26 deselected, exit 0 (20 분 14 초). skip 은 opt-in live RunPod (`tests/test_phase6_live.py:20`) |
+| base 대 head (junit) | base 의 1896 id 가 모두 head 에 있고 결과가 같다 (1895 passed, 1 skipped). head − base 는 정확히 V1 의 테스트 1182 id 다 (`tests/test_visual_real.py` 밖의 V1 테스트 파일 18 개) |
+| `MINEGS_REQUIRE_VIZ=1 -m viz`, head | 26 passed, 3080 deselected |
+| `MINEGS_REQUIRE_VISUAL_REAL=1 -m visual_real`, head (COLMAP 4.0.4 CPU 로컬 빌드, ffmpeg 6.1.1) | 2 passed, 3104 deselected, exit 0 (13 분 34 초; 다른 실행과 함께 돌아 CI 보다 느림) |
+| 테스트 수 | base 1922 collected → head 3106 (V1 이 더한 것 1184 = core 1182 + visual_real 2). 지운 테스트 없음. 처음 base `441b2f0` 은 `-m "not viz"` 1891, viz 26 |
+| EncodingWarning (지시서 §5.4 의 명령, `-m "not viz and not visual_real"`) | exit 0. `grep EncodingWarning \| grep 'minegs/'` 는 0 줄이다. 경고 391 줄은 모두 이 branch 전부터 있던 test 파일 (`tests/test_cli.py`·`tests/test_e57_mapping.py` 등) 의 `open` 에서 나오고, `minegs/` 와 V1 의 test·test-support 파일에서는 0 이다 |
+| CI (`4234fb6`, run `50089356084`) | 여섯 job green: core 3.10 (22 분 19 초)·3.11 (20 분 50 초)·3.12 (14 분 07 초) 각 3077 passed·1 skipped·28 deselected 와 Phase 9 smoke 두 줄 (`phase 9 visual frame set smoke ok`, `phase 9 visual smoke ok`); viz 26 passed; visual-real 2 passed (캐시 warm, 7 분 42 초); dockerfiles |
+
+*부모 commit 에서 실패하는 새 테스트 (지시서 §5.5).* V1 의 테스트 파일과 test-support 파일 (`tests/test_visual_*.py`,
+`tests/visual_fakes.py`, `tests/visual_scene.py`, `tests/phase9_scene.py`) 을 base 의 사본에 복사하고 base 의
+`conftest.py`·`pyproject.toml`·제품 코드로 돌렸다. **k/K = 1155/1184** (core 1153/1182, visual_real 2/2).
+* 879 + 2: 수집에서 ImportError (core 15 파일과 `tests/test_visual_real.py`; base 에는 `minegs.visual` 이 없다). 자명한
+  경우다.
+* 239: 테스트나 fixture 안의 lazy import 에서 ImportError (`tests/test_visual_separation.py` 의 222 는 module fixture
+  가 시각용 run 을 만들고, `tests/test_visual_refusals.py`·`tests/test_visual_reference.py` 의 17 은 시각용 모델이나
+  `minegs.core.gaussian_ply` 가 필요한 경우).
+* 35: 동작으로 실패한다 (exit 2 가 나와야 할 자리에서 exit 0). V-T59 의 `eval geometry --diagnostic`·`eval sections` 는
+  "raw PLY accepted only as diagnostic" 경고 뒤 계속하고, V-T60 은 `centerline length=88.7 m vertices=41`, V-T6 의 xyz
+  `SFM_INTERNAL` 사본은 `centerline length=88.6 m vertices=45` 를 쓰고 exit 0, V-T62 는 숫자를 내고, V-T63 은
+  `registration reg_… in …` 을 쓴다. library 경우는 `DID NOT RAISE ContractError`.
+* 29 는 base 에서도 통과하고 그래야 한다: 바뀌지 않아야 할 판정을 고정하는 테스트다 (V-T59·V-T60 의 xyz 만인 scanner
+  cloud, frame 을 단 Gaussian 모델, R9 의 다른 frame 넷, V-T62·V-T63 의 다른 reference 와 `--diagnostic` 없는 base
+  문구, 한 전제 확인, V-T8 의 scan helper 자기 시험).
+* V-T1–V-T4·V-T8–V-T10 은 이 branch 전부터 있던 거부를 고정하므로 base 에서도 동작은 맞다. WP6c 는 head 에서 만든 시각용
+  트리를 base `441b2f0` 에 주고 같은 파일을 돌려 223 passed 를 보았다 [ran]. 그래서 그 거부들의 "끄면" 증거는 아래 E1–E13
+  의 scratch 삭제다 (§8).
+
+*규칙을 끈 변이 (지시서 §5.5, 계약 §8).* WP 마다 scratch 사본 (`cp -a`) 에 변이 하나를 넣고 사본의 `minegs` 를 import
+함을 단언한 뒤 해당 테스트를 돌렸다 (commit 하지 않음). WP9 는 WP1a–WP8·세 batch review·WP-R 의 변이 407 개를
+이 commit 의 트리에서 한 번 더 돌렸다 (사본마다 단언, 해당 파일을 `-x` 로; want/keep 을 가진 WP8 변이는 `-x` 없이).
+
+| 묶음 | 변이 | 잡힘 | 통제 (변이 없음, 통과) | 옛 글자가 이 트리에 없음 | 살아남음 |
+|---|---|---|---|---|---|
+| WP1a | 27 | 23 | 0 | 4 | 0 |
+| WP1b | 29 | 29 | 0 | 0 | 0 |
+| WP2a | 26 | 26 | 0 | 0 | 0 |
+| WP2b | 24 | 24 | 0 | 0 | 0 |
+| WP1-2 review | 20 | 20 | 0 | 0 | 0 |
+| WP3a | 26 | 26 | 0 | 0 | 0 |
+| WP3b | 25 | 19 | 0 | 6 | 0 |
+| WP4a | 43 | 43 | 0 | 0 | 0 |
+| WP4b | 25 | 22 | 0 | 2 | 1 |
+| WP3-4 review | 15 | 14 | 1 | 0 | 0 |
+| WP5 | 25 | 20 | 1 | 4 | 0 |
+| WP6a | 16 | 15 | 1 | 0 | 0 |
+| WP6b | 25 | 24 | 1 | 0 | 0 |
+| WP6c | 29 | 28 | 1 | 0 | 0 |
+| WP5-6 review | 13 | 12 | 1 | 0 | 0 |
+| WP-R | 12 | 12 | 0 | 0 | 0 |
+| WP7 | 9 | 9 | 0 | 0 | 0 |
+| WP8 | 18 | 18 | 0 | 0 | 0 |
+| 합 | 407 | 384 | 6 | 16 | 1 |
+| WP9: 위 17 개를 이 트리의 코드로 다시 씀 | 17 | 17 | 0 | 0 | 0 |
+
+옛 글자가 이 트리에 없는 16 개는 batch review 나 뒤의 WP 가 그 줄을 고쳐 쓴 경우다: WP1a 4 (batch 1 review 가
+`metric` 필드와 guard 의 읽기 방식을 다시 씀), WP3b 6 (CUDA·trainer 검사가 `require_cuda`·`pinned_trainer` 로 옮겨졌고,
+`visual run` 이 같은 CLI 줄을 하나 더 가져 글자가 두 번 나옴), WP4b 2 (stage process 가 `run.py` 를 고침), WP5 4 (batch 3
+review 가 `theta.py`·`cli/visual.py` 를 고침). WP9 는 16 개를 이 트리의 코드에서 같은 규칙을 끄도록 다시 써서 돌렸고
+모두 잡혔다 [ran]. 예: `metric` 필드를 지우면 `test_vt21_the_saved_record_always_holds_metric_false_and_its_frame_and_unit`,
+`visual train` 의 배너 줄을 지우면 `test_visual_train_writes_one_run_and_ends_with_the_banner`, 폴더의 "모든 이미지" 를
+"어떤 이미지" 로 바꾸면 `test_a_folder_is_positive_only_when_every_image_says_so` 가 실패한다.
+
+살아남은 하나는 WP4b 의 `phase3-ffmpeg-handed-the-lock` 이다. 그 변이는 Phase 3 의 ffmpeg 호출에
+`pass_fds=held_lock_fds()` 를 넣는데, stage process (batch 2 review) 뒤로 Phase 3 는 잠금 registry 가 빈 자식
+interpreter 에서 돌아 그 변이는 아무것도 넘기지 않는다. 변이가 뜻을 잃은 것이지 테스트가 무뎌진 것이 아니다. 같은
+뜻 ("Phase 3 가 도구에게 잠금을 넘긴다") 을 이 트리에서 `close_fds=False` 로 다시 쓰면
+`tests/test_visual_run_tools.py::test_phase3_tools_run_under_the_workdir_lock_and_hold_no_descriptor_of_it` 의 마지막
+단언 (`assert not any(e["holds_lock_fd"] for e in seen)`) 이 실패한다 [ran]. 이 commit 이 고친 그 테스트의 docstring
+이 말하는 대로다.
+
+지시서 §5.5 의 최소 목록 (V1 에 해당하는 것):
+
+| 지시서 §5.5 의 항목 | 이 트리에서 돌린 변이 | 처음 실패한 테스트 |
+|---|---|---|
+| §5.1 의 각 거부 | E1–E13 (WP6c, 아래 표) 과 시각용 쪽 변종 | 아래 표 |
+| | R9 삭제 (WP6a `r9-deleted`) | `tests/test_visual_refusals.py::test_vt6_centerline_extract_refuses_the_visual_model` |
+| | 2a 삭제: `to_tls` 에서·centerline 에서·helper 에서 (WP6a) | `test_vt59_eval_geometry_diagnostic_refuses_a_gaussian_ply_without_a_frame_comment`, `test_vt60_centerline_extract_refuses_a_gaussian_ply_without_a_frame_comment`, `test_the_refusal_wording_is_the_one_section_12_2_records` |
+| | 2b 삭제: `eval geometry`·`eval register` (WP6b) | `tests/test_visual_reference.py::test_vt62_eval_geometry_diagnostic_refuses_a_sfm_internal_reference`, `::test_vt63_eval_register_refuses_a_sfm_internal_reference` |
+| `metric: false` 기록 생략 | `metric` 필드 삭제 (WP1a, 다시 씀); 없는 key 를 기본값으로 읽음 (batch 1 review `load-presence-dropped`); `"metric": 0` 을 받음 (`metric-exact-type-dropped`) | `tests/test_visual_records.py::test_vt21_the_saved_record_always_holds_metric_false_and_its_frame_and_unit`, `::test_vt21_a_file_without_a_defaulted_key_does_not_load`, `::test_vt21_a_constant_is_read_with_its_own_json_type` |
+| 시각용 문구에 단위 추가 | WP8: help 에 " m", record key 꼬리 `_m`, 화면 줄·배너 줄·거부 문구·프로파일 출처에 단위, option `--span-m`, choice `metric` (8 개, want/keep 대로) | `tests/test_visual_wording.py` 의 V-T7 테스트 (§12.3) |
+| Theta preset 의 출처 기록 생략 | WP5 `preset-source-emptied`, `preset-source-without-unverified` | `tests/test_visual_theta.py::test_vt25_the_preset_is_the_contract_s_convention_and_says_it_is_unverified` |
+| (V-T50 의 반전 검출기) | WP7 `theta-az-sign-plus` (실제 ffmpeg·COLMAP 4.0.4), `scene-planar-pano-path` | `tests/test_visual_real.py::test_vt50_real_ffmpeg_and_colmap_then_the_library_trains_in_the_same_workdir[video360]` |
+| 런처 allowlist 밖 명령·`shell=True`·HOST·취소 시 자식 | V3 (V1 에는 런처가 없다) | — |
+
+WP7 의 원래 실행에서 `az_sign` +1 (거울상) 은 실제 도구로 96/96 등록, 점 약 49 000 개였지만 Sim(3) max 0.8294 (18.5τ,
+rms 0.58) 와 up 179.1° 로 실패했다. 등록 수와 점 수로는 거울상을 잡지 못하고 고정한 기하 단언만 잡는다. 평면 경로는
+도구를 부르기 전의 하한 (s3/s1 = 0.0 < 0.05) 에서 0.5 초에 실패했다. sweep 에서도 둘 다 같은 테스트에서 실패했다.
+
+*E1–E13: 기존 거부의 scratch 삭제 (WP6c, §8 의 V-T1–V-T4·V-T9·V-T10).* 거부 줄 하나를 지운 사본마다
+`tests/test_visual_separation.py` 전체 (223) 를 돌렸다 [ran]. 모두 실패했고 통제 (변이 없음) 는 223 passed.
+
+| 지운 거부 | 실패 | 그때의 결과 |
+|---|---|---|
+| E1 `load_registration` 의 None 검사 (`eval/register/models.py:288-289`) | 9 (V-T1 REGISTRATION) | exit 1 |
+| E1a `load_frameset` (`ingest/video/models.py:214-215`) | 6 (V-T1 FRAMESET) | exit 1 |
+| `load_sfm` (`ingest/video/sfm/models.py:126-127`) | 6 (V-T1 SFM 자리) | exit 1 |
+| E2 `SURFACE_REQUIRED` (`eval/geometry/evaluate.py:144-145`) | 6 | "not a surface artifact" 로 바뀜 |
+| E2·E3 not a surface (`evaluate.py:146-147`) | 12 | exit 1 |
+| E2a·E3a `to_tls` 의 frame 거부 (`return pc`) | 6 | exit 0: `acc median=1000.0mm … chamfer=1000.0mm`, `mean A = nan m²` |
+| E2c·E8·E13 `Manifest.load_dataset` (`core/manifest.py:348-349`) | 108 (V-T2 DATASET 18, V-T3 change-pair 12, V-T4 golden-gate 6, V-T9 72) | exit 1 |
+| E4·E5 `load_section_input` 의 ValidationError 감싸기 (`eval/sections/models.py:196-202`) | 9 | |
+| E6 `load_epoch` 의 `u_refusal` 감싸기 (`eval/change/pair_load.py:430-433`) | 12 | `build_config_verified (U)` 없이 `no manifest.json` |
+| E7 config not found (`e2e/runner.py:497-498`) | 6 | exit 1 |
+| E7 config ValidationError 감싸기 (`core/config.py:124-129`) | 9 | exit 1, 날 ValidationError |
+| E7a status (`cli/e2e_cmd.py:104-105`) | 6 | exit 1 |
+| E7a report (`e2e/report.py:672-673`) | 6 | 다른 문구 |
+| E13 sync 의 not a dataset (`train/remote/bundle.py:117-119`) | 6 | exit 0, `rclone copy <visual tree> remote:visual …` |
+| E13a `check_run` (`eval/surface/depth.py:218-219`) | 12 | exit 1 |
+| E13a `load_record` (`train/runner/base.py:1076-1077`) | 12 | exit 1 |
+| E13b `Manifest.from_dict` 가 받아들임 (V-T10 변종) | 156 (V-T10 의 6 과 그 뒤의 연쇄) | migrate 가 exit 0 으로 `visual.json` 을 덮어씀 |
+
+시각용 쪽 변종 (같은 파일): record 에 `section_id` (12), 중첩 `section_id` (3, scan 이 재귀임을 보임), 시각용 트리에
+`manifest.json` (60)·`workflow.json` (9)·`run.json` (15)·`surface.json` (12)·`phase2_report.json` (3), `sfm/` 에
+`registration.json` (6), `frameset/` 에 `export.json` (3), 모델 라벨을 지움 (6, 2a 문구로 바뀜), 라벨과 2a 를 함께
+지움 (6, exit 0: `mean A = nan m²`, `acc median=1000.0mm`).
+
+*V-T6 의 변이가 실제로 exit 0 에 닿는다 (D45).* R9 를 지운 사본 (이 commit 의 트리) 에서 시각용 모델에 `dataset
+centerline-extract` 는 `centerline length=10.0 m vertices=6 -> …/centerline.csv` 를 쓰고 exit 0 이다 (xyz
+`SFM_INTERNAL` 사본은 `centerline length=88.6 m vertices=45`) [ran]. 대체 trainer 의 Gaussian 중심이 대체 SfM 의 점
+(x 방향으로 늘어남) 이라서다.
+
+*실제 ffmpeg·COLMAP (V-T50, §9 (b)).* L·τ·τ_rot·하한은 §12.2 1 의 값이고 도구를 부르기 전에 계산했다.
+
+| | video | video360 (`--camera theta`) |
+|---|---|---|
+| 도구 | ffmpeg `6.1.1-3ubuntu5`; COLMAP `4.0.4 -- Structure-from-Motion and Multi-View Stereo` (Commit 9c23f69 on 2026-04-27 without CUDA), `global_mapper` | 같음 |
+| 등록 / 렌더 view | 37 / 40 (선택이 40 중 37 을 남김), L 30 | 96 / 96, L 72 |
+| 3D 점 | 9971 | 48875 |
+| Sim(3) 중심 잔차 max (τ 와 비) | 0.00540 (τ 0.05877 의 0.092), rms 0.00300 | 0.00214 (τ 0.04490 의 0.048), rms 0.00106, 파노라마 12 개의 crop 중심 평균 |
+| s3/s1, s3/τ | 0.0761, 3.45 (기록만) | 0.1165, 6.51 (도구 전에 단언) |
+| 방향 max (τ_rot 0.95484°) | 0.200° (기록만) | 0.170° (forward 0.153°, up 0.170°) |
+| `rig_frames` | null | {frame_count 12, max_frame_size 8} (판정 없음; P10-14 이름, §12.7 의 probe 와 같음. P10-14 앞의 이름으로 돌린 첫 scratch probe 는 {96, 1}) |
+| `crop_intrinsics_drift` | null | 8 항목, record K 와 model K 가 같음 (fx = fy = 600) |
+| CLI (`--stop-after sfm`) 시간 | 80.0 s (CI 27–28 s) | 681.7 s (CI 354–362 s) |
+
+CI 의 visual-real job 은 세 번 모두 통과했다: run `50070524307` (`ea4204c`, cold 20 분 47 초: apt 133 s, configure·build·
+install 649 s, 캐시 19.3 MB 저장), `50075817439` (`0cd9be5`, warm 9 분 49 초), `50089356084` (`4234fb6`, warm 7 분 42
+초). 세 실행의 video Sim(3) max 는 0.00544–0.00546 (0.093 τ), video360 은 0.00201–0.00365 (0.045–0.081 τ), 방향 max
+0.154–0.365°, `rig_frames` {12, 8} 이었다. CI 의 COLMAP 은 MKL 을 BLAS 로 찾았다. 도구가 없을 때의 동작: `colmap` 이
+PATH 에 없으면 `-m visual_real` 은 2 failed (CLI exit 4 "colmap is required") 이지 skip 이 아니다 [ran, WP7].
+
+*측정 경로의 바이트 (§9 (a), 지시서 §4 V1 완료 조건; 계획의 측정 경로 동일성 검사).*
+1. 정적 범위: `git diff --diff-filter=M --name-only cbd1730 -- minegs/` 는 `cli/dataset.py` (R9·R16, `centerline_extract`
+   안 +10), `cli/main.py` (`visual` 등록과 group help, +6/−1), `eval/geometry/evaluate.py` (R15 는 `to_tls` 의 UNKNOWN
+   분기, R20 은 `--diagnostic` 분기, +15), `eval/register/run.py` (R20, reference `read_ply` 뒤 +9), `viz/wording.py`
+   (더하기만, +118/−0) 다. 각 덩어리는 `TLS_GLOBAL`·`LOCAL_METRIC`·xyz 만인 입력이 닿지 않는 분기의 거부다. `tests/`
+   에서는 `tests/conftest.py` 만 바뀌었고 지운 줄이 없다.
+2. 같은 통과 집합: base 와 head 에서 `-m "not viz and not visual_real"` 을 junit 으로 돌려 비교했다 (위 표).
+   기존 테스트는 하나도 사라지거나 결과가 바뀌지 않았고, 늘어난 것은 V1 의 테스트뿐이다. viz 는 head 에서 26 passed 다
+   (base 의 viz 도 26 개, 바뀐 viz 테스트 없음).
+3. 산출물 digest: 시계 (`minegs.core.provenance.datetime`), id 난수 (`secrets.token_hex`), `git_commit` 을 고정하고 같은
+   출력 경로에서 base 와 head 를 차례로 돌렸다. (i) `tests/phase4_scene.py::video_scene` 의 library 연쇄 (frame
+   set → 대체 SfM → `register_sfm(reference_ply=<TLS_GLOBAL>)` → `build_dataset_from_sfm`, 파일 116 개), CLI `eval register
+   --reference-ply` 를 reference 여섯 (TLS_GLOBAL, comment 없는 xyz, LOCAL_METRIC, SOURCE, BACKEND_INTERNAL, frame 을 단
+   Gaussian) 으로, 그 registration 으로 CLI `dataset from-sfm` (파일 25 개), 합성 dataset 의 `eval geometry` 를 reference
+   일곱 × (`--diagnostic` holdout·전체, 검증된 surface 의 claim·`--diagnostic`) 으로: 36 경우, 출력 파일 167 개, exit 0
+   이 28·2 가 8 (base 에서도 거부되는 경우). (ii) 고정 입력의 `eval geometry --diagnostic`·`eval sections`·`dataset
+   centerline-extract` 17 경우 (출력 파일 16 개, exit 0 이 16·2 가 1). 두 묶음 모두 exit code, 화면 출력, 모든 출력
+   파일의 sha256 이 base 와 head 에서 같다 [ran]. 입력 파일의 sha256 은 실행 전후로 같았다. 바뀐 결과는 새 거부뿐이고
+   그것은 V-T59–V-T63 과 V-T6 이 고정한다 (위 부모 commit 의 35).
+
+*diff 검사 (`cbd1730` 대비, scratch script).* 데이터 파일 (영상·프레임·PLY·splat·spz·e57·db·bin·npy) 추가 없음. 바뀐 기존
+`tests/` 파일은 `tests/conftest.py` 뿐이고 지운 줄 없음, 지운 테스트 파일 없음. 바뀐 기존 `minegs/` 파일은 위 다섯뿐.
+`docs/PHASE9_CONTRACT.md` 의 모든 덩어리는 `## 12.` 와 `## 13.` 사이이고 §12.7 은 그대로. `docs/PHASE3_CONTRACT.md`·
+`docs/PHASE8_CONTRACT.md`·`docs/PHASE10_CONTRACT.md`·`docs/ARCHITECTURE.md`·`minegs/viz/formats/ply3dgs.py` 는 그대로.
+README 는 383 행 하나, ROADMAP 은 마지막 행 뒤의 더하기 하나. V1 테스트 파일에 skip·xfail·`importorskip` 없음, 테스트에
+더한 host 경로 없음. 금지 표현 grep (지시서 §1·§7.2 의 Theta·Windows 표현, "모든 metric 소비자가 거부" 의 영어 문구,
+§9 의 G1 성숙도 문구, §11 의 설계상 불가능 문구, G2·사람 gate 를 통과로 적는 줄) 은 이 commit 까지 더한 줄에서 0 건이다. 지시서 §1 이
+시각용 결과에 금지한 세 영어 낱말도 문서·CI·pyproject 의 더한 줄에 없다 (§12.2 의 정규식 인용은 낱말 그대로가 아니다).
+
+*실행하지 않은 것.* 브라우저 smoke (V1 에는 브라우저 화면이 없다), 실제 GPU 학습, Windows·WSL2, 실데이터, 사람 gate.
+
 ### 12.6 한계와 미룬 것
 
 (구현 단계에서 채운다.)
+
+**V1.**
+* **실제 학습은 돌리지 않았다.** 이 환경과 CI 에는 GPU 와 gsplat 이 없다. native trainer 경로는 executor 를 부르기
+  직전까지 (CUDA·trainer sha 거부, argv·env, recorder) 만 시험했고, 모든 record 는 `real_training_execution: false`
+  다. upstream 이 `trainer_input/` 을 읽는다는 CI 의 증거는 대체 Parser 와의 대등성뿐이고 (S3), 실제 증거는 감사의
+  byte 동일 Parser 실행 (§2.1 A1·A2) 이다.
+* **V-T5 (V2)·V-T11 (V3) 가 아직이다.** 측정용 viewer·export 의 시각용 거부는 V2 다. 그래서 "모든 metric 소비자가
+  거부한다" 고 쓸 수 없다. V1 이 시험한 입구는 §12.3 의 V-T1–V-T4·V-T6·V-T8–V-T10·V-T59–V-T63 이다.
+* **Theta 는 확인되지 않았다 (`unverified`).** 테스트가 만든 MP4·JPEG 는 README 와 RFC 의 배치를 따른 것일 뿐 실제
+  THETA 파일이 아니고 호환의 증거가 아니다 (§5.5). 0x4001 의 offset 기준은 [inferred] 이고 PO 의 첫 실제 파일을
+  기다린다. 증거는 실행 시작에 SOURCE 에서 읽으므로, 그 뒤 추출 전에 바뀐 동영상은 다음 실행의 `source_sha256` 비교만
+  잡는다. trak 의 직속 자식이 아닌 uuid box 와 확장 XMP 는 읽지 않는다. 첫 8 바이트가 우연히 box header 처럼 보이는
+  다른 형식은 walk 되어 실패하면 거부된다 (fail-closed).
+* **WSL2·native Windows 에서는 돌리지 않았다.** Windows 의 잠금 분기는 Linux 에서 대체 `msvcrt` 로만 시험했고, drvfs
+  (`/mnt/<drive>`) 위의 잠금 동작과 실제 `msvcrt.locking` 은 시험하지 않았다.
+* **쓰기 잠금의 한계.** (a) stage process 자체가 SIGKILL 되면 그 도구 (ffmpeg·COLMAP) 는 잠금 없이 계속 돌 수 있다.
+  `visual run` 은 "was ended by signal 9" 로 보고하고 `.partial` 을 지우며, 다음 잠금 보유자는 늦은 쓰기를 만날 수
+  있다. interrupt 에서 Phase 3 의 `subprocess.run` 은 도구를 죽이지만 기다리지 않는다. stage process 와 도구는
+  `visual run` 의 stdout·stderr 를 물려받는다. (b) 손으로 지운 `.minegs-write.lock`: writer 가 쥔 동안 지우면 두
+  번째 writer 가 새 파일을 잠그고 들어온다. 감지하지 않는다 (§12.4 batch 1). (c) native Windows: `pass_fds` 가 없어
+  trainer·도구가 잠금을 쥐지 않고 stage 는 process 안에서 돌며, `msvcrt` 잠금은 process 에 붙는다. PO 경로는 WSL2
+  (#2 (d)) 다.
+* **image_set 의 하위 폴더 `.jpg` 와 data_factor 2·4.** 고정된 Parser 는 `images_<f>_png/` 만 만들고 하위 폴더를 만들지
+  않아 `FileNotFoundError` 로 실패한다 [ran, scratch, 실제 Parser]. visual 문은 이것을 쓰기 전에 거부하지 않고 처리된
+  학습 실패 (exit 2, `failed.log`) 로 끝낸다. 고정하는 테스트:
+  `tests/test_visual_fakes.py::test_jpg_frames_in_a_subfolder_fail_in_the_parser`,
+  `tests/test_visual_train_failures.py::test_nested_jpg_photos_fail_inside_the_trainer_as_a_handled_failure`. §5.3 5 에
+  없는 경우이고, 쓰기 전 거부는 계약에 없는 거부를 더하는 일이라 뒤의 개정 후보다.
+* **PO 가 정할 해석 (§12.2 2).** D21 (video360 은 `--camera theta` 필수), D27 (`--stop-after` 하나만 Phase 8 검사에서
+  면제), D28 (정규식과 상수를 V2 표시보다 먼저 V1 에 넣고 한글·NFKC·`_` 읽기를 더함), D39 (ROADMAP 의 Phase 9 상태 행
+  :35 는 V4 까지 실제보다 뒤처짐), D9 (COLMAP 빌드 flag `ONNX_ENABLED=OFF`·`CCACHE_ENABLED=OFF`), 그리고 stage process
+  설계 (frame·SfM 단계를 잠금을 넘겨받은 자식 interpreter 에서 돌림; 계약에 없던 process 구조이고 V3 의 취소와 이어짐).
+* **R20 의 e2e 결과는 시험하지 않았다.** `--through ingest` 가 시각용·comment 없는 Gaussian reference 를 이제 INGEST
+  에서 거부하는 것 (§12.2 3, D38) 에는 테스트가 없어서 ROADMAP 행에 적지 않았다.
+* **§5.2 guard 가 잡지 못하는 것.** 숫자 없는 `area m2`, 따로 선 `m2`, camelCase key (`lengthMeters`). 목록 (§5.2) 을
+  바꾸는 일이라 V2 의 정규식 작업에 남겼다.
+* **O-16 (S6 위험).** 합성 clip 에서 실제 COLMAP 4.0.4 는 video 37/40 (점 9 946–9 971 개), video360 96/96 을 등록했다 (§12.5).
+  실데이터에서는 돌리지 않았다.
+* **기존 테스트의 rich 줄바꿈 취약성.** `tests/test_depth_render.py::test_a_reference_cloud_in_the_wrong_frame_is_refused`
+  (이 branch 전부터 있는 테스트, 고치지 않음) 는 pytest 의 tmp 경로가 길면 rich 가 `not TLS_GLOBAL` 을 줄에서 나눠
+  base 에서도 실패한다. 기본 basetemp (full suite, CI) 에서는 통과한다.
+* **COLMAP 빌드의 BLAS.** CI 의 CMake 는 MKL (`libmkl-full-dev`) 을 찾았고, 로컬 빌드에는 MKL 이 없었다. 둘 다 같은
+  단언을 비슷한 잔차로 통과한다 (§12.5).
+* **실행하지 않은 것.** 사람 gate (PO 의 첫 데스크톱 실행), 브라우저 smoke (V1 에는 화면이 없다), 실데이터, G2.
+* **범위 밖 발견 (고치지 않음).**
+  * ROADMAP :1179 의 "CUDA 없음 | `NoGpuError` (exit 4)" 는 코드 (exit 2, `docs/PHASE7_CONTRACT.md:65`) 와 다르다.
+    V1 의 새 행은 exit 2 라고 적었다.
+  * `viz/formats/ply3dgs.py:7-8` 의 docstring ("a distribution file cannot re-enter evaluation as `LOCAL_METRIC`") 은
+    2a 덕분에 raw PLY diagnostic 경로에서도 이제 맞는 말이 되었지만 §14 대로 고치지 않았다.
+  * Phase 3 의 `FrameSetRecord.extraction.tool_version` 은 여전히 `ffmpeg -h` 의 "Hyper fast Audio and Video encoder" 다
+    (#20 은 따로; 시각용 record 는 `-version` 의 첫 줄만 담는다).
+  * Phase 3 CLI 에서 ffmpeg 실패는 여전히 exit 1 이다 (시각용 경계만 2).
+  * `stage_downscaled` 의 `.jpeg`·섞인 확장자 거부는 "Use data_factor 1." 로 끝나는데, image_set 의 허용 집합은 {4, 2}
+    라서 시각용 경로가 그 조언을 거부한다 (§7 이 이 문구를 거부 문구로 지정하므로 Phase 4 코드는 그대로).
 
 ### 12.7 Phase 10 계약의 개정 표시: #13·O-6 이 P10-14 (b) 로 닫힘 (2026-12-17)
 
