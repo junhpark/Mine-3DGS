@@ -9,7 +9,8 @@ writes one visual run, NOT METRIC: the model stays in the SfM's own coordinates
 It is split in two so that ``visual run`` can judge its train stage inside the ``visual/`` lock:
 
 * ``prepare_visual_training`` reads and checks, and writes nothing. In order: the profile name;
-  the frame set (``check_frameset``); the SfM bound to it (``check_sfm`` with the frame set's
+  the frame set (never a ``.partial`` one, AD-10; ``check_frameset``); the SfM (never a
+  ``.partial`` one either) bound to it (``check_sfm`` with the frame set's
   ``images_sha256``, then equal ``frameset_id``, §5.3 1); the data factor of the frame set's
   kind (§5.7); the SfM model itself (§5.3 2) and the camera sizes against the factor (§5.3 5);
   the display up axis (§5.6). For the native trainer only, then: CUDA (``NoGpuError``, §5.3 9)
@@ -345,6 +346,27 @@ def pinned_trainer() -> tuple[Path, str]:
     return script, sha
 
 
+def _not_partial(directory: Path, what: str) -> None:
+    """Refuse a ``.partial`` directory as an input (AD-10: every consumer refuses a ``.partial``).
+
+    The directory is resolved first, so ``.``, ``<stage>.partial/images/..`` or a symlink name a
+    ``.partial`` just as its own name does (as ``check_visual`` reads its argument). A crash-left
+    ``frameset.partial/`` or ``sfm.partial/`` is not a result, and the next ``visual run`` on its
+    WORKDIR removes it under a lock this command does not hold (§4.1).
+    """
+    try:
+        d = directory.resolve()
+    except (OSError, RuntimeError) as e:  # RuntimeError: a symlink loop before Python 3.13
+        raise ContractError(
+            f"{directory}: cannot resolve the path ({e}); nothing was written"
+        ) from e
+    if d.name.endswith(PARTIAL_SUFFIX):
+        raise ContractError(
+            f"{d}: a {PARTIAL_SUFFIX} directory is an unfinished write, not a {what} (AD-10); "
+            "nothing was written"
+        )
+
+
 def prepare_visual_training(
     frameset_dir: str | Path,
     sfm_dir: str | Path,
@@ -357,8 +379,10 @@ def prepare_visual_training(
     prof = load_visual_profile(profile)
     runner = executor_runner(trainer_executor)
     rec_fs, fs_dir = load_frameset(frameset_dir)
+    _not_partial(fs_dir, "frame set")
     check_frameset(rec_fs, fs_dir)
     rec_sfm, sfm_root = load_sfm(sfm_dir)
+    _not_partial(sfm_root, "SfM result")
     check_sfm(rec_sfm, sfm_root, images_sha256=rec_fs.images_sha256)
     if rec_sfm.frameset_id != rec_fs.frameset_id:
         raise ContractError(

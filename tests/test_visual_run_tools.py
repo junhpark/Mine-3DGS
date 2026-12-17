@@ -41,6 +41,7 @@ from minegs.visual import train as train_mod
 from minegs.visual.lock import LOCK_FILE, held_lock_fds, write_lock
 from minegs.visual.records import VISUAL_FILE, VisualRunRecord, check_visual
 from minegs.visual.run import visual_run
+from minegs.visual.theta import EVIDENCE_ABSENT, describe_evidence
 from minegs.viz.wording import NOT_METRIC_BANNER
 from typer.testing import CliRunner
 
@@ -219,7 +220,8 @@ def test_vt28_the_ffmpeg_version_is_the_first_line_of_dash_version_in_both_place
 @pytest.mark.parametrize("kind", ["video", "video360"])
 def test_vt30_no_ffmpeg_on_path_is_a_missing_dependency(tmp_path, tools, kind):
     """No ffmpeg (video input) → ``MissingDependencyError`` (4), from the frame stage that needs
-    it; the stage's ``.partial`` is removed (a handled failure)."""
+    it; the stage's ``.partial`` is removed (a handled failure). A THETA run has said what
+    evidence SOURCE carries before that (#23, final review): its one line."""
     case = Case(tmp_path, kind, n=1)
     res = case.cli("--stop-after", "frameset")
     assert res.exit_code == 4 and res.exit_code != 1, res.output
@@ -227,9 +229,11 @@ def test_vt30_no_ffmpeg_on_path_is_a_missing_dependency(tmp_path, tools, kind):
     assert "missing dependency: 'ffmpeg' is required for frame extraction" in text
     assert NOT_METRIC_BANNER not in text and "Traceback" not in res.output
     assert _names(case.wd) == [LOCK_FILE]
+    said = [describe_evidence(EVIDENCE_ABSENT, is_file=True)] if kind == "video360" else []
+    assert [ln for ln in res.output.splitlines() if ln.startswith("camera preset")] == said
     with pytest.raises(MissingDependencyError, match="'ffmpeg' is required"):
         case.run(stop_after="frameset")
-    assert _names(case.wd) == [LOCK_FILE] and case.lines == []
+    assert _names(case.wd) == [LOCK_FILE] and case.lines == said
 
 
 @pytest.mark.parametrize("kind", ["image_set", "video"])
@@ -250,6 +254,31 @@ def test_vt30_no_colmap_on_path_is_a_missing_dependency(tmp_path, tools, kind):
     with pytest.raises(MissingDependencyError, match="'colmap' is required"):
         case.run(stop_after="sfm", sfm_executor=None)
     assert _names(case.wd) == [LOCK_FILE, "frameset"] and case.sfm.calls == []
+
+
+def test_a_theta_run_that_fails_at_sfm_has_said_what_evidence_source_carries(tmp_path, tools):
+    """#23 ("증거가 없으면 … dual fisheye 를 못 거른다는 사실을 화면과 record 에 남긴다"): the
+    evidence line is the run's first line, ahead of any stage, so a THETA run whose later stage
+    fails (here: no COLMAP on PATH, 4) still shows that this panorama folder carries none and a
+    dual-fisheye input cannot be told apart (final review: the line came only after a run that
+    succeeded). The library says it through its echo the same way."""
+    src = tmp_path / "panoramas"
+    textured_frames(src, 3, (256, 128), equirect=True)  # 2:1, no GPano, no RICOH metadata
+    wd = tmp_path / "workdir"
+    argv = ["visual", "run", str(src), str(wd), "--kind", "video360", "--camera", "theta"]
+    res = runner.invoke(app, [*argv, "--stop-after", "sfm"])
+    assert res.exit_code == 4 and res.exit_code != 1, res.output
+    line = describe_evidence(EVIDENCE_ABSENT, is_file=False)
+    assert "projection evidence: absent" in line and "cannot be told" in line
+    lines = res.output.splitlines()
+    assert lines[0] == line and lines[1].startswith("frameset: written")
+    assert "missing dependency: 'colmap' is required for SfM" in _plain(res.output)
+    assert NOT_METRIC_BANNER not in res.output and "Traceback" not in res.output
+    assert _names(wd) == [LOCK_FILE, "frameset"]
+    said: list[str] = []
+    with pytest.raises(MissingDependencyError, match="'colmap' is required"):
+        visual_run(src, wd, kind="video360", camera="theta", stop_after="sfm", echo=said.append)
+    assert said[0] == line and said[1].startswith("frameset: skipped")
 
 
 def test_vt30_colmap_3_9_1_is_refused_before_any_command(tmp_path, tools):

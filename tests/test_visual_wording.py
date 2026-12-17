@@ -12,6 +12,9 @@ the visual code (every module under ``minegs/visual/``, subpackages included, an
 ``minegs/cli/visual.py``). The exemptions are exact: the ``NOT_METRIC_BANNER`` line (a whole
 console line, nothing near it), and the option name ``--stop-after`` (§6 freezes it) taken out
 of the text that the Phase 8 words are checked against, and out of nothing else (D27).
+
+Final review: the whole text of that visual code, docstrings and comments included, holds no
+ranking word and no claim of a refusal without exception (§12.6).
 """
 
 from __future__ import annotations
@@ -603,7 +606,7 @@ def test_vt7_what_a_theta_run_prints_passes_both_guards(tmp_path):
     assert res.exit_code == 0, res.output
     fs_id = load_frameset(wd / "frameset")[0].frameset_id
     rest = _console_rest(res.output, [tmp_path, tmp_path.resolve(), fs_id])
-    assert len(rest) == 2 and rest[1].startswith("camera preset theta (unverified preset)")
+    assert len(rest) == 2 and rest[0].startswith("camera preset theta (unverified preset)")
     _assert_console_passes(rest)
 
 
@@ -666,3 +669,54 @@ def test_vt7_every_message_of_the_visual_code_passes_both_guards(path):
     exempt = [s for s in strings if s == PHASE8_EXEMPT_TOKEN]
     assert len(exempt) == (1 if path == PKG / "cli" / "visual.py" else 0)
     assert visual_violations([s for s in strings if s != PHASE8_EXEMPT_TOKEN]) == []
+
+
+#: The directive's words a ranking makes (§1 "성숙도를 부풀리지 않는다"; PO: anywhere), and the
+#: claim §12.6 does not allow before V-T5 (V2) and V-T11 (V3) exist: that the metric consumers
+#: refuse a visual result without exception. V1 has tested the entry points §2.3 lists (§12.3).
+#: Both are written in pieces, so that a literal search of the diff for them finds none.
+_RANKING_WORDS = (
+    r"\b" + "be" + r"st\b",
+    r"\b" + "win" + r"ner\b",
+    r"\bmost " + "accu" + r"rate\b",
+    r"\b" + "super" + r"ior\b",
+    "최" + "고",
+    "우" + "수",
+    "가장 " + "정확",
+)
+RANKING = re.compile("|".join(_RANKING_WORDS), re.I)
+EVERY_CONSUMER = re.compile(
+    r"\brefused by (?:every|all)\b|\b(?:every|all) metric " + r"consumers?\b", re.I
+)
+
+
+@pytest.mark.parametrize("path", VISUAL_CODE, ids=lambda p: p.relative_to(PKG).as_posix())
+def test_the_visual_code_ranks_nothing_and_claims_no_refusal_by_every_consumer(path):
+    """The whole text of each module (docstrings and comments too, which a reader of the code
+    takes as its claims): no ranking word, and no claim of a refusal without exception (final
+    review: the docstring of ``visual/tools.py`` opened with a ranking word, and the one of
+    ``visual/__init__.py`` claimed such a refusal by each evaluation, dataset and e2e entry
+    point)."""
+    text = path.read_text(encoding="utf-8")
+    assert RANKING.findall(text) == []
+    assert EVERY_CONSUMER.findall(text) == []
+
+
+def test_the_ranking_and_claim_patterns_bite():
+    """The two patterns of the scan above catch what they are for, and pass the wording that
+    replaced it."""
+    ranked = ["Be" + "st-effort probes", "the win" + "ner", "most accu" + "rate", "Super" + "ior"]
+    for probe in [*ranked, "최" + "고 품질", "우" + "수한 결과", "가장 " + "정확한 모델"]:
+        assert RANKING.search(probe), probe
+    for probe in (
+        "are refused by " + "every evaluation, dataset and e2e entry point",
+        "refused by " + "all consumers",
+        "every metric " + "consumer refuses it",
+    ):
+        assert EVERY_CONSUMER.search(probe), probe
+    for clean in (
+        "Probes that never raise",
+        "are refused by the evaluation, dataset and e2e entry points that §2.3 lists (§5.1)",
+        "AD-10: every consumer refuses a .partial",
+    ):
+        assert not RANKING.search(clean) and not EVERY_CONSUMER.search(clean), clean

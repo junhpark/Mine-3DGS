@@ -1579,3 +1579,145 @@ def test_the_stage_process_messages_pass_the_visual_wording_guard():
     """§5.2 and the Phase 8 words over every literal of the stage process's code."""
     strings = _non_docstring_literals(Path(stage_mod.__file__))
     assert strings and visual_violations(strings) == []
+
+
+# ---------------------------------------------------------------- final review: what cannot be read
+
+
+def _wide(*args: str):
+    """``_cli`` on a console wide enough that rich never breaks a path in the middle."""
+    return runner.invoke(app, ["visual", "run", *map(str, args)], env={"COLUMNS": "4096"})
+
+
+def _names(root: Path) -> list[str]:
+    return sorted(p.name for p in root.iterdir())
+
+
+def _denied(monkeypatch, module, refuse) -> None:
+    """``module.sha256_file`` raises EACCES for each path ``refuse(path)`` names: ``chmod 000``
+    stops no read for root, so the error an ordinary user meets is given by hand."""
+    real = module.sha256_file
+
+    def sha256_file_(p, *args, **kwargs):
+        if refuse(Path(p)):
+            raise PermissionError(13, "Permission denied", str(p))
+        return real(p, *args, **kwargs)
+
+    monkeypatch.setattr(module, "sha256_file", sha256_file_)
+
+
+def test_a_source_image_that_cannot_be_read_is_refused_with_no_stage_written(tmp_path, monkeypatch):
+    """§6, §7 (exit 1 is a bug): the SOURCE tree digest is read under WORKDIR's lock ahead of
+    the stages; an image there this process may not read is a refusal (2) naming SOURCE, with
+    nothing written but the lock file (final review: a ``PermissionError`` traceback, exit 1)."""
+    case = Case(tmp_path, "image_set")
+    denied = case.src / "v_000002.png"
+    _denied(monkeypatch, train_mod, lambda p: p == denied)
+    res = _wide(case.source, case.wd, "--kind", "image_set", "--stop-after", "frameset")
+    assert res.exit_code == 2 and res.exit_code != 1, res.output
+    text = _plain(res.output)
+    assert f"cannot read SOURCE {case.src} (PermissionError: " in text
+    assert "no stage was written" in text
+    assert NOT_METRIC_BANNER not in text and "Traceback" not in text
+    assert _names(case.wd) == [LOCK_FILE]
+    with pytest.raises(ContractError, match="cannot read SOURCE"):
+        case.run(stop_after="frameset")
+    assert _names(case.wd) == [LOCK_FILE]
+
+
+def test_a_source_file_name_that_is_not_utf8_is_refused_with_no_stage_written(tmp_path):
+    """A SOURCE image whose name is not valid UTF-8 (media written by an older camera or tool)
+    cannot enter the tree digest, which encodes names: a refusal (2) that says so, with nothing
+    written but the lock file (final review: a ``UnicodeEncodeError`` traceback, exit 1)."""
+    case = Case(tmp_path, "image_set")
+    odd = os.fsencode(case.src) + b"/\xe9t\xe9.png"
+    with open(odd, "wb") as f:
+        f.write((case.src / "v_000001.png").read_bytes())
+    res = _wide(case.source, case.wd, "--kind", "image_set", "--stop-after", "frameset")
+    assert res.exit_code == 2 and res.exit_code != 1, res.output
+    text = _plain(res.output)
+    assert f"cannot read SOURCE {case.src} (a file name in it is not valid UTF-8: " in text
+    assert "UnicodeEncodeError" in text and "no stage was written" in text
+    assert NOT_METRIC_BANNER not in text and "Traceback" not in text
+    assert _names(case.wd) == [LOCK_FILE]
+
+
+def test_a_video_source_that_cannot_be_read_on_resume_is_refused_and_its_frame_set_kept(
+    tmp_path, monkeypatch
+):
+    """On resume the frame set of a video SOURCE is compared with SOURCE's sha256 (§6); a SOURCE
+    that cannot be read then is a refusal (2), and the complete frame set is left as it is
+    (final review: a ``PermissionError`` traceback, exit 1)."""
+    case = Case(tmp_path, "video")
+    case.run(stop_after="frameset")
+    before = _listing(tmp_path)
+    _denied(monkeypatch, run_mod, lambda p: p == case.source)
+    res = _wide(case.source, case.wd, "--kind", "video", "--stop-after", "frameset")
+    assert res.exit_code == 2 and res.exit_code != 1, res.output
+    text = _plain(res.output)
+    assert f"cannot read SOURCE {case.source} (PermissionError: " in text
+    assert NOT_METRIC_BANNER not in text and "Traceback" not in text
+    assert _listing(tmp_path) == before
+
+
+def test_a_frame_set_whose_frames_cannot_be_read_on_resume_is_damaged(tmp_path, monkeypatch):
+    """AD-14: a complete ``frameset/`` whose ``frames/`` cannot be read back for the SOURCE
+    digest comparison (§6) is damaged: named, kept, "move or delete it" (2), never a traceback
+    (final review)."""
+    case = Case(tmp_path, "image_set")
+    case.run(stop_after="frameset")
+    frames = case.wd / "frameset" / "frames"
+    assert frames.is_dir()
+    before = _listing(tmp_path)
+    _denied(monkeypatch, train_mod, lambda p: p.parent == frames)
+    rec_fs, _ = load_frameset(case.wd / "frameset")
+    want = f"cannot read frame set {rec_fs.frameset_id}'s frames/ (PermissionError: "
+    with pytest.raises(ContractError) as e:
+        case.run(stop_after="frameset")
+    msg = _folded(e.value)
+    assert f"{case.wd / 'frameset'}: {want}" in msg and DAMAGED in msg
+    res = _wide(case.source, case.wd, "--kind", "image_set", "--stop-after", "frameset")
+    assert res.exit_code == 2 and res.exit_code != 1, res.output
+    text = _plain(res.output)
+    assert want in text and DAMAGED in text and "Traceback" not in text
+    assert _listing(tmp_path) == before
+
+
+@pytest.mark.parametrize("how", ["eacces", "nested"])
+def test_a_visual_run_whose_record_cannot_be_read_is_damaged_named_and_kept(
+    tmp_path, monkeypatch, native, how
+):
+    """D26, AD-14: under ``visual/``'s lock a run whose ``visual.json`` cannot be read (EACCES,
+    or nested too deeply for the JSON decoder) fails ``check_visual`` like any damaged run: the
+    train stage names it, keeps it and says "move or delete it" (2), from the library and from
+    the command on the native route (final review: ``PermissionError``/``RecursionError``
+    tracebacks, exit 1)."""
+    case = Case(tmp_path, "image_set")
+    first = case.run()
+    bad = first.visual_dir
+    vj = bad / VISUAL_FILE
+    if how == "eacces":
+        real = Path.read_text
+
+        def read_text(self, *args, **kwargs):
+            if self == vj:
+                raise PermissionError(13, "Permission denied", str(vj))
+            return real(self, *args, **kwargs)
+
+        monkeypatch.setattr(Path, "read_text", read_text)
+        why = "PermissionError"
+    else:
+        vj.write_text("[" * 100_000 + "]" * 100_000, encoding="utf-8")
+        why = "RecursionError"
+    before = _listing(tmp_path)
+    with pytest.raises(ContractError) as e:
+        case.run()
+    msg = _folded(e.value)
+    assert f"{bad}: {bad}: cannot read {VISUAL_FILE} ({why}: " in msg and DAMAGED in msg
+    res = _wide(case.source, case.wd, "--kind", "image_set", "--profile", "preview")
+    assert res.exit_code == 2 and res.exit_code != 1, res.output
+    text = _plain(res.output)
+    assert f"cannot read {VISUAL_FILE} ({why}: " in text and DAMAGED in text
+    assert NOT_METRIC_BANNER not in text and "Traceback" not in text
+    assert _listing(tmp_path) == before
+    assert native.held == [] and len(case.trainer.calls) == 1

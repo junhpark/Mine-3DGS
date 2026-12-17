@@ -1,6 +1,6 @@
 """What the machine says about the tools a visual run used (docs/PHASE9_CONTRACT.md §4.2, §5.9).
 
-Best-effort probes that never raise: each answers ``None`` when the tool or package is absent,
+Probes that never raise: each answers ``None`` when the tool or package is absent,
 so the record says "not there" instead of guessing. They describe; the decisions built on them
 (``NoGpuError`` when CUDA is not available, ``real_training_execution``) are made by their
 callers.

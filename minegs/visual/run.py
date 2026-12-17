@@ -15,14 +15,17 @@ Order (every refusal of the first three steps comes with nothing written):
 1. ``check_run_args``: the request alone (kind, camera, nadir, SOURCE, fps, max frames, data
    factor, profile, SOURCE vs WORKDIR). With ``--camera theta`` (§5.5), SOURCE's projection
    evidence is read (``minegs.visual.theta``: a contrary or unreadable one is refused) and a
-   panorama folder's images must be 2:1.
+   panorama folder's images must be 2:1; the evidence line is printed then, ahead of any stage
+   (#23), so a run that fails later still shows it.
 2. A run that reaches the train stage with the native trainer: CUDA (``NoGpuError``) and the
    pinned trainer file, so the frame and SfM stages are never spent on a run that must stop at
    training (D24).
 3. WORKDIR is created and its write lock taken (``another minegs process is writing in``).
 4. Under that lock the stale ``frameset.partial/`` and ``sfm.partial/`` (a dead process's, §4.1)
    are removed and printed; ``visual/*.partial`` is not touched here (``visual/`` has its own
-   lock).
+   lock). A folder SOURCE's tree digest is read; a SOURCE this run cannot read (a file it may
+   not open, a name that is not valid UTF-8) is refused with no stage written, as is a video
+   SOURCE that cannot be read again when its frame set is judged.
 5. Each stage is judged (AD-14): **done** (the record passes its checker and the comparison of
    §6 is equal) → skipped; **differs** (done, comparison not equal) → ``ContractError`` "differs
    from this request"; **damaged** (a stage directory under the final name whose record is
@@ -91,6 +94,7 @@ from minegs.visual.theta import (
     THETA_CAMERA_PRESET,
     THETA_PRESET,
     check_two_to_one,
+    describe_evidence,
     source_projection_evidence,
 )
 from minegs.visual.train import (
@@ -340,6 +344,15 @@ def _differs(path: Path, what: str, diffs: list[str]) -> ContractError:
     )
 
 
+def _unreadable_source(source: Path, e: BaseException) -> ContractError:
+    """SOURCE that this run cannot read: a file it may not open, or a name that is not valid
+    UTF-8 (the tree digest encodes names). A refusal (exit 2), never a traceback (§6, §7)."""
+    why = "a file name in it is not valid UTF-8: " if isinstance(e, UnicodeError) else ""
+    return ContractError(
+        f"cannot read SOURCE {source} ({why}{type(e).__name__}: {e}); no stage was written"
+    )
+
+
 def _entry(path: Path) -> bool:
     return path.exists() or path.is_symlink()
 
@@ -405,7 +418,11 @@ def _frameset_diffs(
         if rec.source_sha256 is None:
             diffs.append("SOURCE: recorded a directory, requested a file")
         else:
-            _compare(diffs, "source_sha256", rec.source_sha256, sha256_file(req.source))
+            try:
+                source_sha256 = sha256_file(req.source)
+            except OSError as e:
+                raise _unreadable_source(req.source, e) from e
+            _compare(diffs, "source_sha256", rec.source_sha256, source_sha256)
         _compare(diffs, "extraction.fps", ex.fps, req.fps)
         _compare(diffs, "extraction.scale_width", ex.scale_width, None)
         _compare(diffs, "extraction.start_s", ex.start_s, None)
@@ -423,7 +440,16 @@ def _frameset_diffs(
                 f"frame set {rec.frameset_id} has no {FRAMES_DIRNAME}/ to compare with SOURCE "
                 f"{req.source} (the SOURCE tree digest, §6)",
             )
-        _compare(diffs, "SOURCE tree digest", tree_digest(frames), source_digest)
+        try:
+            frames_digest = tree_digest(frames)
+        except (OSError, UnicodeError) as e:
+            raise _damaged(
+                root,
+                "frameset",
+                f"cannot read frame set {rec.frameset_id}'s {FRAMES_DIRNAME}/ "
+                f"({type(e).__name__}: {e})",
+            ) from e
+        _compare(diffs, "SOURCE tree digest", frames_digest, source_digest)
     return diffs
 
 
@@ -881,6 +907,10 @@ def visual_run(
             "images are copied as they are; nothing was written"
         )
     evidence = theta_checks(req)  # data refusals of §5.5, ahead of CUDA (D24)
+    if evidence is not None:
+        # #23: what SOURCE carries (and, when absent, that a dual-fisheye input cannot be told
+        # apart) is said before any stage, so a run that fails later still shows it.
+        echo(describe_evidence(evidence, is_file=req.source_is_file))
     if trainer_executor is not None:
         executor_runner(trainer_executor)
     elif req.runs("train"):
@@ -897,7 +927,10 @@ def visual_run(
     )
     with write_lock(wd):
         _clean_stale_stage_partials(wd, echo)
-        digest = None if req.source_is_file else tree_digest(req.source)
+        try:
+            digest = None if req.source_is_file else tree_digest(req.source)
+        except (OSError, UnicodeError) as e:
+            raise _unreadable_source(req.source, e) from e
 
         rec_fs = judge_frameset(wd, req, digest)
         if rec_fs is None:

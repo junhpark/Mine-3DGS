@@ -836,3 +836,50 @@ def test_the_trainer_input_model_is_the_three_bins_and_nothing_else(run_dir, rel
     if p.parent.name == "1":
         p.parent.rmdir()
     check_visual(run_dir)
+
+
+# ---------------------------------------------------------------- final review: unreadable records
+
+
+def _unreadable(monkeypatch, target: Path, error: OSError) -> None:
+    """``target`` raises ``error`` when read as text: ``chmod 000`` stops no read for root, so
+    the EACCES of an ordinary user is given by hand."""
+    real = Path.read_text
+
+    def read_text(self, *args, **kwargs):
+        if self == target:
+            raise error
+        return real(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "read_text", read_text)
+
+
+@pytest.mark.parametrize(
+    "how",
+    ["eacces", "eio", "nested_arrays", "nested_objects"],
+)
+def test_a_visual_json_that_cannot_be_read_is_refused_and_skipped(tmp_path, monkeypatch, how):
+    """§4.2, AD-14: ``check_visual`` refuses a run whose ``visual.json`` this process cannot
+    read (EACCES, EIO) or that is nested too deeply for the JSON decoder, like any other damaged
+    run: ``ContractError`` (2), never ``PermissionError`` or ``RecursionError`` (1); and
+    ``find_visual_runs`` passes over it (final review)."""
+    out = tmp_path / "visual"
+    good = minimal_visual_tree(out)
+    bad = minimal_visual_tree(out, visual_id="visual_20261216_00ff00")
+    vj = bad / VISUAL_FILE
+    if how == "eacces":
+        _unreadable(monkeypatch, vj, PermissionError(errno.EACCES, "Permission denied", str(vj)))
+        why = "PermissionError"
+    elif how == "eio":
+        _unreadable(monkeypatch, vj, OSError(errno.EIO, "Input/output error", str(vj)))
+        why = "OSError"
+    else:
+        open_, close = ("[", "]") if how == "nested_arrays" else ('{"a":', "}")
+        vj.write_text(open_ * 100_000 + "0" + close * 100_000, encoding="utf-8")
+        why = "RecursionError"
+    with pytest.raises(ContractError) as e:
+        check_visual(bad)
+    msg = " ".join(str(e.value).split())
+    assert f"{bad}: cannot read {VISUAL_FILE} ({why}: " in msg
+    assert [p for _, p in find_visual_runs(out)] == [good]
+    check_visual(good)

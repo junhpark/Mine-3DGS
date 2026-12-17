@@ -916,8 +916,9 @@ def test_the_command_says_the_preset_is_unverified_and_what_evidence_source_carr
     tmp_path, monkeypatch
 ):
     """§5.5 "unverified preset" 표시 and #23 (an ``"absent"`` input is said on the screen as in
-    the record): a panorama folder and a video file run to the frame stage print their stage
-    line, the preset and the evidence, then the banner. An ``"absent"`` line says what was not
+    the record): a panorama folder and a video file run to the frame stage print the preset and
+    the evidence first (ahead of any stage, final review), then their stage line, then the
+    banner. An ``"absent"`` line says what was not
     found: in a folder, evidence on every image; in a video file, the spherical XML of a video
     ``trak`` and the RMKN Image Type. The lines pass the §5.2 guard."""
     bin_dir = isolated_path(monkeypatch, tmp_path / "bin")
@@ -949,11 +950,11 @@ def test_the_command_says_the_preset_is_unverified_and_what_evidence_source_carr
         rec_fs, _ = load_frameset(wd / "frameset")
         lines = res.output.splitlines()
         assert lines == [
-            f"frameset: written {wd / 'frameset'} (frame set {rec_fs.frameset_id}, {count} images)",
             describe_evidence(evidence, is_file=name == "clip"),
+            f"frameset: written {wd / 'frameset'} (frame set {rec_fs.frameset_id}, {count} images)",
             NOT_METRIC_BANNER,
         ]
-        shown.append(lines[1])
+        shown.append(lines[0])
     assert shown[0] == (
         "camera preset theta (unverified preset), projection evidence: gpano_equirectangular"
     )

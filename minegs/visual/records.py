@@ -659,7 +659,7 @@ def check_visual(directory: str | Path) -> VisualRunRecord:
     """Load and check one visual run (§4.2): what the viewer, export and launcher read.
 
     Refused: a ``.partial`` directory (an unfinished write), a directory without
-    ``visual.json`` or with one that does not load strictly, and everything
+    ``visual.json`` or with one that cannot be read or does not load strictly, and everything
     ``check_visual_tree`` refuses.
     """
     try:
@@ -672,12 +672,18 @@ def check_visual(directory: str | Path) -> VisualRunRecord:
         raise ContractError(
             f"{d}: a {PARTIAL_SUFFIX} directory is an unfinished write, not a visual run"
         )
-    if not d.is_dir():
-        raise ContractError(f"{d}: not a visual run (not a directory)")
-    path = d / VISUAL_FILE
-    if not path.is_file():
-        raise ContractError(f"{d}: not a visual run (no {VISUAL_FILE})")
-    rec = VisualRunRecord.load(path)
+    try:
+        if not d.is_dir():
+            raise ContractError(f"{d}: not a visual run (not a directory)")
+        path = d / VISUAL_FILE
+        if not path.is_file():
+            raise ContractError(f"{d}: not a visual run (no {VISUAL_FILE})")
+        rec = VisualRunRecord.load(path)
+    except (OSError, RecursionError) as e:
+        # The record load maps only parse errors: a visual.json this process may not read
+        # (EACCES) or one nested too deeply for the JSON decoder is a damaged run too, refused
+        # like any other (exit 2), never a traceback (exit 1).
+        raise ContractError(f"{d}: cannot read {VISUAL_FILE} ({type(e).__name__}: {e})") from e
     check_visual_tree(d, rec)
     return rec
 

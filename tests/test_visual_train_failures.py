@@ -11,6 +11,9 @@
   Gaussian property violation, a stray unlabelled PLY, the ``.jpg`` mode PNG set, no final PLY,
   ``.jpeg`` frames, an interrupt, and the stale ``.partial`` a later run removes and prints;
   one recorded limit: ``.jpg`` photos in sub-folders fail inside the trainer (handled).
+* Final review: a ``frameset.partial/`` or ``sfm.partial/`` is refused as an input however the
+  path names it (AD-10), and V-T12, V-T14, V-T16, V-T17, V-T18, V-T20, V-T22 and V-T24 are
+  asserted through the command too: exit 2, not 1, with their wording (§8).
 * The native route, host-independent: a fixture trainer file in ``tmp_path`` stands for the
   pinned upstream one, the CUDA probe is patched, and ``NativeTrainer`` is replaced by a recorder
   that hands the command to the trainer stand-in. No test reads a file outside ``tmp_path``.
@@ -34,10 +37,12 @@ from minegs.cli.main import app
 from minegs.core.errors import ContractError, NoGpuError
 from minegs.core.provenance import sha256_file
 from minegs.ingest.video.build import build_frameset
+from minegs.ingest.video.sfm.models import SfmRecord
 from minegs.ingest.video.sfm.run import run_sfm
 from minegs.train.backends.gsplat import PINNED_GSPLAT
 from minegs.visual import records as records_mod
 from minegs.visual import train as train_mod
+from minegs.visual import trainer_input as ti_mod
 from minegs.visual.lock import LOCK_FILE
 from minegs.visual.records import VISUAL_FILE, VisualRunRecord, check_visual, find_visual_runs
 from minegs.visual.train import FAILED_LOG_SUFFIX, TAIL_LINES, prepare_visual_training, train_visual
@@ -48,6 +53,7 @@ from visual_fakes import (
     StandInSfm,
     StandInTrainer,
     build_inputs,
+    plant_bin_component,
     textured_frames,
     upstream_ply_bytes,
     visual_sfm_options,
@@ -810,3 +816,170 @@ def test_vt22_a_final_name_that_appears_while_training_is_not_written_over(
     assert (out / f"{FIXED_ID}{FAILED_LOG_SUFFIX}").is_file()
     assert _names(out) == sorted([LOCK_FILE, FIXED_ID, f"{FIXED_ID}{FAILED_LOG_SUFFIX}"])
     assert find_visual_runs(out) == []
+
+
+# ---------------------------------------------------------------- final review: .partial inputs
+
+
+def _cli_wide(fs: Path, sfm: Path, out: Path, *extra: str):
+    """``_cli`` on a console wide enough that rich never breaks a path in the middle."""
+    argv = ["visual", "train", str(fs), str(sfm), str(out), *extra]
+    return runner.invoke(app, argv, env={"COLUMNS": "4096"})
+
+
+@pytest.mark.parametrize("stage", ["frameset", "sfm"])
+@pytest.mark.parametrize("how", ["name", "record_file", "symlink", "dotdot", "cwd"])
+def test_a_partial_frame_set_or_sfm_is_refused_as_an_input(make, tmp_path, monkeypatch, stage, how):
+    """V-T22 (V1: a ``.partial`` is never a result), AD-10 ("``.partial`` 은 결과가 아니고 모든
+    소비자가 거부한다"), §4.1, for the training gate's inputs: a crash-left
+    ``frameset.partial/`` or ``sfm.partial/`` is not a stage result, and the next ``visual run``
+    on its WORKDIR removes it under WORKDIR's lock, which ``visual train`` does not hold (final
+    review: the gate took both as its inputs and trained from them). The name is read after
+    resolving, so the record file inside, a symlink, ``<x>.partial/<sub>/..`` and ``.`` (the
+    working directory) are refused alike: the library and the command (2, never ``NoGpuError``,
+    never 1), with nothing written."""
+    monkeypatch.setattr(train_mod, "torch_cuda_available", lambda: False)
+    fs, sfm = make("video")
+    partial = tmp_path / "wd" / f"{stage}.partial"
+    partial.parent.mkdir()
+    os.replace(fs if stage == "frameset" else sfm, partial)
+    record = "frameset.json" if stage == "frameset" else "sfm.json"
+    sub = "images" if stage == "frameset" else "sparse"
+    assert (partial / record).is_file() and (partial / sub).is_dir()
+    if how == "name":
+        given = partial
+    elif how == "record_file":
+        given = partial / record
+    elif how == "symlink":
+        given = tmp_path / f"{stage}_link"
+        given.symlink_to(partial, target_is_directory=True)
+    elif how == "dotdot":
+        given = partial / sub / ".."
+    else:
+        monkeypatch.chdir(partial)
+        given = Path(".")
+    if stage == "frameset":
+        fs = given
+    else:
+        sfm = given
+    out = tmp_path / "out"
+    st = StandInTrainer()
+    with pytest.raises(ContractError) as e:
+        _train(fs, sfm, out, trainer=st)
+    msg = _folded(e.value)
+    want = "frame set" if stage == "frameset" else "SfM result"
+    assert f"{partial}: a .partial directory is an unfinished write, not a {want}" in msg
+    assert "nothing was written" in msg
+    assert st.calls == [] and not out.exists()
+
+    res = _cli_wide(fs, sfm, out, "--profile", "preview")
+    assert res.exit_code == 2 and res.exit_code != 1, res.output
+    text = _plain(res.output)
+    assert f"a .partial directory is an unfinished write, not a {want} (AD-10)" in text
+    assert "CUDA" not in text and NOT_METRIC_BANNER not in text and "Traceback" not in text
+    assert not out.exists()
+    assert (partial / record).is_file()  # the input is left as it is
+
+
+# ---------------------------------------------------------------- final review: exit codes, §8
+
+
+def _row_vt12(make, tmp_path, monkeypatch, request):
+    fs, sfm = make("image_set")
+    rec_sfm = SfmRecord.load(sfm / "sfm.json")
+    rec_sfm.images_sha256 = "e" * 64  # the record now names another set of pictures
+    rec_sfm.save(sfm / "sfm.json")
+    return fs, sfm, "was reconstructed from image set eeeeeeeeeeee"
+
+
+def _row_vt14(make, tmp_path, monkeypatch, request):
+    request.getfixturevalue("native")
+    real = ti_mod.stage_downscaled
+
+    def injected(staged_dir, names, factor):
+        out = real(staged_dir, names, factor)
+        (Path(staged_dir) / f"images_{factor}" / "Thumbs.db").write_bytes(b"[x]\n")
+        return out
+
+    monkeypatch.setattr(ti_mod, "stage_downscaled", injected)
+    fs, sfm = make("video")
+    return fs, sfm, "images_4: its files are not the same set as"
+
+
+def _row_vt16(make, tmp_path, monkeypatch, request):
+    fs, sfm = make("video", sfm=StandInSfm(points=0))
+    return fs, sfm, "has no 3D points (3 registered images)"
+
+
+def _row_vt17(make, tmp_path, monkeypatch, request):
+    fs, sfm = make("video")
+    plant_bin_component(sfm, "1")
+    return fs, sfm, "holds 2 model directories"
+
+
+def _row_vt18(make, tmp_path, monkeypatch, request):
+    fs, sfm = make("video", sfm=StandInSfm(camera_model="FULL_OPENCV"))
+    return fs, sfm, "camera 1 is FULL_OPENCV"
+
+
+def _row_vt20(make, tmp_path, monkeypatch, request):
+    native = request.getfixturevalue("native")
+    stray = upstream_ply_bytes(np.array([[0.0, 0.0, 0.0], [1.0, 0.0, 0.0]]))
+    native.stand_in = StandInTrainer(extra_files={"renders/extra.bin": stray})
+    fs, sfm = make("video")
+    return fs, sfm, "a PLY file without the line 'comment minegs frame=SFM_INTERNAL'"
+
+
+def _row_vt22(make, tmp_path, monkeypatch, request):
+    native = request.getfixturevalue("native")
+    monkeypatch.setattr(train_mod, "make_id", lambda kind: FIXED_ID)
+    fs, sfm = make("video")
+    (tmp_path / "out" / FIXED_ID).mkdir(parents=True)
+    native.stand_in = StandInTrainer()
+    return fs, sfm, f"{FIXED_ID} already exists"
+
+
+def _row_vt24(make, tmp_path, monkeypatch, request):
+    native = request.getfixturevalue("native")
+    native.stand_in = StandInTrainer(cfg_override={"max_steps": 30000})
+    fs, sfm = make("video")
+    return fs, sfm, "did not run the configuration this visual run requested"
+
+
+_ROWS = {
+    "vt12": _row_vt12,
+    "vt14": _row_vt14,
+    "vt16": _row_vt16,
+    "vt17": _row_vt17,
+    "vt18": _row_vt18,
+    "vt20": _row_vt20,
+    "vt22": _row_vt22,
+    "vt24": _row_vt24,
+}
+
+
+@pytest.mark.parametrize("row", list(_ROWS))
+def test_vt12_to_vt24_refusals_exit_2_through_the_command(
+    make, tmp_path, monkeypatch, request, row
+):
+    """§8: every refusal test asserts the exact exit code and a wording fragment, and that the
+    code is not 1 (final review: these rows were asserted as ``ContractError`` from the library
+    only, and the class reaches 2 through ``run_guarded``). V-T12, the injection of V-T14, V-T16,
+    V-T17 and V-T18 are data refusals ahead of the CUDA check (the probe says False here);
+    V-T20, V-T22 (target exists) and V-T24 come once training is under way, so they take the
+    native route of this module (``native``). Nothing is left but the lock file and, once the
+    trainer started, its failed log."""
+    monkeypatch.setattr(train_mod, "torch_cuda_available", lambda: False)
+    fs, sfm, fragment = _ROWS[row](make, tmp_path, monkeypatch, request)
+    out = tmp_path / "out"
+    res = _cli_wide(fs, sfm, out, "--profile", "preview")
+    assert res.exit_code == 2 and res.exit_code != 1, res.output
+    text = _plain(res.output)
+    assert fragment in text
+    assert "CUDA is not available" not in text
+    assert NOT_METRIC_BANNER not in text and "Traceback" not in text
+    if row in ("vt12", "vt16", "vt17", "vt18"):
+        assert not out.exists()
+    else:
+        assert not list(out.glob("visual_*.partial"))
+        assert find_visual_runs(out) == []
