@@ -74,6 +74,12 @@ def to_tls(pc: PointCloud, m, notes: list[str] | None = None) -> PointCloud:
     if pc.frame == "TLS_GLOBAL":
         return pc
     if pc.frame in ("LOCAL_METRIC", "UNKNOWN"):
+        if pc.frame == "UNKNOWN":
+            # No frame comment and a 3D Gaussian property: a trained model that lost its label,
+            # not a scanner cloud, so it is not assumed LOCAL_METRIC (Phase 9 §5.1 2a, R15).
+            from minegs.core.gaussian_ply import refuse_commentless_gaussians
+
+            refuse_commentless_gaussians(pc, "")
         if pc.frame == "UNKNOWN" and notes is not None:
             notes.append("PLY has no frame comment; assuming LOCAL_METRIC")
         return pc.transformed(m.T_tls_from_local, "TLS_GLOBAL")
@@ -210,6 +216,15 @@ def evaluate_geometry(
         )
         if not diagnostic:
             raise ContractError(wrong_frame)
+        # Two kinds of reference are refused even here (Phase 9 §5.1 2b, R20): an SfM
+        # reconstruction's own arbitrary-scale coordinates, and a trained Gaussian model that
+        # lost its frame comment. Every other frame keeps the note, as before.
+        from minegs.core.frames import Frame, require_metric_frame
+        from minegs.core.gaussian_ply import refuse_commentless_gaussians
+
+        if ref.frame == Frame.SFM_INTERNAL.value:
+            require_metric_frame(ref.frame, f"{tls_ply}: the reference cloud")
+        refuse_commentless_gaussians(ref, str(tls_ply), reference=True, diagnostic_clause=True)
         notes.append(wrong_frame)
 
     pxyz, rxyz = pred_pc.xyz, ref.xyz

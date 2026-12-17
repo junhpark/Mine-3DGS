@@ -70,6 +70,7 @@ include = ["minegs*"]
 
 [tool.setuptools.package-data]
 "minegs.train.profiles" = ["*.yaml"]
+"minegs.visual.profiles" = ["*.yaml"]
 
 [tool.ruff]
 line-length = 100
@@ -96,6 +97,7 @@ addopts = "-ra -q"
 markers = [
     "runpod_live: billable RunPod execution; also needs MINEGS_RUNPOD_LIVE=1 (docs/PHASE6_ACCEPTANCE.md)",
     "viz: needs the real viser package; runs in the CI viz job with MINEGS_REQUIRE_VIZ=1 (docs/PHASE8_CONTRACT.md §5.6)",
+    "visual_real: real ffmpeg and COLMAP 4.0.4 (CPU) on synthetic clips; deselected unless -m names it; runs in the CI visual-real job with MINEGS_REQUIRE_VISUAL_REAL=1 (docs/PHASE9_CONTRACT.md §5.10)",
 ]
 filterwarnings = ["error::DeprecationWarning:minegs.*"]
 

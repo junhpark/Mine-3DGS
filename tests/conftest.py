@@ -40,6 +40,98 @@ def pytest_collection_modifyitems(config, items):
             item.add_marker(skip)
 
 
+# ---------------------------------------------------------------- Phase 9: visual_real
+#
+# docs/PHASE9_CONTRACT.md §5.10: the visual_real tests (V-T50, tests/test_visual_real.py) run the
+# real ffmpeg and COLMAP 4.0.4. They are deselected (never skipped) unless the marker expression
+# names visual_real positively, so the developer command ``pytest -m "not viz"`` stays honest on
+# a machine without COLMAP; asked for, a missing tool fails. With MINEGS_REQUIRE_VISUAL_REAL=1
+# (the CI visual-real job) a missing or older tool fails collection before any test runs. These
+# two hook implementations sit beside the ones above, which they do not change.
+
+#: The COLMAP the visual-real job pins (#10) and how its ``-h`` banner names a version.
+_VISUAL_REAL_COLMAP = (4, 0, 4)
+_COLMAP_BANNER = re.compile(r"COLMAP\s+v?(\d+)\.(\d+)(?:\.(\d+))?")
+_TOOL_TIMEOUT_S = 120
+
+
+def _names_visual_real(expr: str) -> bool:
+    """Whether a ``-m`` expression names visual_real other than as ``not visual_real``."""
+    return bool(re.search(r"\bvisual_real\b", expr)) and not re.search(
+        r"\bnot\s+visual_real\b", expr
+    )
+
+
+@pytest.hookimpl(specname="pytest_collection_modifyitems")
+def pytest_collection_modifyitems_visual_real(config, items):
+    """Deselect every visual_real item unless ``-m`` names the marker positively (§5.10)."""
+    if _names_visual_real(config.getoption("markexpr") or ""):
+        return
+    keep, drop = [], []
+    for item in items:
+        (drop if item.get_closest_marker("visual_real") is not None else keep).append(item)
+    if drop:
+        config.hook.pytest_deselected(items=drop)
+        items[:] = keep
+
+
+def _visual_real_tool_output(argv: list[str]) -> str:
+    import subprocess
+
+    try:
+        done = subprocess.run(
+            argv,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=_TOOL_TIMEOUT_S,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError) as e:
+        raise pytest.UsageError(
+            f"MINEGS_REQUIRE_VISUAL_REAL=1 but {' '.join(argv)} could not run ({e})"
+        ) from e
+    return done.stdout + done.stderr
+
+
+@pytest.hookimpl(specname="pytest_configure")
+def pytest_configure_visual_real(config):
+    """``MINEGS_REQUIRE_VISUAL_REAL=1`` (the CI visual-real job): ffmpeg and colmap on PATH, a
+    COLMAP banner of at least 4.0.4 and a ``global_mapper`` command, or collection fails (no
+    skip, no silent fallback to another mapper; §5.10, §9 (b) 7)."""
+    import os
+    import shutil
+
+    if os.environ.get("MINEGS_REQUIRE_VISUAL_REAL") != "1":
+        return
+    for tool in ("ffmpeg", "colmap"):
+        if shutil.which(tool) is None:
+            raise pytest.UsageError(f"MINEGS_REQUIRE_VISUAL_REAL=1 but {tool} is not on PATH")
+    colmap = shutil.which("colmap")
+    banner = _visual_real_tool_output([colmap, "-h"])
+    m = _COLMAP_BANNER.search(banner)
+    if m is None:
+        first = next((ln.strip() for ln in banner.splitlines() if ln.strip()), "")
+        raise pytest.UsageError(
+            "MINEGS_REQUIRE_VISUAL_REAL=1 but `colmap -h` names no COLMAP version "
+            f"(first line {first!r}); the visual-real job needs COLMAP 4.0.4"
+        )
+    version = tuple(int(g or 0) for g in m.groups())
+    if version < _VISUAL_REAL_COLMAP:
+        pinned = ".".join(map(str, _VISUAL_REAL_COLMAP))
+        raise pytest.UsageError(
+            f"MINEGS_REQUIRE_VISUAL_REAL=1 but colmap is COLMAP {'.'.join(map(str, version))}, "
+            f"older than {pinned}; the visual-real job needs COLMAP {pinned}"
+        )
+    commands = _visual_real_tool_output([colmap, "help"])
+    if not re.search(r"^\s*global_mapper\s*$", commands, flags=re.MULTILINE):
+        raise pytest.UsageError(
+            "MINEGS_REQUIRE_VISUAL_REAL=1 but `colmap help` lists no global_mapper; the "
+            "visual path never falls back to another mapper"
+        )
+
+
 @pytest.fixture(scope="session")
 def synthetic(tmp_path_factory: pytest.TempPathFactory) -> SyntheticResult:
     """One small synthetic tunnel shared by the session (Phase 0A gate fixture)."""
