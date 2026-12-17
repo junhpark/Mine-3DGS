@@ -1636,3 +1636,243 @@ def build_visual_run(
     if result.visual_dir is None or result.record is None:
         raise RuntimeError(f"visual_run stopped at {list(result.stages)}; no visual run")
     return result.workdir, result.visual_dir, result.record
+
+
+# ---------------------------------------------------------------- WP4b: fake ffmpeg and COLMAP
+#
+# The core job has neither ffmpeg nor COLMAP (``.github/workflows/ci.yml``), and a developer host
+# may have either. The tool-boundary tests therefore run Phase 3's own ``extract_frames`` and
+# COLMAP backend against stand-ins on a PATH that holds nothing else (``isolated_path``), so the
+# result never depends on what the host has installed. A stand-in is a ``/bin/sh`` launcher that
+# runs this interpreter, isolated (``-I``), on a stdlib-only script; it names the interpreter by
+# its absolute path, so the PATH needs no Python on it.
+
+import shlex  # noqa: E402
+import sys  # noqa: E402
+
+#: ``ffmpeg -version``'s first line from the stand-in (V-T28: "정해 둔 첫 줄").
+FAKE_FFMPEG_VERSION = "ffmpeg version 0.0-minegs-fake Copyright (c) the minegs test stand-in"
+#: The first line ffmpeg prints for ``-h``: what ``core.provenance._cli_version`` records (§5.9).
+FFMPEG_HELP_BANNER = "Hyper fast Audio and Video encoder"
+#: COLMAP's ``-h`` first lines (the version is read from the banner, ``sfm/base.py``).
+COLMAP_404_BANNER = "COLMAP 4.0.4 -- Structure-from-Motion and Multi-View Stereo"
+COLMAP_391_BANNER = "COLMAP 3.9.1 -- Structure-from-Motion and Multi-View Stereo"
+#: The subcommands every stand-in COLMAP knows; ``global_mapper`` is added on request.
+FAKE_COLMAP_COMMANDS = (
+    "feature_extractor",
+    "sequential_matcher",
+    "exhaustive_matcher",
+    "vocab_tree_matcher",
+    "rig_configurator",
+    "mapper",
+    "model_converter",
+)
+
+_FAKE_TOOL_HEAD = """\
+import json
+import os
+import sys
+
+ARGS = sys.argv[1:]
+CALLS = {calls!r}
+PROBE = {probe!r}
+
+
+def _log():
+    if CALLS is not None:
+        with open(CALLS, "a", encoding="utf-8") as f:
+            f.write(json.dumps(ARGS) + "\\n")
+
+
+def _probe(tool):
+    # What this process sees of a write lock: whether another open file holds it, and whether
+    # this process holds a descriptor of the lock file itself (inherited from its parent).
+    if PROBE is None:
+        return
+    lock_file, report = PROBE
+    st = os.stat(lock_file)
+    holds = False
+    try:
+        fds = sorted(int(n) for n in os.listdir("/dev/fd") if n.isdigit())
+    except OSError:
+        fds = list(range(3, 4096))
+    for fd in fds:
+        if fd < 3:
+            continue
+        try:
+            s = os.fstat(fd)
+        except OSError:
+            continue
+        if (s.st_dev, s.st_ino) == (st.st_dev, st.st_ino):
+            holds = True
+    import fcntl
+
+    with open(lock_file, "ab") as fh:
+        try:
+            fcntl.flock(fh.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            taken = True
+        else:
+            taken = False
+            fcntl.flock(fh.fileno(), fcntl.LOCK_UN)
+    entry = {{"tool": tool, "args": ARGS, "locked_by_another": taken, "holds_lock_fd": holds}}
+    with open(report, "a", encoding="utf-8") as f:
+        f.write(json.dumps(entry) + "\\n")
+
+
+_log()
+"""
+
+_FAKE_FFMPEG_BODY = """\
+VERSION = {version!r}
+BANNER = {banner!r}
+FRAMES = {frames!r}
+EXIT = {exit_code!r}
+
+_probe("ffmpeg")
+if ARGS == ["--version"]:  # ffmpeg 6.1.1 rejects it (exit 8)
+    sys.stderr.write("Unrecognized option '-version'.\\nError splitting the argument list\\n")
+    sys.exit(8)
+if ARGS == ["-h"]:
+    print(BANNER)
+    print("usage: ffmpeg [options] [[infile options] -i infile]... {{[outfile options] outfile}}...")
+    sys.exit(0)
+if ARGS == ["-version"]:
+    print(VERSION)
+    print("built by the minegs tests; it decodes nothing")
+    sys.exit(0)
+if "-i" not in ARGS or ARGS.index("-i") + 1 >= len(ARGS) - 1:
+    sys.stderr.write("fake ffmpeg: it only extracts frames (-i INPUT ... OUTPUT_PATTERN)\\n")
+    sys.exit(1)
+src = ARGS[ARGS.index("-i") + 1]
+if not os.path.isfile(src):
+    sys.stderr.write(src + ": No such file or directory\\n")
+    sys.exit(1)
+pattern = ARGS[-1]
+for i, frame in enumerate(FRAMES, 1):
+    if EXIT and i > 1:
+        sys.stderr.write("fake ffmpeg: error while decoding frame %d (asked to fail)\\n" % i)
+        sys.exit(EXIT)
+    with open(frame, "rb") as a, open(pattern % i, "wb") as b:
+        b.write(a.read())
+sys.exit(EXIT)
+"""
+
+_FAKE_COLMAP_BODY = """\
+BANNER = {banner!r}
+COMMANDS = {commands!r}
+
+_probe("colmap")
+if not ARGS or ARGS[0] in ("-h", "--help", "help"):
+    print(BANNER)
+    print("(fake COLMAP of the minegs tests; it reconstructs nothing)")
+    print("")
+    print("Usage:")
+    print("  colmap [command] [options]")
+    if ARGS[:1] == ["help"]:
+        print("Available commands:")
+        for name in ["help", *COMMANDS]:
+            print("  " + name)
+    sys.exit(0)
+if ARGS[0] not in COMMANDS:
+    sys.stderr.write(
+        "E1217 00:00:00.000000 1 colmap.cc:161] Command `%s` not recognized. To list the "
+        "available commands, run `colmap help`.\\n" % ARGS[0]
+    )
+    sys.exit(1)
+if ARGS[0] == "feature_extractor" and "--database_path" in ARGS:
+    open(ARGS[ARGS.index("--database_path") + 1], "ab").close()
+sys.exit(0)
+"""
+
+
+def install_fake_tool(bin_dir: str | Path, name: str, script: str) -> Path:
+    """``<bin_dir>/<name>``: a ``/bin/sh`` launcher that runs this interpreter, isolated, on the
+    Python ``script`` (kept beside it as ``.<name>-stand-in.py``, which no PATH lookup of
+    ``<name>`` finds). Returns the launcher."""
+    bin_dir = Path(bin_dir)
+    bin_dir.mkdir(parents=True, exist_ok=True)
+    body = bin_dir / f".{name}-stand-in.py"
+    body.write_text(script, encoding="utf-8")
+    launcher = bin_dir / name
+    launcher.write_text(
+        f'#!/bin/sh\nexec {shlex.quote(sys.executable)} -I {shlex.quote(str(body))} "$@"\n',
+        encoding="utf-8",
+    )
+    launcher.chmod(0o755)
+    return launcher
+
+
+def _frame_files(frames: str | Path | Sequence[str | Path]) -> list[str]:
+    if isinstance(frames, (str, Path)):
+        found = find_images(frames)
+        if not found:
+            raise ValueError(f"no frames under {frames}")
+        return [str(p) for p in found]
+    return [str(p) for p in frames]
+
+
+def fake_ffmpeg_script(
+    frames: str | Path | Sequence[str | Path],
+    *,
+    exit_code: int = 0,
+    version_line: str = FAKE_FFMPEG_VERSION,
+    calls: str | Path | None = None,
+    probe_lock: tuple[str | Path, str | Path] | None = None,
+) -> str:
+    """A stand-in ``ffmpeg`` that answers like 6.1.1: ``--version`` exits 8, ``-h`` prints
+    ``FFMPEG_HELP_BANNER`` first (exit 0), ``-version`` prints ``version_line`` first (exit 0).
+    Any ``… -i INPUT … PATTERN`` call (``extract_command``'s) needs INPUT to be a file and writes
+    the files ``frames`` (a directory, read with ``find_images``, or a list) to ``PATTERN % 1``,
+    ``PATTERN % 2``, …; with ``exit_code`` ≠ 0 it writes the first one and exits with it, as a
+    decode that fails part-way. ``calls``: every argv is appended to it as a JSON line.
+    ``probe_lock`` = (lock file, report): each call appends what it sees of that lock."""
+    head = _FAKE_TOOL_HEAD.format(
+        calls=None if calls is None else str(calls),
+        probe=None if probe_lock is None else tuple(str(p) for p in probe_lock),
+    )
+    return head + _FAKE_FFMPEG_BODY.format(
+        version=version_line,
+        banner=FFMPEG_HELP_BANNER,
+        frames=_frame_files(frames),
+        exit_code=int(exit_code),
+    )
+
+
+def fake_colmap_script(
+    banner: str,
+    *,
+    has_global_mapper: bool = True,
+    calls: str | Path | None = None,
+    probe_lock: tuple[str | Path, str | Path] | None = None,
+) -> str:
+    """A stand-in ``colmap``: ``-h`` (and ``help``) print ``banner`` first and exit 0; any other
+    first argument that is not one of its subcommands is "not recognized" and exits 1, as
+    COLMAP's own dispatcher does (``--version`` included, which COLMAP rejects). Its subcommands
+    are ``FAKE_COLMAP_COMMANDS`` plus ``global_mapper`` when ``has_global_mapper``; each exits 0
+    and writes nothing but an empty database for ``feature_extractor``, so a mapper that "runs"
+    leaves no reconstruction. ``calls`` and ``probe_lock`` as for ``fake_ffmpeg_script``."""
+    commands = [*FAKE_COLMAP_COMMANDS, *(("global_mapper",) if has_global_mapper else ())]
+    head = _FAKE_TOOL_HEAD.format(
+        calls=None if calls is None else str(calls),
+        probe=None if probe_lock is None else tuple(str(p) for p in probe_lock),
+    )
+    return head + _FAKE_COLMAP_BODY.format(banner=banner, commands=commands)
+
+
+def read_calls(calls: str | Path) -> list[list[str]]:
+    """The argv lines a stand-in appended to ``calls`` (none when it was never run)."""
+    path = Path(calls)
+    if not path.is_file():
+        return []
+    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line]
+
+
+def isolated_path(monkeypatch: Any, bin_dir: str | Path) -> Path:
+    """PATH = ``bin_dir`` alone (created if needed): a tool is found only if a test installed
+    it there. The stand-ins need nothing else on PATH (they name the interpreter and ``/bin/sh``
+    by absolute path)."""
+    bin_dir = Path(bin_dir)
+    bin_dir.mkdir(parents=True, exist_ok=True)
+    monkeypatch.setenv("PATH", str(bin_dir))
+    return bin_dir
