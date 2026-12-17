@@ -1389,3 +1389,184 @@ def test_every_message_fragment_passes_the_visual_wording_guard():
     assert visual_unit_violations(cli_strings) == []
     assert visual_violations([s for s in cli_strings if s != "--stop-after"]) == []
     assert json.dumps(cli_strings, ensure_ascii=False).count("--stop-after") == 1
+
+
+# ---------------------------------------------------------------- WP3-4 review: what resume compares
+#
+# Each comparison of §6 and D16 that a resume makes is pinned by a case where it alone differs:
+# the train stage's SfM (AD-14 "같은 sfm_id"), the frame stage's kind, panorama convention, ring
+# and nadir coverage. A train-stage refusal says the frame and SfM stages are kept, and the stage
+# process's own messages pass the wording guard.
+
+from minegs.ingest.common.geometry import PanoConvention  # noqa: E402
+from minegs.ingest.video.models import check_frameset  # noqa: E402
+from minegs.visual import stage_process as stage_mod  # noqa: E402
+from minegs.visual.theta import THETA_PRESET_SOURCE  # noqa: E402
+
+
+def test_vt27_a_visual_run_of_another_sfm_is_not_the_train_stage_of_this_one(tmp_path):
+    """AD-14, §6 "학습 단계: 같은 sfm_id …": once ``sfm/`` is another reconstruction (the old one
+    moved away, the SfM stage run again), the visual run trained on the old one is not this
+    request's train stage. A new run is written on the new SfM, and the old one stays as it is."""
+    case = Case(tmp_path, "image_set")
+    first = case.run()
+    old_run = _listing(first.visual_dir)
+    shutil.move(str(case.wd / "sfm"), str(tmp_path / "old_sfm"))
+    again = case.run()
+    assert again.stages == {"frameset": "skipped", "sfm": "written", "train": "written"}
+    new_sfm, _ = load_sfm(case.wd / "sfm")
+    assert new_sfm.sfm_id != first.record.sfm.sfm_id
+    assert again.record.sfm.sfm_id == new_sfm.sfm_id
+    assert again.visual_dir != first.visual_dir
+    assert _listing(first.visual_dir) == old_run and check_visual(first.visual_dir) == first.record
+    assert len(case.sfm.calls) == 2 and len(case.trainer.calls) == 2
+    third = case.run()
+    assert third.stages["train"] == "skipped" and third.visual_dir == again.visual_dir
+    assert len(case.trainer.calls) == 2
+
+
+def test_vt27_a_folder_written_as_another_kind_differs(tmp_path):
+    """§6 "공통: kind": one folder as a video's frames (D22) and as a photo set gives frame sets
+    that differ in their kind alone (same images, no extraction, same SfM options), so the kind is
+    what refuses the second request."""
+    case = Case(tmp_path, "image_set")
+    first = visual_run(case.source, case.wd, kind="video", stop_after="frameset", echo=print)
+    assert first.stages == {"frameset": "written"}
+    before = _listing(case.wd)
+    with pytest.raises(ContractError) as e:
+        case.run(stop_after="frameset")
+    msg = _folded(e.value)
+    assert "differs from this request (kind: recorded 'video', requested 'image_set')" in msg
+    assert _listing(case.wd) == before
+    res = _cli(case.source, case.wd, "--kind", "image_set", "--stop-after", "frameset")
+    assert res.exit_code == 2 and res.exit_code != 1, res.output
+    assert "kind: recorded 'video', requested 'image_set'" in _plain(res.output)
+    assert _listing(case.wd) == before
+
+
+@pytest.mark.parametrize(
+    ("other", "field"),
+    [("convention", "pano_convention: recorded"), ("ring", "crop_spec: recorded")],
+)
+def test_vt27_a_360_frame_set_of_another_convention_or_ring_differs(tmp_path, other, field):
+    """§6 "공통: … preset 값 (pano_convention)" and D16 ``crop_spec``: a 360 frame set that Phase 3
+    wrote with the THETA source string but ``az_sign`` +1, or with the THETA preset but a six-yaw
+    ring, is not the frame stage of a ``--camera theta`` request; that value alone differs."""
+    case = Case(tmp_path, "video360", n=1)
+    ring = VISUAL_RING.model_copy(deep=True)
+    convention = THETA_PRESET
+    if other == "convention":
+        convention = PanoConvention(
+            az_sign=+1,
+            el_flip=False,
+            az_offset_deg=180.0,
+            source=THETA_PRESET_SOURCE,
+            vendor="RICOH THETA",
+        )
+    else:
+        ring = RingCropSpec(
+            n_yaw=6, fov_deg=90.0, width=1200, height=1200, pitches_deg=[0.0], yaw_offset_deg=0.0
+        )
+    case.wd.mkdir()
+    build_frameset(
+        case.wd / "frameset",
+        kind="video360",
+        video=case.source,
+        fps=DEFAULT_FPS,
+        extractor=copy_extractor(case.src),
+        ring=ring,
+        pano_convention=convention,
+    )
+    before = _listing(case.wd)
+    with pytest.raises(ContractError) as e:
+        case.run(stop_after="frameset")
+    msg = _folded(e.value)
+    assert DIFFERS in msg and field in msg and msg.count(": recorded ") == 1
+    after_refusal = _listing(case.wd)
+    assert after_refusal.pop(LOCK_FILE) == sha256_file(case.wd / LOCK_FILE)  # the run's empty lock
+    assert after_refusal == before and case.extractor.calls == []
+
+
+def test_vt27_nadir_masks_on_some_images_only_differ(tmp_path):
+    """§6 "공통: … nadir": a frame set counts as masked at one elevation only when every image
+    has its nadir mask. One whose record lists the masks of all but one image (another writer's;
+    still a valid frame set) differs from a request for that elevation."""
+    case = Case(tmp_path, "video360", n=1)
+    case.run(nadir_el_deg=-30.0, stop_after="frameset")
+    fs = case.wd / "frameset"
+    rec, _ = load_frameset(fs)
+    assert len(rec.masks) == len(rec.images) == 8
+    dropped = rec.masks[0]
+    fewer = rec.model_copy(update={"masks": rec.masks[1:]})
+    (fs / "frameset.json").write_text(fewer.model_dump_json(indent=2), encoding="utf-8")
+    (fs / rec.masks_dir / dropped.mask_file).unlink()
+    check_frameset(*load_frameset(fs))
+    before = _listing(case.wd)
+    with pytest.raises(ContractError) as e:
+        case.run(nadir_el_deg=-30.0, stop_after="frameset")
+    msg = _folded(e.value)
+    assert DIFFERS in msg and msg.count(": recorded ") == 1
+    want = "nadir_el_deg: recorded 'masks other than one nadir mask per image', requested -30.0"
+    assert want in msg
+    assert _listing(case.wd) == before and len(case.extractor.calls) == 1
+
+
+_KEPT = "in the train stage; frameset/ and sfm/ in {wd} are kept as they are"
+
+
+def test_a_train_stage_refusal_says_the_frame_and_sfm_stages_are_kept(tmp_path):
+    """The train stage refuses with what ``prepare_visual_training`` says (V-T15: 66x50 frames at
+    the default factor 4), after this same run wrote ``frameset/`` and ``sfm/``. "Nothing was
+    written" is said of the train stage, and the two stages are named as kept: they are."""
+    case = Case(tmp_path, "image_set")
+    odd = tmp_path / "odd_photos"
+    textured_frames(odd, 3, (66, 50))
+    case.source = odd
+    with pytest.raises(ContractError) as e:
+        case.run()
+    msg = _folded(e.value)
+    assert "data_factor 4 does not divide camera 1 66x50" in msg
+    assert msg.endswith("; nothing was written " + _KEPT.format(wd=case.wd))
+    assert [s.split(" ")[:2] for s in case.lines] == [
+        ["frameset:", "written"],
+        ["sfm:", "written"],
+    ]
+    assert sorted(p.name for p in case.wd.iterdir()) == [LOCK_FILE, "frameset", "sfm"]
+    assert case.trainer.calls == []
+
+
+def test_the_command_says_so_too(tmp_path, native):
+    """The same refusal through ``visual run`` (the native route, frame set and SfM complete): the
+    stage lines, then the refusal of the train stage with what is kept; exit 2, no banner."""
+    case = Case(tmp_path, "image_set")
+    odd = tmp_path / "odd_photos"
+    textured_frames(odd, 3, (66, 50))
+    case.source = odd
+    case.run(stop_after="sfm")
+    res = _cli(case.source, case.wd, "--kind", "image_set", "--profile", "preview")
+    assert res.exit_code == 2 and res.exit_code != 1, res.output
+    squashed = "".join(res.output.split())
+    want = "nothing was written " + _KEPT.format(wd=case.wd)
+    assert "".join(want.split()) in squashed
+    assert res.output.splitlines()[0].startswith("frameset: skipped")
+    assert NOT_METRIC_BANNER not in res.output and native.held == []
+
+
+def test_the_visual_lock_refusal_says_the_frame_and_sfm_stages_are_kept(tmp_path):
+    """§4.1: another writer holds ``visual/``. Nothing there was written or deleted, and the
+    frame and SfM stages this run judged or wrote are kept; the refusal says both."""
+    case = Case(tmp_path, "image_set")
+    case.run(stop_after="sfm")
+    vis = case.wd / "visual"
+    vis.mkdir()
+    with write_lock(vis), pytest.raises(ContractError) as e:
+        case.run()
+    assert _folded(e.value) == (
+        f"{CONTENTION} {vis}; nothing was written or deleted " + _KEPT.format(wd=case.wd)
+    )
+
+
+def test_the_stage_process_messages_pass_the_visual_wording_guard():
+    """§5.2 and the Phase 8 words over every literal of the stage process's code."""
+    strings = _non_docstring_literals(Path(stage_mod.__file__))
+    assert strings and visual_violations(strings) == []

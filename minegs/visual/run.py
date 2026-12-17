@@ -32,23 +32,25 @@ Order (every refusal of the first three steps comes with nothing written):
    ``WORKDIR/visual``, removes stale ``visual/<id>.partial`` there, and judges: a run of the same
    ``sfm_id``, profile and data factor that passes ``check_visual`` is done (the newest
    ``created_at``); any directory under a visual-run name that fails ``check_visual`` is damaged.
-   Otherwise one new ``visual/<visual_id>/`` is written (``run_prepared_training``).
+   Otherwise one new ``visual/<visual_id>/`` is written (``run_prepared_training``). A refusal
+   there that says "nothing was written" says it of the train stage, and that ``frameset/`` and
+   ``sfm/`` (perhaps written by this same run) are kept.
 
 The extractor, SfM executor and trainer executor are Python seams for tests (§5.3 8, §9 (a));
 the ``visual run`` command has no option or environment variable that substitutes any of them.
 
-The lock and the children of a stage. The native trainer is handed every write lock this process
-holds (``NativeTrainer``, ``held_lock_fds``): WORKDIR's and ``visual/``'s, so a ``visual run``
-killed by SIGKILL keeps both locked until its trainer has exited too. Phase 3 starts ffmpeg and
-COLMAP itself (``subprocess`` defaults, ``close_fds=True``) and is not changed (#18), so those two
-do not hold the lock. On an interrupt they stop with this process (``subprocess.run`` kills and
-reaps its child before the interrupt goes on, and a terminal's or the launcher's signal reaches
-the whole process group); only an ffmpeg or COLMAP that outlives a SIGKILL of this process alone
-can still write into the ``frameset.partial/`` or ``sfm.partial/`` that the next lock holder
-removes and rebuilds. Closing that would need Phase 3 to hand its children the lock or to start
-them so that they die with this process; from outside Phase 3 the only way is to run them through
-the extractor or SfM seam, which records the stage as substituted (``real_execution: false``), so
-it is not done. That limit is recorded (docs/PHASE9_CONTRACT.md §12).
+The lock and the processes a stage starts (§4.1: a ``.partial`` the lock holder sees is a dead
+process's). The native trainer is handed every write lock this process holds (``NativeTrainer``,
+``held_lock_fds``): WORKDIR's and ``visual/``'s. Phase 3 starts ffmpeg and COLMAP itself
+(``subprocess`` defaults, ``close_fds=True``) and is not changed (#18), so on POSIX a frame or SfM
+stage that starts one of them runs in a stage process (``minegs.visual.stage_process``): this
+interpreter calling Phase 3 unchanged, handed WORKDIR's lock, waiting for its tool. Either way a
+``visual run`` killed by SIGKILL keeps its directories locked until every process that writes
+there has exited. A substituted extractor or SfM, a directory SOURCE (its images are copied; no
+tool runs) and native Windows run the stage in this process. What stays open is recorded
+(docs/PHASE9_CONTRACT.md §12; ``minegs.visual.stage_process``): a SIGKILL of the stage process
+itself leaves its tool running without the lock, and on an interrupt ``subprocess.run`` kills its
+tool without waiting for it to be gone.
 """
 
 from __future__ import annotations
@@ -57,6 +59,7 @@ import dataclasses
 import inspect
 import math
 import os
+import re
 import shutil
 import subprocess
 from collections.abc import Callable
@@ -78,6 +81,7 @@ from minegs.ingest.video.sfm.run import SfmExecutor, run_sfm
 from minegs.visual.lock import write_lock
 from minegs.visual.profiles import load_visual_profile, resolve_data_factor
 from minegs.visual.records import PARTIAL_SUFFIX, VISUAL_ID_RE, VisualRunRecord, check_visual
+from minegs.visual.stage_process import run_stage_process
 from minegs.visual.theta import PRESET_UNVERIFIED, THETA_CAMERA_PRESET, THETA_PRESET
 from minegs.visual.train import (
     PreparedTraining,
@@ -560,15 +564,8 @@ def _publish(partial: Path, final: Path, stage: str) -> None:
         ) from e
 
 
-def _run_frameset_stage(
-    req: RunRequest,
-    source_digest: str | None,
-    extractor: Extractor | None,
-    echo: Echo,
-) -> FrameSetRecord:
-    wd = req.workdir
-    partial, final = wd / f"{FRAMESET_DIR}{PARTIAL_SUFFIX}", wd / FRAMESET_DIR
-    _require_free(partial, "frameset")
+def _phase3_frameset(req: RunRequest, extractor: Extractor | None) -> FrameSetRecord:
+    """Phase 3's ``build_frameset`` into ``frameset.partial/``, as it is (#18)."""
     kw: dict[str, Any] = {
         "kind": req.kind,
         "max_frames": req.max_frames,
@@ -580,9 +577,80 @@ def _run_frameset_stage(
         kw.update(image_dir=req.source)
     if req.kind == "video360":
         kw.update(ring=VISUAL_RING.model_copy(deep=True), pano_convention=THETA_PRESET)
+    rec, _ = build_frameset(req.workdir / f"{FRAMESET_DIR}{PARTIAL_SUFFIX}", **kw)
+    return rec
+
+
+def _phase3_sfm(req: RunRequest, sfm_executor: SfmExecutor | None) -> SfmRecord:
+    """Phase 3's ``run_sfm`` of ``frameset/`` into ``sfm.partial/``, as it is (#18)."""
+    rec, _ = run_sfm(
+        req.workdir / FRAMESET_DIR,
+        req.workdir / f"{SFM_DIR}{PARTIAL_SUFFIX}",
+        backend=SFM_BACKEND,
+        mapper=SFM_MAPPER,
+        options=visual_sfm_options(req.kind, req.sfm_cpu),
+        executor=sfm_executor,
+    )
+    return rec
+
+
+def _in_stage_process(stage: str, req: RunRequest, substitute: object | None) -> bool:
+    """Whether ``stage`` runs in a stage process: on POSIX, when it starts a tool (ffmpeg for a
+    video file, COLMAP) because nothing substitutes it (see the module text)."""
+    if os.name == "nt" or substitute is not None:
+        return False
+    return req.source_is_file if stage == "frameset" else True
+
+
+def request_payload(req: RunRequest) -> dict[str, Any]:
+    """``req`` as JSON-ready values, for a stage process (``request_from_payload`` reads it)."""
+    out: dict[str, Any] = {}
+    for f in dataclasses.fields(req):
+        value = getattr(req, f.name)
+        out[f.name] = str(value) if isinstance(value, Path) else value
+    return out
+
+
+def request_from_payload(payload: dict[str, Any]) -> RunRequest:
+    names = {f.name for f in dataclasses.fields(RunRequest)}
+    if set(payload) != names:
+        raise ContractError(
+            f"a stage request names {sorted(payload)}, not the fields {sorted(names)}"
+        )
+    return RunRequest(
+        **{**payload, "source": Path(payload["source"]), "workdir": Path(payload["workdir"])}
+    )
+
+
+def run_stage_in_child(stage: str, payload: dict[str, Any]) -> None:
+    """The stage process's work (``minegs.visual.stage_process.child_main``): Phase 3's
+    ``build_frameset`` or ``run_sfm`` for this request, writing its ``.partial``; the ``visual
+    run`` process that started it renames or removes that."""
+    req = request_from_payload(payload)
+    if stage == "frameset":
+        _phase3_frameset(req, None)
+    elif stage == "sfm":
+        _phase3_sfm(req, None)
+    else:
+        raise ContractError(f"unknown stage {stage!r} (one of: {FRAMESET_DIR}, {SFM_DIR})")
+
+
+def _run_frameset_stage(
+    req: RunRequest,
+    source_digest: str | None,
+    extractor: Extractor | None,
+    echo: Echo,
+) -> FrameSetRecord:
+    wd = req.workdir
+    partial, final = wd / f"{FRAMESET_DIR}{PARTIAL_SUFFIX}", wd / FRAMESET_DIR
+    _require_free(partial, "frameset")
     try:
         try:
-            rec, _ = build_frameset(partial, **kw)
+            if _in_stage_process("frameset", req, extractor):
+                run_stage_process("frameset", request_payload(req))
+                rec, _ = load_frameset(partial)
+            else:
+                rec = _phase3_frameset(req, extractor)
             if not req.source_is_file:
                 copied = tree_digest(partial / FRAMES_DIRNAME)
                 if copied != source_digest:
@@ -613,14 +681,11 @@ def _run_sfm_stage(req: RunRequest, sfm_executor: SfmExecutor | None, echo: Echo
     _require_free(partial, "sfm")
     try:
         try:
-            rec, _ = run_sfm(
-                wd / FRAMESET_DIR,
-                partial,
-                backend=SFM_BACKEND,
-                mapper=SFM_MAPPER,
-                options=visual_sfm_options(req.kind, req.sfm_cpu),
-                executor=sfm_executor,
-            )
+            if _in_stage_process("sfm", req, sfm_executor):
+                run_stage_process("sfm", request_payload(req))
+                rec, _ = load_sfm(partial)
+            else:
+                rec = _phase3_sfm(req, sfm_executor)
         except subprocess.CalledProcessError as e:
             raise ContractError(
                 f"{e.cmd!r} exited with code {e.returncode}; no SfM was written ({_REF} §6)"
@@ -636,7 +701,38 @@ def _run_sfm_stage(req: RunRequest, sfm_executor: SfmExecutor | None, echo: Echo
     return rec
 
 
+#: The ending of a refusal that writes nothing (the gate's, the lock's): true of the train stage
+#: only, once ``frameset/`` and ``sfm/`` exist (``_train_stage``).
+_NOTHING_WRITTEN = re.compile(r"nothing was written(?: or deleted)?(?=\.?\s*\Z)")
+
+
+def _of_the_train_stage(e: MinegsError, workdir: Path) -> None:
+    """A train-stage refusal ending "nothing was written" says it of the train stage: the
+    ``frameset/`` and ``sfm/`` it follows, which this same run may have written, are kept."""
+    if len(e.args) != 1 or not isinstance(e.args[0], str):
+        return
+    m = _NOTHING_WRITTEN.search(e.args[0])
+    if m is not None:
+        e.args = (
+            f"{e.args[0][: m.end()]} in the train stage; {FRAMESET_DIR}/ and {SFM_DIR}/ in "
+            f"{workdir} are kept as they are",
+        )
+
+
 def _train_stage(
+    req: RunRequest,
+    facts: SourceFacts,
+    trainer_executor: TrainerExecutor | None,
+    echo: Echo,
+) -> tuple[str, VisualRunRecord, Path]:
+    try:
+        return _train_stage_in(req, facts, trainer_executor, echo)
+    except MinegsError as e:
+        _of_the_train_stage(e, req.workdir)
+        raise
+
+
+def _train_stage_in(
     req: RunRequest,
     facts: SourceFacts,
     trainer_executor: TrainerExecutor | None,
@@ -817,6 +913,9 @@ __all__ = [
     "judge_frameset",
     "judge_sfm",
     "judge_train",
+    "request_from_payload",
+    "request_payload",
+    "run_stage_in_child",
     "source_facts",
     "visual_run",
     "visual_sfm_options",

@@ -33,7 +33,9 @@ Limits of the premise above, open (recorded for §12):
   child does not hold the lock on native Windows. The PO's route is WSL2 Linux (#2 (d)).
 * A child started by code that closes every other descriptor (Phase 3's ffmpeg and COLMAP calls,
   ``subprocess`` defaults, ``close_fds=True``) does not hold the lock, and Phase 3 code is not
-  changed (#18). The stage runner decides what that means for its ``.partial``.
+  changed (#18). So ``visual run`` runs such a stage in a stage process that is handed the lock
+  and waits for its tool (``minegs.visual.stage_process``); a SIGKILL of that stage process
+  itself still leaves its tool running without the lock.
 * Deleting ``.minegs-write.lock`` while a writer holds it is not detected: the next writer
   creates a new file at the same path and locks that one. Comparing the locked descriptor's
   inode with the path's afterwards does not see it (both name the new file), and locking the

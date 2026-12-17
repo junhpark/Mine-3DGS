@@ -709,3 +709,311 @@ def test_vt23_the_library_without_an_injected_trainer_is_refused_without_cuda(
     assert res.stages["train"] == "written" and len(case.trainer.calls) == 1
     assert res.record.execution.torch_cuda_available is probe
     assert res.record.execution.real_training_execution is False
+
+
+# ---------------------------------------------------------------- WP3-4 review: the stage process
+#
+# Phase 3 starts ffmpeg and COLMAP with ``close_fds`` (it is not changed, #18), so a frame or SfM
+# stage that starts one of them runs in a stage process that is handed WORKDIR's lock and waits
+# for its tool (``minegs.visual.stage_process``). The stand-in tool below blocks in its working
+# call until the test releases it, and holds a lock of its own on ``alive`` while it lives, so the
+# test can tell, without timing, whether the tool still runs. (The tools themselves still hold no
+# descriptor of the lock, as ``test_phase3_tools_run_under_the_workdir_lock_and_hold_no_descriptor_
+# of_it`` asserts; what its docstring says of a run killed by SIGKILL predates the stage process,
+# which now keeps WORKDIR locked for them: the first test below.)
+
+import errno  # noqa: E402
+import threading  # noqa: E402
+
+from minegs.core.errors import FrameError, MinegsError  # noqa: E402
+from minegs.visual import stage_process as stage_mod  # noqa: E402
+
+_BLOCKING_PRELUDE = """\
+import fcntl
+import os
+import sys
+import time
+from pathlib import Path
+
+if {work!r} in sys.argv[1:]:
+    _here = Path({here!r})
+    _alive = open(_here / "alive", "ab")
+    fcntl.flock(_alive.fileno(), fcntl.LOCK_EX)
+    _tmp = _here / "started.tmp"
+    _tmp.write_text("%d %d" % (os.getpid(), os.getppid()), encoding="utf-8")
+    _tmp.replace(_here / "started")
+    _deadline = time.monotonic() + 120
+    while not (_here / "release").exists() and time.monotonic() < _deadline:
+        time.sleep(0.02)
+"""
+
+_NATIVE_STAGE_CHILD = """
+import sys
+
+from minegs.visual.run import visual_run
+
+source, workdir, kind, last = sys.argv[1:5]
+visual_run(source, workdir, kind=kind, stop_after=last, echo=lambda _l: None)
+"""
+
+
+def _blocking_tool(tools: Tools, name: str, here: Path, script: str) -> None:
+    """``name`` on the isolated PATH: the stand-in ``script``, which first blocks in its working
+    call (ffmpeg's extraction, COLMAP's ``feature_extractor``) until ``here/release`` exists."""
+    here.mkdir(parents=True, exist_ok=True)
+    work = "-i" if name == "ffmpeg" else "feature_extractor"
+    install_fake_tool(tools.bin, name, _BLOCKING_PRELUDE.format(work=work, here=str(here)) + script)
+
+
+def _tool_alive(here: Path) -> bool:
+    """Whether the blocking tool still runs: it holds ``here/alive`` locked until it exits."""
+    import fcntl
+
+    with open(here / "alive", "ab") as fh:
+        try:
+            fcntl.flock(fh.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return True
+        fcntl.flock(fh.fileno(), fcntl.LOCK_UN)
+        return False
+
+
+def _free(directory: Path) -> bool:
+    try:
+        with write_lock(directory):
+            return True
+    except ContractError:
+        return False
+
+
+def _until(check, what: str, seconds: float = 60.0) -> None:
+    deadline = time.monotonic() + seconds
+    while not check():
+        assert time.monotonic() < deadline, what
+        time.sleep(0.05)
+
+
+@pytest.mark.parametrize("stage", ["frameset", "sfm"])
+def test_a_tool_that_outlives_its_killed_visual_run_keeps_workdir_locked(tmp_path, tools, stage):
+    """§4.1 premise for the frame and SfM stages: a ``visual run`` (a child process, the native
+    route) is killed by SIGKILL while Phase 3's ffmpeg or COLMAP works for it. The tool runs on
+    under the stage process, which holds WORKDIR's lock, so the next run neither judges nor
+    removes anything; once the tool and the stage process are done, the lock is free and the next
+    run removes what the dead run left and runs the stage."""
+    kind = "video" if stage == "frameset" else "image_set"
+    case = Case(tmp_path, kind)
+    here = tmp_path / "tool"
+    if stage == "frameset":
+        script = fake_ffmpeg_script(case.frames, calls=tools.ffmpeg_calls)
+        _blocking_tool(tools, "ffmpeg", here, script)
+    else:
+        case.run(stop_after="frameset")  # a photo folder: no tool
+        script = fake_colmap_script(COLMAP_404_BANNER, calls=tools.colmap_calls)
+        _blocking_tool(tools, "colmap", here, script)
+    partial = case.wd / f"{stage}.partial"
+    child = _child(_NATIVE_STAGE_CHILD, case.source, case.wd, kind, stage)
+    try:
+        _wait_for(here / "started", child, f"the {stage} tool of the visual run")
+        _tool_pid, tool_parent = map(int, (here / "started").read_text(encoding="utf-8").split())
+        assert tool_parent != child.pid  # the tool's parent is the stage process
+        assert partial.is_dir()
+        before = _listing(case.wd)
+        child.kill()  # SIGKILL: none of the visual run's cleanup runs
+        # wait, not communicate: the stage process and the tool still hold the stderr pipe
+        assert child.wait(timeout=60) == -signal.SIGKILL
+        assert _tool_alive(here)
+
+        spy = {"extractor": ExtractorSpy(case.frames)} if stage == "frameset" else {}
+        with pytest.raises(ContractError) as e:
+            case.run(stop_after=stage, **spy)
+        assert f"{CONTENTION} {case.wd}; nothing was written or deleted" in _folded(e.value)
+        assert _listing(case.wd) == before and case.sfm.calls == []
+    finally:
+        (here / "release").write_text("go\n", encoding="utf-8")
+        _end(child)
+
+    _until(lambda: _free(case.wd), "WORKDIR stayed locked once the tool was released")
+    assert not _tool_alive(here)
+    case.lines.clear()
+    if stage == "frameset":
+        assert (partial / "frameset.json").is_file()  # complete, never renamed: not a result
+        res = case.run(stop_after="frameset", extractor=ExtractorSpy(case.frames))
+        assert res.stages == {"frameset": "written"}
+        assert case.lines[0] == (
+            f"removed {partial}: an unfinished frameset stage left by a process that no longer runs"
+        )
+    else:
+        assert not partial.exists()  # run_sfm removed its own (the stand-in reconstructs nothing)
+        res = case.run(stop_after="sfm")
+        assert res.stages == {"frameset": "skipped", "sfm": "written"}
+    assert not partial.exists()
+
+
+def test_an_interrupted_visual_run_stops_its_stage_process_and_the_tool(tmp_path, tools):
+    """D31, AD-10 for a stage in a stage process: an interrupt of the ``visual run`` process
+    alone (SIGINT to it, not to its process group) is passed on to the stage process, whose
+    Phase 3 ``subprocess.run`` kills the tool. The tool is gone, the ``.partial`` is removed and
+    the interrupt goes on; WORKDIR is left as it was."""
+    assert signal.getsignal(signal.SIGINT) is signal.default_int_handler
+    case = Case(tmp_path, "video")
+    here = tmp_path / "tool"
+    _blocking_tool(tools, "ffmpeg", here, fake_ffmpeg_script(case.frames))
+    main = threading.main_thread().ident
+    stop = threading.Event()
+
+    def interrupt_when_the_tool_runs() -> None:
+        deadline = time.monotonic() + 60
+        while not (here / "started").exists():
+            if stop.is_set() or time.monotonic() > deadline:
+                return
+            time.sleep(0.02)
+        signal.pthread_kill(main, signal.SIGINT)
+
+    thread = threading.Thread(target=interrupt_when_the_tool_runs, daemon=True)
+    thread.start()
+    try:
+        with pytest.raises(KeyboardInterrupt):
+            case.run(stop_after="frameset")
+        stop.set()
+        thread.join(timeout=60)
+        assert (here / "started").exists()
+        _until(lambda: not _tool_alive(here), "the tool still runs", seconds=30.0)
+        assert _names(case.wd) == [LOCK_FILE] and _free(case.wd)
+        assert case.lines == []
+    finally:
+        stop.set()
+        (here / "release").write_text("go\n", encoding="utf-8")
+
+
+def test_a_stage_process_killed_on_its_own_is_reported_and_its_partial_removed(tmp_path, tools):
+    """A stage process that ends without a result (here: SIGKILL of that process alone) is a
+    refusal of the stage (2) that names how it ended; the visual run removes the ``.partial``
+    (AD-10). Its tool, orphaned, holds no lock: the recorded limit of the stage process."""
+    case = Case(tmp_path, "video")
+    here = tmp_path / "tool"
+    _blocking_tool(tools, "ffmpeg", here, fake_ffmpeg_script(case.frames))
+    stop = threading.Event()
+
+    def kill_the_stage_process() -> None:
+        deadline = time.monotonic() + 60
+        while not (here / "started").exists():
+            if stop.is_set() or time.monotonic() > deadline:
+                return
+            time.sleep(0.02)
+        _tool, stage_pid = map(int, (here / "started").read_text(encoding="utf-8").split())
+        if stage_pid == os.getpid():  # the stage ran in this process: never kill the test
+            (here / "release").write_text("go\n", encoding="utf-8")
+            return
+        os.kill(stage_pid, signal.SIGKILL)
+
+    thread = threading.Thread(target=kill_the_stage_process, daemon=True)
+    thread.start()
+    try:
+        with pytest.raises(ContractError) as e:
+            case.run(stop_after="frameset")
+        msg = _folded(e.value)
+        assert (
+            f"the frameset stage's process was ended by signal {int(signal.SIGKILL)} and gave no "
+            "result"
+        ) in msg
+        assert _names(case.wd) == [LOCK_FILE]
+    finally:
+        stop.set()
+        thread.join(timeout=60)
+        (here / "release").write_text("go\n", encoding="utf-8")
+    _until(lambda: not _tool_alive(here), "the released tool did not end")
+
+
+def test_a_stage_process_runs_this_minegs_or_refuses(tmp_path, tools, monkeypatch):
+    """The stage process runs the stage with the minegs package of the visual run that starts
+    it, or not at all: told to expect another package, it refuses (2) before Phase 3 runs."""
+    case = Case(tmp_path, "video")
+    tools.ffmpeg(case.frames)
+    elsewhere = tmp_path / "elsewhere" / "minegs"
+    monkeypatch.setattr(stage_mod, "_package_dir", lambda: str(elsewhere))
+    with pytest.raises(ContractError) as e:
+        case.run(stop_after="frameset")
+    msg = _folded(e.value)
+    here = Path(run_mod.__file__).resolve().parents[1]
+    assert f"imports minegs from {here}, not {elsewhere}" in msg
+    assert "the stage did not run" in msg
+    assert read_calls(tools.ffmpeg_calls) == [] and _names(case.wd) == [LOCK_FILE]
+
+
+class _OwnContractError(ContractError):
+    """A ContractError subclass from outside ``minegs.core.errors``."""
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        KeyboardInterrupt(),
+        subprocess.CalledProcessError(8, [Path("ffmpeg"), "-i", "clip.mp4"]),
+        MissingDependencyError("colmap", "video", "SfM (system binary >= 4.0)"),
+        _OwnContractError("a refusal of the stage"),
+        NoGpuError("no device"),
+        FrameError("wrong frame"),
+        OSError(errno.ENOSPC, "No space left on device", "/data/frames"),
+        ValueError("a bug in the stage"),
+    ],
+    ids=["interrupt", "ffmpeg_exit", "no_colmap", "contract", "no_gpu", "frame", "os", "bug"],
+)
+def test_what_a_stage_process_raised_is_raised_again_as_the_same_kind(error):
+    """The exit code the command gives (``run_guarded``, §6) depends on the kind of error: the
+    stage process sends it as JSON and this process raises the same kind with the same text. A
+    minegs error keeps its class in ``minegs.core.errors``; anything else is a bug (exit 1)."""
+    try:
+        raise error
+    except BaseException as caught:  # the traceback the stage process would send
+        sent = json.loads(json.dumps(stage_mod.encode_error(caught)))
+    got = stage_mod.decode_error("frameset", sent)
+    if isinstance(error, subprocess.CalledProcessError):
+        assert type(got) is subprocess.CalledProcessError
+        assert (got.returncode, got.cmd) == (8, ["ffmpeg", "-i", "clip.mp4"])
+    elif isinstance(error, MinegsError):
+        want = ContractError if isinstance(error, _OwnContractError) else type(error)
+        assert type(got) is want and str(got) == str(error)
+        if isinstance(error, MissingDependencyError):
+            assert (got.package, got.extra) == ("colmap", "video")
+    elif isinstance(error, OSError):
+        assert type(got) is OSError
+        assert (got.errno, got.strerror, got.filename) == (
+            errno.ENOSPC,
+            "No space left on device",
+            "/data/frames",
+        )
+    elif isinstance(error, KeyboardInterrupt):
+        assert type(got) is KeyboardInterrupt
+    else:
+        assert type(got) is RuntimeError
+        text = str(got)
+        assert (
+            "the frameset stage's process failed: builtins.ValueError: a bug in the stage" in text
+        )
+        assert "Traceback" in text
+
+
+@pytest.mark.parametrize(
+    ("data", "code", "how"),
+    [
+        (b"", -9, "was ended by signal 9"),
+        (b"", 1, "ended with exit code 1"),
+        (b'{"ok": tr', 0, "ended with exit code 0"),
+        (b"[]", 0, "ended with exit code 0"),
+    ],
+)
+def test_a_stage_process_without_a_result_is_a_refusal_of_the_stage(data, code, how):
+    with pytest.raises(ContractError) as e:
+        stage_mod._result("sfm", data, code)
+    assert f"the sfm stage's process {how} and gave no result" in _folded(e.value)
+    assert stage_mod._result("sfm", b'{"ok": true}', 0) is None
+
+
+def test_a_stage_process_is_started_only_under_a_write_lock(tmp_path):
+    """The stage process shares the lock its caller holds; without one there is nothing to share
+    and nothing may be written (§4.1)."""
+    assert held_lock_fds() == ()
+    with pytest.raises(ContractError, match="runs only under its WORKDIR's write lock"):
+        stage_mod.run_stage_process("frameset", {})
+    with write_lock(tmp_path), pytest.raises(ContractError, match="unknown stage 'train'"):
+        stage_mod.run_stage_process("train", {})

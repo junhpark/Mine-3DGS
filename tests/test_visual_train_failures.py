@@ -771,3 +771,37 @@ def test_nested_jpg_photos_fail_inside_the_trainer_as_a_handled_failure(tmp_path
     assert "images_4_png" in str(st.errors[0])
     failed = _left_after_failure(out, trainer_started=True)
     assert "images_4_png" in failed.read_text(encoding="utf-8")
+
+
+# ---------------------------------------------------------------- WP3-4 review: the second name check
+
+
+def test_vt22_a_final_name_that_appears_while_training_is_not_written_over(
+    make, tmp_path, monkeypatch
+):
+    """AD-10, §7 "대상 visual/<id>/ 가 이미 있음": the target is checked again just before the
+    rename, because a POSIX rename replaces an empty directory without a word. One that appears
+    while the trainer runs (after the first check) is refused as a handled failure: it stays as it
+    is, the ``.partial`` is removed and the trainer log is kept."""
+    monkeypatch.setattr(train_mod, "make_id", lambda kind: FIXED_ID)
+    fs, sfm = make("video")
+    out = tmp_path / "out"
+    final = out / FIXED_ID
+    stand_in = StandInTrainer()
+
+    class TakesTheName:
+        name = "takes_the_name"
+
+        def __call__(self, argv, env, log_path):
+            final.mkdir()
+            return stand_in(argv, env, log_path)
+
+    with pytest.raises(ContractError) as e:
+        _train(fs, sfm, out, trainer=TakesTheName())
+    assert f"{final} already exists; a visual run is written once (AD-10)" in _folded(e.value)
+    assert len(stand_in.calls) == 1
+    assert final.is_dir() and not final.is_symlink() and _names(final) == []
+    assert not (out / f"{FIXED_ID}.partial").exists()
+    assert (out / f"{FIXED_ID}{FAILED_LOG_SUFFIX}").is_file()
+    assert _names(out) == sorted([LOCK_FILE, FIXED_ID, f"{FIXED_ID}{FAILED_LOG_SUFFIX}"])
+    assert find_visual_runs(out) == []
