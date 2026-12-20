@@ -551,4 +551,22 @@ end-to-end MVP(v0.1) → **3** 영상·360 독립 재구성 → **4** Advanced G
   (source video360, M5), Phase 9 §15.1 허용 목록 L7–L17·§15.2·§5.8·§5.2·§6 (M5). Phase 3 결정 "360 crop 이름은 view 를
   품는다" (이 문서 Phase 3 항목) 는 P10-14 뒤에도 참이다 (view 가 디렉터리와 이름 앞쪽에 있다). 기존 빈 곳 Phase 3 AD-2
   조건 1 (inlier·잔차 기록) 은 register 밖의 레코드가 채운다. 근거: [docs/PHASE10_CONTRACT.md](PHASE10_CONTRACT.md).
+* 2026-12-20 — Phase 10 실데이터 개정 (문서만, `claude/contract-realdata`; PO 결정 2026-12-20, 효력은 PO 가 merge 한
+  때부터). 구현은 PO 가 정한 단계 PR (V1 후속, M1a, M3) 이고 일부는 M4·M5·M6·Phase 9 V3 (기본값, Q41).
+  「P10-3x:」·「TH10:」 뒤의 따옴표 안이 PO 의 결정 문구이고, 줄 번호와 함께 쓴 따옴표 안은 그 frozen 줄의 문구다.
+  기본값은 계약 §13.6 의 PO 확인 항목 (Q1–Q51) 이다. P10-31: "3차 촬영부터 tag36h11 로 다시 인쇄한다. TH6·P10-4 는
+  그대로다. S4 는 "2차 자료는 tagStandard41h12, minegs 밖에서 처리, 3차부터 tag36h11" 로 닫는다." TH10: "TH10 (rig 회전
+  ≤ 0.5°) 은 바꾸지 않는다." 와 "M1a 에서 minegs 설정으로 다시 재서 H1 에 기록한다." 임계값은 하나도 바뀌지 않는다
+  (`thresholds_id` 는 `phase10-m0` 그대로) **[read]** (계약 §13.6 의 STOP 머리말, §14.4). P10-32: "Phase 3 SfM 과 visual
+  run 이 360 파노라마 폴더 하나와 영상 하나를 한 복원으로 받게 한다. Phase 10 비교 표에 "360+휴대폰" 조합 행을 둔다. SfM
+  레코드에 카메라별 초점거리와 EXIF 35 mm 환산값의 비교를 진단으로 남긴다." 기본값: frame set kind `combined`, rig 는
+  crop 에만, crop K 고정·휴대폰 초점 추정, 조합 행은 센서 행과 따로. 그 SfM 은 COLMAP 4.0.4 확인 뒤에만 (S10). P10-33:
+  "영상은 일정 간격 (기본 0.5 s) 마다 가장 선명한 한 장을 고른다. Phase 3 선택 방식의 개정이고 visual run 의 video
+  기본값이다." 기본값: `kind=video` 영상 파일만, 창 안의 모든 디코드 프레임, blur 하한·dHash 없음. §6.2 의 base
+  `aff7e5f` 251 행 "ffmpeg → 블러·중복 제거" 는 그 밖의 입력에 그대로다 **[read]**. P10-34: "M3 전에 minegs gsplat
+  모델에서 ED 깊이와 중앙 깊이를 비교하는 감사를 넣는다. 그 결과로 M3 표면 편차와 Phase 7 체적의 깊이를 정한다." 기본값:
+  감사는 진단 (claim 없음), 바꾸면 PO 가 레코드를 본 뒤의 별도 개정 (그때까지 §11 그대로). P10-35: "모든 센서를 같은
+  profile 로 학습하고 15,000 과 30,000 체크포인트를 모두 비교 표에 낸다." 기본값: 30,000 steps run 하나의 두 checkpoint.
+  기존 깊이·표면 경로와 시각용 profile 은 그대로다. 표시 소절: Phase 3 §17.9, Phase 9 §12.8. 근거:
+  [docs/PHASE10_CONTRACT.md](PHASE10_CONTRACT.md) §13.6–§13.7·§14.
 * 보류 — GLUEMAP: 갱도 조건에 특화되나 의존성 무거움. Phase 2 이후 experimental 백엔드.

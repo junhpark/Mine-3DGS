@@ -2781,6 +2781,59 @@ O-6 이 1952 행이다.
   SfM 단계를 돌리면 이 거부를 만난다 (§6 의 단계 판정) [inferred]. main 에는 V1 코드가 아직 없어서 그런 작업 폴더도
   없다.
 
+### 12.8 Phase 10 계약의 개정 표시: 실데이터 결정 (P10-32·P10-33, 2026-12-20)
+
+Phase 10 계약 (`docs/PHASE10_CONTRACT.md` §13.6, §14.1, §14.3) 이 이 계약에 대해 적은 개정이다. §0–§11·§13–§15 의 본문은
+고치지 않았다 (#21 선례). 효력: PO 결정 2026-12-20, PO 가 `claude/contract-realdata` (문서만) 를 merge 한 때부터다. 이
+소절은 그 PR 이 넣었고 (이유는 Phase 10 §14.4), 구현은 Phase 10 의 V1 후속 1 (P10-33)·V1 후속 2 (P10-32) 이며 런처 줄은
+V3 가 merge 순서와 무관하게 만든다 (기본값, Phase 10 Q41). 「PO 문구:」 뒤의 따옴표 안이 PO 의 결정 문구이고, 줄 번호와
+함께 쓴 따옴표 안은 그 frozen 줄의 문구다. 기본값은 Phase 10 §13.6 의 PO 확인 항목 (Q 번호) 이고, RDn 은 Phase 10 §14.1
+의 2026-12-20 행 번호다. 아래 `:N` 은 base `aff7e5f` 에서 이 파일의 줄이고, 다른 파일 이름 뒤의 `:N` 은 머리말의 짧은
+인용 규칙을 따른다. 이 소절 (53 줄) 은 빈 2783 행 뒤에 들어가 base 2784 행 (§13) 부터 53 줄을 민다 **[ran]**.
+
+* RD19 (P10-33). PO 문구: "영상은 일정 간격 (기본 0.5 s) 마다 가장 선명한 한 장을 고른다. Phase 3 선택 방식의 개정이고
+  visual run 의 video 기본값이다." 선택 규칙은 Phase 3 §17.9 와 Phase 10 §13.6 의 P10-33 문단이다. 기본값 (Q18–Q24, Q45,
+  Q48, Q50):
+  * D16 (`:2105-2106`) 의 뜻은 그대로다: `visual run` 은 선택값을 정하지 않고 Phase 3 의 기본값을 받는다. 그 기본값이
+    kind·SOURCE 로 갈린다 (`--kind video` 영상 파일은 창 방식, 그 밖은 blur 60·dHash 6). frozen `:2106` 의 "selection
+    60/6" 은 그 kind·SOURCE 의 기본값으로 읽는다 (`--kind video` 영상 파일은 창 방식의 `interval_s`).
+  * §5.9·§6 (`:1246-1251`, `:1327`, `:1347-1348`): `--kind video` 영상 파일에 `--fps` 를 주면 exit 2 다 (Q18). 그 입력의
+    `ExtractionRecord.fps` 와 `source.extraction.fps` (§4.2 `:625`, `:688`) 는 null 이 참값이다. O-8 (`:2856`) 의 닫힘은
+    video360 영상 파일에 그대로다. VisualRunRecord 는 P10-33 으로 바뀌지 않는다. ffmpeg 가 PATH 에 없으면 지금처럼
+    exit 4 다 (`:1381`, `:1421`, V-T30 `:1480`) **[read]**. ffmpeg 가 있고 §5.9 의 `ffmpeg -version` 첫 줄의 판이 5.1
+    미만이거나 그 줄에서 판을 읽지 못하면 `--kind video` 영상 파일은 exit 2 다 (Q45; 대체 추출은 제외).
+  * 재개 (§6): 이 개정 앞의 `--kind video` 파일 작업 폴더는 frameset 단계가 differs (exit 2, 지우지 않음) 이고,
+    video360·디렉터리 작업 폴더는 done 그대로다.
+  * §12.2 (`:1887-1889`) 의 L·τ·τ_rot 은 그대로다 (L 을 낮추지 않는다, `:1561-1562`). L 의 25 % 몫의 이유 (프레임 선택이
+    떨어뜨릴 몫) 를 창 방식에서 어떻게 읽는지는 V1 후속 1 이 이 §12 에 적는다. V-T50 은 창 선택 규칙을 시험하지 않으므로
+    **[read]** V1 후속 1 이 새 visual_real 테스트를 더한다.
+* RD20 (런처, V3). §15.1 L2 (`:3058`), §15.2 fps 행 (`:3096`), §5.8 (`:1185-1187`) 은 `--kind video` 영상 파일에 `--fps`
+  를 붙이지 않고 fps 입력란을 보이지 않는다 (기본값, Q18). V1 후속 1 은 런처를 고치지 않는다 (Q41).
+* RD21 (P10-32, visual run). PO 문구: "Phase 3 SfM 과 visual run 이 360 파노라마 폴더 하나와 영상 하나를 한 복원으로
+  받게 한다." 기본값 (Q6–Q15):
+  * `visual run SOURCE WORKDIR --kind combined --camera theta --video FILE` (SOURCE 는 360 파노라마 폴더). frozen `:588`
+    의 "작업 폴더 하나는 입력 하나다" 는 combined 에서 입력 한 쌍으로 읽고, frozen `:599-600` (§4.1) 의 "다른 입력을
+    넣으면 거부한다" 는 그 쌍의 어느 하나가 달라도 거부로 읽는다. video·video360·image_set 의 기존 거부 메시지 문자열은
+    바이트 그대로 두고, combined 는 자기 분기와 메시지를 갖는다 (Q9). §6 의 CLI 요약 (`:1294-1296`) 에 `--kind combined`
+    와 `--video FILE` 이 더해진다.
+  * VisualRunRecord 1.1 은 `source.parts[2]` 를 둔다 (`:622-630`). `rig_frames`·`crop_intrinsics_drift` 는 crop 이 있는
+    kind 에 기록한다 (`:633`, `:641`).
+  * theta 투영 증거와 2:1 검사는 pano 폴더에만 한다 (`:1064-1065`). data_factor 는 combined {1} 이고 기본도 1 이다 (§5.3
+    `:972`, §5.7 `:1115-1123`, §6 `:1308-1309`; Q9). combined 에 2·4 는 §7 (`:1439`) 대로 exit 2 다. 재개 비교는 part
+    마다다 (`:1321-1333`).
+  * SfM 은 combined 에만 crop K 를 카메라별로 고정하고 휴대폰 초점을 추정하는 incremental mapper 다 (Q7). §5.4 frozen
+    `:1039` 의 "mapper 는 global" 은 combined 에서만 개정되고 다른 kind 에는 그대로다. V1 후속 2 가 COLMAP 4.0.4 로
+    실행해 확인하기 전에는 구현하지 않고, 실패하면 Phase 10 §13.6 STOP 표의 S10 이다.
+  * 초점 진단은 visual.json 과 console 에 내지 않는다 (§5.2 guard `tests/test_visual_wording.py:388`, `:661`; 순위 낱말
+    guard `:694`) **[read]**.
+* RD22 (#18, 인용). #18 (`:1338`, `:2826`) 은 그대로다: Phase 3 함수를 바꾸지 않고 부른다. §1 의 non-goal (`:132-134`,
+  Phase 3 출력 형식·측정 경로 바이트) 은 Phase 9 의 범위다. kind video 영상 파일 (P10-33, ffmpeg 판 검사 포함) 과 kind
+  combined (P10-32) 의 Phase 3 변경은 Phase 10 계약의 개정 (Phase 3 §17.9) 이 하고, Phase 9 는 그 함수를 그대로 부른다.
+* RD23 (명시적 비변경). 런처는 combined 를 받지 않고 (`:3094`), 시각용 profile (§5.7 `:1101-1124`) 은 P10-35 밖이다.
+* RD19–RD21 의 테스트. 새 번호는 V1 후속 1 이 V-T64 부터 매기고 (마지막 V-T63) **[read]**, V1 후속 2 는 그 다음부터
+  매긴다. 이름 있는 기존 테스트 변경은 Phase 10 §13.6 STOP 표 S6 행의 V1 후속 1·2 몫이고, 각 V1 후속 PR 이 구현 사실을
+  이 §12 에 적는다.
+
 ## 13. PO 결정 (결정됨 2026-12-16)
 
 PO 가 2026-12-16 에 #1–#31 과 O-17 을 정했다. 각 표의 오른쪽 열 "결정 (2026-12-16)" 이 계약이다. freeze 리뷰에서 찾은
