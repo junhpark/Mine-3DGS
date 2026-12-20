@@ -633,6 +633,11 @@ def video_sfm(
             masks_dir=rec_fs.mask_root(fs_dir),
         )
         if dry_run:
+            if rec_fs.crops:
+                from minegs.ingest.video.rig import rig_config_from_crops
+
+                # The run would refuse crop names from before P10-14; so does its preview.
+                rig_config_from_crops(rec_fs.crops)
             be = get_sfm_backend(backend, mapper)
             for c in be.commands(rec_fs.image_root(fs_dir), out_dir, opts):
                 console.print(" ".join(c))

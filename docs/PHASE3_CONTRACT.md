@@ -957,3 +957,36 @@ Phase 9 계약 (`docs/PHASE9_CONTRACT.md` §14) 이 이 계약에 대해 적은 
   않는다.
 * R20 (코드, 이 계약 문장의 개정이 아님): `eval register --reference-ply` 는 reference 가 `SFM_INTERNAL` 이거나 frame
   comment 없이 3DGS property 를 가진 PLY 이면 거부한다 (Phase 9 O-18, 구현은 Phase 9 V1). §7 의 필드와 규칙은 그대로다.
+
+### 17.8 Phase 10 계약의 개정 표시: 360 crop 이름과 rig (P10-14, 2026-12-17)
+
+Phase 10 계약 (`docs/PHASE10_CONTRACT.md` §14.1, §14.3) 이 이 계약에 대해 적은 개정이다. §1–§16 의 본문은 고치지
+않았다 (Phase 9 #21 선례). 효력: Phase 10 계약 freeze (PO 결정 2026-12-17, PO 가 그 PR 을 merge 한 때) 부터다. 구현은
+별도 PR `claude/phase3-crop-rig` 이고 Phase 9 V1 보다 먼저 merge 된다 (PO 결정 2026-12-17). 아래 `:N` 은 이 파일의
+줄이다.
+
+* P10-14 (b) (§4.2 `:371` "COLMAP rig (같은 parent frame 의 crop 들이 한 rig)"): 360 crop 이름은
+  `<view>/<view>_<stem>.png` (예: `p0y03/p0y03_v_000007.png`) 이고, rig 의 `image_prefix` 는 `<view>/<view>_` 다.
+  레코드에서 rig 를 만드는 `rig_config_from_crops` 와 손으로 돌리는 `ingest video rig` 의 `rig_config_json` 이 같은
+  prefix 를 쓴다. COLMAP 4 는 `image_prefix` 를 뗀 나머지 이름이 같은 이미지를 한 rig frame 으로 묶는다 (COLMAP
+  4.0.0·4.0.4 소스 `src/colmap/scene/rig.cc:346-352`). 새 이름에서 그 나머지는 parent 의 stem 이므로 같은 parent 의
+  crop 이 한 frame 이 된다. 옛 이름 `<view>/<stem>_<view>.png` 에서는 crop 마다 크기 1 인 frame 이었다 (Phase 10
+  §2.3). 그래서 `:371` 의 문장은 이 개정부터 성립한다. 실제 COLMAP 4.0.4 로 본 것은 합성 clip 하나다 (Phase 10 §12.5).
+* view 는 여전히 디렉터리와 stem 둘 다에 있다. 그래서 depth map 이름이 겹치지 않게 한 §17.5 2 의 결정은 그대로다.
+  `:376-381` 이 적은 그때의 `image_prefix = "p0y03/"` (`rig.py:46`) 는 이 개정 앞의 기록이다. "이름은 편의이고 기록이
+  증거다" (`:380-381`) 는 그대로다: prefix 는 여전히 crop 레코드에서 만들고, 레코드는 crop 의 digest 에 묶여 있다.
+* 이 개정 앞에 쓴 360 frame set (옛 이름) 에 `ingest video sfm` 을 돌리면 출력 디렉터리를 건드리기 전에 거부한다
+  (ContractError, exit 2). `--overwrite` 도 이전 출력을 지우지 않고, `--dry-run` 도 같은 거부다. 새 prefix 가 그 이미지
+  어느 것에도 맞지 않아 rig 가 아무것도 묶지 못하기 때문이다. 메시지는 prefix 로 시작하지 않는 crop 이름을 짚고, P10-14
+  앞에 쓴 frame set 은 `ingest video frameset` 으로 다시 만들어야 한다고 말한다.
+  `check_frameset` 은 옛 이름을 거부하지 않는다. `dataset from-sfm` 이 이미 만든 SfM 의 frame set 을 읽기 때문이다.
+  이 거부는 더해진 것이고 기존 거부는 약해지지 않았다 (Phase 10 §13.3 S2).
+* §4.2 `:372` "SfM (fix_intrinsics: true)": Phase 3 CLI 의 기본값 (`--fix-intrinsics` 를 주지 않으면 False,
+  `minegs/cli/ingest.py:606`) 은 바꾸지 않는다. Phase 10 의 360 측정 경로는 K 일치 (Phase 10 TH7) 를 요구하고, 그
+  검사는 Phase 10 M1a (`ingest tags triangulate --sfm`) 가 넣는다. runbook 은 `--fix-intrinsics` 를 쓴다 (Phase 10
+  AC-7).
+* 이름 있는 테스트 변경 (Phase 10 §13.3 S6, P10-T21): `tests/video_survey.py:186-188` 의 stand-in parser 는 view
+  접미사 대신 접두사를 뗀다. `tests/test_phase3_gate.py:433` 의 T3 은 이름을 `rsplit("_")` 로 해석하지 않고
+  `crops[].parent_frame` 을 따라간다. gate 의 선별은 파노라마를 하나도 거부하지 않으므로, T3 은 gate 의 파노라마
+  하나를 되풀이한 frame set 을 gate 와 같은 설정으로 만들어 함께 검사한다. 새 테스트는 `tests/test_phase3_crop_rig.py`
+  다 (Phase 10 §12.3).

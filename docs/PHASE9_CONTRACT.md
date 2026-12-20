@@ -1852,6 +1852,33 @@ Human review:                             NOT PERFORMED
 
 (구현 단계에서 채운다.)
 
+### 12.7 Phase 10 계약의 개정 표시: #13·O-6 이 P10-14 (b) 로 닫힘 (2026-12-17)
+
+Phase 10 계약 (`docs/PHASE10_CONTRACT.md` §14.1, §14.3) 이 이 계약에 대해 적은 개정이다. §0–§11·§13–§15 의 본문은
+고치지 않았다 (#21 선례). 효력: Phase 10 계약 freeze (PO 결정 2026-12-17, PO 가 그 PR 을 merge 한 때) 부터다. 이 소절을
+넣은 PR 은 `claude/phase3-crop-rig` 이고 V1 보다 먼저 merge 된다 (PO 결정 2026-12-17). 아래 `:N` 은 base `441b2f0` 에서
+이 파일의 줄이다. 이 소절 (27 줄) 은 §12.6 의 끝 (base 1853 행) 과 빈 1854 행 뒤에 들어가므로, 이 PR 뒤에는 #13 이 1919 행,
+O-6 이 1952 행이다.
+
+* O-6 (`:1925`): 닫혔다. Phase 3 개정 P10-14 (b) 가 360 crop 이름을 `<view>/<view>_<stem>.png`, rig 의 `image_prefix`
+  를 `<view>/<view>_` 로 바꿨다 (`ingest/video/build.py`, `ingest/video/rig.py`; `docs/PHASE3_CONTRACT.md` §17.8).
+  COLMAP 4 는 `image_prefix` 를 뗀 나머지 이름이 같은 이미지를 한 rig frame 으로 묶으므로
+  (`colmap:src/colmap/scene/rig.cc:346-352` [read]) 같은 parent 의 crop 이 한 frame 이 된다. scratch probe: COLMAP
+  4.0.4 CPU, 합성 360 clip (파노라마 12 장 × crop 8), §5.4 의 video360 설정으로 `frames.txt` 는 옛 이름에서 크기 1 인
+  frame 96 개, 새 이름에서 크기 8 인 frame 12 개였다 [ran] (`docs/PHASE10_CONTRACT.md` §12.5). 실데이터로는 돌리지
+  않았다.
+* #13 (`:1892`) 의 결정은 그대로다. Phase 9 코드는 crop 이름을 바꾸지 않고, `VisualRunRecord.sfm.rig_frames` (frame 수,
+  가장 큰 frame 의 이미지 수) 를 판정 없이 기록한다 (§4.2). 이름은 Phase 3 코드가 바꿨고, 시각용 문은 Phase 3 의
+  library 함수 (`build_frameset`·`run_sfm`) 를 바꾸지 않고 부르므로 (#18) 새 이름을 그대로 받는다. 그래서 V1 의
+  `visual-real` job 의 360 실행은 새 이름으로 돌고, 그 `rig_frames` 는 위 probe 처럼 frame 수 = 파노라마 수, 가장 큰
+  frame = n_yaw 가 될 것이다 [inferred]. 그 값은 V1 이 기록한다.
+* V1 은 이 개정 뒤에 merge 된다. crop 이름이나 `image_prefix` 에 기대는 V1 의 테스트는 V1 PR 이 새 이름에 맞추고 이
+  §12 에 나열한다 (`docs/PHASE10_CONTRACT.md` §13.3 S6).
+* P10-14 앞에 쓴 360 frame set (옛 이름) 은 `run_sfm` 이 출력 디렉터리를 건드리기 전에 거부한다 (ContractError,
+  exit 2; `docs/PHASE3_CONTRACT.md` §17.8). 그래서 이 개정 앞의 작업 폴더에서 `visual run` 이 frameset 단계를 완료로 건너뛰고
+  SfM 단계를 돌리면 이 거부를 만난다 (§6 의 단계 판정) [inferred]. main 에는 V1 코드가 아직 없어서 그런 작업 폴더도
+  없다.
+
 ## 13. PO 결정 (결정됨 2026-12-16)
 
 PO 가 2026-12-16 에 #1–#31 과 O-17 을 정했다. 각 표의 오른쪽 열 "결정 (2026-12-16)" 이 계약이다. freeze 리뷰에서 찾은

@@ -101,6 +101,13 @@ def run_sfm(
     """Reconstruct the frame set and write the artifact that says what was reconstructed."""
     rec_fs, fs_dir = load_frameset(frameset_dir)
     check_frameset(rec_fs, fs_dir)
+    if rec_fs.crops:
+        from minegs.ingest.video.rig import rig_config_from_crops
+
+        # The record alone decides whether the rig can bind its crops (P10-14): a frame set
+        # with crop names from before P10-14 is refused here, before --overwrite removes a
+        # previous reconstruction. _reconstruct derives the same rig again to write it.
+        rig_config_from_crops(rec_fs.crops)
 
     out = Path(out_dir)
     if out.exists() and any(out.iterdir()) and not overwrite:

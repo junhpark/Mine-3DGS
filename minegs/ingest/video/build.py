@@ -267,7 +267,7 @@ def cut_ring_crops(
     """Cut every kept panorama into the ring's views, recording each crop's own geometry.
 
     The crop's yaw, pitch and intrinsics are written next to its digest. A path like
-    ``p0y03/v_000007_p0y03.png`` is convenient and is not evidence: the rig is derived from
+    ``p0y03/p0y03_v_000007.png`` is convenient and is not evidence: the rig is derived from
     these records, and a crop whose bytes change stops matching the orientation it was cut at.
     """
     views = spec.crops()
@@ -284,7 +284,12 @@ def cut_ring_crops(
             # `p0y01/v_07.png` would both want `v_07.npy`: one render would overwrite the
             # other and both views would then back-project the same map. Repeating the view
             # here is redundant to a reader and is the thing that keeps the stems distinct.
-            name = f"{view.name}/{stem}_{view.name}.png"
+            # It is a *prefix* (Phase 10 P10-14 b): the rig's image_prefix for this view is
+            # `p0y00/p0y00_`, and COLMAP puts the images whose names are equal once their
+            # prefix is removed into one rig frame. Here that remainder is the panorama's
+            # stem, so the crops of one panorama form one frame. With the view as a suffix
+            # every crop was a frame of its own and the rig bound nothing.
+            name = f"{view.name}/{view.name}_{stem}.png"
             target = images_dir / name
             _write_image(arr, target)
             out.append(
