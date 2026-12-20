@@ -166,6 +166,15 @@ def register_sfm(
     ref_path = Path(reference_ply) if reference_ply is not None else None
     if ref_path is not None:
         reference = read_ply(ref_path)
+        # Residuals are not measured on an SfM reconstruction's own arbitrary-scale coordinates,
+        # nor on a trained Gaussian model that lost its frame comment (Phase 9 §5.1 2b, R20).
+        # Every other reference is read as before; nothing has been written yet.
+        from minegs.core.frames import require_metric_frame
+        from minegs.core.gaussian_ply import refuse_commentless_gaussians
+
+        if reference.frame == Frame.SFM_INTERNAL.value:
+            require_metric_frame(reference.frame, f"{ref_path}: the reference cloud")
+        refuse_commentless_gaussians(reference, str(ref_path), reference=True)
     elif icp_target_ply is not None:
         reference, ref_path = read_ply(icp_target_ply), Path(icp_target_ply)
     else:

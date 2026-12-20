@@ -380,7 +380,7 @@ minegs eval geometry data/<id>/runs/<run_id>/surface/depth_v001 data/<id>/datase
 
   | 입력 | `--diagnostic` 없이 | `--diagnostic` |
   |---|---|---|
-  | 원시 PLY | `ContractError` — "Gaussian centres are not surfaces" | 경고 + `geometry_diagnostic` |
+  | 원시 PLY | `ContractError` — "Gaussian centres are not surfaces" | 경고 + `geometry_diagnostic`. 단 frame comment 가 없고 3DGS property (`f_dc_0`·`opacity`·`scale_0`·`rot_0` 중 하나라도) 를 가진 PLY (학습된 Gaussian 모델) 는 `ContractError` (exit 2) — "PLY has no frame comment" (Phase 9 §5.1 2a) |
   | surface artifact, `external_unverified` | `ContractError` — depth 가 run 과 묶여 있지 않음 (Phase 1B) | 경고 + `geometry_diagnostic` |
   | surface artifact, `minegs_render` 인데 재유도 불가 | `ContractError` — 증거가 없다 | 경고 + `geometry_diagnostic` |
   | surface artifact, `minegs_render` 이고 재유도됨 | `geometry_accuracy` | `geometry_accuracy` |
