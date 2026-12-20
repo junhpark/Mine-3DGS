@@ -1857,12 +1857,18 @@ rebase 했다 (PO 결정 2026-12-17, §12.7). 아래 hash 는 rebase 뒤의 것�
 | `4234fb6` | WP8 | V-T7 (record·help·화면), `visual` group help, README:383, ROADMAP §6 행 | run `50089356084`: 여섯 job green |
 | `4a4d6bc` | WP9 | 이 §12 기록, 새 테스트 docstring 하나의 정정 (§12.3) | run `50111410309`: 여섯 job green |
 | `173b0cd` | batch 4 review | V-T7 literal 검사를 `minegs/visual/` 아래 전체로 (재귀), COLMAP recipe 파일과 그 hash 의 캐시 key, 매 실행의 COLMAP commit 확인, §12 정정 (§12.4) | run `50126079578`: 여섯 job green (visual-real 은 key 가 바뀌어 cold) |
-| 이 commit | final review | `visual train` 의 `.partial` 입력 거부, `check_visual`·`visual run` 의 읽기 오류를 거부 (2) 로, THETA 증거 줄을 단계 앞으로, V-T12–V-T24 여덟 행의 CLI exit code 테스트, 시각용 코드의 순위 낱말·"모든 소비자" 주장 검사, §12 정정 (§12.4) | push 뒤에 확인한다 (이 표에 적지 않는다) |
+| `a41402d` | final review | `visual train` 의 `.partial` 입력 거부, `check_visual`·`visual run` 의 읽기 오류를 거부 (2) 로, THETA 증거 줄을 단계 앞으로, V-T12–V-T24 여덟 행의 CLI exit code 테스트, 시각용 코드의 순위 낱말·"모든 소비자" 주장 검사, §12 정정 (§12.4) | run `50145906778`: 여섯 job green. PR #39 의 run `50155097784` 도 여섯 job green |
+| `64f55ee` | main merge | PR #38 의 squash `7eb283b` 를 merge commit 으로 가져옴. 트리는 `a41402d` 와 같다 (충돌 하나: 이 문서의 §12, 이 branch 의 글로 풂) | 아래 commit 과 함께 push 했다 (CI 는 그 commit 에서) |
+| 이 commit | PO 결정 기록 | PO 결정 2026-12-20 (§12.2 2, §12.5, §12.6) 과 PR #39 의 경과 | push 뒤에 확인한다 (이 표에 적지 않는다) |
 
 `ea4204c` 의 red 는 한 원인이다: GitHub Actions 에서 typer 가 색을 강제해 (`GITHUB_ACTIONS` → `rich_utils` 의
 `FORCE_TERMINAL`) help·usage 의 option 이름을 SGR 코드로 나눴고, V1 CLI 테스트 17 개가 `--kind` 같은 조각을 찾지
-못했다. 같은 17 개가 로컬에서 `GITHUB_ACTIONS=true` 로 재현됐고 `0cd9be5` 가 고쳤다 (S11 에 닿지 않음). V1 PR 은 아직
-열지 않았다.
+못했다. 같은 17 개가 로컬에서 `GITHUB_ACTIONS=true` 로 재현됐고 `0cd9be5` 가 고쳤다 (S11 에 닿지 않음).
+
+V1 PR 은 #39 다. 2026-12-17 에 #38 위에 쌓은 draft 로 열었다 (base `claude/phase3-crop-rig`, #38 보다 먼저
+merge 되지 않게). #38 은 PO 의 지시로 2026-12-20 에 squash merge 됐고 (main `7eb283b`, 트리는 `cbd1730` 과
+같다), main 을 merge commit `64f55ee` 로 가져온 뒤 (rebase·force-push 없음, 트리는 `a41402d` 와 같다) PR 의 base 를
+main 으로 바꿨다. PO 결정 2026-12-20 은 §12.2 2·§12.5·§12.6 에 적었다.
 
 ### 12.2 구현하며 정한 것
 
@@ -1956,6 +1962,10 @@ rebase 했다 (PO 결정 2026-12-17, §12.7). 아래 hash 는 rebase 뒤의 것�
 * **stage process (batch 2 review, 아래 3 의 "쓰기 잠금").** Phase 3 코드를 바꾸지 않고 (#18) Phase 3 이 띄우는
   ffmpeg·COLMAP 을 잠금 아래 두려고, frame·SfM 단계를 잠금을 넘겨받은 자식 interpreter 에서 돌린다. 계약에 없던
   process 구조이고 V3 런처의 취소 (AD-16) 와 이어지므로 PO 에게 보인다.
+* **PO 결정 (2026-12-20, PR #39).** 위의 D21·D27·D28·D39·D9·stage process 와 §12.6 의 쓰기 잠금 한계의 기록은
+  택한 대로 승인됐다. train 단계의 완료 판정이 `execution.runner`·`real_training_execution` 을 비교하지 않는 것
+  (아래 3 의 `visual run`, AD-14 그대로) 도 택한 대로 둔다. PO 의 이유: 대체 trainer 로 학습한 run 은 CLI 로 만들 수
+  없다 (CLI 에 대체를 여는 flag·환경 변수가 없다, §5.3 8). 완료 조건 1 은 부분 충족이다 (§12.5).
 
 *3. 구현 결정*
 
@@ -2231,7 +2241,7 @@ group 의 명령 순서와 같게 고정한다. README:383 의 `--diagnostic` �
 pose 비교는 atol 1e-8 을 쓴다: `rigs.txt`·`frames.txt`·`images.txt` 가 유효숫자 10 자리로 쓰이기 때문이고
 (`colmap_io._fmt`), 틀린 pose 는 O(1) 만큼 (변이에서 약 0.8) 다르다.
 
-**final review (이 commit; §12.4).**
+**final review (`a41402d`; §12.4).**
 * `.partial` 입력 (AD-10, §4.1): `prepare_visual_training` 은 frame set·SfM 을 load 한 뒤 그 디렉터리를 resolve 해서
   이름이 `.partial` 로 끝나면 `ContractError` (2, "a .partial directory is an unfinished write, not a frame set / SfM
   result (AD-10); nothing was written") 로 거부한다. `check_visual` 과 같은 읽기라서 record 파일 경로, symlink,
@@ -2361,16 +2371,16 @@ record 와 모델 sha 불변). G1 (a) 의 library 실행 (§9 (a)) 은 다음 �
   docstring 은 "시각용 명령이 보일 수 있는 모든 것" 에서 "시각용 코드가 스스로 쓰는 문구" 로 고쳤고 (§12.6), module
   docstring 에 범위를 적었다. 새 테스트 `::test_vt7_the_literal_scan_reads_every_module_of_the_visual_package` 는 검사
   대상이 `os.walk` 로 찾은 `minegs/visual/` 의 `.py` 전체와 `minegs/cli/visual.py` 임을 단언한다.
-* 이 commit (final review): THETA 증거 줄이 첫 줄이 되어 (§12.2) 기대한 줄 순서만 바꿨다.
+* `a41402d` (final review): THETA 증거 줄이 첫 줄이 되어 (§12.2) 기대한 줄 순서만 바꿨다.
   `tests/test_visual_theta.py::test_the_command_says_the_preset_is_unverified_and_what_evidence_source_carries` 는
   [stage, 증거, 배너] → [증거, stage, 배너] (docstring 도),
   `tests/test_visual_wording.py::test_vt7_what_a_theta_run_prints_passes_both_guards` 는 `rest[1]` → `rest[0]`.
   `tests/test_visual_run_tools.py::test_vt30_no_ffmpeg_on_path_is_a_missing_dependency` 의 video360 경우는
   library 의 `case.lines == []` 가 증거 줄 하나가 되고, CLI 화면에도 그 줄이 있음을 더 단언한다 (docstring 도). 세
   테스트의 다른 단언은 그대로다. `tests/test_visual_wording.py`·`tests/test_visual_train_failures.py` 의 module
-  docstring 에 이 commit 의 절을 적었다.
+  docstring 에 `a41402d` 의 절을 적었다.
 
-**final review 의 새 테스트 (이 commit).** 모두 이 branch 에서 새로 만든 파일에 더했다 (43 개).
+**final review 의 새 테스트 (`a41402d`).** 모두 이 branch 에서 새로 만든 파일에 더했다 (43 개).
 * `tests/test_visual_train_failures.py::test_a_partial_frame_set_or_sfm_is_refused_as_an_input` (10: frameset·sfm ×
   이름·record 파일·symlink·`<x>.partial/<하위>/..`·`.`): library 는 `ContractError`, CLI 는 2 (`NoGpuError` 아님) 와 그
   문구, OUT_ROOT 없음, 입력 그대로 (V-T22 의 `.partial` 부분을 학습 문의 입력으로 넓힘).
@@ -2408,7 +2418,7 @@ record 와 모델 sha 불변). G1 (a) 의 library 실행 (§9 (a)) 은 다음 �
 | 2 (WP3a–WP4b; 계약 동작, 잠금 묶음, 실행 record) | must 0, should 4, nit 2. (1) train 단계의 `sfm_id` 비교를 지워도 통과 (다른 SfM 의 run 을 재사용). (2) 공통 비교 kind·pano_convention·crop_spec·nadir 범위가 테스트로 고정되지 않음. (3) ffmpeg·COLMAP 의 잠금 한계를 "Phase 3 를 바꾸거나 대체해야만 닫힌다" 고 적었으나 자식 interpreter 로 닫을 수 있음 (probe); "reaps" 도 틀림. (4) train 단계 거부가 frameset/·sfm/ 을 방금 쓴 뒤에도 "nothing was written". nit: group help 가 `run` 을 나열하지 않음; rename 직전 최종 이름 재검사가 테스트로 고정되지 않음 | `d14b5ff`: (1)(2)(4) 와 rename nit 반영 (테스트·변이), (3) 은 권고안대로 stage process 구현. group help nit 은 WP8 이 반영 (`4234fb6`) |
 | 3 (WP5–WP6c; §2.3·§2.6·§5.1·§5.5·§7·§8·§14 R9·R15·R16·R20) | must 0, should 2, nit 2. 측정 경로: reviewer 자신의 base-vs-head harness 35 경우에서 comment 없는 Gaussian PLY 11 경우만 바뀜 (exit 0 → 2, 출력 없음), 나머지는 exit·출력·JSON·CSV 가 같음. (1) 첫 box 7 종 목록 때문에 `uuid`·`styp`·`junk` 로 시작하는 MP4 가 absent 가 되어 RMKN Image Type 2 를 놓침 (fail-open). (2) XML 선언의 모르는 encoding 이 `LookupError` 로 새어 exit 1. nit: tag 중복 거부가 테스트로 고정되지 않음; 모두 양성이지만 종류가 섞인 폴더가 absent 이고 화면 문구가 틀림 | `d891ecc`: 넷 다 반영. (1) 은 다듬어 반영: 알려진 첫 box 는 크기와 상관없이 walk (파일이 첫 box 안에서 잘린 경우를 absent 로 만들지 않으려고), 다른 type 만 크기·인쇄 가능 검사 |
 | 4 (WP-R·WP7·WP8·WP9; §5.10·§9 (b)(d)·§10 V1·§12) | must 0, should 2, nit 3. (1) V-T7 의 literal 검사가 `glob` 이라 `minegs/visual/profiles/__init__.py` 를 읽지 않음: `--data-factor` 거부에 단위를 넣은 변이 ("…, a 2 m step …") 를 CLI 가 그대로 보이고 (exit 2) V1 테스트 369 개가 통과. (2) COLMAP 캐시 key 가 flag·commit 을 담지 않는 손 token (`flags-v1`) 이고 tag 의 commit 확인은 cache miss 일 때만 돎: cmake 줄이나 고정 commit 만 고치고 `v1` 을 올리지 않은 PR 은 옛 binary 를 복원해 green. nit: §12.5 의 CI CLI 시간 범위가 셋째 실행 (22.7 s, 259.5 s) 을 빠뜨림; 4.0.4 빌드 시간이 §5.10 이 말한 §12.2 가 아니라 §12.5 에만 있음; §12.5 에 host 경로 하나. 그 밖에 §12.3 의 테스트 참조와 경우 수, §12.5 의 수와 CI 결과, diff 범위, 인용 줄 번호는 맞음 | `173b0cd`: 다섯 다 반영. (1) `rglob` (13 module) 과 그 범위를 고정하는 테스트, 변이 4 개 (§12.5). (2) recipe 를 `.github/colmap-4.0.4.sh` 한 파일로 옮기고 key 끝에 그 hashFiles 를 넣음; 매 실행 banner 의 version·commit 과 `global_mapper` 를 확인 (§12.2). nit 셋은 §12.2·§12.5 정정 |
-| final (V1 전체, `cbd1730..173b0cd`; 두 reviewer 가 따로) | must 1, should 4, nit 3. (1, must) `visual train` 이 crash 가 남긴 `frameset.partial/`·`sfm.partial/` 을 입력으로 받아 학습함 (AD-10 위반); `visual train` 은 OUT_ROOT 잠금만 쥐어서 같은 WORKDIR 의 `visual run` 이 학습 중에 둘을 "죽은 process 의 것" 으로 지웠고, 그 run 의 `frameset_id`·`sfm_id` 디렉터리는 더 없었음 (scratch probe, 동시 실행 포함). (2) `check_visual` 이 읽지 못하는 `visual.json` (EACCES) 과 깊게 중첩된 JSON 에 `PermissionError`·`RecursionError` 를 흘림: `visual run` 의 train 단계가 exit 1 이고 `find_visual_runs` 가 멈춤. (3) `visual run` 이 SOURCE 를 단계 감싸개 밖에서 읽음: 읽지 못하는 이미지, 재개 때 읽지 못하는 동영상, UTF-8 이 아닌 파일 이름이 traceback 과 exit 1. (4) V-T12·V-T14 (거부)·V-T16·V-T17·V-T18·V-T20·V-T22·V-T24 의 테스트가 exit code 를 단언하지 않음 (§8; 동작은 맞음). (5) `visual/tools.py` docstring 의 첫 낱말이 지시서의 금지 순위 낱말 (영어 목록의 첫 낱말) 을 담음. nit: §12.1 의 V1–V4 공용 자리표시 줄을 바꿔 씀 (diff 의 유일한 지운 줄); `visual/__init__.py` docstring 의 "모든 평가·dataset·e2e 입구가 거부" 주장은 §2.3 밖 네 명령 (`dataset chunks`·`chunk-plan-verify`·`depth-supervision-verify`, `eval compare-runs`) 을 시험하지 않음 (probe 로는 모두 2); THETA 증거 줄이 성공한 실행 끝에만 나와 뒤 단계가 실패한 THETA 실행에서 안 보임 (#23) | 이 commit: 여덟 다 반영 (반박·PO 보류 없음). 먼저 `173b0cd` 의 scratch 사본에서 모두 재현했다. (1) `.partial` 입력 거부 (§12.2). (2)(3) `ContractError` (2) 로 (§12.2). (4) CLI exit code 테스트 8 경우 (§12.3). (5)·docstring nit: 문구를 고치고 시각용 코드 전체 글의 순위 낱말·"예외 없는 거부" 주장 검사를 더함. 자리표시 nit: base 줄을 그대로 되돌림 (이제 `cbd1730` 대비 contract diff 에 지운 줄이 없다). 증거 줄 nit: 단계 앞에서 echo (§12.2). 테스트·변이·부모 실패는 §12.5 |
+| final (V1 전체, `cbd1730..173b0cd`; 두 reviewer 가 따로) | must 1, should 4, nit 3. (1, must) `visual train` 이 crash 가 남긴 `frameset.partial/`·`sfm.partial/` 을 입력으로 받아 학습함 (AD-10 위반); `visual train` 은 OUT_ROOT 잠금만 쥐어서 같은 WORKDIR 의 `visual run` 이 학습 중에 둘을 "죽은 process 의 것" 으로 지웠고, 그 run 의 `frameset_id`·`sfm_id` 디렉터리는 더 없었음 (scratch probe, 동시 실행 포함). (2) `check_visual` 이 읽지 못하는 `visual.json` (EACCES) 과 깊게 중첩된 JSON 에 `PermissionError`·`RecursionError` 를 흘림: `visual run` 의 train 단계가 exit 1 이고 `find_visual_runs` 가 멈춤. (3) `visual run` 이 SOURCE 를 단계 감싸개 밖에서 읽음: 읽지 못하는 이미지, 재개 때 읽지 못하는 동영상, UTF-8 이 아닌 파일 이름이 traceback 과 exit 1. (4) V-T12·V-T14 (거부)·V-T16·V-T17·V-T18·V-T20·V-T22·V-T24 의 테스트가 exit code 를 단언하지 않음 (§8; 동작은 맞음). (5) `visual/tools.py` docstring 의 첫 낱말이 지시서의 금지 순위 낱말 (영어 목록의 첫 낱말) 을 담음. nit: §12.1 의 V1–V4 공용 자리표시 줄을 바꿔 씀 (diff 의 유일한 지운 줄); `visual/__init__.py` docstring 의 "모든 평가·dataset·e2e 입구가 거부" 주장은 §2.3 밖 네 명령 (`dataset chunks`·`chunk-plan-verify`·`depth-supervision-verify`, `eval compare-runs`) 을 시험하지 않음 (probe 로는 모두 2); THETA 증거 줄이 성공한 실행 끝에만 나와 뒤 단계가 실패한 THETA 실행에서 안 보임 (#23) | `a41402d`: 여덟 다 반영 (반박·PO 보류 없음). 먼저 `173b0cd` 의 scratch 사본에서 모두 재현했다. (1) `.partial` 입력 거부 (§12.2). (2)(3) `ContractError` (2) 로 (§12.2). (4) CLI exit code 테스트 8 경우 (§12.3). (5)·docstring nit: 문구를 고치고 시각용 코드 전체 글의 순위 낱말·"예외 없는 거부" 주장 검사를 더함. 자리표시 nit: base 줄을 그대로 되돌림 (이제 `cbd1730` 대비 contract diff 에 지운 줄이 없다). 증거 줄 nit: 단계 앞에서 echo (§12.2). 테스트·변이·부모 실패는 §12.5 |
 
 같은 날의 `claude/phase3-crop-rig` review (V1 이 아닌 Phase 3 PR) 의 F7 은 V1 의 이름 의존 자리 셋을 짚었고, WP-R 이 그
 목록 (와 둘 더) 을 맞췄다 (§12.3).
@@ -2420,8 +2430,17 @@ record 와 모델 sha 불변). G1 (a) 의 library 실행 (§9 (a)) 은 다음 �
 **V1.** 따로 적지 않으면 2026-12-17 에 **[ran]**, Python 3.11 (세션의 venv: torch CPU, CUDA·gsplat 없음,
 `PYTHONPATH` 로 시험하는 트리의 `minegs` 를 import 함을 `minegs.__file__` 로 먼저 단언). base 는 V1 의 base 인 main
 `cc1c2f0` + `claude/phase3-crop-rig` (`cbd1730`) 의 `git archive` 이고, head 는 WP9 commit `4a4d6bc` 의 트리
-(contract 문서만 다름; contract 를 읽는 테스트는 없다) 다. batch 4 review (`173b0cd`) 와 final review (이 commit) 가
+(contract 문서만 다름; contract 를 읽는 테스트는 없다) 다. batch 4 review (`173b0cd`) 와 final review (`a41402d`) 가
 바꾼 수는 이 절 끝의 "batch 4 review"·"final review" 에 따로 적었다.
+
+*지시서 §4 V1 완료 조건 (PO 결정 2026-12-20).*
+
+| 조건 | 판정 | 근거 |
+|---|---|---|
+| 합성 영상으로 visual run 이 exit 0 | **부분 충족** | CLI `visual run … --stop-after sfm` 이 실제 ffmpeg·COLMAP 4.0.4 로 exit 0 이다 (V-T50, 로컬·CI). 학습은 같은 작업 폴더에서 library 와 대체 trainer 로만 돌았고 (`real_training_execution: false`), 실제 학습까지 가는 CLI 실행은 없다. 그 기록은 V4 뒤 PO 데스크톱이나 RunPod 실행으로 채운다 (§9 (b) 1, §13.4 F10). RunPod 실행은 비용이 들어 PO 의 따로 승인이 있어야 한다 |
+| 실제 COLMAP 이 최소 등록 이미지 수를 넘김 | 충족 | video 37 ≥ L 30, video360 96 ≥ L 72 (아래 V-T50 표, 로컬·CI) |
+| 거부 테스트 전부 exit 2 | 충족 (V1 범위) | V1 의 거부 행이 CLI 에서 exit 2 이고 1 이 아님을 단언한다 (§12.3). V-T5·V-T11 은 V2·V3 이고, 도구 없음은 계약대로 exit 4 다 (V-T30) |
+| 측정 경로 테스트는 바이트 그대로 | 충족 | 아래 "측정 경로의 바이트" |
 
 *검사와 테스트 수*
 
@@ -2625,16 +2644,16 @@ README 는 383 행 하나, ROADMAP 은 마지막 행 뒤의 더하기 하나. V1
   `git`·`cmake`·`ninja` 로 돌려 cmake 인자가 이전 YAML 과 같은 flag 임을 보았고, tag 의 commit 이 다르면 exit 1 이다.
   실제 빌드는 key 가 바뀐 `173b0cd` 의 push 에서 CI 가 했다 (cold, run `50126079578`, 아래).
 
-*final review (이 commit).* 발견 여덟을 먼저 `173b0cd` 의 `git archive` 사본에서 재현했다 [ran]: `.partial` 두 입력으로
+*final review (`a41402d`).* 발견 여덟을 먼저 `173b0cd` 의 `git archive` 사본에서 재현했다 [ran]: `.partial` 두 입력으로
 학습해 `visual_…` 를 쓰고 (학습 중 동시 `visual run` 이 둘을 "no longer runs" 로 지움), EACCES (`setpriv` 로 DAC
 capability 를 뺌)·중첩 200 000 의 `visual.json` 에 `PermissionError`·`RecursionError`, 읽지 못하는 SOURCE 이미지·재개의
 동영상·UTF-8 이 아닌 이름에 exit 1 과 traceback, COLMAP 없는 THETA 실행 (exit 4) 에 증거 줄 0 개, 금지 낱말 grep 1 건,
 contract diff 의 지운 줄 1 개, §2.3 밖 네 명령의 거부 (모두 2, 쓴 것 없음). 고친 트리의 수:
-* V1 테스트가 43 개 늘었다 (§12.3 의 "final review 의 새 테스트"; V1 의 core 테스트 1227, 수집 3151). 이 commit 의
+* V1 테스트가 43 개 늘었다 (§12.3 의 "final review 의 새 테스트"; V1 의 core 테스트 1227, 수집 3151). `a41402d` 의
   트리에서 `-m "not viz and not visual_real"` 은 3122 passed, 1 skipped (같은 RunPod opt-in), 28 deselected, exit 0
   (21 분 21 초, 아래 실행·변이와 함께) 다 [ran]. 경고는 base 에도 있는 torch UserWarning 하나. 그 실행 뒤에 바뀐 것은
   테스트 두 파일의 docstring·주석과 정규식을 조각으로 쓴 것뿐이고, 그 두 파일은 아래 3.10 실행과 3.11 재실행에 들었다.
-* 부모 실패 (`173b0cd` 의 제품 코드에 이 commit 의 테스트 파일 여섯): 새 테스트 **23/43** 이 실패한다 (`.partial` 10,
+* 부모 실패 (`173b0cd` 의 제품 코드에 `a41402d` 의 테스트 파일 여섯): 새 테스트 **23/43** 이 실패한다 (`.partial` 10,
   record 읽기 4, SOURCE·frames·record 6, 증거 줄 1, 순위·주장 검사 2 module) [ran]. 통과하는 20 은 셋이다:
   `test_vt12_to_vt24_refusals_exit_2_through_the_command` 8 (동작은 전부터 맞았고 빠진 것은 증거였다; 아래 변이),
   처음부터 깨끗한 11 module 의 검사, 정규식 자기 시험 1. 순서를 바꾼 세 테스트 (§12.3) 도 부모에서 실패하고, vt30 의
@@ -2655,7 +2674,7 @@ contract diff 의 지운 줄 1 개, §2.3 밖 네 명령의 거부 (모두 2, �
   passed, exit 0 (3 분 34 초) [ran]. 같은 여섯을 최종 트리에서 3.11 로 다시 돌려도 541 passed, exit 0 이다 [ran].
 * EncodingWarning (지시서 §5.4 의 `-W default::EncodingWarning`, 위 여섯 파일): 경고는 한 줄이고 torch 자신의 `open`
   (`site-packages/torch/__init__.py:441`, venv 경로에 `minegs` 가 들어 있어 `grep 'minegs/'` 에 걸림) 이다.
-  `minegs/` 패키지와 이 commit 의 테스트에서 나온 것은 0 이다 [ran].
+  `minegs/` 패키지와 `a41402d` 의 테스트에서 나온 것은 0 이다 [ran].
 * `ruff check .`·`ruff format --check .` 통과 (289 파일). viz 코드는 바뀌지 않아 `-m viz` 는 다시 돌리지 않았다.
 * diff: `docs/PHASE9_CONTRACT.md` 의 덩어리는 모두 §12.1–§12.6 안이고 `cbd1730` 대비 지운 줄이 없다. 바뀐 제품 파일은
   `minegs/visual/{__init__,tools,train,records,run}.py` 와 `minegs/cli/visual.py` 뿐이고, 바뀐 테스트는 모두 이 branch
@@ -2720,7 +2739,10 @@ contract diff 의 지운 줄 1 개, §2.3 밖 네 명령의 거부 (모두 2, �
   시각용 트리·`visual.json` 을 모두 2 로 거부하고 아무것도 쓰지 않았지만, 그것을 고정하는 테스트는 없다.
   `minegs/visual/__init__.py` 는 이제 §2.3 이 적은 입구만 말한다. (c) 읽기 오류를 거부로 바꾼 자리는 §12.2 의 넷
   (`check_visual` 의 record 읽기, SOURCE tree digest, 재개의 동영상 sha256, 재개의 `frames/` digest) 이다. 시각용
-  디렉터리 목록 자체를 읽지 못하는 경우 (`visual/` 의 `iterdir` 가 EACCES) 는 시험하지 않았다.
+  디렉터리 목록 자체를 읽지 못하는 경우 (`visual/` 의 `iterdir` 가 EACCES) 는 시험하지 않았다. (d) train 단계의
+  완료 판정은 실행 종류를 보지 않는다 (PO 결정 2026-12-20, §12.2 2). 대체 trainer 의 run 은 CLI 로 만들 수 없지만,
+  native 경로도 고정과 다른 gsplat 이면 `real_training_execution: false` 를 적고 (`train.py` 의 `real`), 그런 run 도
+  뒤의 native 요청에서 완료로 본다. 건너뛴 줄과 요약이 `real_training_execution: false` 와 runner 를 보인다.
 * **범위 밖 발견 (고치지 않음).**
   * ROADMAP :1179 의 "CUDA 없음 | `NoGpuError` (exit 4)" 는 코드 (exit 2, `docs/PHASE7_CONTRACT.md:65`) 와 다르다.
     V1 의 새 행은 exit 2 라고 적었다.
