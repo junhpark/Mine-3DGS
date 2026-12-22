@@ -18,8 +18,11 @@ run of ``tests/test_visual_real.py`` is checked against a geometry minegs did no
 * **Paths** (D2): 40 pinhole frames on x in [-4.5, 4.5] with varying height and lateral offset,
   looking at the +y wall; 12 panoramas 2048 x 1024 (2:1) on x in [-4, 4] with uncorrelated y and
   z waves, so the centres span three dimensions (rank 3).
-* **Clips**: rendered at 2 fps, the ``visual run`` default extraction rate, so extracted frame
-  ``v_%06d`` *k* is render *k* - 1; encoded with the real ffmpeg (libx264, crf 12, yuv420p).
+* **Clips**: rendered at 2 fps, so frame ``v_%06d`` *k* of the frame set is render *k* - 1 for
+  both kinds: video360 is extracted at that rate (``visual run``'s ``DEFAULT_FPS`` 2.0), and a
+  ``--kind video`` clip's 10 per second sample holds five identical copies of each render in its
+  0.5 s window, whose kept frame is written as ``v_%06d`` (window + 1) (Phase 10 P10-33); encoded
+  with the real ffmpeg (libx264, crf 12, yuv420p).
 
 ``thresholds(kind)`` gives the frozen values of docs/PHASE9_CONTRACT.md §12.2 (plan D3-D6) from the
 scene definition alone. The test computes them before any tool runs:
@@ -56,7 +59,8 @@ PANO_W, PANO_H = 2048, 1024
 #: 1200 x 1200), and their focal: 600 = 1200 / 2 / tan(45 degrees).
 CROPS_PER_PANO = 8
 CROP_F = 600.0
-#: Frames per second of the clips: the ``visual run`` default extraction rate.
+#: Frames per second of the clips: the ``visual run`` default extraction rate of a video360 file,
+#: and one render per 0.5 s window of a ``--kind video`` file's 10 per second sample.
 FPS = 2
 N_PIN = 40
 N_PANO = 12

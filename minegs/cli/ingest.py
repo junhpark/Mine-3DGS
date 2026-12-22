@@ -464,12 +464,27 @@ def video_frameset(
     source: Path = typer.Argument(..., help="video file, or a directory of images"),
     out_dir: Path = typer.Argument(..., help="where the frame set artifact is written"),
     kind: str = typer.Option("video", help="video | video360 | image_set"),
-    fps: float | None = typer.Option(None),
+    fps: float | None = typer.Option(
+        None,
+        help="frames per second taken from a video file (default 2); not for a --kind video file",
+    ),
     scale_width: int | None = typer.Option(None),
     start_s: float | None = typer.Option(None),
     duration_s: float | None = typer.Option(None),
-    blur: float = typer.Option(60.0, help="variance-of-Laplacian floor"),
-    hamming: int = typer.Option(6, help="dHash distance below which a frame is a duplicate"),
+    blur: float | None = typer.Option(
+        None, help="variance-of-Laplacian floor (default 60); not for a --kind video file"
+    ),
+    hamming: int | None = typer.Option(
+        None,
+        help="dHash distance below which a frame is a duplicate (default 6); not for a --kind "
+        "video file",
+    ),
+    interval_s: float | None = typer.Option(
+        None,
+        "--interval-s",
+        help="--kind video file: keep one frame per this many seconds, the one with the largest "
+        "blur_score out of a fixed 10 per second sample (default 0.5)",
+    ),
     max_frames: int | None = typer.Option(None),
     n_yaw: int = typer.Option(8, help="360: perspective views around the ring"),
     fov_deg: float = typer.Option(90.0, help="360: crop field of view"),
@@ -494,10 +509,16 @@ def video_frameset(
     frames survived selection and why, and for 360 which crop was cut from which panorama at
     which yaw. `ingest video sfm` reads it, so a frame the selector rejected cannot reach the
     reconstruction and an edited image is not the image that was selected.
+
+    A --kind video file keeps one frame per --interval-s window (0.5 s by default): the one
+    with the largest blur_score out of a fixed 10 per second sample, with no blur floor and no
+    duplicate removal, so --fps, --blur and --hamming are refused for it. Every other input
+    keeps the blur floor and duplicate removal. A --kind video360 video file whose own metadata
+    says it is not a stitched equirectangular panorama (a dual-fisheye video) is refused.
     """
     from minegs.ingest.common.equirect import RingCropSpec
     from minegs.ingest.common.geometry import PanoConvention
-    from minegs.ingest.video.build import build_frameset
+    from minegs.ingest.video.build import INTERVAL_METHOD, build_frameset
 
     def go() -> None:
         from minegs.core.errors import ContractError
@@ -550,6 +571,7 @@ def video_frameset(
             duration_s=duration_s,
             blur_threshold=blur,
             hamming_threshold=hamming,
+            interval_s=interval_s,
             max_frames=max_frames,
             ring=ring,
             pano_convention=convention,
@@ -558,7 +580,14 @@ def video_frameset(
         )
         sel = rec.selection
         console.print(f"frame set [bold]{rec.frameset_id}[/] in {root}")
-        if sel is not None:
+        if sel is not None and sel.method == INTERVAL_METHOD:
+            empty = sum(last - first + 1 for first, last in sel.empty_windows or [])
+            console.print(
+                f"  selected {sel.kept} / {sel.considered} candidates, one per "
+                f"{sel.interval_s:g} s window ({sel.windows} windows, {empty} empty), from a "
+                f"{rec.extraction.fps:g} per second sample"
+            )
+        elif sel is not None:
             console.print(f"  selected {sel.kept} / {sel.considered} frames")
         if rec.crops:
             console.print(

@@ -983,3 +983,176 @@ def test_every_theta_message_passes_the_visual_wording_guard():
         for is_file in (True, False)
     ]
     assert visual_violations(lines) == []
+
+
+# ---------------------------------------------------------------- V-T69: the moved readers
+#
+# Phase 10 V1 follow-up 1 (COORD C7, the narrowed D12) moved the video file's reader, the TIFF
+# reader and the shared refusal helpers into ``minegs.ingest.common.projection_evidence`` so that
+# Phase 3 reads a ``--kind video360`` video file the same way; ``minegs.visual.theta`` keeps the
+# photo readers and re-exports the moved names. Phase 9's texts must stay byte for byte. These
+# are what b8814fe printed, copied from its output (``{p}`` is the file; ``{why}`` is the XML
+# parser's own message, which depends on the Python version and is read from it here).
+
+PHASE9_TEXTS_B8814FE = {
+    "rmkn_2": (
+        "{p}: the RICOH Image Type in moov/udta/RMKN is 2 (DualFisheye), not 1 (Equirectangular): "
+        "--camera theta takes a stitched equirectangular input, and the maker's own metadata says "
+        "this one is not (docs/PHASE9_CONTRACT.md §5.5)"
+    ),
+    "rmkn_7": (
+        "{p}: the RICOH Image Type in moov/udta/RMKN is 7 (not a type the maker's README lists), "
+        "not 1 (Equirectangular): --camera theta takes a stitched equirectangular input, and the "
+        "maker's own metadata says this one is not (docs/PHASE9_CONTRACT.md §5.5)"
+    ),
+    "rmkn_no_type": (
+        "{p}: moov/udta/RMKN is there but cannot be read (the RICOH THETA IFD has no tag 0x0001 "
+        "(Image Type)). It may be the evidence that this is not a stitched equirectangular input, "
+        "so the input is refused (docs/PHASE9_CONTRACT.md §5.5)"
+    ),
+    "rmkn_junk": (
+        "{p}: moov/udta/RMKN is there but cannot be read (no TIFF header (it starts b'junk')). It "
+        "may be the evidence that this is not a stitched equirectangular input, so the input is "
+        "refused (docs/PHASE9_CONTRACT.md §5.5)"
+    ),
+    "xml_unstitched": (
+        "{p}: the spherical video XML (Spherical Video RFC v1 uuid box) says Spherical 'true'; "
+        "Stitched 'false'; ProjectionType 'equirectangular': not a stitched equirectangular "
+        "video, which is what --camera theta takes (docs/PHASE9_CONTRACT.md §5.5)"
+    ),
+    "xml_unparsable": (
+        "{p}: the spherical video XML (Spherical Video RFC v1 uuid box) is there but cannot be "
+        "read ({why}). It may be the evidence that this is not a stitched equirectangular input, "
+        "so the input is refused (docs/PHASE9_CONTRACT.md §5.5)"
+    ),
+    "cut_moov": (
+        "{p}: an MP4 (ISO base media) file whose boxes cannot be walked through moov (box b'moov' "
+        "at offset 104 has size 671, past the end of the file (offset 755)), so the absence of a "
+        "spherical video XML or a RICOH Image Type that says it is not equirectangular cannot be "
+        "shown (docs/PHASE9_CONTRACT.md §5.5)"
+    ),
+    "oserror": "{p}: cannot read SOURCE ([Errno 21] Is a directory: '{p}')",
+    "jpeg_makernote_2": (
+        "{p}: the RICOH Image Type in the Exif MakerNote is 2 (DualFisheye), not 1 "
+        "(Equirectangular): --camera theta takes a stitched equirectangular input, and the "
+        "maker's own metadata says this one is not (docs/PHASE9_CONTRACT.md §5.5)"
+    ),
+    "jpeg_gpano_cubemap": (
+        "{p}: GPano ProjectionType 'cubemap' is not equirectangular; --camera theta takes "
+        "stitched equirectangular panoramas (docs/PHASE9_CONTRACT.md §5.5)"
+    ),
+    "jpeg_bad_segments": (
+        "{p}: the JPEG's segments up to its image data is there but cannot be read (the file ends "
+        "inside the length of segment 0xFFE1). It may be the evidence that this is not a stitched "
+        "equirectangular input, so the input is refused (docs/PHASE9_CONTRACT.md §5.5)"
+    ),
+    "jpeg_bad_xmp": (
+        "{p}: the XMP packet (APP1) that would hold GPano is there but cannot be read ({why}). It "
+        "may be the evidence that this is not a stitched equirectangular input, so the input is "
+        "refused (docs/PHASE9_CONTRACT.md §5.5)"
+    ),
+}
+
+
+def _parse_error(xml: bytes) -> str:
+    import xml.etree.ElementTree as ET
+
+    try:
+        ET.fromstring(xml)
+    except ET.ParseError as e:
+        return str(e)
+    raise AssertionError(f"{xml!r} parses")
+
+
+def test_vt69_the_moved_evidence_readers_keep_phase_9_s_words_and_pass_the_visual_guards(
+    tmp_path,
+):
+    """Every Phase 9 refusal that runs through the moved code — the RICOH Image Type of an RMKN
+    (documented and undocumented), an RMKN that cannot be read, a spherical XML that is not
+    stitched or cannot be parsed, a box walk that fails, a SOURCE that cannot be opened, and the
+    photo readers that stayed in ``theta`` but use the shared helpers (MakerNote, GPano, JPEG
+    segments, XMP) — is byte for byte what b8814fe said. ``theta`` re-exports the moved names as
+    the same objects. The new module's message literals pass §5.2 and the Phase 8 words, its
+    whole text has no ranking word, and it imports neither ``minegs.visual`` nor
+    ``minegs.ingest.video`` (Phase 3 reads it without the visual path). Rules that must make
+    this fail: other default words (``PHASE9_WORDING``); a Phase 8 word or a ranking word in the
+    moved text; an import of the visual package there."""
+    from minegs.ingest.common import projection_evidence as pe
+
+    from test_visual_wording import RANKING
+
+    bad_xml = b"<rdf:SphericalVideo"
+    bad_xmp = b"<x:xmpmeta"
+    mp4 = {
+        "rmkn_2": {"rmkn_image_type": 2},
+        "rmkn_7": {"rmkn_image_type": 7},
+        "rmkn_no_type": {"rmkn_raw": ricoh_tiff(None)},
+        "rmkn_junk": {"rmkn_raw": b"junk"},
+        "xml_unstitched": {"spherical_xml": spherical_v1_xml(stitched="false")},
+        "xml_unparsable": {"spherical_xml": bad_xml},
+        "cut_moov": {"rmkn_image_type": 1, "truncate_at": -20},
+    }
+    calls = {
+        name: (mp4_projection_evidence, mp4_with_boxes(tmp_path / f"{name}.mp4", **boxes))
+        for name, boxes in mp4.items()
+    }
+    folder = tmp_path / "a_directory.mp4"
+    folder.mkdir()
+    calls["oserror"] = (mp4_projection_evidence, folder)
+    jpegs = {
+        "jpeg_makernote_2": {"ricoh_image_type": 2},
+        "jpeg_gpano_cubemap": {"gpano_projection": "cubemap"},
+        "jpeg_bad_xmp": {"gpano_raw": bad_xmp},
+    }
+    for name, meta in jpegs.items():
+        calls[name] = (
+            jpeg_projection_evidence,
+            jpeg_with_metadata(tmp_path / f"{name}.jpg", **meta),
+        )
+    cut = tmp_path / "jpeg_bad_segments.jpg"
+    cut.write_bytes(b"\xff\xd8\xff\xe1\x00")
+    calls["jpeg_bad_segments"] = (jpeg_projection_evidence, cut)
+    assert set(calls) == set(PHASE9_TEXTS_B8814FE)
+    why = {"xml_unparsable": _parse_error(bad_xml), "jpeg_bad_xmp": _parse_error(bad_xmp)}
+
+    for name, (read, path) in calls.items():
+        with pytest.raises(ContractError) as e:
+            read(path)
+        expected = PHASE9_TEXTS_B8814FE[name].replace("{p}", str(path))
+        assert str(e.value) == expected.replace("{why}", why.get(name, "")), name
+        # The folder reader goes through the same photo reader.
+        if read is jpeg_projection_evidence:
+            with pytest.raises(ContractError) as f:
+                folder_projection_evidence([path])
+            assert str(f.value) == str(e.value)
+
+    for name in (
+        "EVIDENCE_ABSENT",
+        "RICOH_EQUIRECTANGULAR",
+        "RICOH_IMAGE_TYPES",
+        "RICOH_IMAGE_TYPE_EQUIRECTANGULAR",
+        "SPHERICAL_V1_EQUIRECTANGULAR",
+        "SPHERICAL_V1_UUID",
+        "mp4_projection_evidence",
+        "ricoh_image_type",
+    ):
+        assert name in theta_mod.__all__ and getattr(theta_mod, name) is getattr(pe, name), name
+    assert (
+        pe.EvidenceWording(takes="--camera theta", ref="docs/PHASE9_CONTRACT.md §5.5")
+        == pe.PHASE9_WORDING
+    )
+
+    path = Path(pe.__file__)
+    strings = _non_docstring_literals(path)
+    assert strings and visual_violations(strings) == []
+    text = path.read_text(encoding="utf-8")
+    assert RANKING.findall(text) == []
+    imported: set[str] = set()
+    for node in ast.walk(ast.parse(text)):
+        if isinstance(node, ast.Import):
+            imported.update(a.name for a in node.names)
+        elif isinstance(node, ast.ImportFrom) and node.module:
+            imported.add(node.module)
+    assert imported and not [
+        m for m in imported if m.startswith(("minegs.visual", "minegs.ingest.video"))
+    ]

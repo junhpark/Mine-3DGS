@@ -2742,12 +2742,18 @@ thresholds_id: "phase10-m0"}` 참조만 있다 (AD-28, P10-T123). 주입한 렌�
 | checkpoint | 내용 | 테스트 | 같은 PR 의 문서 |
 |---|---|---|---|
 | crop-rig (`claude/phase3-crop-rig`, PO 결정 2026-12-17) | P10-14 (b). `cut_ring_crops` 의 crop 이름 `<view>/<view>_<stem>.png` (`minegs/ingest/video/build.py:287`). `rig_config_from_crops` (`minegs/ingest/video/rig.py:90`) 와 legacy `rig_config_json` 의 기본값 (`rig.py:34`) 의 `image_prefix` `<view>/<view>_`. `rig_config_from_crops` 의 옛 이름 거부와, 그 거부를 출력 디렉터리를 건드리기 전에 내는 `run_sfm` 의 호출 (`minegs/ingest/video/sfm/run.py:103` 뒤) 과 `ingest video sfm --dry-run` 의 호출 (`minegs/cli/ingest.py:635` 뒤) (§12.2 1). docstring·주석 (`build.py:269-271`, `:282-286`, `rig.py:31-32`, `:62-69`, `minegs/ingest/common/equirect.py:1-6`). 이름 있는 테스트 변경 둘 (`tests/video_survey.py:186-188`, `tests/test_phase3_gate.py:433`) | P10-T21 (§12.3): 새 `tests/test_phase3_crop_rig.py` 의 다섯과 다시 쓴 T3 | Phase 3 §17.8, Phase 9 §12.7, 이 §12 |
+| V1 후속 1 (`claude/phase10-v1fu-select`, PO 결정 2026-12-20 P10-33, PO 확인 답 2026-12-22 Q48 (b)·관찰 답 2) | P10-33 을 Q48 (b) 로 (§12.2 의 "V1 후속 1"). 10 fps 표본 decoder (`minegs/ingest/video/frames.py` 의 `sample_command`·`iter_samples`·`open_samples`), 창 선택기 (`minegs/ingest/video/dedup_blur.py` 의 `select_by_interval`), FrameSetRecord 1.1 과 재도출 (`minegs/ingest/video/models.py` 의 `_check_window_choice`, MIGRATIONS 1.0→1.1), Phase 3 resolver 와 창 방식의 build (`minegs/ingest/video/build.py` 의 `resolve_selection`·`extract_select_interval`), `ingest video frameset --interval-s`, e2e 의 `Phase3Inputs.interval_s` 와 지문, visual run 의 kind video `--fps` 거부와 재개 비교 (`minegs/visual/run.py`), `--fps` 도움말 (`minegs/cli/visual.py`). video360 영상 파일의 투영 증거 거부 (`build_frameset`) 와 그 판독기의 이동 (`minegs/ingest/common/projection_evidence.py`, `minegs/visual/theta.py` 는 재수출). S6 의 이름 있는 테스트 변경 (Phase 9 §12.9) | T39–T55 (`tests/test_phase3_interval_select.py`, `tests/test_phase3_video360_evidence.py`; Phase 3 §17.10–§17.11), V-T64–V-T69 (`tests/test_visual_run.py`, `tests/test_visual_run_tools.py`, `tests/test_visual_theta.py`), V-T70–V-T75 (`tests/test_visual_real_select.py`, visual_real; Phase 9 §12.9) | Phase 3 §17.10·§17.11, Phase 9 §12.9, 이 §12 와 §13.8, `docs/ROADMAP.md:36`·`:1219`, `docs/PHASE3_ACCEPTANCE.md` 의 A1 메모 |
 
 실제 commit: crop-rig 는 commit 둘이다. "Phase 3: bind 360 crops of one panorama into one COLMAP rig frame (P10-14 b)"
 (base `cc1c2f0`) 와 그 위의 리뷰 반영 "Phase 3 crop-rig review: refuse old crop names before --overwrite and in
 --dry-run" 이다. 이 §12 의 줄 번호도 머리말의 인용 규칙대로 base `441b2f0` 기준이다. `minegs/` 와 `tests/` 는
 `441b2f0` 과 `cc1c2f0` 사이에 바뀌지 않았다 (`git diff 441b2f0 cc1c2f0 -- minegs tests .github` 가 비어 있다) **[ran]**.
 이 PR 이 더한 코드는 함수 이름으로 적는다.
+
+**V1 후속 1.** 실제 commit: base `b8814fe` 위의 이 PR 의 commit 이다 (작업 commit 은 PR 에서 하나로 합친다). V1 후속 1
+의 글 (이 §12 의 "V1 후속 1" 몫, §13.8, Phase 3 §17.10–§17.11, Phase 9 §12.9) 은 문서 줄을 base `b8814fe` 로 인용하고,
+이 PR 이 더한 코드는 함수 이름으로 적는다. 코드와 테스트는 `aff7e5f` 와 `b8814fe` 에서 같다
+(`git diff --stat aff7e5f b8814fe -- minegs tests .github pyproject.toml` 이 비어 있다) **[ran]**.
 
 ### 12.2 구현하며 정한 것
 
@@ -2797,6 +2803,197 @@ thresholds_id: "phase10-m0"}` 참조만 있다 (AD-28, P10-T123). 주입한 렌�
    파일과 이미지 목록이고, backend 자리의 executor 안에서 읽는다. 실제 COLMAP 의 frame 크기는 §12.5 의 scratch probe 와
    M1a 의 G1-M1a-360-real 이 본다.
 
+**V1 후속 1 (P10-33, Q48 (b); video360 투영 증거).** PO 의 2026-12-22 답 (§13.8) 은 Q48 을 (b) 로 정했고, 관찰 답 3 으로
+Q42 도 (b) 다. 나머지 Q1–Q51 은 기본값이다. 아래는 그 답으로 §13.6 의 P10-33 ①–⑫ 와 관찰 답 2 의 거부를 구현하며 정한
+것이다. V1 후속 1 의 글은 문서 줄을 base `b8814fe` 로 인용하고 (§13.6 안의 `:N` 은 `aff7e5f`), 이 PR 이 더한 코드는 함수
+이름으로 적는다. 코드와 테스트는 `aff7e5f` 와 `b8814fe` 에서 같으므로
+(`git diff --stat aff7e5f b8814fe -- minegs tests .github pyproject.toml` 이 비어 있다) **[ran]** §13.6 이 인용한 코드
+줄은 base 에서도 그 줄이다. "계획 단계의 scratch" 는 이 PR 의 설계 전에 base 트리의 사본에서 돌린 probe 다 (commit 하지
+않음).
+1. **후보는 고정 10 fps 표본이다 (Q48 (b)).** 지금의 ffmpeg `fps=` 필터 (`minegs/ingest/video/frames.py:21`) 로
+   `sample_command` 가 `-vf fps=10.0[,scale=W:-2] -pix_fmt rgb24 -f image2pipe -c:v ppm pipe:1` 를 만들고,
+   `iter_samples` 가 그 pipe 를 읽어 메모리에서 채점한다. 남기지 않은 후보는 디스크에 쓰지 않는다 (Q21 (a)). 모든 표본을
+   PNG 로 쓰면 3 s 4K clip 에서 450 MB 대 90 MB 로 약 5 배다 **[ran]** (계획 단계의 scratch). `-fps_mode`·`-vsync` 와 판
+   검사 probe 는 없다 (PO 문구 "ffmpeg 판 요구는 두지 않는다"). 레코드의 `tool_version` 은 임계값 방식처럼 읽어 적고
+   (`minegs/core/provenance.py` 의 `_cli_version`), 판으로 거부하지 않는다. 10 fps (`CANDIDATE_FPS`) 는 Δ 0.5 s
+   (`DEFAULT_INTERVAL_S`, ⑩) 옆의 PO 상수다. TH 행이 아니므로 `thresholds_id` 는 `phase10-m0` 그대로이고 (§13.6 STOP
+   표의 S5), 둘 다 CLI 옵션이 아니다. `extract_command`·`extract_frames`·`select_frames`·`blur_score`·`dhash` 는 바이트
+   그대로다.
+2. **표본은 8 bit RGB 만 받는다.** `-pix_fmt rgb24` 가 없으면 10 bit 영상의 ppm 은 maxval 65535 로 나온다 **[ran]**
+   (ffmpeg 6.1.1, yuv420p10le 의 H.264 High 10 과 H.265 Main10). `iter_samples` 는 P6 머리의 폭·높이·maxval 을 읽고,
+   maxval ≠ 255, `#` 주석, 숫자가 아닌 칸, 크기 0 을 ContractError (exit 2) 로 거부한다. 머리를 확인하기 전에는 정해진
+   바이트 수를 읽지 않는다. 깨진 머리를 ffmpeg 가 아직 도는 중에 만나면 ffmpeg 를 죽이고 기다린 뒤 거부한다 (먼저
+   기다리면 가득 찬 pipe 에서 멈출 수 있다). 표본이 이미지 중간에서 끝나면 먼저 기다리고, 종료 코드가 0 이 아니면
+   `CalledProcessError`, 0 이면 ContractError 다. 그래서 visual run 의 V-T31 (exit 2) 이 traceback 이 되지 않는다.
+   maxval 이 255 보다 작은 머리 (254, 1) 도 거부한다 (T49). raster 는 1 MiB 씩 읽는다 (`_READ_CHUNK`): 머리의 크기는
+   약속일 뿐이고, 한 번에 청하면 reader 가 그 크기를 먼저 잡으므로 메모리보다 큰 크기를 적은 머리 (16 자리의 폭·높이) 가
+   짧은 표본의 ContractError 가 아니라 OverflowError·MemoryError (exit 1, traceback) 가 되었다 **[ran]** (리뷰 1 회차;
+   T49).
+3. **ffmpeg 는 어떻게 끝나든 죽이고 기다린다.** `iter_samples` 의 `finally` 가 살아 있는 ffmpeg 를 kill 하고 wait 한다.
+   호출자는 `open_samples` (`contextlib.closing`) 로만 읽으므로, consumer 에서 난 예외 (쓰기의 OSError, 채점 중의
+   KeyboardInterrupt) 도 traceback 이 풀릴 때가 아니라 블록을 나갈 때 ffmpeg 를 끝낸다. ffmpeg 는
+   `stdin=subprocess.DEVNULL` 로 띄운다: 그렇지 않으면 작업자 터미널의 `q` 가 표본을 exit 0 으로 일찍 끝내고 frame set
+   이 조용히 짧아진다 (T49 가 `Popen` 에 넘긴 인자로 지킨다; 리뷰 2 회차). `close_fds` 는 기본값이다
+   (`tests/test_visual_run_tools.py:459` 의 잠금 전제).
+4. **ffmpeg 가 없으면 지금처럼 exit 4 이고 메시지도 같다 (③).** `FFMPEG_MISSING` 은 `extract_frames`
+   (`minegs/ingest/video/frames.py:36-38`) 와 같은 세 인자
+   `("ffmpeg", "video", "frame extraction (system package, not pip)")` 이고 검사는 `Popen` 앞이다. V-T30
+   (`tests/test_visual_run_tools.py:220-229`) 은 바뀌지 않았다.
+5. **창은 정확한 유리수로 센다 (④ 를 (b) 로 읽음).** 후보 k (0 부터, decoder 순서) 의 명목 시간은 k/f 이고 (f =
+   `ExtractionRecord.fps`), 창은 w(k) = ⌊k/(f·Δ)⌋ 다. f 와 Δ 는 `fractions.Fraction(str(x))` 로 읽는다
+   (`exact_positive`, `window_of`). 이진 float 의 `floor(k/10/0.1)` 은 k = 3 에서 2 를 낸다 **[ran]** (계획 단계의
+   scratch; T40). 창은 반열림이고 마지막 창은 짧아도 창이다. 동점은 앞 표본이다 (⑤, Q50): 선택은 엄격히 큰 점수에서만
+   옮긴다. stream 의 pts·time_base 는 읽지 않는다. pipe 에는 timestamp 가 없고 `fps` 필터의 첫 출력 pts 가 0 이라는
+   보장도 없다 **[inferred]**. 그래서 ⑪ 의 `FrameDecision.pts` 대신 `FrameDecision.sample` 을 두고, 그 값은 pts 가
+   아니라 표본 번호다.
+6. **빈 창은 기록만 하고, 번호를 구간으로 적는다 (⑦).** 유한한 Δ > 0 은 모두 받는다. f·Δ < 1 이면 후보 없는 창이 생기고,
+   채우지 않고 `SelectionRecord.empty_windows` 에 포함 구간 `[first, last]` 로 적는다. `empty_window_runs` 는 이웃한
+   후보의 창 번호 사이의 틈에서 O(K) 로 구하고 창마다 돌지 않는다. 그래서 레코드 크기는 창 수가 아니라 후보 수에 묶인다
+   (Δ = 1e-6 s 에서도 구간 셋; T41, T48). 프로토타입의 "Δ·f 가 정수가 아니면 거부" 는 쓰지 않았다. Δ 의 하한은 두지
+   않았다 (새 임계값 없음; §12.6). 다만 남길 장의 이름 (`pattern % (w + 1)`) 이 파일 시스템의 이름 길이 (`os.pathconf`
+   의 `PC_NAME_MAX`, 보통 255 바이트) 보다 길어지는 Δ (기본 pattern 에서 약 1e-250 s 아래) 는 그 장을 쓰기 전에
+   `--interval-s` 를 짚는 ContractError (exit 2) 다. 그대로 두면 OSError traceback (exit 1) 이었다 **[ran]** (리뷰 1
+   회차, T49; 더한 거부이고 임계값이 아니다).
+7. **blur 하한·dHash 없음 (⑥, Q20, Q22).** 창 방식의 레코드는 `blur_threshold 0.0`, `hamming_threshold -1`,
+   `method "interval_max_blur"` 다. `phash` 는 모든 후보에 계산해 적고 선택에 쓰지 않는다 (Q21). timestamp 구멍과 멈춘
+   구간은 `fps` 필터가 프레임을 되풀이해 채우므로 이웃 창이 바이트가 같은 장을 남길 수 있다 **[ran]** (계획 단계의
+   scratch: 2.03 s 틈에 같은 표본 19 개; V-T73). 되풀이는 모든 후보의 `phash`·`blur` 에 보이고 지우지 않는다 (Q20 (a).
+   지우면 PO 가 고르지 않은 제거 규칙이 된다). §12.6 의 PO 확인 PQ3.
+8. **이름 (⑧).** 창 w 에서 남긴 장은 `pattern % (w + 1)` (기본 `v_%06d.png`) 로 `frames/` 에 쓰고 `images/` 에 복사한다.
+   남기지 않은 후보의 결정 행 이름은 `sample_%06d` % (k + 1) 이고 이미지 확장자가 없다 (`_check_selection_consistency`
+   가 이름 집합을 비교한다). V-T50 의 전제 "frame v_k 는 render k−1" (`tests/test_visual_real.py:118-123`) 이 이 이름에
+   기댄다. 이 branch 의 `build_frameset` 에 V-T50 의 2 fps clip 을 넣으면 후보 200, 창 40, 남김 40, 불일치 0 이다
+   **[ran]** (scratch, COLMAP 은 돌리지 않음). 창 방식은 `pattern` 을 스스로 형식화하므로, 창마다 이미지 파일 이름
+   하나를 내지 못하는 pattern (형식 오류, 모든 창에 같은 이름, 이미지 확장자가 아님, `frames/` 밖) 을 쓰기 전에
+   거부한다. 그대로 두면 `TypeError` traceback (exit 1) 이다 (더한 거부).
+9. **resolver 하나 (①, ⑨).** `resolve_selection` 이 CLI, library, e2e, visual run 의 선택을 정한다. 창 방식은
+   `image_dir is None and video is not None and kind == "video"` 일 때이고, 이 조건은 `build_frameset` 의 SOURCE 분기와
+   같다. 영상 파일과 이미지 디렉터리를 함께 준 library 호출은 모든 kind 에서 거부한다. 창 방식의 입력에
+   `fps`·`blur_threshold`·`hamming_threshold` 를 주면 준 것을 한 메시지로 모두 짚어 거부한다. `interval_s` 는 None 이면
+   0.5 이고, 아니면 bool 이 아닌 유한한 양수여야 한다. 다른 입력에 준 `interval_s`·`synthetic_fps` 도 거부한다 (조용히
+   무시하지 않음; 더한 거부). 요청의 거부와 video360 증거의 거부는 모두 `prepare_frameset_dir` 앞이라 `--overwrite` 도
+   이미 있는 frame set 을 지우지 않는다 (crop-rig 선례, 위 crop-rig 1). 그 메시지는 "; no frame set was written" 으로
+   끝난다 (`minegs/visual/run.py:704` 의 선례; Phase 3 에서도, visual run 의 `frameset.partial` 안에서도 참이다). 창
+   방식의 `max_frames` 가 1 이상의 정수가 아니면 (0 은 어느 창의 장도 남기지 못해 반드시 거부되고, 음수·bool·정수가 아닌
+   값) 이것도 resolver 가 요청의 거부로 거부하고, 실제 ffmpeg 가 PATH 에 없으면 (exit 4; 4) 그것도
+   `prepare_frameset_dir` 앞에서 말한다 (리뷰 1 회차; 전에는 둘 다 그 뒤였다). 표본의 거부 (후보가 없는 표본, 3×3
+   픽셀보다 작은 후보, 이름이 너무 긴 장 (6)) 는 추출 중이라 그 뒤이고 `frameset.json` 을 쓰지 않는다. 하나도 남기지
+   못한 선택의 거부는 library 함수 `extract_select_interval` 에 남는다. 작은 후보는 Laplacian 이 비어 점수가 NaN 이 되고
+   비교가 정해지지 않아서 거부한다 (더한 거부; 임계값 방식의 `select_frames` 는 그대로다).
+10. **대체 추출 (③ 의 `synthetic_fps`, Q45 기본값).** seam 의 꼴은 그대로다. 대체 추출의 kind video 영상 파일은 settings
+    키 `synthetic_fps` (돌려주는 프레임의 간격) 가 있어야 하고, 없으면 exit 2 다. 실제 ffmpeg 에 주어도 exit 2 다.
+    settings 는 `{"pattern", "synthetic_fps"}` 와 준 trim 이고 `fps` 는 없다. 돌려준 경로가 그 순서대로 후보이고 자기
+    이름으로 `frames/` 에 남는다. 레코드는 `method "copy"`, `real_execution false`, `tool_version None`, `fps` =
+    `synthetic_fps` 이고, `argv` 는 실제 ffmpeg 라면 돌렸을 표본 argv (초당 10) 다 (임계값 방식의 지금 관행과 같다).
+    visual run 은 대체 추출을 받은 kind video 영상 파일에 `synthetic_fps = DEFAULT_FPS` (2.0) 를 넘긴다. visual run 이
+    `synthetic_fps` 를 넘기지 않으면 exit 2 다 (Phase 9 §12.9 의 변이: 기존 17). 테스트의 대체 추출
+    (`tests/visual_fakes.py` 의 `build_inputs`: 프레임 3 장, `synthetic_fps` 2.0) 을 후보율인 초당 10 으로 두면 세 장이
+    창 하나로 묶이고 S6 밖의 기존 테스트 12 개가 깨진다 **[ran]** (§12.5).
+11. **FrameSetRecord 1.1 (⑪ 을 (b) 로 읽음).** 더한 필드는
+    `SelectionRecord.method`·`interval_s`·`windows`·`empty_windows`·`max_gap_s` 와 `FrameDecision.sample`·`window` 다.
+    `ExtractionRecord` 에는 새 필드가 없고 `fps` 가 표본율이다 (ffmpeg 10.0, 대체 추출 `synthetic_fps`). library 의
+    `extract_select_interval` 은 실제 ffmpeg 경로에서 `CANDIDATE_FPS` 가 아닌 `rate` 를 ffmpeg 앞에서 거부한다: 표본은
+    언제나 초당 10 이라, 다른 율을 적으면 레코드의 `fps` 가 돌린 값이 아니다 (Phase 9 §5.9; 리뷰 1 회차.
+    `build_frameset` 은 그런 율을 넘기지 않는다). 임계값 방식은 base 처럼 넘긴 fps 만 적으므로 Phase 3 CLI 의 기본
+    경로는 ffmpeg 가 2.0 으로 돌아도 null 을 적고, 그것은 video360 영상 파일에 그대로다. ⑪ 의
+    `ExtractionRecord.mode`·`decoded_frames`·`time_base` 와 migration 의 "mode fixed_rate" 는 (b) 에서 뜻이 없어 두지
+    않았다. 1.0→1.1 은 no-op 이고 `schema_version` 기본값도 "1.1" 이다 (§13.6 의 레코드 버전; `build_frameset` 이
+    `SCHEMA_VERSION` 을 넘긴다). `check_frameset` 의 재도출 (`_check_window_choice`) 은 레코드만으로 하고 픽셀은 다시
+    계산하지 않는다. 불러올 때마다 4K 장당 blur 가 약 284 ms 이기 때문이다 **[ran]** (계획 단계의 scratch). provenance
+    stamp 의 params 는 `{kind, method, blur, hamming, interval_s}` 다.
+12. **e2e (Q23).** `Phase3Inputs.blur_threshold`·`hamming_threshold` 의 기본은 None 이고, `interval_s` 를 더했으며,
+    INGEST 지문에 `interval_s` 가 들어간다. 이 PR 앞의 workflow ledger 는 phase3 블록에 `interval_s` 키가 없고 그때의
+    기본 60.0·6 을 값으로 적어 두었다. 그대로의 config 로 다시 열면 그 둘을 지금의 기본 None 으로 읽고
+    (`Phase3Inputs.read_stored`), reopen 의 비교는 임계값 방식 입력의 None 임계값을 resolver 의 60·6 으로 읽는다
+    (`Phase3Inputs.same_settings`; `minegs/e2e/runner.py` 의 `_stored_config`·`_same_settings`). 그래서 다른 config 로
+    거부되지 않고, 마친 INGEST 가 한 번 stale 이며 `--rebuild-from ingest` 가 답이다 (Q23 (a) 의 "한 번 stale"). 이
+    읽기가 없으면 임계값을 기본으로 둔 workflow 는 모두 reopen 에서 "created with a different workflow config" (exit 2)
+    였다 **[ran]** (base `b8814fe` 의 트리가 쓴 ledger; 리뷰 1 회차, T50). ledger 는 config 가 준 60·6 과 그때의 기본을
+    가리지 못하므로 둘을 같게 읽는다 (PO 확인). 그래서 60·6 을 직접 적은 kind video 영상 파일의 config 는 옛 ledger 에서
+    다른 config 로 거부된다: 그 config 는 INGEST 에서도 거부되므로 (9) 두 값을 지운다. 이 PR 이 쓴 ledger 는
+    `interval_s` 키를 가지므로 (값이 None 이어도) 그 60.0·6 을 config 가 준 값으로 그대로 읽고, 60·6 을 적은 kind video
+    영상 파일의 config 는 새 workflow 에서도 INGEST 에서 frame set 을 쓰기 전에 거부된다 (리뷰 2 회차, T50). 창 방식
+    입력의 None `interval_s` 는 reopen 의 비교에서 0.5 (`DEFAULT_INTERVAL_S`) 로 읽으므로, `interval_s` 를 비우고 만든
+    kind video workflow 를 `interval_s: 0.5` 로 다시 열어도 (거꾸로도) 같은 설정이고 읽히는 것은 ledger 의 config 다
+    (리뷰 2 회차; 전에는 다른 config 로 거부되었다 **[ran]**, T50). `fps` 는 base 처럼 적힌 대로 비교한다 (None 과 2.0
+    은 다른 config). e2e 에는 `synthetic_fps` 를 넘길 길이 없어서, 대체 추출의 kind video 영상 파일은 INGEST 에서 frame
+    set 을 쓰기 전에 거부된다 (fail closed; 그렇게 쓰는 기존 테스트는 없다).
+13. **visual run (⑨, ⑫, RD25).** `check_run_args` 는 디렉터리의 `--fps` 거부 뒤, 유한성 검사 앞에서 kind video 영상
+    파일의 `--fps` 를 거부한다. 이 순서는 `tests/test_visual_run.py:360-370` 과 CI smoke
+    (`.github/workflows/ci.yml:414-417`) 가 지킨다. `BLUR_THRESHOLD`·`HAMMING_THRESHOLD` 는 `build_frameset` 의 기본
+    (이제 None) 이 아니라 `THRESHOLD_BLUR`·`THRESHOLD_HAMMING` 이다. `_frameset_diffs` 는 `selection.method` 를 먼저
+    비교하고, 임계값은 resolver 의 값 (0.0/−1 또는 60/6) 과, `selection.interval_s` 는 요청과, `extraction.fps` 는
+    ffmpeg 레코드면 10.0, 대체 추출이면 2.0 과 비교한다 (`_requested_selection`, `_requested_rate`).
+    `minegs/cli/visual.py` 는 `--fps` 도움말만 바꿨고, Phase 3 CLI 의 `--fps`·`--blur`·`--hamming` 도움말은 "not for a
+    --kind video file" 을 적는다. 세부는 Phase 9 §12.9 다.
+14. **video360 영상의 투영 증거 (관찰 답 2; Phase 3 §17.10).** `build_frameset` 은 kind video360 영상 파일의 Phase 9
+    §5.5 증거를 resolver 뒤, `prepare_frameset_dir` 와 ffmpeg 앞에서 읽는다. 반대 증거와 읽을 수 없는 증거는 exit 2
+    이고, "absent" 는 진행한다 (Phase 9 #23). 디렉터리는 읽지 않는다 (§12.6 의 PQ1). 레코드 필드는 없고 출력도 없다: CLI
+    는 증거 줄을 내지 않고, visual run 의 console 단언 (`tests/test_visual_theta.py:930-951`) 은 그대로다. library 에서
+    열 수 없는 video360 영상 경로는 이제 쓰기 전에 "cannot read SOURCE" ContractError 다 (전에는 ffmpeg 의
+    `CalledProcessError` 였고, 프레임을 돌려주는 대체 추출에서만 추출 뒤 `sha256_file` 의 `FileNotFoundError` 였다. CLI
+    는 이미 존재를 확인했다).
+15. **RD27 의 상자 walker 를 앞당김.** `minegs/visual/theta.py:67` 이 `minegs.ingest.video.build` 를 import 하므로,
+    Phase 3 이 `theta` 를 import 하면 순환이고 측정 경로가 시각용 경로에 기댄다. 그래서 `mp4_projection_evidence` 에
+    필요한 것만 새 `minegs/ingest/common/projection_evidence.py` 로 옮겼다: base `theta.py` 의 TIFF·MakerNote 상수와
+    오류 도우미 (`:86-127`, `_UnreadableError`, `_Tiff`, `ricoh_image_type`, `_not_equirectangular`, `_unreadable`),
+    상자 walker (`:265-328`), Spherical v1 XML 과 MP4 함수 (`:333-440`). JPEG 판독기와 `folder_projection_evidence` 는
+    `theta.py` 에 남아 공유 도우미를 import 한다. `theta.py` 는 옮긴 공개 이름을 같은 객체로 다시 내보낸다 (`__all__`
+    그대로). 문구가 다른 곳은 "무엇이 stitched equirectangular 를 받는가" 와 근거 둘뿐이라 `EvidenceWording(takes, ref)`
+    로 준다: `PHASE9_WORDING` (`--camera theta`, `docs/PHASE9_CONTRACT.md §5.5`, 기본값) 과 `PHASE3_WORDING`
+    (`--kind video360`, `docs/PHASE3_CONTRACT.md §17.10`). Phase 9 의 메시지 12 개는 base 의 출력과 바이트가 같다
+    (V-T69). 새 모듈은 표준 라이브러리와 `minegs.core.errors` 만 import 한다. RD27 의 나머지 (combined 의 코드 행) 는 V1
+    후속 2 다 (§12.6).
+16. **`docs/PHASE3_ACCEPTANCE.md:48`.** 그 명령은 영상 파일에서 exit 2 다. 줄은 고치지 않고 A1 블록 아래에 날짜를 단
+    메모를 더했다 (runbook 이고 계약이 아니다).
+17. **PO 답의 읽기 (§13.8).** Q48 = (b). Q42 = (b): 관찰 답 3 이 `docs/ROADMAP.md:36` 의 "다음 순서" 를 이 단계 PR 에서
+    고치게 했다. 그 밖의 Q 는 기본값이다. Q45 의 판 부분은 PO 문구로 없어졌고, exit 4 와 `synthetic_fps` 부분은
+    기본값대로다.
+18. **실제 ffmpeg 테스트의 자리 (PO 확인).** §13.6 은 새 실제 ffmpeg 테스트를 `tests/test_visual_real.py` 의 새 함수로
+    둔다 (`:3387`). 그 파일에 `visual_real` 함수를 하나 더하면 S6 이 이름 짓지 않은
+    `tests/test_visual_real_hooks.py:141-151` 의 세 경우가 깨진다 (VT50_IDS `:35-38` 로 "2 deselected" 를 단언)
+    **[ran]** (계획 단계의 scratch). 그래서 V-T70–V-T75 는 새 파일 `tests/test_visual_real_select.py`
+    (`pytestmark = pytest.mark.visual_real`) 에 있다. 실제 ffmpeg 와 visual-real job 이라는 뜻은 같고 자리만 다르다.
+    hooks 의 테스트는 그대로 통과하고, 새 항목은 `-m` 없이 deselect 되며 `-m visual_real` 로 돈다 **[ran]**.
+
+**V1 후속 1: Q48 (b) 로 뜻이 없어지거나 고쳐 읽는 문장.** 줄은 고치지 않는다 (base `b8814fe`; 파일 이름이 없으면 이
+문서). 번호는 위 목록이다.
+
+| 자리 | 문장 (줄임) | (b) 에서 | 대신 |
+|---|---|---|---|
+| `:3199` (P10-33 의 읽기 열) | "후보는 창 안의 모든 디코드 프레임" | 뜻 없음 | 10 fps 표본 (1) |
+| `:3339` ② 의 첫 문장 | "창 안의 모든 디코드 프레임이다 (fps 필터 없음, `-fps_mode passthrough`)" | 뜻 없음 | `fps=10` 표본, 0.5 s 창에 후보 5. 둘째 문장 (2 fps 에서는 창에 후보 하나) 은 그대로 참이고 10 fps 의 이유다 |
+| `:3341-3344` ③ 의 사실 (W18, 5.1, apt 4.4, 6.1.1, CI 24.04) | 사실 | 참이지만 쓰이지 않음 | (b) 의 옵션은 `-vf fps`, `scale`, `-ss`, `-t`, `-pix_fmt rgb24`, `-f image2pipe`, `-c:v ppm` 뿐이고 5.1 보다 오래되었다 **[inferred]** (4.4 에서 돌리지 않음, §12.6) |
+| `:3344-3346` ③ | ffmpeg 가 PATH 에 없으면 exit 4 | 그대로 묶임 | 4 |
+| `:3346-3349` ③ | 판 검사, runbook 의 "WSL2 의 ffmpeg ≥ 5.1", "판 검사는 직접 부를 때만", "대체 추출에는 판 검사가 없다" | 뜻 없음 (PO 문구) | 판을 검사하지도 그것으로 거부하지도 않는다 (레코드의 `tool_version` 은 임계값 방식처럼 적는다). M1a·M6 의 runbook 은 ffmpeg 판을 적지 않는다 |
+| `:3349-3351` ③ | `synthetic_fps` 간격의 "합성 pts", 없으면 exit 2 | "합성 pts" 만 뜻 없음 | 간격 1/`synthetic_fps` 의 후보 (10) |
+| `:3351-3355` ③ | stand-in, visual run 의 2.0, `build_visual_run` 과 V-T51 의 자식은 그대로 | 그대로 묶임 | 그대로 구현 (Phase 9 §12.9) |
+| `:3356-3357` ④ | t₀ 는 첫 디코드 프레임의 pts, time_base 의 정수 pts | 뜻 없음 | k/f 의 정확한 유리수 (5). "마지막 창은 짧아도 창이다" 는 그대로 |
+| `:3358-3359` ⑤, `:3639` Q50 (a) | "같으면 이른 pts" | pts 는 표본 번호로 | 같으면 작은 k (5) |
+| `:3362` ⑦ | "디코드 프레임이 없는 창" | "후보가 없는 창" 으로 읽음. Δ < 1/f 에서만 생김 | `empty_windows` 의 구간 (6). 구멍은 빈 창이 아니다 (7) |
+| `:3363` ⑧, `:3373-3374` ⑪, `:3610` Q21 (a) | "모든 디코드 프레임이 결정 행", "`phash` 도 모든 디코드 프레임에" | 고쳐 읽음 | 모든 후보 (10 fps 표본) 가 결정 행 (표본·창·blur·phash·keep·사유) 이고 `phash` 를 가진다. 디스크 규칙은 그대로 (1, 8) |
+| `:3370-3372` ⑪ | `FrameDecision.pts`, `ExtractionRecord.mode`·`decoded_frames`·`time_base`, migration 의 "mode fixed_rate" | 일부 뜻 없음 | 11 |
+| `:3374-3376` ⑪ | "그 비용은 따로 재지 않았다" | 잰 값으로 대체 | dHash 는 1080p 31 ms·4K 156 ms, blur 는 56 ms·284 ms **[ran]** (계획 단계의 scratch); 표본당 build 시간은 §12.5 의 V-T74 |
+| `:3379` 코드 | "frames: 모든 프레임 디코드를 더하고" | 고쳐 읽음 | 10 fps 표본 decoder 를 더함, `extract_command` 는 그대로 |
+| `:3385-3386` 테스트 | 30000/1001 스트림의 반열림 경계, 0 이 아닌 시작, 빈 창 | 쓴 대로는 뜻 없음 | T40, T41, V-T72 (30000/1001 clip 과 0 이 아닌 `-ss`: 후보 수가 같은 필터의 파일 수와 같음) |
+| `:3387` 실제 테스트 | "흐린 구간에서 빈 창 없음", "timestamp 구멍은 빈 창" | 앞은 그대로, 뒤는 뒤집힘 | V-T71, V-T73 (구멍은 되풀이한 후보이고 빈 창이 아님) |
+| `:3387` 파일 | `tests/test_visual_real.py` 의 새 함수 | 자리만 다름 (PO 확인) | `tests/test_visual_real_select.py` (18) |
+| `:3537` 단계 PR 표의 1 행 | "ffmpeg 판 처리 (Q45)" | 뜻 없음 | 없음 |
+| `:3540` 1‴ 행 | "V1 후속 1 앞에서는 … 기본 2.0 을 넘기므로" | 이 PR 의 merge 까지 참 | 없음 (V3 의 몫) |
+| `:3566-3567` 비용 | "CPU 프레임 채점 (P10-33, Q48 (a)) … 약 32 분" | 대체됨 | §12.5 의 V-T74 와 그 추정 |
+| `:3580` S6 | `tests/visual_fakes.py:1799` "stand-in 의 판 줄을 5.1 이상으로" | 뜻 없음 | 그 줄은 그대로 둔다 |
+| `:3580` S6 | `tests/visual_fakes.py:1871-1904` "stand-in 이 passthrough 와 pts 를 다룸" | 목적이 바뀜, 이름은 그대로 | stand-in 이 PPM pipe 호출에 답한다 (Phase 9 §12.9) |
+| `:3634` Q45 (a) | 판 검사와 runbook 줄 | exit 4 와 `synthetic_fps` 밖은 뜻 없음 | 위 ③ 의 행들 |
+| `:3642-3645` Q48 메모 | (b) 의 비용은 약 1/3 | 잰 값으로 대체 | §12.5 |
+| `docs/PHASE3_CONTRACT.md:1005-1006` (§17.9) | "창 안의 모든 디코드 프레임 가운데 … (같으면 이른 pts) … 모든 디코드 프레임이 결정 행" | 고쳐 읽음 | Phase 3 §17.11 |
+| `docs/PHASE3_CONTRACT.md:1008-1012` (§17.9) | 판 검사, "합성 pts", "이 exit 2 셋" | 판은 뜻 없음, 둘이 남음 | Phase 3 §17.11 (더한 거부 포함) |
+| `docs/PHASE9_CONTRACT.md:2800-2801` (§12.8) | "`ExtractionRecord.fps` 와 `source.extraction.fps` … 는 null 이 참값이다" | (b) 에서 거짓 | 10.0 또는 `synthetic_fps` (Phase 9 §12.9) |
+| `docs/PHASE9_CONTRACT.md:2803-2804` (§12.8) | 판 5.1 미만이면 exit 2 | 뜻 없음 | 없음 |
+| `docs/ARCHITECTURE.md:565` (§14 의 2026-12-20 항목) | "창 안의 모든 디코드 프레임" | 뜻 없음 (계약이 아님) | 고치지 않음 (§12.6) |
+
+이 밖의 P10-33 문장 (①, ⑤ 의 척도, ⑥, ⑨, ⑩, ⑫, frozen 줄 `:3331-3335`, S2·S5, Phase 9 §12.8 의 `:2797-2799` 와
+`:2805-2809`) 은 (b) 에서도 그대로 성립한다.
+
 ### 12.3 negative test 대응 (§9)
 
 (각 단계 PR 과 `claude/phase3-crop-rig` (P10-T21) 가 채운다. §9 의 P10-T 번호마다 테스트 이름과 규칙을 끈 변이의 결과를
@@ -2833,6 +3030,11 @@ thresholds_id: "phase10-m0"}` 참조만 있다 (AD-28, P10-T123). 주입한 렌�
 | 제품 변이: `build_frameset` 이 거부된 프레임의 crop 도 잘라 SfM 입력에 넣고 crop 레코드는 쓰지 않음 | T3 (레코드 없는 이미지 `p0y00/p0y00_v_000005.png` 등 4 장); `test_build_frameset_names_each_crop_view_then_panorama_stem`, `test_colmap_binds_one_frame_per_kept_panorama`, `test_a_frame_set_written_before_p10_14_is_refused_before_sfm` | `check_frameset` 은 통과했다 (frame set 이 만들어졌다). 옛 T3 단언 (`k.rsplit("_", 1)[0]`) 을 같은 frame set 에 그대로 돌리면 통과한다. 새 이름에서 그 키는 `p0y00_v`–`p0y03_v` 뿐이다 |
 | 제품 변이: 거부된 프레임의 crop 을 잘라 바로 앞의 남긴 프레임 (`v_000004.png`) 을 parent 로 기록 | T3 (`p0y00/p0y00_v_000005.png` 의 레코드에서 나온 이름은 `p0y00/p0y00_v_000004.png`); `test_build_frameset_names_each_crop_view_then_panorama_stem`, `test_colmap_binds_one_frame_per_kept_panorama` | `check_frameset` 은 통과했다. 옛 T3 단언은 같은 frame set 에서 통과한다 |
 | stand-in parser 를 옛 규칙으로 (`tests/video_survey.py:188`) | `tests/test_phase3_gate.py` 의 gate fixture 에 기대는 테스트 40 개 (31 error·9 fail; `KeyError: 'p0y00_v_000001'`, `tests/video_survey.py:195`). crop-rig 파일과 `tests/test_cli.py` 는 통과 | 이름 있는 변경이 load-bearing 이고, 되돌리면 조용히가 아니라 크게 실패한다 |
+
+**V1 후속 1.** 이 단계에는 P10-T 번호가 없다 (§13.6 이 더한 P10-T125–P10-T147 은 M1a·M3·M4 의 몫이고, P10-T127 의 kind
+combined 반은 M1a·V1 후속 2 가운데 나중에 merge 되는 PR 의 몫이다). 테스트는 Phase 3 의 T39–T55 와 Phase 9 의
+V-T64–V-T75 이고 (§13.6 의 번호 규칙), 테스트와 규칙의 대응과 규칙을 끈 변이의 결과는 Phase 3 §17.11 (T39–T55) 과 Phase
+9 §12.9 (V-T64–V-T75) 의 표에 있다.
 
 ### 12.4 hostile review
 
@@ -2888,6 +3090,94 @@ thresholds_id: "phase10-m0"}` 참조만 있다 (AD-28, P10-T123). 주입한 렌�
   짝이 생겨 (§2.3 #5) sequential match 시간이 4–5 배였다 (§2.3 #20 과 같은 방향). COLMAP 은 실행마다 비트 단위로 같지
   않다 (점 수).
 
+**V1 후속 1.** 이 단계에는 §10.2 의 G1 항목이 없다. 아래는 모두 2026-12-22 에 이 branch 의 작업 commit 위에서 돌린
+값이다 **[ran]**. Python 3.11.18 (작업 venv) 에서 `PYTHONPATH` 로 이 branch 의 `minegs` 를 import 함을 확인했고,
+`COLUMNS=300` 과 함께 돌렸다. 이 둘이 없으면 이 환경에서는 base 에서도 13 개가 실패한다 (자식 프로세스가 다른 checkout
+의 editable install 을 import 하고, console 이 긴 basetemp 경로를 80 열에서 접는다) **[ran]**.
+* `ruff check .` 과 `ruff format --check .`: 통과 (ruff 0.17.6, 293 파일).
+* 새 테스트: `tests/test_phase3_interval_select.py` 의 114 개, `tests/test_phase3_video360_evidence.py` 의 23 개, V-T69
+  의 1 개가 모두 통과했다 (138 passed). V-T64–V-T68 은 11 passed 다.
+* 위험 목록의 기존 테스트 (§13.6 의 지킴 목록과 계획의 목록): visual run 과 stand-in 을 바꾼 뒤 35 파일
+  (`tests/test_visual_*.py` 가운데 `test_visual_run`·`test_visual_run_tools` 를 뺀 18 개, Phase 3 의 새 두 파일,
+  `test_phase3_gate`, `test_phase3_crop_rig`, `test_e2e`, `test_e2e_gate`, `test_cli`, `test_train_ingest_viz`,
+  `test_phase4_compare`, `test_phase4_depth`, `test_phase4_trainer`, `test_phase5_plan`, `test_change_pair_negative`,
+  `test_text_encoding`, `test_config_manifest`, `test_frames`, `test_dataset_frames`) 의 `-m "not viz"` 는 1660 passed,
+  3 deselected (visual_real), failed 0, skip 0, xfail 0 (937 s). 뺀 두 파일은 따로 돌려 170 passed 다 (168 s).
+  V-T64–V-T75 를 더한 뒤 계획의 대상 목록 (Phase 3 의 새 두 파일, `test_visual_run`, `test_visual_run_tools`,
+  `test_visual_theta`, `test_visual_wording`, `test_phase3_gate`, `test_phase3_crop_rig`, `test_visual_real_hooks`,
+  `test_visual_real_select`, `test_e2e*`) 은 651 passed, 10 deselected, failed 0, skip 0, xfail 0 (498 s).
+* hooks: `-m` 없이 `tests/test_visual_real_hooks.py tests/test_visual_real_select.py` 는 12 passed, 10 deselected 다
+  (hooks 의 개수 단언은 그대로 V-T50 둘을 센다).
+* 실제 ffmpeg `6.1.1-3ubuntu5` (COLMAP 없음, `MINEGS_REQUIRE_VISUAL_REAL` 없음):
+  `pytest -m visual_real tests/test_visual_real_select.py` 는 10 passed (V-T70, V-T71, V-T72 넷, V-T73, V-T74 둘, V-T75;
+  가장 긴 것은 V-T74 4K 의 13.9 s).
+* V-T50 의 프레임 전제: §12.2 의 V1 후속 1 8 (후보 200, 창 40, 남김 40, 불일치 0).
+* 변이: Phase 3 쪽 49 개 (Phase 3 §17.11) 와 Phase 9 쪽 34 번 (Phase 9 §12.9). scratch 사본 하나에 변이 하나이고, 사본의
+  `minegs` 를 import 함을 확인했으며 사본은 모두 지웠다. 처음에 기존 테스트로 잡히지 않은 visual run 의 넷 (kind video
+  `--fps` 거부 없음, ffmpeg 레코드에 2.0 기대, `selection.method` 비교 없음, stand-in 이 프레임마다 한 장) 은
+  V-T64·V-T65·V-T67·V-T68 이 잡는다. visual run 을 바꾼 뒤 Phase 3 쪽 22 개 (선택기·표본·레코드) 와 build·증거 변이 11
+  개를 다시 돌려 결과가 같았다.
+* 후보당 시간 (V-T74; 1 s, 30 fps clip; 컨테이너의 CPU 4 개를 다른 단계와 나눠 써서 참고값이다).
+
+| | 후보 | decode ms | `blur_score` ms | `dhash` ms | build 전체 ms (후보당) |
+|---|---|---|---|---|---|
+| 1080p | 10 | 23.7 | 38.1 | 21.1 | 143.3 |
+| 4K | 10 | 63.0 | 207.3 | 124.7 | 542.6 |
+
+* 읽는 법. 190 s 4K 30 fps 영상 (Q48 메모의 가정 길이) 은 후보 1 900 개이고, 위 build 시간이면 단일 스레드 약 17 분,
+  채점 (blur·dHash) 만은 약 10.5 분이다 **[inferred]**. Q48 (a) 의 약 32 분 (§13.6 의 비용) 보다 작다. HEVC 디코드는
+  재지 않았다. CI 의 visual-real job 은 `-v -s` 로 같은 JSON 줄을 낸다.
+* 대체 추출의 간격을 되돌리는 변이 (D8, 리뷰 1 회차 뒤): `tests/visual_fakes.py` 의 `build_inputs` 가 kind video 영상
+  파일의 대체 추출에 `synthetic_fps` 10.0 을 주면, `build_inputs` 를 부르는 여섯 파일 (`test_visual_cli_surface`,
+  `test_visual_fakes`, `test_visual_train`, `test_visual_train_failures`, `test_visual_trainer_input`,
+  `test_visual_wording`) 과 `test_visual_records` 에서 12 failed, 495 passed 다 **[ran]**. 깨진 12 개는 모두 S6 밖이다:
+  `test_visual_fakes` 의
+  `test_sorted_file_lists_are_paired_silently`·`test_calls_record_argv_env_and_what_the_data_dir_held`,
+  `test_visual_train` 의 vt29, `test_visual_train_failures` 의 vt16 둘, `test_visual_trainer_input` 의 일곱
+  (`test_stand_in_sfm_writes_a_model_consistent_with_the_images`, vt16, vt14,
+  `test_the_trainer_gets_every_record_image_including_unregistered_ones`, `test_the_link_mode_is_read_off_the_files`,
+  `test_a_record_image_name_that_is_not_canonical_is_refused`,
+  `test_a_binary_model_that_reads_back_differently_is_refused[point_track_image]`). 계획의 10 은 `test_visual_fakes` 를
+  넣지 않은 계획 단계의 파일 묶음에서 센 수다. 그래서 S6 이 이름 지은 `build_inputs` 의 변경이 없으면 이름 없는 기존
+  테스트가 깨진다.
+* 리뷰 1 회차의 고침 뒤 (2026-12-22): `tests/test_phase3_interval_select.py` 는 136 passed 다 (§12.2 의 V1 후속 1 2,
+  6, 9, 11, 12 의 테스트를 더하고 T39 의 한 이름을 고침). 그 고침의 변이 열하나는 모두 잡혔다 (Phase 3 §17.11 의 표
+  끝). 위 계획의 대상 목록에 `test_cli`, `test_train_ingest_viz`, `test_frames`, `test_dataset_frames`,
+  `test_phase8_h1_sample`, `test_gate_prep` 를 더한 18 파일의 `-m "not viz"` 는 807 passed, 10 deselected (visual_real),
+  failed 0, skip 0, xfail 0 (596 s) 이고, `-m visual_real tests/test_visual_real_select.py` 는 10 passed 다 (35 s).
+* 리뷰 2 회차의 고침 뒤 (2026-12-22): `tests/test_phase3_interval_select.py` 는 143 passed 다 (T48 의 조작 `other_kind`,
+  T49 의 stdin, T50 의 다섯을 더함; §12.2 의 V1 후속 1 3, 12). 그 변이 넷과 다시 센 `_check_window_choice` 없음은 모두
+  잡혔다 (Phase 3 §17.11 의 표 끝). Phase 3 의 새 두 파일, `test_e2e`, `test_e2e_gate`, `test_phase3_gate`,
+  `test_phase3_crop_rig`, `test_gate_prep`, `test_change_pair_g1`, `test_frames` 의 `-m "not viz"` 는 381 passed,
+  deselected 0, failed 0, skip 0, xfail 0 이다.
+* 최종 검증 (2026-12-22, 리뷰 2 회차의 고침 위; 위와 같은 `PYTHONPATH` 와 `COLUMNS=300`) **[ran]**.
+  * 전체 `pytest -m "not viz and not visual_real"`: 3300 passed, 1 skipped (`tests/test_phase6_live.py` 의 opt-in 하나,
+    base `b8814fe` 와 같음), 38 deselected (viz 26, visual_real 12), failed 0, xfail 0 (2260 s; M1a 단계와 CPU 4 개를
+    나눔).
+  * `MINEGS_REQUIRE_VIZ=1 pytest -m viz`: 26 passed, 3313 deselected (viser 1.1.1, 20 s).
+  * Python 3.10.20 (scratch venv): 계획의 대상 목록 (Phase 3 의 새 두 파일, `test_visual_run`, `test_visual_run_tools`,
+    `test_visual_theta`, `test_visual_wording`, `test_visual_real_hooks`, `test_visual_real_select`, `test_phase3_gate`,
+    `test_phase3_crop_rig`, `test_e2e`, `test_e2e_gate`) 의 `-m "not viz and not visual_real"` 은 680 passed, 10
+    deselected 다 (832 s).
+  * 따로 돌림: `tests/test_visual_real_hooks.py` 12 passed, `tests/test_phase3_gate.py` 49 passed, `tests/test_e2e.py`
+    63 passed, `tests/test_e2e_gate.py` 32 passed.
+  * CI smoke 블록 (`.github/workflows/ci.yml:182-249`, `:371-432`, 그 앞의 `:46` 합성 dataset 포함) 을 scratch 경로로
+    손으로 돌려 exit 0 이고 "smoke ok" 다섯 줄이 나왔다 (21 s).
+  * 실제 ffmpeg `6.1.1-3ubuntu5`: `pytest -m visual_real tests/test_visual_real_select.py` 는 10 passed 다 (30 s). V-T74
+    의 후보당 시간은 1080p 에서 decode 40.1, `blur_score` 56.6, `dhash` 33.2, build 전체 161.5 ms 이고, 4K 에서 90.0,
+    253.9, 140.4, 686.3 ms 다. 위 표보다 큰 것은 그때 부하가 달라서다 (참고값).
+  * Phase 9 THETA 메시지: base `b8814fe` 와 이 branch 의 판독기가 같은 가짜 파일 12 개에 내는 문장이 바이트까지 같다.
+    V-T69 의 literal 12 개도 base 의 출력과 같다.
+  * 변이 전체를 다시 돌림: G1–G4, 리뷰, 고침 1·2 회차와 D8 의 변이 121 번 (같은 변경을 다른 테스트 묶음으로 다시 돌린
+    것을 빼면 110 개) 을 사본 하나에 하나씩 돌렸고 120 번이 잡혔다. 남은 하나는 minegs 가 아니라 테스트 쪽 stand-in 의
+    변이다 (리뷰의 TR20: stand-in ffmpeg 의 `pipe:1` 응답이 `EXIT` 에서 첫 장 뒤에 멈추지 않고 모든 장을 쓴 뒤 같은 code
+    로 끝남). 끝의 exit code 가 같아 어느 테스트도 그 차이를 보지 않는다 (`test_visual_run_tools`, `test_visual_run`,
+    `test_phase3_interval_select` 의 324 개에서도 남음). 리뷰 때 남았던 TR01 (maxval 254·1) 과 TR07 (창마다 도는 빈 창
+    loop) 은 이제 잡힌다. 빈 창을 창마다 만드는 변이 (G1-M05, TR07, TR08, F1-06) 는 메모리를 다 쓰지 않게 테스트
+    프로세스의 주소 공간을 `6 GiB` 로 막고 돌렸다.
+* 아직 이 기록에 없는 것 (PR 을 push 한 뒤 더한다): CI 의 job (core 3.10·3.11·3.12, viz, visual-real 의 V-T50 둘과
+  V-T70–V-T75, dockerfiles) 과 그 run id, V-T50 `[video]` 의 CI 숫자.
+
 ### 12.6 한계와 미룬 것
 
 (각 단계 PR 이 채운다. §13.4 의 열린 항목 가운데 그 단계에서 닫히지 않은 것을 포함한다.)
@@ -2923,6 +3213,88 @@ S1 때문에 M1a 에 두자고 제안한다 (§13 머리말)." 는 merge 전에 
 옮기며 이 항목을 놓쳤다. §13.4 는 frozen 이라 merge 된 글을 그대로 두고 여기 적는다. 단계 PR 은 이 항목을 §12.6 의
 대기 항목으로 세지 않는다.
 
+**V1 후속 1.**
+* PO 확인 (2026-12-22 의 답 뒤에 남은 물음; 막지 않고 기본값으로 진행한다).
+  * PQ1. Phase 3 이 `--kind video360` **디렉터리** (JPEG 파노라마) 의 투영 증거도 읽는가. 기본값: 아니오. PO 는 "이중
+    어안 영상" 이라 썼지만 "V1 의 THETA 투영 증거 판독" 은 폴더도 읽는다 (`minegs/visual/theta.py` 의
+    `folder_projection_evidence`). AC-15·H1 경로가 실제 Z1 JPEG 폴더를 이 명령으로 돌리고 (Q51), MakerNote 의 offset
+    기준은 확인하지 않은 가정이라 다르게 놓인 실제 파일을 읽을 수 없음으로 거부해 AC-15 를 막을 수 있다.
+  * PQ2. "absent" 증거의 `--kind video360` 영상 파일을 Phase 3 에서 거부하는가 (P10-23 (b) 같은 긍정 증거). 기본값:
+    아니오. "같은 거부" 는 V1 의 규칙이고 거기서 absent 는 진행한다 (Phase 9 #23). RMKN 을 잃은 재인코딩 dual-fisheye
+    파일은 지나가고, 알려진 구멍으로 남는다.
+  * PQ3 (관찰만, 바꿀 제안 없음). (b) 에서 timestamp 구멍이나 멈춘 구간은 이웃 창에 바이트가 같은 장을 남긴다 (§12.2 의
+    V1 후속 1 7). Q20 (a) 가 아무것도 지우지 않게 정한다. 잘리거나 멈춘 휴대폰 clip 이 이것을 보일 수 있어 3차 촬영 전에
+    알린다. Δ 의 하한이 없다는 것도 같은 관찰이다 (아래).
+  * PQ4. 영상의 RMKN 판독은 폴더와 같은 확인하지 않은 offset 기준의 가정이고, 실제 stitched THETA MP4 로 돌려 본 적이
+    없다 **[inferred]**. 다르게 놓인 실제 파일은 Theta 영상 센서 경로에서 exit 2 로 막힌다 (fail closed). PO 에게 3차
+    자료 처리 전에 아래 명령을 실제 stitched THETA MP4 하나와 1차 촬영의 Z1 dual-fisheye MP4 하나를 SOURCE 로 한 번씩
+    돌려 exit code 와 메시지만 적어 달라고 묻는다. OUT 은 저장소 밖의 새 빈 디렉터리이고 끝나면 지운다 (자료와 결과는
+    저장소에 넣지 않는다). `--pano-*` 는 Phase 9 §5.5 의 Theta preset 값이다. `--pano-source` 가 없으면 증거를 읽기 전에
+    그 옵션의 exit 2 로 끝나 두 파일이 같은 답을 내므로 물음에 답하지 못한다 **[ran]** (리뷰 1 회차, 가짜 MP4).
+
+    ```text
+    minegs ingest video frameset SOURCE OUT --kind video360 --duration-s 2 \
+      --pano-source "theta preset v1 (unverified; docs/PHASE9_CONTRACT.md §5.5)" \
+      --pano-vendor "RICOH THETA" --pano-az-sign -1 --pano-az-offset-deg 180
+    ```
+
+    읽는 법. stitched 파일에서 exit 0 이거나 증거와 무관한 실패 (예: ffmpeg 의 exit 1) 면 판독이 맞다. 그 파일에서
+    "moov/udta/RMKN is there but cannot be read" 나 "the RICOH Image Type in moov/udta/RMKN is" (1 이 아닌 값) 가 나오면
+    offset 가정이나 그 파일이 생각과 다르다: 보고하고 규칙을 풀지 않는다. Z1 파일은 "the RICOH Image Type in
+    moov/udta/RMKN is 2 (DualFisheye)" 의 exit 2 가 기대값이다. 거기서 exit 0 이면 그 파일의 dual-fisheye 증거를 읽지
+    못한 것이다 (RMKN 이 없음, 곧 PQ2 의 구멍, 또는 판독이 다른 값을 읽음). "cannot be read" 면 위와 같다. 어느 쪽이든
+    보고한다 (가짜 파일로는 RMKN 2 가 exit 2, 읽을 수 없는 RMKN 이 exit 2, RMKN 1 이 증거를 지나 ffmpeg 의 exit 1 이다
+    **[ran]**).
+* 구멍과 멈춘 구간은 되풀이로만 보인다 (§12.2 의 V1 후속 1 7, V-T73). 테스트 clip 은 Matroska 다. MP4 의 기본 (CFR) mux
+  는 구멍을 프레임 120 개로 채워 구멍이 없어지기 때문이다 **[ran]**. 실제 VFR MP4·MOV 도 `fps` 필터에서 같게 될 것이다
+  **[inferred]**. 실제 iPhone clip 으로는 돌리지 않았다.
+* Δ 의 하한이 없다. 빈 창은 구간으로 적어 레코드가 창 수로 커지지 않는다 (§12.2 의 V1 후속 1 6). 새 임계값은 없다. 남길
+  장의 이름이 파일 시스템의 이름 길이를 넘을 만큼 짧은 Δ (기본 pattern 에서 약 1e-250 s 아래) 는 exit 2 다 (§12.2 의 V1
+  후속 1 6). 그 전에 쓴 장은 `frames/` 에 남고 `frameset.json` 은 없다 (추출 중의 다른 실패와 같다).
+* ffmpeg 4.4 (WSL2 Ubuntu 22.04 의 apt) 와 native Windows 는 NOT VERIFIED 다. 쓰는 옵션은 §12.2 의 표 (`:3341-3344` 행)
+  뿐이고, 판을 검사하지 않는다. §5.9 의 `ffmpeg -version` probe 는 그대로다.
+* 10 bit 영상은 `-pix_fmt rgb24` 로 8 bit RGB 가 된 뒤 채점되고 쓰인다. video360 의 임계값 방식 (PNG 추출) 은 바뀌지
+  않았다.
+* 대체 추출은 자기 파일과 이름을 쓴다 (`pattern % (w + 1)` 이 아니다). e2e 에서 대체 추출의 kind video 영상 파일은
+  거부된다 (§12.2 의 V1 후속 1 12).
+* e2e 의 옛 ledger 읽기 (§12.2 의 V1 후속 1 12) 는 PO 확인이다. ledger 가 config 가 준 60·6 과 그때의 기본을 가리지 못해
+  둘을 기본으로 읽는다. 그래서 60·6 을 직접 적은 kind video 영상 파일의 config 는 이 PR 앞의 ledger 에서 다른 config 로
+  거부된다 (exit 2; 두 값을 지우면 열리고 INGEST 가 stale 이다).
+* 고치지 않은 기존 순서와 동작. ring·convention 의 거부는 여전히 `prepare_frameset_dir` 뒤다
+  (`minegs/ingest/video/build.py:402-416`). 임계값 방식에서는 ffmpeg 가 PATH 에 없음 (exit 4) 과 `max_frames 0` (하나도
+  남기지 못함) 도 `prepare_frameset_dir` 뒤라, `--overwrite` 와 함께면 이미 있는 frame set 을 지운 뒤 끝난다 **[ran]**
+  (리뷰 1 회차; base `b8814fe` 에서도 같다). 창 방식은 둘을 그 앞에서 말한다 (§12.2 의 V1 후속 1 9). Phase 3 CLI 는
+  ffmpeg 의 `CalledProcessError` 에 traceback 과 exit 1 이다 (`run_guarded` 는 `MinegsError` 만 바꾼다,
+  `minegs/cli/_common.py:33-55`). visual run 의 exit 2 (`minegs/visual/run.py:713-717`) 가 그 예외에 기대므로 바꾸지
+  않았고, T49 는 library 의 예외만 단언한다.
+* `visual run --camera theta` 는 영상의 증거를 두 번 읽는다 (Phase 9 가 먼저, frame 단계에서 Phase 3; 1 ms 이하
+  **[inferred]**).
+* stage process 의 한계: kind video 의 표본 decoder 는 ffmpeg 를 죽이고 기다린다. "죽이고 기다리지 않음" 은 video360
+  추출과 COLMAP 에만 남는다 (`minegs/visual/stage_process.py` 의 docstring).
+* `docs/ARCHITECTURE.md:565` (§14 의 2026-12-20 항목) 는 (a) 의 문구 "창 안의 모든 디코드 프레임" 그대로다. ARCHITECTURE
+  는 고치지 않았고, 이 §12.2 와 §13.8 이 기록이다. `configs/dataset/video.yaml` 의 `frames` (fps 2.0, blur 60, dedup 6)
+  는 어느 코드도 읽지 않아 고치지 않았다 **[ran]** (계획 단계의 grep).
+* runbook (M1a·M6). ffmpeg 판 줄을 적지 않는다. kind video 영상 파일에 `--fps`·`--blur`·`--hamming` 을 붙이지 않고 (exit
+  2), 0.5 s 는 `--interval-s` 없이 기본이다 (Q24). Theta 360 영상은 stitched equirectangular export 여야 한다. 이 PR
+  뒤에는 자기 메타데이터 (RMKN 의 RICOH Image Type, Spherical v1 XML) 가 stitched equirectangular 가 아니라고 하거나
+  그것을 읽을 수 없는 영상 파일이 exit 2 다. 그런 증거가 없는 dual-fisheye 파일 (예: RMKN 을 잃은 재인코딩) 은
+  지나가므로 (PQ2) export 설정은 PO 가 확인한다. 파노라마 스틸 폴더는 영향이 없다.
+* V1 후속 2 에게. `minegs/ingest/common/projection_evidence.py` 가 이미 있다 (RD27 의 상자 walker, TIFF·MakerNote
+  판독기, MP4 함수; JPEG 와 폴더 판독은 `minegs/visual/theta.py` 에 남음). §13.6 은 V1 후속 2 의 새 실제 테스트도
+  `tests/test_visual_real.py` 에 두는데 (`:3321`), 그러면 같은 hooks 의 개수 단언
+  (`tests/test_visual_real_hooks.py:141-151`) 에 걸린다. 이 PR 의 실제 ffmpeg 테스트는 그래서
+  `tests/test_visual_real_select.py` 에 있다 (§12.2 의 V1 후속 1 18, PO 확인).
+* V-T50 `[video]` 의 등록과 Sim(3) 은 창 방식으로 로컬에서 돌리지 않았다 (COLMAP 없음). CI 의 visual-real job 이 본다. L
+  30, τ 0.0588 은 그대로이고, 넘지 못하면 STOP 이며 L 을 낮추지 않는다.
+* `docs/ROADMAP.md:35` (Phase 9 행의 "NOT IMPLEMENTED") 는 Phase 9 V1 의 merge 뒤 맞지 않지만, 이 PR 이 맡은 줄이 아니라
+  고치지 않았다.
+* M1a 와의 병행 (§13.8). `docs/ROADMAP.md:36`, Phase 3 §17 의 새 번호, 이 §12.1–§12.7 의 행과 문단은 나중에 merge 되는
+  PR 이 합친다. 이 PR 이 Phase 3 §17.10–§17.11 의 번호를 바꾸게 되면 `grep -rn '§17\.1[01]' docs minegs tests` 의 모든
+  자리를 함께 바꾼다. 실행 중 문구인 `PHASE3_WORDING.ref` (`docs/PHASE3_CONTRACT.md §17.10`) 와 T51–T55 의 `PHASE3_REF`,
+  코드와 테스트의 주석·docstring, `docs/PHASE3_ACCEPTANCE.md` 의 메모, Phase 3 §17.10–§17.11 안의 서로 가리킴, Phase 9
+  §12.9, 이 §12 와 §13.8 이 그 자리다.
+* §12.4 (hostile review) 에는 이 PR 이 적지 않았다.
+
 ### 12.7 개정 표시 (§14.3)
 
 (각 개정을 구현하는 PR (단계 PR 과 `claude/phase3-crop-rig`) 이 채운다. 해당 계약의 구현 기록 절에 넣은 개정 표시 소절을
@@ -2934,6 +3306,7 @@ S1 때문에 M1a 에 두자고 제안한다 (§13 머리말)." 는 merge 전에 
 | `claude/phase3-crop-rig` | `docs/PHASE9_CONTRACT.md` §12.7 "Phase 10 계약의 개정 표시: #13·O-6 이 P10-14 (b) 로 닫힘 (2026-12-17)" (base 1854 행 뒤, §13 앞) | `docs/PHASE9_CONTRACT.md:1892` (#13) 과 `:1925` (O-6) 행 | Phase 9 의 #13·O-6 행 |
 | `claude/contract-realdata` | `docs/PHASE3_CONTRACT.md` §17.9 "Phase 10 계약의 개정 표시: 실데이터 결정 (P10-32·P10-33, 2026-12-20)" (base `aff7e5f` 992 행 뒤, 파일 끝) | 2026-12-20 의 RD15–RD18 행 | Phase 3 의 2026-12-20 행 |
 | `claude/contract-realdata` | `docs/PHASE9_CONTRACT.md` §12.8 "Phase 10 계약의 개정 표시: 실데이터 결정 (P10-32·P10-33, 2026-12-20)" (base `aff7e5f` 2783 행 뒤, §13 앞) | 2026-12-20 의 RD19–RD23 행 | Phase 9 의 2026-12-20 행 |
+| V1 후속 1 `claude/phase10-v1fu-select` | `docs/PHASE3_CONTRACT.md` §17.10 "Phase 10 계약의 개정 표시: video360 영상의 투영 증거 거부 (PO 2026-12-22)" (base `b8814fe` 1038 행 뒤, 파일 끝) | 없음 (PO 확인 답 2026-12-22 의 관찰 답 2, §13.8) | 없음 |
 
 Phase 9 §12.7 이 §13 앞에 27 줄을 넣으므로, 이 PR 뒤에는 Phase 9 의 base 1855 행부터 27 줄 밀린다 (#13 은 1919 행,
 O-6 은 1952 행). 이 문서는 머리말의 인용 규칙대로 그 줄도 base 번호로 인용한다. Phase 3 §17.8 은 파일 끝에 붙어 밀리는
@@ -2943,6 +3316,15 @@ O-6 은 1952 행). 이 문서는 머리말의 인용 규칙대로 그 줄도 bas
 뒤에는 Phase 9 의 base 2784 행부터 53 줄 밀린다 **[ran]** (`git diff -U0 aff7e5f -- docs`). 이 문서의 2026-12-20 글 (§13.6,
 §13.7, §14 의 2026-12-20 행, §14.4) 은 그 줄도 base `aff7e5f` 번호로 인용한다. Phase 3 §17.9 는 파일 끝에 붙어 밀리는 줄이
 없다 **[ran]**. 이 PR 은 개정을 구현하는 PR 이 아니지만 두 표시 소절을 넣는다. 그 이유는 §14.4 에 있다.
+
+**V1 후속 1.** P10-33 의 구현 사실 (Phase 3 §17.11, Phase 9 §12.9) 은 개정 표시가 아니라 구현 기록이라 위 표에 넣지
+않았다 (P10-33 의 표시는 #40 의 Phase 3 §17.9·Phase 9 §12.8 이다). 관찰 답 2 의 거부는 §14.1 에 행이 없는 새 개정이라
+Phase 3 §17.10 이 표시하고, 근거는 §13.8 이다. 줄 밀림은 이렇다 (모두 base `b8814fe` 의 줄; V1 후속 1 의 글은 그 뒤의
+줄도 base 번호로 인용한다). Phase 3 §17.10–§17.11 은 파일 끝에 붙어 밀리는 줄이 없다. Phase 9 §12.9 (135 줄) 는 빈 2836
+행 뒤에 들어가 Phase 9 의 2837 행 (§13) 부터 135 줄을 민다. 이 문서에서는 §12.1 의 행 (2744 행 뒤, 1 줄) 과 문단 (2750
+행 뒤, 5 줄), §12.2 의 블록 (2798 행 뒤, 191 줄), §12.3 (2835 행 뒤, 5 줄), §12.5 (2889 행 뒤, 88 줄), §12.6 (2924 행
+뒤, 82 줄), §12.7 의 행 (2936 행 뒤, 1 줄) 과 이 문단 (2945 행 뒤, 9 줄), §13.8 (3722 행 뒤, 45 줄) 이 들어간다. 그래서
+§13 (2947 행) 은 382 줄, §14 (3724 행) 와 §15 (3921 행) 는 427 줄 밀린다.
 
 ## 13. PO 결정과 STOP
 
@@ -3720,6 +4102,51 @@ stand-in 은 alpha clamp 0.99 라 (§2.6 의 #12) **[read]** 그대로 쓰지 �
   `docs/PHASE4_CONTRACT.md:754`).
 
 바꾸지 않기로 정하면 레코드와 PO 의 결정을 이 문서의 §12 와 ARCHITECTURE §14 에 적는다.
+
+### 13.8 PO 확인 답 (2026-12-22)
+
+PO 가 #40 (`claude/contract-realdata`) 을 merge 한 뒤 2026-12-22 에 §13.6 의 PO 확인 Q1–Q51 과 #40 의 관찰에 답했다. 이
+소절은 그 답과 그 읽기의 기록이고 결정을 더하지 않는다. §13.6 의 규칙 "단계 PR 은 기본값으로 구현하되 PO 가 다르게 답한
+질문은 그 답을 따른다" (`:3153`, 같은 뜻 `:3585`) 가 이 답에 적용된다. 이 기록은 V1 후속 1
+(`claude/phase10-v1fu-select`) 이 넣었다. 줄 번호는 base `b8814fe` 의 줄이다.
+
+PO 의 말 (2026-12-22, 실행자에게 보낸 메시지의 문구 그대로. "#40 을 merge 했다." 부터 끝까지).
+
+```text
+#40 을 merge 했다. PO 확인 답:
+- Q48: (b). 후보는 10 fps 고정 표본, 0.5 s 창마다 blur_score 최대 한 장. ffmpeg 판 요구는 두지 않는다.
+- 나머지 Q1–Q51 은 기본값으로 진행한다 (Q1 (ii), Q2 (a), Q5 (b), Q26 기본, Q33 기본 포함).
+관찰 답:
+1. "사진 12장 96/96" 은 실데이터다. 1차 촬영 360 사진 12장을 #38 브랜치 (cbd1730) 와 Phase 9 §5.4 설정으로 돌린 저장소 밖 기록이다. 계약 근거로는 쓰지 않는다.
+2. Phase 3 ingest video frameset --kind video360 이 이중 어안 영상을 받는 것은 측정 경로의 구멍이다. V1 의 THETA 투영 증거 판독을 Phase 3 쪽에도 적용하는 거부를 V1 후속 1 에 넣어라 (Phase 3 개정 표시, 이름 있는 기존 테스트 변경은 S6 대로 보고).
+3. ROADMAP :36 은 다음 단계 PR 에서 고친다.
+다음 순서: V1 후속 1 과 M1a 를 병행해도 된다. me
+```
+
+마지막 낱말 "me" 는 받은 그대로 둔다 [sic].
+
+읽기.
+* Q48 = (b). 후보는 고정 10 fps 표본이고 0.5 s 창마다 `blur_score` 가 가장 큰 한 장을 남긴다. ffmpeg 판 요구는 없다. 10
+  fps 는 Δ 0.5 s (⑩) 옆의 PO 상수다: §13.6 STOP 표의 S5 행이 "PO 가 Q48 (b) … 로 새 수 (후보율 …) 를 고르면 그 수도 같게
+  고정한다" 고 적었다 (`:3579`). TH 행이 아니므로 `thresholds_id` 는 `phase10-m0` 그대로이고, 3차 자료 전에 고정해 현장
+  자료를 본 뒤 바꾸지 않는다. Q45 의 판 부분은 이 답으로 없어지고, exit 4 와 `synthetic_fps` 부분은 기본값이다. 구현과,
+  (b) 로 뜻이 없어지거나 고쳐 읽는 문장의 표는 §12.2 의 "V1 후속 1" 에 있다.
+* Q42 = (b). 관찰 답 3 "ROADMAP :36 은 다음 단계 PR 에서 고친다" 는 Q42 의 기본값 (a) "고치지 않음" 과 다르고 (`:3631`)
+  (b) "Phase 10 행의 '다음 순서' 를 새 순서로" 에 맞는다. 그래서 다음 단계 PR 이 `docs/ROADMAP.md:36` 의 Phase 10 행의
+  "다음 순서" 를 고친다. 병행하는 V1 후속 1 과 M1a 가 둘 다 다음 단계 PR 이므로 둘 다 그 줄에 자기 몫을 적고, 나중에
+  merge 되는 PR 이 그 줄을 합친다.
+* 나머지 Q1–Q51 은 기본값이다. PO 가 괄호에 적은 Q1 (ii), Q2 (a), Q5 (b), Q26 의 기본값, Q33 의 기본값도 §13.6 의 기본값
+  그대로다.
+* 관찰 답 1. "사진 12장 96/96" 은 1차 촬영의 360 사진 12 장을 #38 branch (`cbd1730`) 와 Phase 9 §5.4 의 설정으로 돌린
+  저장소 밖 기록이고 실데이터다. 이 저장소에서 확인할 수 없다. PO 의 문구대로 계약 근거로 쓰지 않으며, 이 문서와 다른
+  계약 어디에서도 근거로 인용하지 않는다.
+* 관찰 답 2. Phase 3 의 `--kind video360` 영상 파일에 V1 의 THETA 투영 증거 판독을 적용하는 거부는 V1 후속 1 이 넣는다.
+  표시는 Phase 3 §17.10 이고, §14.1 에는 그 행이 없다 (§12.7). 이름 있는 기존 테스트의 변경은 없다 (Phase 3 §17.10).
+* 다음 순서. V1 후속 1 과 M1a 는 병행한다. §13.6 의 단계 PR 표가 이미 그렇게 허용한다 (1′ 행의 "1 과 병행 가능",
+  `:3538`).
+
+이 소절과 그 앞의 빈 줄 (45 줄) 은 §13.7 의 끝 (3722 행) 뒤에 들어가 base 3723 행부터 밀고, §14 와 §15 의 밀림은 §12.7
+에 적었다.
 
 ## 14. 기존 계약 개정 목록
 

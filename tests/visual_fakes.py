@@ -820,8 +820,11 @@ def build_inputs(
         if kind == "image_set":
             raise ValueError("an image_set SOURCE is a folder")
         video = dummy_video(root / "clip.mp4")
+        # A --kind video file's substituted frames are spaced at 2.0 (synthetic_fps, Phase 10
+        # P10-33 ③); a video360 file is extracted at fps 2.0.
+        rate = {"synthetic_fps": 2.0} if kind == "video" else {"fps": 2.0}
         build_frameset(
-            fs_dir, kind=kind, video=video, fps=2.0, extractor=copy_extractor(src), **extra
+            fs_dir, kind=kind, video=video, extractor=copy_extractor(src), **rate, **extra
         )
     elif source == "folder":
         build_frameset(fs_dir, kind=kind, image_dir=src, **extra)
@@ -1872,6 +1875,7 @@ _FAKE_FFMPEG_BODY = """\
 VERSION = {version!r}
 BANNER = {banner!r}
 FRAMES = {frames!r}
+PPM = {ppm!r}
 EXIT = {exit_code!r}
 
 _probe("ffmpeg")
@@ -1893,6 +1897,32 @@ src = ARGS[ARGS.index("-i") + 1]
 if not os.path.isfile(src):
     sys.stderr.write(src + ": No such file or directory\\n")
     sys.exit(1)
+if ARGS[-1] == "pipe:1":
+    # The window method's sample (sample_command): 8-bit RGB PPM images on standard output. The
+    # stand-in video is a 2 per second clip of FRAMES, so an fps=F sample holds each frame
+    # round(F / 2) times (10 per second: five copies of each).
+    import base64
+
+    vf = ARGS[ARGS.index("-vf") + 1] if "-vf" in ARGS else ""
+    if not vf.startswith("fps="):
+        sys.stderr.write("fake ffmpeg: a pipe:1 sample needs -vf fps=F\\n")
+        sys.exit(1)
+    copies = round(float(vf.split(",")[0][len("fps="):]) / 2.0)
+    out = sys.stdout.buffer
+    try:
+        for i, ppm in enumerate(PPM, 1):
+            if EXIT and i > 1:
+                out.flush()
+                sys.stderr.write("fake ffmpeg: error while decoding frame %d (asked to fail)\\n" % i)
+                sys.exit(EXIT)
+            data = base64.b64decode(ppm)
+            for _ in range(copies):
+                out.write(data)
+        out.flush()
+    except BrokenPipeError:
+        sys.stderr.write("fake ffmpeg: pipe:1: Broken pipe\\n")
+        os._exit(1)
+    sys.exit(EXIT)
 pattern = ARGS[-1]
 for i, frame in enumerate(FRAMES, 1):
     if EXIT and i > 1:
@@ -1970,8 +2000,25 @@ def fake_ffmpeg_script(
     Any ``… -i INPUT … PATTERN`` call (``extract_command``'s) needs INPUT to be a file and writes
     the files ``frames`` (a directory, read with ``find_images``, or a list) to ``PATTERN % 1``,
     ``PATTERN % 2``, …; with ``exit_code`` ≠ 0 it writes the first one and exits with it, as a
-    decode that fails part-way. ``calls``: every argv is appended to it as a JSON line.
-    ``probe_lock`` = (lock file, report): each call appends what it sees of that lock."""
+    decode that fails part-way. A ``… -i INPUT -vf fps=F[,…] … pipe:1`` call (``sample_command``'s,
+    the window method of a ``--kind video`` file, Phase 10 P10-33) answers as a 2 per second clip
+    of ``frames``: it writes each frame's 8-bit RGB PPM image to standard output round(F / 2)
+    times (at F = 10: five copies, so *n* frames give 5 *n* candidates in *n* 0.5 s windows);
+    with ``exit_code`` ≠ 0 it writes the first frame's copies and exits with it. The PPM bytes
+    are made here with PIL, because the stand-in runs stdlib only (``-I``). ``calls``: every argv
+    is appended to it as a JSON line. ``probe_lock`` = (lock file, report): each call appends what
+    it sees of that lock."""
+    import base64
+
+    from PIL import Image as PILImage
+
+    files = _frame_files(frames)
+    ppm: list[str] = []
+    for f in files:
+        with PILImage.open(f) as im:
+            rgb = im.convert("RGB")
+        data = b"P6\n%d %d\n255\n" % rgb.size + rgb.tobytes()
+        ppm.append(base64.b64encode(data).decode("ascii"))
     head = _FAKE_TOOL_HEAD.format(
         calls=None if calls is None else str(calls),
         probe=None if probe_lock is None else tuple(str(p) for p in probe_lock),
@@ -1979,7 +2026,8 @@ def fake_ffmpeg_script(
     return head + _FAKE_FFMPEG_BODY.format(
         version=version_line,
         banner=FFMPEG_HELP_BANNER,
-        frames=_frame_files(frames),
+        frames=files,
+        ppm=ppm,
         exit_code=int(exit_code),
     )
 

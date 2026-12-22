@@ -188,8 +188,9 @@ def test_vt28_the_ffmpeg_version_is_the_first_line_of_dash_version_in_both_place
     encoder", which Phase 3 records as the tool version. The visual run reads ``ffmpeg
     -version`` once and records its first line twice: in ``source.ffmpeg_version_probe`` and,
     through ``stamp(tools=…)``, in ``provenance.tool_versions.ffmpeg``. The rate Phase 3 ran is
-    the one passed, 2.0 when none is given; ``source.extraction`` has no ``argv``."""
-    case = Case(tmp_path, "video")
+    the one passed, 2.0 when none is given; ``source.extraction`` has no ``argv``. A video360
+    file: a ``--kind video`` file takes no ``--fps`` (Phase 10 P10-33; V-T65)."""
+    case = Case(tmp_path, "video360")
     tools.ffmpeg(case.frames)
     res = case.run(fps=fps)  # no extractor: Phase 3 runs "ffmpeg" from PATH
     assert res.stages == {"frameset": "written", "sfm": "written", "train": "written"}
@@ -885,9 +886,9 @@ def test_a_tool_that_outlives_its_killed_visual_run_keeps_workdir_locked(tmp_pat
 
 def test_an_interrupted_visual_run_stops_its_stage_process_and_the_tool(tmp_path, tools):
     """D31, AD-10 for a stage in a stage process: an interrupt of the ``visual run`` process
-    alone (SIGINT to it, not to its process group) is passed on to the stage process, whose
-    Phase 3 ``subprocess.run`` kills the tool. The tool is gone, the ``.partial`` is removed and
-    the interrupt goes on; WORKDIR is left as it was."""
+    alone (SIGINT to it, not to its process group) is passed on to the stage process, where
+    Phase 3 kills the tool it started. The tool is gone, the ``.partial`` is removed and the
+    interrupt goes on; WORKDIR is left as it was."""
     assert signal.getsignal(signal.SIGINT) is signal.default_int_handler
     case = Case(tmp_path, "video")
     here = tmp_path / "tool"
@@ -1051,3 +1052,128 @@ def test_a_stage_process_is_started_only_under_a_write_lock(tmp_path):
         stage_mod.run_stage_process("frameset", {})
     with write_lock(tmp_path), pytest.raises(ContractError, match="unknown stage 'train'"):
         stage_mod.run_stage_process("train", {})
+
+
+# ---------------------------------------------------------------- Phase 10 P10-33: V-T65, V-T68
+#
+# A ``--kind video`` file through Phase 3's window method with the stand-in ffmpeg on PATH: its
+# ``-vf fps=F … pipe:1`` answer is a 2 per second clip of the frames, so a 10 per second sample
+# holds five copies of each frame, one frame per 0.5 s window (docs/PHASE10_CONTRACT.md §13.6
+# P10-33, PO Q48 (b)).
+
+import shutil  # noqa: E402
+
+import numpy as np  # noqa: E402
+from minegs.ingest.video.frames import sample_command  # noqa: E402
+from minegs.ingest.video.models import INTERVAL_METHOD  # noqa: E402
+from PIL import Image  # noqa: E402
+
+
+def _decodes(tools: Tools) -> list[list[str]]:
+    """ffmpeg's calls that read SOURCE (not the version probes)."""
+    return [a for a in read_calls(tools.ffmpeg_calls) if "-i" in a]
+
+
+def _pixels(path: Path) -> np.ndarray:
+    with Image.open(path) as im:
+        return np.asarray(im.convert("RGB"))
+
+
+def test_vt65_a_kind_video_file_takes_one_frame_per_window_from_a_ten_per_second_sample(
+    tmp_path, tools
+):
+    """⑧, ③, §5.9: a ``--kind video`` file with no substitute runs Phase 3's sample decoder in
+    the stage process: one ffmpeg call ``-vf fps=10.0 … -pix_fmt rgb24 -f image2pipe -c:v ppm
+    pipe:1`` and no file extraction. Its 15 candidates fall in three 0.5 s windows; each window
+    keeps one frame (the first of its five equal copies), written as ``v_%06d`` (window + 1) and
+    equal to frame window + 1 of the clip. ``ExtractionRecord.fps`` is the sample rate 10.0 with
+    Phase 3's tool version; ``source.extraction`` says ``ffmpeg``, real, 10.0, and the ffmpeg
+    version is ``ffmpeg -version``'s first line in both places. A second run skips every stage
+    and does not run ffmpeg again. Rules that must make this fail: recording or comparing
+    another rate (``req.fps``, ``DEFAULT_FPS``) for an ffmpeg-made frame set; sampling at 2.0;
+    a stand-in pipe that writes one copy per frame."""
+    case = Case(tmp_path, "video")
+    tools.ffmpeg(case.frames)
+    res = case.run()  # no extractor: Phase 3 runs "ffmpeg" from PATH
+    assert res.stages == {"frameset": "written", "sfm": "written", "train": "written"}
+
+    (decode,) = _decodes(tools)
+    assert ["ffmpeg", *decode] == sample_command(case.source)
+    assert _value(decode, "-vf") == "fps=10.0" and _value(decode, "-pix_fmt") == "rgb24"
+    assert decode[-1] == "pipe:1" and _value(decode, "-c:v") == "ppm"
+
+    rec_fs, root = load_frameset(case.wd / "frameset")
+    ex, sel = rec_fs.extraction, rec_fs.selection
+    assert (ex.method, ex.real_execution, ex.fps) == ("ffmpeg", True, 10.0)
+    assert ex.argv == sample_command(case.source) and ex.tool_version == FFMPEG_HELP_BANNER
+    assert (sel.method, sel.interval_s, sel.blur_threshold, sel.hamming_threshold) == (
+        INTERVAL_METHOD,
+        0.5,
+        0.0,
+        -1,
+    )
+    assert (sel.considered, sel.windows, sel.kept, sel.empty_windows, sel.max_gap_s) == (
+        15,
+        3,
+        3,
+        [],
+        0.5,
+    )
+    assert [d.window for d in sel.decisions] == [w for w in range(3) for _ in range(5)]
+    assert [d.sample for d in sel.decisions if d.keep] == [0, 5, 10]
+    written = ["v_000001.png", "v_000002.png", "v_000003.png"]
+    assert _names(root / "frames") == written == [d.name for d in sel.decisions if d.keep]
+    for name, frame in zip(written, sorted(case.frames.iterdir()), strict=True):
+        assert np.array_equal(_pixels(root / "frames" / name), _pixels(frame))
+
+    data = json.loads((res.visual_dir / VISUAL_FILE).read_text(encoding="utf-8"))
+    source = data["source"]
+    assert source["extraction"] == {"method": "ffmpeg", "real_execution": True, "fps": 10.0}
+    assert source["ffmpeg_version_probe"] == FAKE_FFMPEG_VERSION
+    assert data["provenance"]["tool_versions"]["ffmpeg"] == FAKE_FFMPEG_VERSION
+    assert read_calls(tools.ffmpeg_calls).count(["-version"]) == 1
+
+    again = case.run()
+    assert again.stages == {"frameset": "skipped", "sfm": "skipped", "train": "skipped"}
+    assert len(_decodes(tools)) == 1
+
+
+def _phase3_frameset(case: Case, *extra: str) -> None:
+    """Phase 3's own command writes ``WORKDIR/frameset`` from the clip (the stand-in ffmpeg)."""
+    case.wd.mkdir(exist_ok=True)
+    argv = ["ingest", "video", "frameset", str(case.source), str(case.wd / "frameset")]
+    res = runner.invoke(app, [*argv, "--kind", "video", *extra])
+    assert res.exit_code == 0, res.output
+
+
+def test_vt68_a_window_frame_set_with_another_interval_differs(tmp_path, tools):
+    """D16 for the window method: a frame set that Phase 3's command wrote from the same file
+    with its defaults is the frame stage of a ``visual run`` request (skipped; ffmpeg does not
+    run again); one written with ``--interval-s 1`` differs by ``selection.interval_s`` alone
+    (both record the switched-off rules as 0.0 and -1, and the sample rate 10.0), in the
+    library and the command (exit 2), and its files are kept. Rules that must make this fail:
+    comparing the thresholds only; expecting ``DEFAULT_FPS`` as the rate of an ffmpeg-made
+    ``--kind video`` frame set."""
+    case = Case(tmp_path, "video")
+    tools.ffmpeg(case.frames)
+    _phase3_frameset(case)
+    res = case.run(stop_after="frameset")
+    assert res.stages == {"frameset": "skipped"} and len(_decodes(tools)) == 1
+
+    shutil.rmtree(case.wd / "frameset")
+    _phase3_frameset(case, "--interval-s", "1")
+    rec_fs, _ = load_frameset(case.wd / "frameset")
+    assert (rec_fs.selection.interval_s, rec_fs.selection.windows, rec_fs.selection.kept) == (
+        1.0,
+        2,
+        2,
+    )
+    want = "differs from this request (selection.interval_s: recorded 1.0, requested 0.5)"
+    before = _listing(case.wd / "frameset")
+    with pytest.raises(ContractError) as e:
+        case.run(stop_after="frameset")
+    assert f"frame set {rec_fs.frameset_id} {want}" in _folded(e.value)
+    res = case.cli("--stop-after", "frameset")
+    assert res.exit_code == 2 and res.exit_code != 1, res.output
+    assert _squash(want) in _squash(res.output) and "Traceback" not in res.output
+    assert _listing(case.wd / "frameset") == before and len(_decodes(tools)) == 2

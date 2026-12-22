@@ -126,8 +126,13 @@ class Phase3Inputs(_Strict):
     start_s: float | None = None
     duration_s: float | None = None
     frame_pattern: str = "v_%06d.png"
-    blur_threshold: float = 60.0
-    hamming_threshold: int = 6
+    #: None takes the selection's own default (Phase 10 P10-33, Q23 (a)): the threshold method's
+    #: 60 and 6, or none at all for a ``kind="video"`` video file, whose window method refuses
+    #: ``fps``, ``blur_threshold`` and ``hamming_threshold`` and takes ``interval_s`` (None is
+    #: 0.5 s; for that file only).
+    blur_threshold: float | None = None
+    hamming_threshold: int | None = None
+    interval_s: float | None = None
     max_frames: int | None = None
     #: The 360 ring. Required for a ``video360`` set: the crops *are* the SfM input.
     ring: RingCropSpec | None = None
@@ -175,6 +180,69 @@ class Phase3Inputs(_Strict):
         "targets_tls",
         "icp_target_ply",
     )
+
+    #: The thresholds every phase3 block of a ledger written before Phase 10 P10-33 holds: the
+    #: defaults of that time, written out by ``model_dump`` whether the config gave them or not.
+    THRESHOLDS_BEFORE_P10_33: ClassVar[dict[str, float | int]] = {
+        "blur_threshold": 60.0,
+        "hamming_threshold": 6,
+    }
+
+    @staticmethod
+    def takes_window_method(block: dict[str, Any]) -> bool:
+        """Whether Phase 3's resolver gives this block's input the window method: a
+        ``kind="video"`` video file (``resolve_selection``'s predicate)."""
+        return (
+            block.get("kind") == "video"
+            and block.get("video") is not None
+            and block.get("image_dir") is None
+        )
+
+    @classmethod
+    def read_stored(cls, block: dict[str, Any]) -> dict[str, Any]:
+        """A phase3 block as a workflow ledger stored it, read by this version (Phase 10 P10-33,
+        Q23 (a): an existing workflow follows the new defaults and is stale once).
+
+        A block written before P10-33 has no ``interval_s`` key, and its ``blur_threshold`` 60.0
+        and ``hamming_threshold`` 6 are the defaults of that time, which the ledger cannot tell
+        from values its config gave. They are read as None, the defaults of now: the threshold
+        method resolves None to the same 60 and 6, and a ``kind="video"`` video file takes the
+        window method that replaced them. Any other value stays as it was stored."""
+        if "interval_s" in block:
+            return block
+        out = dict(block)
+        for name, before in cls.THRESHOLDS_BEFORE_P10_33.items():
+            if out.get(name) == before:
+                out[name] = None
+        return out
+
+    @classmethod
+    def same_settings(cls, block: dict[str, Any]) -> dict[str, Any]:
+        """A phase3 block as the reopen comparison reads it: a selection setting left None is
+        filled with the value the resolver gives it, since a config that writes it out and one
+        that leaves it unset select the same frames. An input that takes the window method has
+        its None ``interval_s`` filled with ``DEFAULT_INTERVAL_S`` (its thresholds stay as
+        written: the window method refuses them given); one that keeps the threshold method has
+        its None thresholds filled with 60 and 6. ``fps`` compares as written."""
+        from minegs.ingest.video.build import (
+            DEFAULT_INTERVAL_S,
+            THRESHOLD_BLUR,
+            THRESHOLD_HAMMING,
+        )
+
+        defaults: tuple[tuple[str, float | int], ...]
+        if cls.takes_window_method(block):
+            defaults = (("interval_s", DEFAULT_INTERVAL_S),)
+        else:
+            defaults = (
+                ("blur_threshold", THRESHOLD_BLUR),
+                ("hamming_threshold", THRESHOLD_HAMMING),
+            )
+        out = dict(block)
+        for name, value in defaults:
+            if out.get(name) is None:
+                out[name] = value
+        return out
 
     def resolve_paths(self, base: str | Path) -> Phase3Inputs:
         """Make relative file references absolute against the config file's directory."""

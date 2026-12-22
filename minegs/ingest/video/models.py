@@ -26,12 +26,13 @@ Two rules are worth stating outright, because both were holes the Phase 3 audit 
 
 from __future__ import annotations
 
+import math
 from pathlib import Path
-from typing import Any, ClassVar, Literal
+from typing import Any, ClassVar, Literal, NoReturn
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from minegs.core.config import VersionedModel
+from minegs.core.config import MigrationRegistry, VersionedModel
 from minegs.core.errors import ContractError
 from minegs.core.provenance import ProvenanceRecord, sha256_file
 from minegs.ingest.common.geometry import PanoConvention
@@ -54,6 +55,15 @@ FrameSetKind = Literal["video", "video360", "image_set"]
 ExtractionMethod = Literal["ffmpeg", "copy", "none"]
 
 MaskMethod = Literal["nadir_crop", "nadir_equirect", "box"]
+
+#: How the kept frames were chosen. ``threshold``: a blur floor and dHash removal over the
+#: extracted frames (every input but a ``--kind video`` file, and every 1.0 record).
+#: ``interval_max_blur``: one frame per window, the largest ``blur_score`` of a fixed-rate
+#: sample (Phase 10 P10-33, PO Q48 (b) of 2026-12-22; a ``--kind video`` file).
+SelectionMethod = Literal["threshold", "interval_max_blur"]
+
+#: The window method's name in ``SelectionRecord.method``.
+INTERVAL_METHOD: SelectionMethod = "interval_max_blur"
 
 
 class _Strict(BaseModel):
@@ -88,12 +98,31 @@ class FrameDecision(_Strict):
     phash: str = Field(min_length=1)
     keep: bool
     reason: str = ""
+    #: The window method only (1.1): the 0-based index of the candidate in the sample, in
+    #: decoder order, and its window. ``sample`` is an index, not a pts: the sample reaches
+    #: Phase 3 through a pipe that carries no timestamps, and its nominal time is sample / fps.
+    #: None for the threshold method.
+    sample: int | None = Field(default=None, ge=0)
+    window: int | None = Field(default=None, ge=0)
 
 
 class SelectionRecord(_Strict):
+    #: The window method records the switched-off rules as 0.0 and -1 (AD-24), and ``method``
+    #: says what they mean.
     blur_threshold: float
     hamming_threshold: int
     max_frames: int | None = None
+    method: SelectionMethod = "threshold"
+    #: The window method only (1.1); None for the threshold method. ``interval_s`` is the
+    #: window length; ``windows`` the number of windows from window 0 to the last candidate's;
+    #: ``empty_windows`` the windows with no candidate as inclusive runs ``[first, last]``
+    #: (``[]`` when there are none), so the record grows with the candidates and not with the
+    #: windows; ``max_gap_s`` the longest nominal time between two consecutive kept frames
+    #: (None with fewer than two).
+    interval_s: float | None = None
+    windows: int | None = Field(default=None, ge=0)
+    empty_windows: list[tuple[int, int]] | None = None
+    max_gap_s: float | None = None
     considered: int = Field(ge=0)
     kept: int = Field(ge=0)
     decisions: list[FrameDecision] = Field(default_factory=list)
@@ -142,10 +171,28 @@ class MaskRecord(_Strict):
     sha256: str = Field(min_length=1)
 
 
+#: FrameSetRecord's migrations. 1.1 (Phase 10 P10-33) adds the window method's fields, each
+#: with a default that describes a threshold selection, so a 1.0 record reads unchanged as
+#: method ``threshold``. Without this step a 1.0 frame set would fail to load (and ``visual
+#: run`` would call its WORKDIR damaged instead of comparing it).
+FRAMESET_MIGRATIONS = MigrationRegistry("frameset")
+
+
+@FRAMESET_MIGRATIONS.register("1.0", "1.1")
+def _frameset_1_0_to_1_1(data: dict[str, Any]) -> dict[str, Any]:
+    """No-op: every 1.0 selection was the threshold method, which the 1.1 defaults describe."""
+    return data
+
+
 class FrameSetRecord(VersionedModel):
     """``<frameset_dir>/frameset.json`` — the identity of one SfM input set."""
 
-    SCHEMA_VERSION: ClassVar[str] = "1.0"
+    SCHEMA_VERSION: ClassVar[str] = "1.1"
+    MIGRATIONS: ClassVar[MigrationRegistry | None] = FRAMESET_MIGRATIONS
+
+    #: Raised with ``SCHEMA_VERSION``: a record built in code says what it is, and loading it
+    #: does not migrate it.
+    schema_version: str = Field(default="1.1")
 
     frameset_id: str = Field(min_length=1)
     kind: FrameSetKind
@@ -250,6 +297,7 @@ def check_frameset(rec: FrameSetRecord, frameset_dir: str | Path) -> None:
 
     _check_no_stowaways(rec, root)
     _check_selection_consistency(rec)
+    _check_window_choice(rec)
     _check_crops(rec, root)
     _check_masks(rec, frameset_dir)
 
@@ -320,6 +368,135 @@ def _check_selection_consistency(rec: FrameSetRecord) -> None:
             f"frame set {rec.frameset_id}: selection kept {missing[:5]}, which are not in the "
             "SfM input set; the set is not the selection's result"
         )
+
+
+def _check_window_choice(rec: FrameSetRecord) -> None:
+    """A window method record must re-derive from its own rows; a threshold record must carry
+    none of the window method's fields.
+
+    This works from the record alone: the rows' blur scores are bound to the kept images by the
+    digests checked above, and re-scoring every image would cost a 4K blur score per kept frame
+    on every load. What it re-derives is the choice: each candidate's window from its sample
+    index, one kept frame per window (the largest ``blur_score``, the earlier sample on a tie),
+    ``max_frames``, the window counts, the empty windows and the longest gap.
+    """
+    sel = rec.selection
+    if sel is None:
+        return
+    fid = rec.frameset_id
+    if sel.method != INTERVAL_METHOD:
+        stray = [
+            name
+            for name in ("interval_s", "windows", "empty_windows", "max_gap_s")
+            if getattr(sel, name) is not None
+        ]
+        rows = [d.name for d in sel.decisions if d.sample is not None or d.window is not None]
+        if rows:
+            stray.append(f"sample/window on {len(rows)} row(s), e.g. {rows[:3]}")
+        if stray:
+            raise ContractError(
+                f"frame set {fid}: its selection is the threshold method and also carries the "
+                f"window method's fields ({'; '.join(stray)}). A record of one method with the "
+                "other's fields is not a selection that ran."
+            )
+        return
+
+    from minegs.ingest.video.dedup_blur import (
+        MAX_FRAMES_REACHED,
+        empty_window_runs,
+        max_gap_s,
+        samples_per_window,
+        window_of,
+    )
+
+    def refuse(what: str) -> NoReturn:
+        raise ContractError(
+            f"frame set {fid}: {what}. The window method's record does not re-derive from its "
+            "own rows, so it is not the selection that ran."
+        )
+
+    if rec.kind != "video" or rec.source_sha256 is None:
+        refuse(
+            f"it is a {rec.kind} set {'without' if rec.source_sha256 is None else 'with'} a "
+            "source video, and the window method is for a --kind video file only"
+        )
+    rate = rec.extraction.fps
+    if rate is None or isinstance(rate, bool) or not math.isfinite(rate) or rate <= 0:
+        refuse(f"its extraction rate is {rate!r}, and the windows are counted in that rate")
+    if sel.interval_s is None or not math.isfinite(sel.interval_s) or sel.interval_s <= 0:
+        refuse(f"its window length interval_s is {sel.interval_s!r}")
+    if (sel.blur_threshold, sel.hamming_threshold) != (0.0, -1):
+        refuse(
+            f"it records blur_threshold {sel.blur_threshold!r} and hamming_threshold "
+            f"{sel.hamming_threshold!r}; the window method has no blur floor and no duplicate "
+            "removal, recorded as 0.0 and -1"
+        )
+    if sel.windows is None or sel.empty_windows is None:
+        refuse("it does not record windows and empty_windows")
+    rows = sel.decisions
+    if not rows:
+        refuse("it records no candidate")
+    kept_rows = sum(1 for d in rows if d.keep)
+    if (sel.considered, sel.kept) != (len(rows), kept_rows):
+        refuse(
+            f"it says {sel.kept} kept of {sel.considered} candidates, and its rows are "
+            f"{kept_rows} kept of {len(rows)}"
+        )
+    per_window = samples_per_window(rate, sel.interval_s)
+    for i, d in enumerate(rows):
+        if d.sample != i:
+            refuse(f"row {i} ({d.name}) carries sample {d.sample!r}, where the rows are 0, 1, ...")
+        expected = window_of(i, per_window)
+        if d.window != expected:
+            refuse(
+                f"row {i} ({d.name}) is in window {d.window!r}, where sample {i} of a "
+                f"{rate:g} per second sample lies in window {expected} of {sel.interval_s:g} s"
+            )
+
+    # The rows' samples are 0, 1, ... (checked above), so a row's index is its sample and the
+    # rows of one window are consecutive.
+    kept_samples: list[int] = []
+    start = 0
+    while start < len(rows):
+        window = rows[start].window
+        end = start
+        while end < len(rows) and rows[end].window == window:
+            end += 1
+        c = start
+        for j in range(start + 1, end):
+            if rows[j].blur > rows[c].blur:
+                c = j
+        choice = rows[c]
+        keeps = [d for d in rows[start:end] if d.keep]
+        if sel.max_frames is not None and len(kept_samples) >= sel.max_frames:
+            if keeps:
+                refuse(
+                    f"window {window} keeps {[d.name for d in keeps]} past max_frames "
+                    f"{sel.max_frames}"
+                )
+            if choice.reason != MAX_FRAMES_REACHED:
+                refuse(
+                    f"window {window}'s choice {choice.name} is past max_frames "
+                    f"{sel.max_frames} and is not recorded as {MAX_FRAMES_REACHED!r}"
+                )
+        else:
+            if len(keeps) != 1 or keeps[0] is not choice:
+                refuse(
+                    f"window {window} keeps {[d.name for d in keeps]}, where its largest "
+                    f"blur_score (the earlier sample on a tie) is {choice.name}"
+                )
+            kept_samples.append(c)
+        start = end
+
+    last = window_of(len(rows) - 1, per_window)
+    if sel.windows != last + 1:
+        refuse(f"it records {sel.windows} windows, and its last candidate is in window {last}")
+    runs = empty_window_runs(window_of(i, per_window) for i in range(len(rows)))
+    if [tuple(r) for r in sel.empty_windows] != runs:
+        refuse(f"it records empty_windows {sel.empty_windows!r}, and its rows leave {runs!r}")
+    gap = max_gap_s(kept_samples, rate)
+    if sel.max_gap_s != gap:
+        refuse(f"it records max_gap_s {sel.max_gap_s!r}, and its kept rows give {gap!r}")
 
 
 def _check_crops(rec: FrameSetRecord, image_root: Path) -> None:
@@ -400,7 +577,9 @@ def expected_mask_name(image_name: str) -> str:
 
 __all__ = [
     "FRAMESET_FILE",
+    "FRAMESET_MIGRATIONS",
     "IMAGE_SUFFIXES",
+    "INTERVAL_METHOD",
     "CropRecord",
     "ExtractionRecord",
     "FrameDecision",
@@ -408,6 +587,7 @@ __all__ = [
     "FrameSetRecord",
     "ImageEntry",
     "MaskRecord",
+    "SelectionMethod",
     "SelectionRecord",
     "check_frameset",
     "expected_mask_name",
