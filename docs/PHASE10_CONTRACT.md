@@ -2750,9 +2750,10 @@ thresholds_id: "phase10-m0"}` 참조만 있다 (AD-28, P10-T123). 주입한 렌�
 `441b2f0` 과 `cc1c2f0` 사이에 바뀌지 않았다 (`git diff 441b2f0 cc1c2f0 -- minegs tests .github` 가 비어 있다) **[ran]**.
 이 PR 이 더한 코드는 함수 이름으로 적는다.
 
-**M1a.** 실제 commit: 작업 commit 들은 PR 에서 하나로 합친다 (base `b8814fe`). M1a 의 글은 문서 줄을 base `b8814fe` 로
-인용하고 (§13.6 안의 `:N` 은 base `aff7e5f`, §14.1·§14.3 의 M0 행은 base `441b2f0` 이다), 이 PR 이 더한 코드는 파일과
-함수 이름으로 적는다. base 의 코드 줄은 base `b8814fe` 의 줄이다.
+**M1a.** 실제 commit: base `b8814fe` 위의 PR #42 의 commit 셋이다. `0b707c2` (작업 commit 열을 합친 것),
+`f6f1f69` (CI 의 help 테스트 고침, §12.5) 와 그 CI 기록 commit. M1a 의 글은 문서 줄을 base `b8814fe` 로 인용하고 (§13.6
+안의 `:N` 은 base `aff7e5f`, §14.1·§14.3 의 M0 행은 base `441b2f0` 이다), 이 PR 이 더한 코드는 파일과 함수 이름으로
+적는다. base 의 코드 줄은 base `b8814fe` 의 줄이다.
 
 ### 12.2 구현하며 정한 것
 
@@ -3425,11 +3426,19 @@ K 차이는 0 이었다, `docs/PHASE9_CONTRACT.md:1941-1943`). `frames="view_dir
 frame 240 개), fy 를 1e-5 흘리면 triangulate 가 거부해 (exit 2, 첫 줄 `refused`) 테스트가 실패했다. 시간: 렌더 약 45 s,
 frame set 약 35 s, detect 약 7 s, triangulate 1 s 미만 (stand-in harness).
 
-아직 이 기록에 없는 것 (CI 뒤에 같은 commit 묶음에서 더한다): Python 3.12 의 실행 (이 기계에는 의존성을 갖춘 3.12 환경이
-없고, CI 의 core job 이 3.10–3.12 를 돈다), CI job (core 3.10–3.12, viz, visual-real, `m1a-360-real`, dockerfiles) 의
-결과와 run id, 그리고 `m1a-360-real` 의 첫 실행 시간·`rot_disagreement_deg`·TH8·TH9 값 (그 테스트가 찍는 JSON 숫자 줄).
-`m1a-360-real` 에서 rig frame 크기 8, 정확히 같은 K, TH8–TH10 의 통과 가운데 하나라도 어긋나면 허용치를 더하지 않고 멈춰
-보고한다.
+CI (PR #42) **[ran]**. 첫 commit `0b707c2` (run `51169722024` push, `51169862934` pull_request) 에서 core 3.10·3.11·3.12
+는 모두 1 failed·3657 passed 였다. 실패는 `tests/test_phase10_datum.py::test_datum_check_cli_surface_and_help` 하나다.
+CI 는 `GITHUB_ACTIONS` 를 두어 Typer 가 색 터미널로 help 를 내고, SGR 색 코드가 `--out-root` 를 갈라 문자열 비교가
+깨졌다 (이 기계에서는 `GITHUB_ACTIONS=true` 로 재현). `f6f1f69` 가 그 테스트만 help 를 읽기 전에 SGR 을 지우게 했고
+(Phase 9 의 CLI 테스트와 같은 방식; 단언은 그대로), 같은 환경에서 Phase 10 테스트 전부가 통과했다. 제품 코드는 바뀌지
+않았다. `f6f1f69` 의 run `51174300709` (pull_request) 와 `51174290802` (push) 는 일곱 job 이 모두 green 이다.
+pull_request run 에서 core 3.10 (20 분 20 초)·3.11 (16 분 13 초)·3.12 (16 분 35 초) 는 각 3658 passed·1 skipped·29
+deselected 이고, viz 26 passed, visual-real 2 passed (V-T50 둘), `m1a-360-real` 1 passed (6 분 21 초), dockerfiles 는
+통과했다. Python 3.12 는 CI 에서만 돌았다.
+`m1a-360-real` (실제 COLMAP 4.0.4, CPU) 의 네 실행 (위 네 run) 은 모두 통과했다. 모두 rig frame 30 개가 크기 8 이고 각각
+한 파노라마이며, crop 240/240·파노라마 30/30 이 등록됐고 TH7 은 0 (K 가 정확히 같음), TH8 은 1 이다. TH9 (한계 0.05) 는
+0.0114–0.0151, TH10 의 `rot_disagreement_deg` (한계 0.5°) 는 0.076–0.202° 다 (기록만, 새 허용치로 판정하지 않음). SfM
+단계는 230–329 s 였다. 그래서 위의 멈춤 조건은 일어나지 않았다.
 
 ### 12.6 한계와 미룬 것
 
@@ -3557,10 +3566,10 @@ O-6 은 1952 행). 이 문서는 머리말의 인용 규칙대로 그 줄도 bas
 행"). RD1–RD4 는 이 문서의 절이라 다른 계약의 표시 소절이 없다. M1a 의 줄 밀림은 이렇다 (모두 base `b8814fe` 의 줄; M1a
 의 글은 그 뒤의 줄도 base 번호로 인용한다). Phase 3 §17.10 은 파일 끝에 붙어 밀리는 줄이 없다. Phase 8 §12.9 (21 줄) 는
 1459 행 (빈 줄) 뒤에 들어가 1460 행 (§13) 부터 21 줄을 민다 (§13 은 1481 행으로). 이 문서에서는 §12.1 의 행 (2744 행 뒤,
-1 줄) 과 문단 (2751 행 뒤, 4 줄), §12.2 의 블록 (2799 행 뒤, 343 줄), §12.3 (2836 행 뒤, 95 줄), §12.5 (2890 행 뒤, 100
+1 줄) 과 문단 (2751 행 뒤, 5 줄), §12.2 의 블록 (2799 행 뒤, 343 줄), §12.3 (2836 행 뒤, 95 줄), §12.5 (2890 행 뒤, 108
 줄), §12.6 (2925 행 뒤, 63 줄), §12.7 의 행 (2936 행 뒤, 2 줄) 과 이 문단 (2946 행 뒤, 10 줄) 이 들어간다
-(`git diff -U0 b8814fe -- docs` 의 hunk 자리). 그래서 §13 부터 끝까지 618 줄 밀린다 (§13 은 2947 행에서 3565 행으로, §14
-는 3724 행에서 4342 행으로, §15 는 3921 행에서 4539 행으로). 다른 단계 PR 이 같은 소절에 넣은 줄은 이 수에 없다.
+(`git diff -U0 b8814fe -- docs` 의 hunk 자리). 그래서 §13 부터 끝까지 627 줄 밀린다 (§13 은 2947 행에서 3574 행으로, §14
+는 3724 행에서 4351 행으로, §15 는 3921 행에서 4548 행으로). 다른 단계 PR 이 같은 소절에 넣은 줄은 이 수에 없다.
 
 ## 13. PO 결정과 STOP
 
