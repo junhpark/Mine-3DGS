@@ -2875,8 +2875,8 @@ Phase 10 의 단계 PR V1 후속 1 (`claude/phase10-v1fu-select`) 이 §12.8 의
   프레임 clip 은 40 장을 COLMAP 에 넘긴다 (임계값 방식은 37 장을 남겼다, §12.5 의 V-T50 표). 그래서 25 % 는 등록되지
   않을 몫의 여유로 남고, L = 30 (`:1561-1562`), τ, τ_rot 은 그대로다. 이 branch 의 `build_frameset` 에 V-T50 의 2 fps
   clip 을 넣으면 후보 200, 창 40, 남김 40 이고, 남긴 frame `v_k` 는 모두 render k−1 이다 (불일치 0) **[ran]** (scratch,
-  COLMAP 은 돌리지 않음). 등록 수·점·Sim(3) 잔차의 새 숫자는 CI 의 visual-real job 이 낸다 (로컬에는 COLMAP 이 없다).
-  그것이 L 이나 τ 를 넘지 못하면 STOP 이고 L 을 낮추지 않는다.
+  COLMAP 은 돌리지 않음). CI (`86cb70d`, run `51144452507`·`51144277331`) 에서 `[video]` 는 등록 40 / 렌더 40 (L 30),
+  Sim(3) 잔차 max 0.079 τ 로 통과했다 **[ran]** (Phase 10 §12.5). 넘지 못했으면 STOP 이고 L 을 낮추지 않는다.
 * RD22 (#18, `:1338`). visual run 은 개정된 Phase 3 함수를 그대로 부른다. Phase 3 의 새 video360 증거 거부 (Phase 3
   §17.10) 는 visual run 에서 §5.5 의 판독 뒤에 같은 파일을 다시 읽어 같은 답을 내므로 visual run 의 동작은 바뀌지
   않는다: dual-fisheye THETA 파일은 지금처럼 Phase 9 의 메시지로 먼저 거부된다.
