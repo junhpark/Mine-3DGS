@@ -2932,10 +2932,17 @@ S1 때문에 M1a 에 두자고 제안한다 (§13 머리말)." 는 merge 전에 
 |---|---|---|---|
 | `claude/phase3-crop-rig` | `docs/PHASE3_CONTRACT.md` §17.8 "Phase 10 계약의 개정 표시: 360 crop 이름과 rig (P10-14, 2026-12-17)" (base 959 행 뒤, 파일 끝) | `docs/PHASE3_CONTRACT.md:371-372` 행; `minegs/ingest/video/build.py:287` … `tests/test_phase3_gate.py:433` 행 | Phase 3 의 P10-14 행 |
 | `claude/phase3-crop-rig` | `docs/PHASE9_CONTRACT.md` §12.7 "Phase 10 계약의 개정 표시: #13·O-6 이 P10-14 (b) 로 닫힘 (2026-12-17)" (base 1854 행 뒤, §13 앞) | `docs/PHASE9_CONTRACT.md:1892` (#13) 과 `:1925` (O-6) 행 | Phase 9 의 #13·O-6 행 |
+| `claude/contract-realdata` | `docs/PHASE3_CONTRACT.md` §17.9 "Phase 10 계약의 개정 표시: 실데이터 결정 (P10-32·P10-33, 2026-12-20)" (base `aff7e5f` 992 행 뒤, 파일 끝) | 2026-12-20 의 RD15–RD18 행 | Phase 3 의 2026-12-20 행 |
+| `claude/contract-realdata` | `docs/PHASE9_CONTRACT.md` §12.8 "Phase 10 계약의 개정 표시: 실데이터 결정 (P10-32·P10-33, 2026-12-20)" (base `aff7e5f` 2783 행 뒤, §13 앞) | 2026-12-20 의 RD19–RD23 행 | Phase 9 의 2026-12-20 행 |
 
 Phase 9 §12.7 이 §13 앞에 27 줄을 넣으므로, 이 PR 뒤에는 Phase 9 의 base 1855 행부터 27 줄 밀린다 (#13 은 1919 행,
 O-6 은 1952 행). 이 문서는 머리말의 인용 규칙대로 그 줄도 base 번호로 인용한다. Phase 3 §17.8 은 파일 끝에 붙어 밀리는
 줄이 없다.
+
+`claude/contract-realdata` 의 Phase 9 §12.8 (53 줄) 은 Phase 9 의 §13 앞 (base `aff7e5f` 2783 행 뒤) 에 들어가므로, 그 PR
+뒤에는 Phase 9 의 base 2784 행부터 53 줄 밀린다 **[ran]** (`git diff -U0 aff7e5f -- docs`). 이 문서의 2026-12-20 글 (§13.6,
+§13.7, §14 의 2026-12-20 행, §14.4) 은 그 줄도 base `aff7e5f` 번호로 인용한다. Phase 3 §17.9 는 파일 끝에 붙어 밀리는 줄이
+없다 **[ran]**. 이 PR 은 개정을 구현하는 PR 이 아니지만 두 표시 소절을 넣는다. 그 이유는 §14.4 에 있다.
 
 ## 13. PO 결정과 STOP
 
@@ -3139,6 +3146,581 @@ PO 에게 묻는 것, 남은 위험, 미룬 것이다. 각 단계 PR 은 그 단
 12. **E57 쪽이 picked_by_human 일 때의 PnP 기준점** (AD-22 (c), §6.9). basis e57 이고 E57 pinhole face 가 없어 E57 쪽
     태그가 picked CSV 에서 오면, PnP 기준 모서리는 그 picked CSV 의 모서리 (TLS_GLOBAL, `origin picked_by_human`) 다.
 
+### 13.6 실데이터 결정 P10-31–P10-35 (PO 2026-12-20)
+
+PO 가 2026-12-20 에 P10-31–P10-35 와 TH10 (값 불변) 을 정했다 **[read]** (지시서 (2026-12-20, 저장소 파일 아님) §10 메시지 2). 아래 결정 표의 "결정
+(2026-12-20, PO 문구)" 열이 계약이고, 그 열에는 PO 의 문구만 둔다. PO 가 정하지 않은 설계는 "기본값 (PO 확인 Qn)" 으로 적는다. 질문 Q1–Q51 은 이 소절 끝의 **PO
+확인** 표에 있고, 단계 PR 은 기본값으로 구현하되 PO 가 다르게 답한 질문은 그 답을 따른다. 효력은 PO 가 `claude/contract-realdata` 를 merge 한 때부터다. §13 머리말
+(`:2942`) 의 "P10-1–P10-30" 과 §13.1–§13.5 는 frozen 본문이라 그대로이고, 새 결정과 그 읽기는 이 소절과 §13.7 이 적는다. 이 두 소절의 줄 번호는 모두 base
+`aff7e5f` 의 줄이다 (머리말 인용 규칙의 base `441b2f0` 는 이 두 소절에 쓰지 않는다). 파일 이름 없는 `:N` 은 머리말의 짧은 인용 규칙대로 같은 행 (표 밖에서는
+같은 문단) 에서 바로 앞에 적은 파일의 줄이고, 앞에 적은 파일이 없으면 이 파일의 줄이다. 지시서 (2026-12-20, 저장소 파일 아님) 는 머리말의 지시서와 같은 제목의 2026-12-20 판이다
+**[read]** (그 판의 제목). 이 소절은 코드를 바꾸지 않고, 구현은 아래 **단계 PR** 표의 PR 이 한다.
+
+PO 의 말 (2026-12-20, 지시서 (2026-12-20, 저장소 파일 아님) §10 메시지 2 의 문구 그대로. 근거 수치를 가리키는 첫 문장과 붙인 지시서 전문은 뺐다).
+
+> M1a 전에 계약 개정 PR 하나를 연다 (브랜치 claude/contract-realdata, 문서만).
+>
+> 결정:
+> - P10-31 태그 family: 3차 촬영부터 tag36h11 로 다시 인쇄한다. TH6·P10-4 는 그대로다. S4 는 "2차 자료는 tagStandard41h12, minegs 밖에서 처리, 3차부터
+>   tag36h11" 로 닫는다.
+> - P10-32 여러 입력: Phase 3 SfM 과 visual run 이 360 파노라마 폴더 하나와 영상 하나를 한 복원으로 받게 한다. Phase 10 비교 표에 "360+휴대폰" 조합 행을 둔다.
+>   SfM 레코드에 카메라별 초점거리와 EXIF 35 mm 환산값의 비교를 진단으로 남긴다.
+> - P10-33 프레임 선택: 영상은 일정 간격 (기본 0.5 s) 마다 가장 선명한 한 장을 고른다. Phase 3 선택 방식의 개정이고 visual run 의 video 기본값이다.
+> - P10-34 깊이: M3 전에 minegs gsplat 모델에서 ED 깊이와 중앙 깊이를 비교하는 감사를 넣는다. 그 결과로 M3 표면 편차와 Phase 7 체적의 깊이를 정한다.
+> - P10-35 비교 steps: 모든 센서를 같은 profile 로 학습하고 15,000 과 30,000 체크포인트를 모두 비교 표에 낸다.
+> - TH10 (rig 회전 ≤ 0.5°) 은 바꾸지 않는다. 2차의 0.79° 는 minegs 밖 BA 의 값이다. M1a 에서 minegs 설정으로 다시 재서 H1 에 기록한다.
+>
+> 각 결정이 고치는 계약 절·코드 위치·테스트를 적고, 구현은 단계 PR (V1 후속, M1a, M3) 에 나눠라.
+>
+> 금지: 현장 자료를 보고 임계값을 바꾸지 않는다. 실데이터·좌표를 commit 하지 않는다. merge 는 내가 한다.
+
+인용 안의 0.79° 는 minegs 밖 값, 이 저장소에서 확인 불가.
+
+**결정별 지도.** PO 가 요청한 "각 결정이 고치는 계약 절·코드 위치·테스트" 의 요약이다. 칸에는 참조만 둔다. 규칙과 테스트 목록은 아래 결정별 문단에, 코드의 줄 목록은 §14.1 의 2026-12-20
+행에, 이름 있는 기존 테스트 변경은 아래 STOP 표의 S6 행에 있다. 파일 이름 없는 절 번호는 이 문서의 절이다. 단계 열의 M4·M5·M6·Phase 9 V3 몫은 PO 문구 (V1 후속, M1a, M3)
+밖이라 기본값이다 (PO 확인 Q41).
+
+| 결정 | 고치거나 읽는 계약 절 | 코드 위치 (단계 PR) | 테스트 (새 / 이름 있는 변경 / 지킴) | 단계 |
+|---|---|---|---|---|
+| P10-31 (+S4) | 읽기만: §2.4 `:616`·`:621-622`, §8.2 `:2207`, P10-T2 `:2320`, §10.4 1·2 `:2623-2626`, AC-3 `:2661-2663`, §13.1 P10-3 `:2978`·P10-4 `:2979`, §13.3 S4 `:3028`, §13.4 `:3040-3041` | `ingest tags detect` 의 family 메시지, `site tag-sheet` notes (M1a); 현장 체크리스트 (M6) | P10-T2·P10-T7 (번호 그대로 읽기) / 없음 / 없음 (M1a 코드 없음) | 이 PR, M1a, M6 |
+| TH10 (값 불변) | §5.1 `:1573` (값 그대로), §6.4 `:1792-1793`, §8.2 `:2213-2215`, §10.1 H1 `:2454`, G1-M1a-360-real `:2498-2501` | `ingest tags triangulate --sfm` 의 360 전제 (M1a) | P10-T125, P10-T126 / 없음 / "TH10" 문단 | 이 PR, M1a, M6, H1 (AC-15) |
+| P10-32 | Phase 3 §4–§8 (Phase 3 §17.9), Phase 9 §4.1·§4.2·§5.3·§5.4·§5.5·§5.7·§6·§7 (Phase 9 §12.8); §6.1, TH2, TH7–TH10, AD-11, AD-21, §6.14, §6.17, §6.18 | `minegs/ingest/video/`, `minegs/ingest/common/` (새 모듈), `minegs/dataset/from_sfm.py`, `minegs/visual/`, `minegs/cli/` (V1 후속 2); `minegs/site/load.py` (새), triangulate 의 kind 검사 (M1a); 조합 행 (M3-b, M4) | 새 파일 셋과 새 함수, P10-T127, P10-T141–P10-T143, P10-T145, P10-T146 / S6 의 V1 후속 2·M3-b 몫 / "P10-32" 문단 | V1 후속 2, M1a, M3-b, M4, M5 |
+| P10-33 | Phase 3 §1.1·§4.1·§5 (Phase 3 §17.9); Phase 9 §4.2, §5.9, §6, D16, §12.2, §13.3 O-8, 런처 줄 (Phase 9 §12.8); §6.18 `:2128-2142` | `minegs/ingest/video/` (frames, dedup_blur, build, models), `minegs/cli/ingest.py`, `minegs/e2e/`, `minegs/visual/run.py`, `minegs/cli/visual.py` (V1 후속 1); 런처 (Phase 9 V3) | `tests/test_phase3_interval_select.py` 와 새 함수 / S6 의 V1 후속 1 몫 / "P10-33" 문단 | V1 후속 1, Phase 9 V3, M5 |
+| P10-34 | §1.5 M3 행 `:190`, AD-18 `:1217-1249`, §6.14 `:2001-2002`, §13.3 S5 `:3029`·S7 `:3031`; 그대로 둠: AD-22 `:1322`, TH31 `:1594`; 나중 (§13.7 끝 목록): Phase 7 §4.3·§5.8, ARCHITECTURE §11 | `minegs/eval/surface/depth_audit.py` (새), `minegs/cli/eval_cmd.py` 의 `eval depth-audit` (M3-a); `depth_renderer` 기록 (M3-b) | P10-T130–P10-T135, P10-T140 / 없음 (전환 개정 때 S6) / "P10-34" 문단 | M3-a, AC-14, M3-b, 나중 전환 개정 |
+| P10-35 | §6.14 `:1977-2031`, §6.17 `:2088-2127`, §6.1 `:1695-1696`·`:1733-1734`, P10-15 `:2998`, §8.7 `:2292`, P10-T106 `:2424`, §7.1 `:2164`·`:2167`, §1.5 `:190` | heavy profile YAML 넷, `minegs/site/load.py` (M1a); `minegs/eval/surface/` 의 저장 step opt-in (M3-a); `site surfaces`, compare-sensors (M3-b); compare-views (M4) | P10-T128, P10-T129, P10-T136–P10-T139, P10-T144, P10-T147 / 없음 / "P10-35" 문단 | M1a, M3-a, M3-b, M4 |
+
+**결정 표.** "선택지" 열은 지시서 (2026-12-20, 저장소 파일 아님) §0.1 의 결정 표에서 옮겼다 (TH10 은 그 판 §0.1 #9 의 할 일). "근거" 열의 minegs 밖 값은 그 판
+§0.1 의 수치다. 단계 열의 M4·M5·M6·Phase 9 V3 몫은 PO 문구 (V1 후속, M1a, M3) 밖이라 기본값이다 (PO 확인 Q41).
+
+| # | 항목 | 선택지 (지시서 (2026-12-20, 저장소 파일 아님) §0.1) | 결정 (2026-12-20, PO 문구) | 이 계약의 읽기 | 근거 | 단계 |
+|---|---|---|---|---|---|---|
+| P10-31 | 태그 family | (a) tag36h11 로 다시 인쇄 (b) 41h12 를 유지하고 pupil-apriltags 를 계약에 추가 | 3차 촬영부터 tag36h11 로 다시 인쇄한다. TH6·P10-4 는 그대로다. S4 는 "2차 자료는 tagStandard41h12, minegs 밖에서 처리, 3차부터 tag36h11" 로 닫는다. | M1a 는 tag36h11 만 받는다 (`:2207`). 2차 자료의 태그 (tagStandard41h12) 는 minegs 가 읽지 않는다 (PO 문구 "minegs 밖에서 처리"). 2차 360 스틸의 TH10 재측정은 TH10 의 PO 문구 "M1a 에서 minegs 설정으로 다시 재서" 를 따라 minegs 로 돈다 (AC-15; 기본값, PO 확인 Q5). S4 는 닫힘 (아래). 인쇄 원본·여백은 P10-3 (`:2978`)·AC-3 의 읽기이고 기본값 (PO 확인 Q1), 인쇄 기록 AC-12 도 기본값 (PO 확인 Q1), 현장 거리 지침은 기본값 (PO 확인 Q2) | cv2.aruco 의 AprilTag 사전은 16h5·25h9·36h10·36h11 넷이다 (`:576`) **[read]**. A4 에서 흰 여백 2 칸이면 36h11 의 검은 변은 최대 140 mm 다 **[ran]** (`family_layout`) | 이 PR, M1a, M6 |
+| P10-32 | 여러 입력을 한 SfM 으로 | (a) Phase 3 SfM 과 V1 `visual run` 이 360 파노라마 폴더 하나와 영상 하나를 한 복원으로 받는다 (b) 지금처럼 하나만 | Phase 3 SfM 과 visual run 이 360 파노라마 폴더 하나와 영상 하나를 한 복원으로 받게 한다. Phase 10 비교 표에 "360+휴대폰" 조합 행을 둔다. SfM 레코드에 카메라별 초점거리와 EXIF 35 mm 환산값의 비교를 진단으로 남긴다. | frame set kind `combined` 하나와 SfM 하나 (기본값, PO 확인 Q6). crop K 고정·휴대폰 초점 추정의 SfM 은 COLMAP 4.0.4 probe 뒤 (기본값, PO 확인 Q7; S10). 조합 행은 센서 행과 따로 (기본값, PO 확인 Q11). 진단은 기록만 (임계값·거부·exit code 영향 없음) | 휴대폰 초점 1,326 px (합친 모델) 대 1,175–1,202 px (휴대폰만): minegs 밖 값, 이 저장소에서 확인 불가. 지금 visual run 은 입력 하나다 (`docs/PHASE9_CONTRACT.md:588`) **[read]** | V1 후속 2, M1a, M3-b, M4, M5 |
+| P10-33 | 휴대폰 프레임 선택 | (a) 일정 간격마다 가장 선명한 한 장 (기본 0.5 s) (b) blur 임계값을 옵션으로 연다 (c) 그대로 | 영상은 일정 간격 (기본 0.5 s) 마다 가장 선명한 한 장을 고른다. Phase 3 선택 방식의 개정이고 visual run 의 video 기본값이다. | 범위는 `kind=video` 영상 파일, 후보는 창 안의 모든 디코드 프레임, PO 의 "가장 선명한" 은 지금 `blur_score` 의 최대, blur 하한·dHash 없음 (기본값, PO 확인 Q18–Q24, Q45, Q48, Q50). 0.5 s 는 PO 상수 | blur 60 이 379 장 중 154 장만 남기고 최대 23.5 s 를 비움: minegs 밖 값, 이 저장소에서 확인 불가. V1 은 blur·hamming 을 상수로 둔다 (`minegs/visual/run.py:138-139`) **[read]**. 2 fps 추출에서는 0.5 s 창에 후보가 하나뿐이다 **[ran]** (`probe_select` A) | V1 후속 1, Phase 9 V3, M5 |
+| P10-34 | 표면 깊이 방식 | M3 전에 minegs gsplat 모델에서 ED 와 중앙 깊이를 비교하는 감사를 한다 / 하지 않는다 | M3 전에 minegs gsplat 모델에서 ED 깊이와 중앙 깊이를 비교하는 감사를 넣는다. 그 결과로 M3 표면 편차와 Phase 7 체적의 깊이를 정한다. | 같은 checkpoint·view 의 ED 와 중앙 깊이 (누적 불투명도가 0.5 에 닿는 Gaussian 의 중심 camera-z) 를 비교하는 진단, claim 없음 (§13.7; 기본값, PO 확인 Q25–Q32). 바꾸면 PO 가 레코드를 본 뒤의 별도 계약 개정 | Brush 모델의 중앙 깊이 오차 0.8–1.7 % 대 ED 10–16 %: minegs 밖 값, 이 저장소에서 확인 불가. minegs 의 깊이는 ED 다 (`minegs/eval/surface/render.py:136`, `:183`) **[read]**. CPU probe 의 sub-0.5 floater 장면에서 ED 13.38 % 대 중앙 0.00 % **[ran]** (`ed_vs_median`) | M3-a, AC-14, M3-b, 나중 전환 개정 |
+| P10-35 | 비교할 steps | 15,000 / 30,000 / 둘 다 | 모든 센서를 같은 profile 로 학습하고 15,000 과 30,000 체크포인트를 모두 비교 표에 낸다. | 30,000 steps run 하나의 15,000 (파일 step 14999) 과 30,000 (29999) checkpoint (기본값, PO 확인 Q33). profile `heavy-base` 의 canonical sha 일치 (기본값, PO 확인 Q34). step 마다 따로 status (기본값, PO 확인 Q37) | M3·M4 의 step 은 이 계약에 없다 (`:1977-2031`, `:2088-2127`) **[read]**. heavy profile 은 이미 ckpt 15000·30000 을 저장한다 (`minegs/train/profiles/heavy.yaml:28`) **[read]**. PLY 는 6999·29999 만이다 **[ran]** (`steps_argv`) | M1a, M3-a, M3-b, M4 |
+| TH10 (값 불변) | 360 같은 parent 회전 불일치 | — (그 판 §0.1 #9 의 할 일: minegs 설정으로 다시 재서 H1 에 기록) | TH10 (rig 회전 ≤ 0.5°) 은 바꾸지 않는다. 2차의 0.79° 는 minegs 밖 BA 의 값이다. M1a 에서 minegs 설정으로 다시 재서 H1 에 기록한다. | 값 그대로 (`:1573`). 식은 기본값 (PO 확인 Q3). 거부 메시지에 TH7–TH10 의 잰 값 (기본값, PO 확인 Q49). H1 기록은 AC-15 (범위는 기본값, PO 확인 Q5). H1 경로, 판정 순서와 0 검출에서도 내는 값 한 줄은 기본값 (PO 확인 Q51) | 1차 0.4°, 2차 0.79°: minegs 밖 값, 이 저장소에서 확인 불가. minegs 설정의 합성 값 0.23° (`:457`) **[read]**. 두 합성 모델의 parent 안 쌍별 최대 0.259°·0.249° (Q3 (a) 값의 상한) **[ran]** (`th10_parent`) | 이 PR, M1a, M6, H1 (AC-15) |
+
+그 판 §0.1 의 나머지 발견은 결정이 없다. #1·#2 의 할 일 "#38 merge"·"#39 merge" 는 끝났고 (`7eb283b`, `aff7e5f`) **[ran]**
+(`git log`), #3 의 할 일은 "그대로" 이며, #7 의 할 일은 P10-32 의 `focal_diagnostics` (모든 kind, 아래 "P10-32") 다 **[read]** (그 판 §0.1).
+
+**S4 닫힘.** §13.3 S4 (`:3028`, 상태 "대기") 는 P10-31 로 닫혔다. PO 의 문구: "2차 자료는 tagStandard41h12, minegs 밖에서 처리, 3차부터
+tag36h11". 같은 뜻으로 §2.4 의 S4 문장 (`:621-622`) 과 §13.4 의 첫 항목 "태그 family 와 생성기 (대기)" (`:3040-3041`) 도 닫힌 것으로 읽는다. 단계 PR 은
+그 항목을 §12.6 의 대기로 세지 않는다 (선례: §12.6 의 "정정 (§13.4, frozen)", `:2920-2924`). 생성기 확인은 STOP 조건이 아니라 AC-12 의 인쇄 기록으로 남긴다
+(기본값, PO 확인 Q1). tag16h5 문장 (`:621-622`) 과 tag36h11 밖 family 의 거부 (`:2207`) 는 그대로다.
+
+**P10-31 과 S4.** 아래 코드·테스트 세부는 기본값이다 (PO 확인 Q1, Q4, Q41).
+* frozen 줄의 읽기. P10-T2 (`:2320`) 의 "둘째 메시지가 S4 (OpenCV 미지원) 를 짚음" 은 exit 2 를 그대로 두고 "메시지가 tagStandard41h12, cv2.aruco
+  에 사전이 없음, P10-31 을 짚음" 으로 읽는다. §10.4 1 (`:2623-2624`) 의 "(P10-4; 다른 family 는 계약 개정이나 S4)" 는 "3차부터 tag36h11 (P10-31)"
+  로, §13.1 P10-4 (`:2979`) 의 "OpenCV 밖 family 는 S4" 는 "minegs 는 받지 않는다 (2차 41h12 태그는 minegs 밖)" 로 읽는다. §6.1
+  `tags.side_m: 0.2` (`:1655`) 와 §6.3 TagSheetRecord (`:1764-1777`) 의 스키마·기본값은 그대로이고, AC-12 가 잰 변을 적게 한다 (기본값, PO 확인
+  Q4).
+* P10-3 (`:2978`, "`site tag-sheet` 가 인쇄 원본: 흰 여백 ≥ 2 칸"), 그 요약 §2.4 (`:616`), AC-3 (`:2661-2663`) 의 읽기 (기본값, PO 확인 Q1).
+  PO 문구는 "TH6·P10-4 는 그대로다" 이고 P10-3 은 말하지 않으므로, frozen P10-3 을 다시 읽는 이 기본값은 PO 가 Q1 에서 확인한다 **[read]**. 3차 인쇄는 M1a 의
+  tag-sheet 보다 먼저일 수 있다. 그래서 tag-sheet 전의 임시 인쇄를 받되, AC-12 를 기록하고, 모서리 번호는 무늬 기준 (cv2.aruco) 으로 적고, 종이 밖에 흰 폼보드 테두리를 1 칸
+  (168 mm 판에서 21 mm) 이상 둔다. 흰 보드가 아니면 종이 위 흰 여백 2 칸이고, 그러면 A4 에서 검은 변은 최대 140 mm 다 **[ran]** (`family_layout`). 흰 여백 1
+  칸의 검출 실패 (`:585`) 는 주변이 종이보다 밝은 조건이고, 흰 테두리가 그 조건을 막는다 **[inferred]**. AprilRobotics PNG 를 바로 세워 붙이면 OpenCV 의
+  c0·c1·c2·c3 은 오른쪽 아래·왼쪽 아래·왼쪽 위·오른쪽 위다 (`:579`) **[read]**. 그래서 측량은 붙인 방향과 물리 위치로 모서리를 적고, M1a 가 무늬 번호로 바꾼다 (AC-12 의
+  "붙인 방향").
+* 검출 거리 메모 (기본값, PO 확인 Q2). 태그는 crop 에서 검출한다 (§7.1 의 detect 입력은 frame set). 기본 crop (1200 px, 90°,
+  `minegs/cli/ingest.py:475-476`) 은 f = 600 px 다 **[read]**. 168 mm 태그의 검은 변이 30 px 가 되는 거리는 3.36 m, 20 px (TH5) 는
+  5.04 m 다 **[inferred]** (산술). 원본 equirect 라면 (Z1 사진 폭 6720, `docs/PHASE9_CONTRACT.md:362` **[read]**; f ≈ 6720/2π ≈
+  1070 px/rad) 30 px 거리는 5.99 m 다 **[inferred]** (산술). 지시서 (2026-12-20, 저장소 파일 아님) §9 의 "정면 ±60°, 4 m 안" 은 기본 crop 에서
+  짧은 변이 약 13 px 라 TH5 아래다 **[inferred]** (산술). 기본 지침은 그 문장과 다르게 "태그마다 정면 ±45°, 3 m 안에 360 위치 세 곳 이상" 이다 (짧은 변
+  약 24 px **[inferred]**). crop 크기 (`--size`) 는 임계값이 아니고 촬영 뒤의 처리 값이며, 바꾸려면 3차 촬영 전에 정한다.
+* 코드 (M1a). 지금은 없다: `grep -rn 'tag36h11\|aruco\|apriltag' minegs tests` 가 비어 있다 **[ran]**. `ingest tags detect` 는
+  tag36h11 밖 family 를 exit 2 로 거부하고 (`:2207`), tagStandard*·tagCircle* 의 메시지는 family 이름, "cv2.aruco 에 사전이 없음", P10-31 을
+  적으며 S4 가 열려 있다고 말하지 않는다. 선택 (기본값, PO 확인 Q4): `site tag-sheet` 의 notes 에 "인쇄한 검은 테두리 한 변과 100 mm 막대를 자로 재서 site.yaml 에
+  적는다" 를 고정 문장으로 둔다. M6 의 현장 체크리스트에 AC-12 와 Q2 의 지침을 넣는다.
+* 테스트. 새 것은 없다. planned P10-T2 와 P10-T7 은 번호 그대로이고, P10-T2 의 메시지 단언은 위 읽기를 따른다 (tag16h5 도 exit 2, traceback 없음).
+  P10-T7 은 선택으로 `--side-mm 168 --page A4` 의 exit 2 와 `--page A3` 의 exit 0 을 더한다. 이름 있는 변경과 지킴은 없다 (M1a 코드가 아직 없다).
+* 단계: 문장은 이 PR, 코드는 M1a, 체크리스트는 M6 (Q41). 3차 인쇄가 M1a 보다 먼저일 수 있어 AC-12 와 Q1·Q2 의 지침을 이 소절에 둔다.
+
+**TH10.**
+* 값. PO 문구 "TH10 (rig 회전 ≤ 0.5°) 은 바꾸지 않는다." 값은 `:1573` 그대로다. 값은 새 합성 근거의 계약 개정으로만 바뀐다 (`:1553-1554`, `:1620-1622`,
+  AD-30 `:1443-1450`, `:2463-2464`) **[read]**. 1차 0.4° 와 2차 0.79° 는 초점을 풀었다가 고정한 minegs 밖 BA 의 값이고 (minegs 밖 값, 이 저장소에서
+  확인 불가) **[read]** (지시서 (2026-12-20, 저장소 파일 아님) §0.1 #9), TH10 의 측정이 아니다 **[inferred]**. minegs 설정의 합성 값은 C0 감사 A3 #10
+  의 0.23° (`:457`) **[read]** 다. crop-rig probe 의 두 합성 모델 (COLMAP 4.0.4, 파노라마 12 × crop 8, Phase 9 §5.4 설정) 에서는 parent 안
+  쌍별 최대가 0.259°·0.249° 이고 (Q3 (a) 값의 상한) **[ran]** (`th10_parent`), 모델 안의 parent 12 개가 같은 값이다.
+* 식 (기본값, PO 확인 Q3; 값 불변). parent 마다 R_wp,i = R_world_from_cam_i · R_cam_i_from_pano (CropRecord 의 yaw·pitch) 이고, ref
+  는 그 parent 의 등록 crop 가운데 CropRecord 순서의 첫째, 불일치는 max_i ∠(R_wp,ref, R_wp,i) 다. §6.4 의
+  `rot_disagreement_deg {p50, p95, max}` (`:1792-1793`) 는 parent 에 걸친 분포이고 판정은 max 다. 쌍별 최대는 진단으로만 기록한다. 이 식은 TH10 의
+  합성 근거 (`:1573`, `:457`) 를 낸 C0 감사 A3 의 probe `analyze` 의 식이다 **[read]** (probe 목록은 §15).
+* 거부 메시지 (M1a; 기본값, PO 확인 Q49). 360 전제 거부는 exit 2 이고 레코드를 쓰지 않는다 (`:2177`, `:2213-2215`) **[read]**. 그래서 메시지가 TH7 (max
+  |K/Kc−1|), TH8 (최소 완전성), TH9 (최대 퍼짐), TH10 (p50·p95·max 와 한계를 넘은 parent) 의 잰 값과 한계를 모두 적는다 (첫 실패만이 아님). 그래야 H1 이 거부된
+  자료의 값을 적을 수 있다 **[inferred]**.
+* H1 재측정 (AC-15; 범위는 기본값, PO 확인 Q5: 1·2차 360 스틸). 2차 360 스틸을 minegs 로 돌리는 것은 TH10 의 PO 문구 "M1a 에서 minegs 설정으로 다시 재서" 를
+  따른 것이고, S4 의 "minegs 밖에서 처리" 는 2차의 태그 (41h12) 에 대한 것으로 읽는다 (같은 Q5). 경로는 Phase 3 CLI 다 (기본값, PO 확인 Q5·Q51):
+  `ingest video frameset --kind video360 --hamming -1` (파노라마 폴더, 기본 링, Theta preset convention) →
+  `ingest video sfm --fix-intrinsics` (AC-7) → `ingest tags triangulate --sfm`. M1a 는 Phase 9 WORKDIR 안의 SfM 을 거부하므로
+  (`:2211-2212`) **[read]** visual run 을 쓰지 않는다. TH7–TH10 은 images.txt·cameras.txt·CropRecord 만 읽어 (`:2213-2215`)
+  **[read]** 태그가 필요 없다. 다만 `triangulate` 는 detections (DET_DIR) 를 입력으로 받고 (`:2156`) **[read]**, 1차는 태그가 없고 2차는 41h12 판이다
+  **[read]** (지시서 (2026-12-20, 저장소 파일 아님) §0.1 #3·#4). 기본값 (PO 확인 Q51): M1a 의 `ingest tags triangulate --sfm` 은 360 전제
+  판정 (TH7–TH10) 을 검출 처리보다 먼저 돌리고, 잰 값 (TH10 p50·p95·max 와 TH7–TH9) 을 통과·거부와 무관하게 화면에 한 줄로 낸다. 그래서 0 검출 (1차는 태그 없음, 2차는
+  41h12 판) 로 뒤에서 exit 2 가 되어도 H1 이 값을 적을 수 있다. `--hamming -1` 은 지금 코드에서 dHash 중복 제거를 끈다. 거리는 0 이상이라 `<= -1` 이 참이 되지 않는다
+  (`minegs/ingest/video/dedup_blur.py:66`) **[read]**. 거부는 발견이고 TH10 을 옮기지 않는다.
+* 코드: M1a 의 360 전제 (새 코드). G1-M1a-360-real (`:2498-2501`) 은 잰 `rot_disagreement_deg` 를 기록만 한다 (새 허용치 없음).
+* 테스트. 새 것: P10-T125, P10-T126. P10-T18 (planned, `:2336`) 은 그대로다. 이름 있는 변경은 없다. 지킴:
+  `tests/test_phase3_crop_rig.py:145`, `:160`, `:191` (rig frame 묶음), `tests/test_visual_run.py:231-232` (video360 SfM
+  옵션), `tests/test_train_ingest_viz.py:352-359` (fix_intrinsics 와 rig_configurator) **[read]**.
+* 단계: 문장은 이 PR, 코드는 M1a, H1 기록은 M1a runbook 과 M6.
+
+**P10-32.** 결정 문구가 정한 것은 "한 복원", "360+휴대폰" 조합 행, 진단으로 남기는 초점 비교다. 아래 모양은 모두 기본값이다 (PO 확인 Q6–Q15, Q47).
+* frozen 줄. Phase 3 의 입력 하나·카메라 하나·kind 셋 (`docs/PHASE3_CONTRACT.md:347`, `:359`, `:394-395`) 과 Phase 9 의 "작업 폴더 하나는
+  입력 하나다" (`docs/PHASE9_CONTRACT.md:588`), "mapper 는 global 이다" (`docs/PHASE9_CONTRACT.md:1039-1040`) 는 조합 입력에서만 개정되고,
+  Phase 3 §17.9 와 Phase 9 §12.8 이 표시한다. 기존 세 kind 의 동작과 거부는 그대로다.
+* frame set (Q6, Q14). Phase 3 frame set 의 새 kind `combined` 하나다: part 둘 (pano = 360 파노라마 폴더, video = 영상 파일),
+  `images/` 하나, SfM 하나. CLI 는 `ingest video frameset SOURCE OUT --kind combined --video FILE ...` 와
+  `visual run SOURCE WORKDIR --kind combined --camera theta --video FILE` 이다 (SOURCE = 파노라마 폴더). FrameSetRecord 1.2 의
+  `parts[2]` 는 part 마다 role, kind, 원본 sha256 또는 폴더 tree digest, extraction, selection, 영상의 camera_metadata 를 적는다. 두
+  part 는 자기 kind 의 전처리 (pano: video360 디렉터리 규칙, M5 뒤에는 image360_set 도; video: P10-33) 를 그대로 거치고 `images/` 와 SfM 에서만
+  만난다. 영상 프레임은 `images/video/` 에 두고 crop 이름은 그대로다. 선별 일치 검사는 part 마다 하고, 어느 part 에도 없는 이미지, pano part 의 360 영상,
+  combined 의 `--max-frames` 는 거부한다.
+* 카메라·SfM (Q7, Q8; S10). rig 는 crop 에만 둔다. 카메라는 crop view 마다 하나 (합성 K, 고정) 와 영상 하나 (SIMPLE_PINHOLE, 추정) 다. combined 에만
+  incremental mapper, `--Mapper.constant_camera_list_path` (crop camera id), `--Mapper.ba_refine_sensor_from_rig 0`,
+  exhaustive matcher 를 쓰고, combined 의 `--fix-intrinsics` 와 global mapper 는 거부한다. COLMAP 4.0.4 소스에 그 옵션이 있고
+  (`src/colmap/controllers/option_manager.cc:636-637`, `:1103-1107`;
+  `src/colmap/sfm/incremental_mapper.cc:1111-1113`), incremental 의 `ba_refine_sensor_from_rig` 기본은 true 다
+  (`src/colmap/controllers/incremental_pipeline.h:108`) **[read]** (COLMAP 4.0.4 소스). sequential matcher 로는 두 part 가
+  거의 만나지 않을 것이다 **[inferred]**. 이 SfM 은 V1 후속 2 가 COLMAP 4.0.4 로 crop K = CropRecord K 와 휴대폰 초점 추정을 실행해 확인한 뒤에만 구현한다
+  (S10).
+* 초점 진단 (결정 문구; 필드는 기본값, Q15). SfmRecord 1.1 의 `focal_diagnostics[]` (모든 kind) 는 카메라마다 camera_id, part, model, width,
+  height, focal_px, focal_35mm 와 출처, expected_focal_px = f35·√(W²+H²)/43.27, ratio, status (compared | no_35mm_value |
+  synthetic_crop_K | mixed_35mm) 를 적는다. 식은 COLMAP 의 CIPA 대각 환산과 같다 (`colmap:src/colmap/sensor/bitmap.cc:321-336`)
+  **[read]**. 임계값·거부·exit code 영향은 없다. 35 mm 값의 출처는 영상이면 QuickTime `moov/meta` 의 mdta key
+  `com.apple.quicktime.camera.focal_length.35mm_equivalent`, image_set 사진이면 EXIF 0xA405, crop 이면 없음 (합성 K) 이다. ffmpeg
+  가 뽑은 PNG 에는 EXIF 가 없다 (`docs/PHASE9_CONTRACT.md:184`) **[read]**. iPhone 원본에 그 key 가 있는지는 확인하지 않았다 **[inferred]**
+  (AC-16).
+* dataset (Q10). `dataset from-sfm` 은 combined 의 모든 이미지를 capture group 에 넣는다 (crop: `pano_<stem>` camera_rig, 영상:
+  `seg_<i>` trajectory_segment; 새 group 종류 없음). source 는 `video360` 이고 (AD-24 선례), group 없는 이미지는 거부한다. 지금 코드는 crop 이
+  하나라도 있으면 pano group 만 내어, 섞인 집합의 영상 프레임이 학습에서 빠진다 **[ran]** (`minegs/dataset/from_sfm.py` 의 `_groups` 를 crop 둘·영상
+  프레임 둘의 이름으로 직접 부름).
+* visual run (Q9). 작업 폴더 하나 = 입력 한 쌍이다. theta 투영 증거·2:1 검사는 pano 폴더에만, data_factor 는 combined {1}, 재개 비교는 part 마다,
+  VisualRunRecord 1.1 은 `source.parts[2]` 다. video·video360·image_set 의 기존 거부 메시지 문자열은 바이트 그대로 두고, combined 는 자기 분기와
+  메시지를 갖는다 (기본값, PO 확인 Q9). 초점 진단은 visual.json 과 console 에 내지 않는다 (Phase 9 §5.2 guard:
+  `tests/test_visual_wording.py:388`, `:661`; 순위 낱말 guard 는 `:694`). 런처 (Phase 9 V3) 는 combined 를 받지 않는다
+  (`docs/PHASE9_CONTRACT.md:3094`, 명시적 비변경).
+* 조합 행 (Q11–Q13). site.yaml 의 별도 목록
+  `combined: [{combined_id, components, capture_time_min, exclude, artifacts, geometry, view_model}]` 이고, `components`
+  는 `[theta360 센서, iphone 센서]` 이며 role 은 언제나 measured 다. 레코드는 `combined []` 이고, 원소는 sensors 와 같은 구조에 `components` 를
+  더한다. P10-10·TH23 의 공통 영역과 TH30·TH31 의 공통 마스크는 센서 행으로만 정하고, 조합 행은 그 영역과 자기 영역에서 잰다. md·csv 는 센서 행 뒤에 "360+휴대폰" 구획을 두고
+  정렬·강조하지 않는다. part 원본은 component 센서의 입력과 digest 로 묶인다 (AD-11). M3-b 와 M4 둘 다에 둔다 (Q12). 조합 행도 P10-35 의 profile·두 step 을
+  따른다. combined frame set 의 `tags triangulate --sfm` 은 TH2 의 중심 정체를 part 별로, TH7–TH10 을 crop 에만 적용한다 (휴대폰 카메라는 TH7 밖).
+  값은 그대로다.
+* M1a 의 fail-closed (Q47). M1a 의 `ingest tags triangulate --sfm` 은 frame set kind 를 열거해 검사하고 kind `combined` 는 exit 2 로
+  거부한다 (메시지: combined 의 규칙은 M3-b). V1 후속 2 가 M1a 보다 먼저 merge 되어도 combined frame set 이 video360·video 규칙으로 조용히 가지 않게 하려는
+  것이다. 그 거부의 테스트 (P10-T127 의 둘째 문장) 는 M1a 와 V1 후속 2 가운데 나중에 merge 되는 PR 이 넣는다. M3-b 가 P10-T143 의 규칙으로 이 거부를 바꾼다. 이 소절이
+  미리 적는 변경이라 S2 가 아니고, 그 테스트 변경은 S6 의 이름 있는 변경이다.
+* 코드. V1 후속 2 는 Phase 3 (`minegs/ingest/`, `minegs/dataset/from_sfm.py`, `minegs/cli/ingest.py`) 와 Phase 9
+  (`minegs/visual/`, `minegs/cli/visual.py`) 를 고친다. QuickTime meta 읽기는 `minegs/ingest/common/` 의 새 모듈이고,
+  `minegs/visual/theta.py` 의 읽기 전용 box walker 를 옮겨 쓴다. M1a·M3-b·M4·M5 의 몫은 위 규칙대로이고, 줄 목록은 §14.1 이다.
+* 테스트. 새 것 (V1 후속 2): `tests/test_phase3_combined.py` (원본 digest, part 별 선별, 거부 셋, crop 만의 rig, 1.0·1.1 읽기, 상수 camera 목록
+  = crop camera id, combined 의 `--fix-intrinsics`·global 거부, SfmRecord 1.0 읽기, group 없는 이미지 거부),
+  `tests/test_phase3_focal_diagnostic.py` (테스트 안에서 만든 합성 MOV 의 mdta key, status 넷, exit code 불변),
+  `tests/test_visual_combined.py` (V1 후속 1 의 마지막 번호 다음부터: `--video` 는 combined 에만, theta 증거·2:1 은 pano 에만, part 마다 재개),
+  `tests/test_visual_real.py` 의 새 함수 (실제 COLMAP 4.0.4, 합성 combined clip, crop K = CropRecord K, 새 허용치 없음). M1a 는
+  P10-T127, M3-b 는 P10-T141–P10-T143, M4 는 P10-T145·P10-T146. 이름 있는 변경: S6 의 V1 후속 2 몫과 M3-b 몫. 지킴:
+  `tests/test_visual_records.py:696-757`, `tests/test_visual_run.py:268-282`, `:285-297`, `:707-741` (V1 후속 1 이 바꾼 뒤의
+  판), `:1353-1370`, `tests/test_visual_trainer_input.py:879-898`, `tests/test_phase3_gate.py:429-478`, `:750-758`,
+  `:896-958`, `tests/test_phase3_crop_rig.py:145-305`, `tests/test_visual_real.py:188` 과 `tests/visual_scene.py:70`
+  (KINDS 는 늘리지 않음), `tests/test_visual_wording.py:388`, `:661` (§5.2 guard), `:694` (순위 낱말 guard),
+  `tests/test_visual_theta.py:644-653` ("--camera theta is only for --kind video360") **[read]**.
+* 단계: 문장은 이 PR, Phase 3·9 코드는 V1 후속 2, site.yaml 구조는 M1a, 조합 행은 M3-b·M4, FrameSetRecord 번호는 M5.
+
+**P10-33.** "일정 간격 (기본 0.5 s)" 과 "가장 선명한 한 장" 은 PO 문구이고, 아래 ①–⑫ 의 세부는 기본값이다 (PO 확인 Q18–Q24, Q45, Q48, Q50).
+* frozen 줄. Phase 3 의 "frame 추출 → blur / 중복 선별" (`docs/PHASE3_CONTRACT.md:29-30`, `:353-354`) 과
+  `extraction`·`selection` (`:396-397`) 은 kind video 영상 파일에서 아래 방식으로 개정되고, Phase 3 §17.9 가 표시한다. 360 의 `:367` 과 "지우지
+  않음, 빠진 프레임도 기록" (`:360`, `:403`) 은 그대로 성립한다 **[read]**. Phase 9 의 "파일이면 `--fps` 를 항상 명시, 기본 2.0"
+  (`docs/PHASE9_CONTRACT.md:1246-1251`) 과 D16 의 "selection 60/6" (`docs/PHASE9_CONTRACT.md:2105-2106`) 은 Phase 9 §12.8
+  이 표시한다. 이 문서의 §6.18 은 아래 **레코드 버전** 으로 읽는다.
+  ① 범위 (Q19): `kind=video` 이고 SOURCE 가 영상 파일인 경우다 (Phase 3 `build_frameset`·`ingest video frameset`·e2e
+    `Phase3Inputs`, `visual run --kind video`). video360 영상 파일, 디렉터리 SOURCE, image360_set 은 지금 규칙 (blur 60·dHash 6)
+    이다.
+  ② 후보 (Q48 (a)): 창 안의 모든 디코드 프레임이다 (fps 필터 없음, `-fps_mode passthrough`). 지금의 2 fps 추출에서는 0.5 s 창에 후보가 하나뿐이라 아무것도 고르지
+    않는다 **[ran]** (`probe_select` A: 24 창에 24 장, 창당 최대 1).
+  ③ ffmpeg 판 (Q45): minegs 의 ffmpeg 옵션에는 지금 최소 판이 없다 (`docs/PHASE9_CONTRACT.md:313` W18) **[read]**. `-fps_mode` 는
+    FFmpeg 5.1 에서 들어왔고, 실행 기준 WSL2 Ubuntu 22.04 (`docs/GATES.md:286`) 의 apt ffmpeg 는 4.4 계열이다 **[inferred]** (이 저장소에서
+    확인하지 않음). 로컬 ffmpeg 6.1.1 의 도움말은 `-vsync` 를 "deprecated, use -fps_mode" 로 적는다 **[ran]**. CI `visual-real` 은
+    ubuntu-24.04 다 (`.github/workflows/ci.yml:468`) **[read]**. 기본값 (PO 확인 Q45): ffmpeg 가 PATH 에 없으면 지금처럼
+    `MissingDependencyError` (exit 4) 다 (frozen `docs/PHASE3_CONTRACT.md:638`, `docs/PHASE9_CONTRACT.md:1480` V-T30)
+    **[read]**. 판 검사는 ffmpeg 가 있을 때만이고, `ffmpeg -version` 첫 줄 (Phase 9 §5.9 의 probe) 의 판이 5.1 미만이거나 그 줄에서 판을 읽지 못하면 kind
+    video 영상 파일은 exit 2 다 (메시지에 판과 요구). M1a·M6 의 runbook 에 "WSL2 의 ffmpeg ≥ 5.1" 을 적는다. 판 검사는 Phase 3 가 ffmpeg 를 직접 부를
+    때만이다. 대체 추출 (seam `Extractor`, `minegs/ingest/video/build.py:62`; `copy_extractor` `:121-138`) 은 경로만 돌려주고
+    `real_execution false` 로 기록된다 **[read]**. 대체 추출에는 판 검사가 없다. 창 방식은 대체 추출의 프레임에 seam 의 settings 키 `synthetic_fps` (대체
+    추출만 읽는 키) 의 간격으로 합성 pts 를 주고, `real_execution false` 로 기록한다. 대체 추출인데 `synthetic_fps` 가 없으면 exit 2 다 (fail closed).
+    stand-in `tests/visual_fakes.py:808-824` 가 그 키를 준다 (S6 의 이름 있는 변경, 지금의 `fps=2.0` 자리). seam 의 꼴은 그대로다.
+    `visual run` 은 대체 추출을 받은 kind video 영상 파일에 `synthetic_fps` 2.0 (지금의 `DEFAULT_FPS`) 을 넘긴다 (기본값, PO 확인 Q45;
+    지금은 `_phase3_frameset` (`minegs/visual/run.py:613-627`, RD25) 이 그 자리에 `fps=req.fps` 를 넘김 **[read]**). 그래서 대체 추출로
+    kind video 영상 파일을 돌리는 `build_visual_run` (`tests/visual_fakes.py:1766-1772`) 과 V-T51 의 자식
+    (`tests/test_visual_run_tools.py:513-515`) 은 바뀌지 않는다 **[inferred]**.
+  ④ 창 i 는 [t₀+iΔ, t₀+(i+1)Δ) 이고 t₀ 는 첫 디코드 프레임의 pts 다. stream time_base 의 정수 pts 로 계산한다 (반올림된 pts_time 이 아님). 마지막 창은
+    짧아도 창이다.
+  ⑤ PO 의 "가장 선명한 한 장" 은 지금 `blur_score` (Laplacian 분산, `minegs/ingest/video/dedup_blur.py:20-24` **[read]**) 가 가장 큰 한
+    장이고, 같으면 이른 pts 다 (Q50).
+  ⑥ blur 하한과 dHash 중복 제거는 없다 (Q20). 끈 임계값은 AD-24 관례로 기록하고 (`hamming_threshold −1`, `blur_threshold 0.0`) `method` 필드가
+    뜻을 정한다 (Q22).
+  ⑦ 디코드 프레임이 없는 창은 채우지 않고 번호를 기록한다 (거부 아님). `max_frames` 는 지금 뜻 (앞에서부터 N 장) 이다.
+  ⑧ 모든 디코드 프레임이 결정 행 (pts·창·blur·keep·사유) 이 되고, 디스크에는 창마다 한 장만 쓴다 (Q21).
+  ⑨ kind video 파일에 `--fps`·`--blur`·`--hamming` 을 주면 exit 2 다 (Phase 3 CLI·library, visual run; Q18). 옛 임계값 방식을 남기는
+    `--select` 는 두지 않는다 (Q24). `--interval-s` (기본 0.5) 는 Phase 3 CLI 의 편의 옵션이고 visual run 은 기본값을 받는다 (D16 의 꼴). Phase 10
+    의 3차 자료는 M1a·M6 의 runbook 이 `--interval-s` 없이 0.5 s 로 처리한다 (Q24). 런처 L2 는 kind video 영상 파일에 `--fps` 를 붙이지 않고 fps
+    입력란을 보이지 않는다 (Q18). Phase 9 V3 가 merge 순서와 무관하게 이렇게 만든다 (Q41, 아래 **단계 PR** 의 1‴).
+  ⑩ Δ = 0.5 s 는 PO 상수다 (합격선이 아닌 처리 상수, AD-31 의 분류; 합성 근거를 주장하지 않음). 지금의 기본 추출 2.0 fps 와 같은 간격이다
+    (`minegs/ingest/video/frames.py:15`) **[read]**. 현장 자료로 바꾸지 않는다.
+  ⑪ FrameSetRecord 1.1: `SelectionRecord.method`·`interval_s`·`windows`·`empty_windows`·`max_gap_s`,
+    `FrameDecision.pts`·`window`, `ExtractionRecord.mode`·`decoded_frames`·`time_base`. MIGRATIONS 1.0→1.1 (method
+    threshold, mode fixed_rate). migration 이 없으면 옛 WORKDIR 이 differs 가 아니라 damaged 로 분류된다
+    (`minegs/core/config.py:93-98`, `minegs/visual/run.py:464-469`) **[read]**. `FrameDecision.phash` 는 창 방식에서도 모든 디코드
+    프레임에 계산해 기록하고 선택에 쓰지 않는다 (스키마 그대로, `minegs/ingest/video/models.py:88`; 기본값, PO 확인 Q21). 그 비용은 따로 재지 않았다. dHash 는 회색
+    영상을 9×8 로 줄여 비교하므로 (`minegs/ingest/video/dedup_blur.py:27-33`) **[read]** 프레임당 Laplacian 분산보다 작고 같은 자릿수일 것이다
+    **[inferred]**.
+  ⑫ 재개: 이 개정 앞의 `--kind video` 파일 WORKDIR 은 frameset 단계가 differs (exit 2, 지우지 않음) 이고, video360·디렉터리 WORKDIR 은 done
+    그대로다.
+* 코드 (V1 후속 1). `minegs/ingest/video/` (frames: 모든 프레임 디코드를 더하고 `extract_command` 는 그대로; dedup_blur: 창 선택기를 더하고
+  `blur_score`·`dhash` 는 그대로; build·models: kind·SOURCE 별 기본을 내는 Phase 3 resolver 하나와 레코드 1.1),
+  `minegs/cli/ingest.py`, `minegs/e2e/`, `minegs/visual/run.py`, `minegs/cli/visual.py` (도움말만). e2e `Phase3Inputs` 는
+  지금 `blur_threshold 60.0`·`hamming_threshold 6` 을 언제나 넘기므로 (`minegs/e2e/models.py:129-130`) **[read]** 기본을 None 으로
+  바꿔야 ⑨ 에 걸리지 않고, 지문에 `interval_s` 를 넣는다 (Q23). `docs/ROADMAP.md:1219` 의 visual fail-closed 행 보강도 V1 후속 1 이 한다. 줄 목록은
+  §14.1.
+* 테스트. 새 것: `tests/test_phase3_interval_select.py` (창마다 최대, 동점, 30000/1001 fps 스트림 (time_base 1/30000, 프레임 길이 1001) 의
+  반열림 경계, 0 이 아닌 시작, 빈 창, max_frames, blur 60 아래인 고른 장, 왕복, 1.0 migration, `check_frameset` 의 재도출; 변이 다섯이 각각 실패),
+  `tests/test_visual_real.py` 의 새 함수 (실제 ffmpeg: 아는 선명한 프레임, 흐린 구간에서 빈 창 없음, timestamp 구멍은 빈 창, 1080p·4K 프레임당 시간),
+  `tests/test_visual_run.py` 의 새 함수 (kind video 파일 + `--fps` 는 exit 2·WORKDIR 없음, 옛 frame set 은 differs,
+  video360·image_set 은 done). 이름 있는 변경: S6 의 V1 후속 1 몫. 그 가운데 `tests/test_visual_run.py:373-377` 은
+  `Case(tmp_path, "video")` (파일 SOURCE) 에서 `--fps` 의 유한성을 단언하고, 그 검사는 지금 `minegs/visual/run.py:281-288` 에 있다
+  **[read]**. ⑨ 의 거부를 그 앞에 두면 이 단언이 깨지므로 Case 를 `"video360"` 으로 옮겨 같은 뜻을 단언한다. 지킴: V-T50 (`tests/test_visual_real.py`;
+  L·τ·τ_rot 그대로, video 의 새 숫자는 Phase 9 §12), `tests/test_phase3_gate.py:98-106`, `:462-470`, `:513-535`, `:1224-1230`,
+  `:1336-1342` (모두 video360·image_set 의 명시 또는 기본 임계값; 여기서 실패하면 범위가 샌 것이고 S6 STOP),
+  `tests/test_phase3_crop_rig.py:108-115`, `tests/phase4_scene.py:91-97`, `tests/video_survey.py`,
+  `tests/test_train_ingest_viz.py:343-349`, `tests/test_visual_trainer_input.py:143`,
+  `tests/test_visual_run.py:743-760`, `tests/test_visual_run_tools.py:221` (V-T30: ffmpeg 가 PATH 에 없으면 exit 4 그대로, ③),
+  CI smoke `.github/workflows/ci.yml:182-249`, `:371-420` **[read]**.
+* 단계: 문장은 이 PR, 코드는 V1 후속 1, 런처 줄은 Phase 9 V3 (merge 순서와 무관, ⑨ 와 아래 **단계 PR** 의 1‴), FrameSetRecord 번호는 M5.
+
+**P10-34.** 감사의 설계는 §13.7 이고 모두 기본값이다 (PO 확인 Q25–Q32).
+* frozen 줄. §1.5 M3 행의 "M3 에는 §14.1 개정이 없다" (`:190`) 는 이 개정부터 맞지 않는다 (M3-a·M3-b 몫, §14.1). AD-18 (`:1217-1249`) 과
+  §6.14 `geometry_source` (`:2001-2002`) 에는 M3-b 가 `depth_renderer {name, version}` 을 더하고 섞인 깊이 렌더러를 거부한다 (Q28). AD-22
+  (`:1322`) 와 TH31 (`:1594`) 의 ED 깊이는 그대로이고 전환 개정이 정한다 (Q29). §13.3 S5 (`:3029`) 와 S7 (`:3031`) 의 이 개정 몫은 아래 STOP 표에
+  있다.
+* 감사는 진단이고 claim 을 내지 않으며 깊이 방식을 바꾸지 않는다. 같은 minegs gsplat checkpoint·같은 view 에서 ED
+  (`minegs/eval/surface/render.py:136`, `:183`) 와 중앙 깊이를 비교한다 (§13.7).
+* 순서 (Q26). PO 문구는 "M3 전에" 감사를 넣고 "그 결과로" M3 표면 편차의 깊이를 정하라고 한다. 3차 자료 전에는 metric minegs 모델과 독립 기준이 없어서 현장 감사 (AC-14
+  (b)) 는 M3-b 뒤에야 돈다 **[inferred]**. 기본값: 감사 코드는 M3 단계의 첫 PR M3-a 이고, 합성 GPU 감사 AC-14 (a) 의 레코드는 M3-b merge 전에 §12 에
+  있으며, M3-b 는 frozen 대로 ED 로 표면 편차를 구현하고 `depth_renderer` 를 기록한다. 깊이를 바꾸기로 정하면 별도 개정이 M3-b 의 깊이를 바꾼다. 대안 (a′) 은 Q26 의
+  행에 있다.
+* 판독 (Q27) 은 §13.7 의 "판독" 이다. 깊이를 바꾸면 별도 계약 개정이 §13.7 끝 목록을 함께 고친다.
+* 코드. M3-a: `minegs/eval/surface/depth_audit.py` (새), `minegs/cli/eval_cmd.py` 의 `eval depth-audit`,
+  `docs/PHASE10_ACCEPTANCE.md` 의 AC-14 runbook. M3-b: `depth_renderer` 기록과 섞임 거부. P10-34 는 `GsplatDepthRenderer` 와
+  `known_renderer_names` (`minegs/eval/surface/render.py:87-196`, `:272-280`) 를 고치지 않는다. `render_depths` 의 저장 step
+  opt-in 은 P10-35 (RD26) 다. V1 후속의 몫은 없다: V1 은 깊이 경로를 바꾸지 않았다
+  (`git diff --stat 7eb283b aff7e5f -- minegs/eval minegs/train` 이
+  `minegs/eval/geometry/evaluate.py`·`minegs/eval/register/run.py` 만 보인다) **[ran]**.
+* 테스트. 새 것: P10-T130–P10-T135 (M3-a, CPU), P10-T140 (M3-b). 이름 있는 변경은 없다 (M3 는 등록된 renderer 를 더하지 않는다). 지킴:
+  `tests/test_depth_render.py`, `tests/test_section_volume.py`, `tests/test_phase5_compose.py`,
+  `tests/test_change_pair_g1.py`, `tests/test_change_pair_record.py`, `tests/test_change_pair_cli.py`,
+  `tests/test_change_pair_negative.py`.
+* 단계: 문장은 이 PR, 감사 코드와 CPU 테스트는 M3-a, GPU 실행은 AC-14 (PO), 전환은 나중 계약 개정 (AC-14 (b) 레코드 뒤, G2 전). Phase 7·Phase 4 에는 개정할
+  문장이 아직 없어 이 PR 은 표시 소절을 넣지 않는다 (Q31).
+
+**P10-35.** 결정 문구는 "같은 profile" 과 "15,000 과 30,000 체크포인트를 모두" 다. 아래 세부는 기본값이다 (PO 확인 Q33–Q40).
+* 읽기 (Q33). minegs 로 학습하는 모든 센서와 조합 (Matterport E57, Theta, iPhone, 360+휴대폰) 을 같은 profile 하나로 30,000 steps 학습한 run
+  하나씩에서, 그 run 의 15,000 checkpoint (파일 step 14999) 와 30,000 checkpoint (29999, 최종) 를 M3-b·M4 표에 모두 낸다. 15,000 steps 로 따로
+  학습한 run 은 이 뜻이 아니다. 학습률이 max_steps 에 맞춰 줄고 (`gsplat:examples/simple_trainer.py:558-563`) MCMC 정제가 25,000 까지 가기 때문이다
+  (`gsplat:gsplat/strategy/mcmc.py:52`) **[read]**. steps (15000, 30000) 는 계약 상수이고 CLI 옵션이 없다. 주 열은 없고 step 마다 status 를
+  따로 낸다 (Q37). 외부 자료 (K2 점군, K2 3DGS, reference cloud) 는 `step null` 이다.
+* 같은 profile (Q34). run.json `profile` 의 canonical JSON sha 와 backend 버전이 같아야 한다 (`minegs/train/runner/base.py:420`).
+  대상은 `run` 핀이 있는 모든 센서·조합이고 M3-b 와 M4 둘 다다. P10-15 (§13.2, 이름, M4 만) 보다 엄격하고 거부를 더할 뿐이다. 이름이 같고 내용이 다른 YAML 도 막는다.
+  `load_profile` 은 YAML 경로를 builtin 이름보다 먼저 받는다 (`minegs/train/profiles/__init__.py:40-47`) **[read]**. 이름은 `heavy-base`
+  이고 3차 자료 전에 고정한다. 추가 요구: `max_steps 30000`, `save_steps`·`ply_steps` ⊇ {15000, 30000}, `save_ply true`, run 에 ckpt
+  14999·29999 와 PLY 14999·29999. K2 3DGS 면제 (P10-9 (b)) 는 그대로다. CLI 기본 profile 은 light 라서 (`minegs/cli/train.py:31`)
+  **[read]** M3-b·M4 가 거부하고, AC-13 이 `--profile` 을 요구한다.
+* 레코드 (Q38). §6.14 에 `steps`, `training {profile_name, profile_sha256, backend_version}`, `by_step {"15000", "30000"}`
+  (그 아래 status·status_reasons·domain·sections·surface·coverage·repeat_pairs), step 별
+  `geometry_source {step, checkpoint {file, sha256, file_step}, surface_id, depth_renderer}` 를 둔다.
+  check_tags·tape·registration·binding 은 센서마다 한 번이다. csv 는 long 형식에 `step` 열, md 는 `15,000 | 30,000` 열이다. §6.17 은
+  models[] 를 (센서, step) 으로, masks·status 를 step 별로 두고, grid 이름은 `grid/<photo_index>_<step>.png` 다. §6.1 에서
+  `geometry: minegs_surface` 인 센서·조합은 `surface` 대신 `surfaces {"15000", "30000"}` 를 핀한다.
+* 15,000 표면 (Q36). `render_depths` 에 키워드 전용 `checkpoint_step` (run.json `checkpoints` 의 저장 step 만), DepthManifest 1.1 의
+  `checkpoint.selection`, 기본 `verify_depth_manifest(..., allow_recorded_step=False)` 를 둔다. 기존
+  `eval render-depth`·`eval surface-depth`·Phase 7 rederive·geometry claim 경로는 opt-in 하지 않으므로, "최종 checkpoint 가 아닌
+  manifest" 의 거부 (`docs/ROADMAP.md:1100`; `minegs/eval/surface/models.py:353-372` 의 `_verify_checkpoint_identity`) 와 그
+  테스트는 그대로다 **[read]**. Phase 10 의 새 명령 `minegs site surfaces SITE.yaml --sensor ID --out-root DIR` (GPU; 두 step 의 depth
+  를 렌더·융합해 surface 둘을 씀; 깊이 방식은 P10-34 를 따름) 만 opt-in 한다.
+* 코드. M1a: heavy 계열 YAML 넷 (`minegs/train/profiles/heavy*.yaml`) 에 같은 `ply_steps: [15000, 30000]` (지금 PLY 는 6999·29999
+  만 **[ran]** (`steps_argv`)), `minegs/site/load.py` 의 `artifacts.surfaces`. M3-a: `minegs/eval/surface/` 의 저장 step
+  opt-in (rederive 는 엄격 그대로). M3-b: `site surfaces`, compare-sensors 의 `by_step`·canonical profile. M4: compare-views
+  가 PLY 14999·29999 를 고르고 15,000 PLY 의 vertex 수를 `stats/train_step14999_rank0.json` 의 num_GS 와 비교한다.
+  `tests/fake_upstream/simple_trainer.py:275-286` 은 마지막 step 만 쓰므로 **[read]** G1 은 합성 run 디렉터리로 만들고 이 fixture 는 고치지
+  않는다. AD-6 (`docs/PHASE4_CONTRACT.md:358-375`) 은 ply_steps 를 고정하지 않으므로 Phase 4 표시 소절을 두지 않는다 (Q40). 줄 목록은 §14.1.
+* 테스트. 새 것: P10-T128·P10-T129 (M1a), P10-T136 (M3-a), P10-T137–P10-T139 (M3-b), P10-T144 (M4), P10-T147 (공통). 이름 있는
+  변경은 없다. 지킴: `tests/test_phase4_trainer.py:120-147` (네 heavy profile 은 두 request 만 다름; 그래서 네 YAML 에 같은 값),
+  `:166-196`, `:198-226`, `tests/test_depth_render.py:458-480` (이른 checkpoint 의 manifest 거부),
+  `tests/test_visual_profiles.py:97-101` (시각용 ply_steps) **[read]**. Phase 9 의 시각용 profile
+  (`docs/PHASE9_CONTRACT.md:1101-1124`) 은 바뀌지 않는다 (명시적 비변경).
+* 단계: 문장은 이 PR, profile YAML·SiteRecord 는 M1a (PO 가 M1a 전에 Matterport 를 학습하면 작은 별도 PR, Q39), 저장 step 경로는 M3-a,
+  surfaces·compare-sensors 는 M3-b, compare-views 는 M4, AC-13 은 M1a runbook·M6.
+
+**추가 negative test (planned).** §9 (`:2307-2443`) 의 번호를 잇는다 (마지막 P10-T124, `:2442`). 번호는 단계 순서 (M1a → M3-a → M3-b → M4 →
+공통) 이고, §9 머리의 규칙 (기대 종료 코드, traceback 없음, "규칙을 끄면" 의 변이에서 실패) 이 그대로 적용된다. 표는 계획이고 각 단계 PR 이 쓴다. P10-T2 (`:2320`),
+P10-T7 (`:2325`), P10-T18 (`:2336`), P10-T106 (`:2424`) 은 번호 그대로이고 읽기는 위 문단에 있다. V1 후속 1 이 Phase 3 는 T39, Phase 9 는
+V-T64 부터 매기고 (마지막은 T38 `docs/PHASE3_CONTRACT.md:907` 과 V-T63) **[read]**, V1 후속 2 는 V1 후속 1 의 마지막 번호 다음부터 매긴다 (단계 순서는
+기본값, PO 확인 Q41).
+
+| id | 단계 | 결정 | 테스트 | 규칙을 끄면 |
+|---|---|---|---|---|
+| P10-T125 | M1a | TH10 | crop view 하나에 균일 회전 0.45° 는 통과 (`rot_disagreement_deg.max` ≈ 0.45), 0.55° 는 exit 2 `rig_inconsistent`, 메시지에 잰 최댓값과 0.5 | 한계를 넓히거나 회전 검사를 빼면 0.55° 가 exit 0 |
+| P10-T126 | M1a | TH10 | (Q49 (a)) TH8 과 TH10 이 함께 실패하는 stand-in SfM: exit 2 메시지 하나가 TH7–TH10 의 잰 값과 한계를 모두 적음. (Q51 (a)) 통과하는 stand-in SfM 에서도 잰 값의 한 줄이 나오고, 0 검출 입력에서도 그 한 줄이 나옴 | 첫 실패에서 멈추면 TH10 값이 없어 실패; 판정을 검출 처리 뒤로 옮기면 0 검출 입력에서 그 한 줄이 없어 실패 |
+| P10-T127 | M1a (kind combined 의 반은 M1a·V1 후속 2 가운데 나중) | P10-32 | SiteRecord `combined`: components 가 sensors 안의 theta360 하나·iphone 하나가 아니거나, id 가 두 목록에서 겹치거나, role 이 measured 가 아니면 exit 2. `tags triangulate --sfm` 에 kind `combined` frame set 을 주면 exit 2 (M3-b 가 P10-T143 으로 바꾸는 이름 있는 변경). 이 kind combined 의 반은 M1a 와 V1 후속 2 가운데 나중에 merge 되는 PR 이 넣는다 (그 전에는 kind combined 가 로드되지 않아 exit 2 가 규칙 없이도 나온다. kind 는 `minegs/ingest/video/models.py:49` 의 셋이고 검증 실패는 `ContractError` 다, `minegs/core/config.py:128-129` **[read]**) | 구조 검사나 kind 검사를 빼면 exit 0 |
+| P10-T128 | M1a | P10-35 | SiteRecord `artifacts.surfaces`: `geometry: minegs_surface` 인 센서·조합은 `"15000"`·`"30000"` 두 키가 모두 있어야 하고, 다른 키나 단수 `surface` 는 exit 2 | 키 하나만 요구하면 실패 |
+| P10-T129 | M1a | P10-35 | heavy 계열 profile 넷: `max_steps 30000`, `save_steps`·`ply_steps` ⊇ {15000, 30000}, `save_ply true`; argv 에 `--ply_steps 15000 30000` (`tests/test_phase4_trainer.py` 의 새 테스트) | YAML 하나에서 `ply_steps` 를 빼면 실패 |
+| P10-T130 | M3-a | P10-34 | CPU 기준 합성기가 gsplat 1.5.3 규칙을 따름 (손으로 계산한 3-Gaussian 광선) | 포함 중단, 0.99 clamp, 1/255 의 `>=` 변이가 각각 실패 |
+| P10-T131 | M3-a | P10-34 | 중앙 깊이 규칙: Gaussian k 뒤 T 가 정확히 0.5 면 k 의 깊이, alpha < 0.5 픽셀은 NaN, 단일 Gaussian alpha ≥ 0.5 는 그 깊이 | `T_before >= 0.5` 변이가 실패 |
+| P10-T132 | M3-a | P10-34 | 합성 장면 A, B, B′, C, D (고정 seed) 가 §13.7 의 기대값 | 중앙 깊이를 ED 로 바꾸면 B 에서 실패 |
+| P10-T133 | M3-a | P10-34 | DepthAuditRecord: write-once, 입력 sha 결속 (checkpoint, dataset_hash, reference cloud), claim 없음; 두 번째 실행 exit 2; reference 가 TLS_GLOBAL 이 아니면 exit 2 | 결속을 빼면 바뀐 입력에서 exit 0 |
+| P10-T134 | M3-a | P10-34 | 감사의 중앙 깊이 경로로 쓴 depth 디렉터리는 surface 로 승격되지 않음 (`build_depth_surface` 가 모르는 renderer 이름을 거부, `minegs/eval/surface/models.py:401-408`) | 감사 이름을 `known_renderer_names` 에 넣으면 실패 |
+| P10-T135 | M3-a | P10-34 | 감사는 `render_depths` 가 거부하는 run 을 모두 거부 (단위 아닌 T_local_from_internal, 렌더 결정 옵션, pin 되지 않은 backend, checkpoint 의 pose_adjust) | 검사 하나를 빼면 실패 |
+| P10-T136 | M3-a | P10-35 | `render_depths(checkpoint_step=15000)` 는 selection `recorded_step`, file step 14999; `verify_depth_manifest` 는 기본으로 거부하고 opt-in 에서만 받음; run.checkpoints 에 없는 파일·blob step 불일치는 opt-in 에서도 거부; `eval render-depth`·`eval surface-depth`·Phase 7 rederive 는 비최종 manifest 를 그대로 거부 | 기본을 opt-in 으로 바꾸면 실패 |
+| P10-T137 | M3-b | P10-35 | 같은 profile 이름에 canonical JSON 이 다른 두 센서는 exit 2; light run 은 exit 2; Matterport run 도 검사 대상 | 이름만 비교하면 exit 0 |
+| P10-T138 | M3-b | P10-35 | `surfaces.15000` 에 29999 checkpoint 의 surface 를 핀하면 exit 2 | step 결속을 빼면 exit 0 |
+| P10-T139 | M3-b | P10-35 | `by_step` 두 블록; K2 점군은 `step null` 이고 own_domain 이 두 step 에서 같음; 한 센서가 15,000 에서만 구멍이면 15,000 undecidable·30,000 comparable 이 따로 남음; 순위 문구 없음 | status 를 하나로 합치면 실패 |
+| P10-T140 | M3-b | P10-34 | `geometry_source.depth_renderer {name, version}` 를 기록; minegs run 센서들의 depth renderer 가 다르면 exit 2 | 섞임 검사를 빼면 exit 0 |
+| P10-T141 | M3-b | P10-32 | 조합 행은 `combined []` 에만 있고 `sensors []` 에 없음; 10 m 구멍이 있는 조합 행이 공통 영역을 줄이지 않음; md 에 "360+휴대폰" 구획; 순위 문구 없음 | 조합 행을 공통 영역 계산에 넣으면 실패 |
+| P10-T142 | M3-b | P10-32 | 조합 행 결속: part 원본 digest 가 component 센서 frame set 의 원본과 다르면 exit 2; 다른 정합의 dataset 이면 거부 (AD-11) | digest 비교를 빼면 exit 0 |
+| P10-T143 | M3-b | P10-32 | combined frame set 의 `tags triangulate --sfm`: TH7 은 crop camera 에만 (휴대폰 K 는 검사 안 함), TH2 의 중심 정체는 part 별, TH8–TH10 은 crop 에만 | 휴대폰 camera 에 TH7 을 걸면 합성 combined 가 거부되어 실패 |
+| P10-T144 | M4 | P10-35 | 15,000 PLY 가 없으면 exit 2 가 step 15000 을 짚음; 15,000 PLY 의 Gaussian 수 ≠ `stats/train_step14999_rank0.json` 의 num_GS 면 exit 2; K2 3DGS 는 한 번 렌더하고 두 step 에 같은 rgb_sha256; models[] 는 (센서, step) | vertex 수 비교를 빼면 exit 0 |
+| P10-T145 | M4 | P10-32 | 조합 frame set 의 사진을 검사 사진으로 쓰면 세트 거부 (AD-21) | combined frame set 을 걷지 않으면 exit 0 |
+| P10-T146 | M4 | P10-32 | 조합 행이 component 의 `same_device_as` 를 물려받음 | 상속을 빼면 주석이 없어 실패 |
+| P10-T147 | 공통 (M3-b·M4) | P10-35 | `compare-sensors`·`compare-views` 의 `--help` 에 step 옵션이 없음; 두 step 을 언제나 냄 | step 옵션을 더하면 실패 |
+
+P10-T120 (`:2438`) 의 순위 문구 검사는 새 명령 `eval depth-audit` (M3-a) 와 `site surfaces` (M3-b) 의 모든 출력에도 건다 (frozen M1a 행 `:187`
+의 "단계 PR 마다 자기 명령에 P10-T120 을 건다").
+
+**추가 ACCEPTANCE 항목.** §10.4 (`:2616-2692`) 의 AC-11 (`:2687`) 다음 번호다. `docs/PHASE10_ACCEPTANCE.md` 에는 AC-12·AC-13·AC-15 를
+M1a 와 M6 (Q41), AC-14 를 M3-a, AC-16 을 V1 후속 2 와 M6 (Q41) 이 옮긴다. PO 문구 "실데이터·좌표를 commit 하지 않는다" 가 ACCEPTANCE 기록에도 적용된다.
+* **AC-12** (P10-31; M1a runbook, M6 (Q41) 체크리스트; 기본값, PO 확인 Q1) 인쇄 기록: 판마다 인쇄 원본, 종이 위 흰 여백 (칸), 폼보드 흰 테두리 (mm), 붙인 방향,
+  자로 잰 검은 테두리 한 변 (mm) 을 적고, 잰 변은 site.yaml `tags.side_m`·`side_m_by_id` (m, `:1655-1656`) 에 적는다. 한 촬영 안에서 family 를 섞지
+  않는다. 2차의 41h12 판은 3차 전에 뗀다.
+* **AC-13** (P10-35; M1a runbook, M6 (Q41)) 모든 센서와 조합을 같은 profile (기본값 `heavy-base`, PO 확인 Q34) 로 `--profile` 을 명시해
+  학습한다. CLI 기본 light 는 7,000 steps 라 (`minegs/cli/train.py:31`, `minegs/train/profiles/light.yaml:10`) **[read]**
+  M3-b·M4 가 거부한다. run 마다 ckpt 14999·29999 와 PLY 14999·29999 가 있는지 본다. 30,000 steps 의 시간과 GPU 메모리는 잰 값을 H1 에 사실로만 적는다.
+* **AC-14** (P10-34; M3-a runbook; 기본값, PO 확인 Q30·Q32) H-depth: GPU 감사 실행 (PO 데스크톱, 또는 PO 가 따로 승인한 RunPod). (a)
+  synthetic_staging 모델, (b) 3차 run 의 15,000·30,000 checkpoint. 자기 검사를 먼저 보고 모든 view 를 쓴다 (§13.7). 실데이터 레코드와 깊이 맵은 commit
+  하지 않고, 사실만 §12 에 적는다.
+* **AC-15** (TH10; M1a runbook, M6 (Q41); 범위는 기본값, PO 확인 Q5) H1 의 TH10 재측정: 1·2차 360 스틸을 위 "TH10" 문단의 경로로 돌려 TH7–TH10 의
+  값이나 exit 2 메시지를 적는다. minegs 밖 값 (0.4°, 0.79°; minegs 밖 값, 이 저장소에서 확인 불가) 은 다른 설정의 값으로 옆에 적는다.
+* **AC-16** (P10-32; V1 후속 2 문서, M6 (Q41); 기본값, PO 확인 Q15) iPhone 4K 원본에 `ffprobe -show_entries format_tags` 를 돌려 35 mm
+  환산 key 의 tag 줄만 H1 에 적는다 (파일은 commit 하지 않는다).
+
+**레코드 버전.** 번호는 merge 순서대로 하나씩 올린다 (기본값, PO 확인 Q17). 각 migration 은 no-op 이고 `schema_version` 기본값도 함께 올린다. 불일치는
+`minegs/core/config.py:85-98` 이 거부한다 **[read]**.
+
+| 레코드 | 지금 | 바뀜 | 단계 |
+|---|---|---|---|
+| FrameSetRecord | 1.0 (`minegs/ingest/video/models.py:148`), MIGRATIONS 없음 | 1.1 = P10-33, 1.2 = P10-32 (`parts[2]`, `camera_metadata`), 1.3 = M5 (`image360_set`, `stills`). §6.18·§1.5·AD-24·§10.3 의 M5 "1.1" (§14.1 RD8) 은 M5 가 쓸 그때의 다음 번호 (기본 1.3) 로 읽는다 | V1 후속 1, V1 후속 2, M5 |
+| SfmRecord | 1.0 (`minegs/ingest/video/sfm/models.py:69`) | 1.1: 모든 kind 의 `focal_diagnostics[]` (선택 필드), combined 의 options | V1 후속 2 |
+| VisualRunRecord | 1.0 (`minegs/visual/records.py:388`) | 1.1: `source.parts[2]` (combined). P10-33 은 이 레코드를 바꾸지 않는다 | V1 후속 2 |
+| SurfaceRecord | 1.0 (`minegs/eval/surface/models.py:60`) | 1.1: 선택 필드 `checkpoint {file, sha256, step, selection}`, 기본 None (손으로 만드는 `tests/test_surface.py:352`, `tests/test_section_volume.py:1077` 이 그대로 돈다 **[read]**) | M3-a |
+| DepthManifest | 1.0 (`minegs/eval/surface/models.py:229`) | 1.1: `checkpoint.selection` = final 또는 recorded_step (migration: final) | M3-a |
+| DepthAuditRecord | 없음 | 1.0 (새, §13.7) | M3-a |
+| SiteRecord | 계약만 (§6.1) | 1.0 을 개정한 꼴로 M1a 가 처음 구현: `combined []`, `artifacts.surfaces` | M1a |
+| TagSetRecord | 계약만 (§6.4) | 1.0 의 `rot_disagreement_deg` 에 식, 쌍별 최대 진단 | M1a |
+| SensorComparisonRecord, ViewComparisonRecord | 계약만 (§6.14, §6.17) | 1.0 을 개정한 꼴: `steps`, `training`, `by_step`, `combined []`, `depth_renderer` | M3-b, M4 |
+
+**단계 PR.** PO 문구는 구현을 "V1 후속, M1a, M3" 에 나누라고 한다. 아래 표의 M4 (P10-35 의 step 별 렌더, P10-32 의 조합 행), M5 (FrameSetRecord 번호),
+M6 (체크리스트), Phase 9 V3 (P10-33 의 런처 줄) 몫은 그 목록 밖이라 기본값이다 (PO 확인 Q41). 브랜치 이름은 frozen 규칙 (`:179-180`) 을 따른 기본값이고 (PO 확인
+Q46), M3 를 PR 둘로 나누는 것도 기본값이다 (PO 확인 Q26). 지시서 (2026-12-20, 저장소 파일 아님) §1 의 권장 순서 "#38 → #39 → 실데이터 개정 PR → M1a → M3·M4"
+와 맞는다 **[read]** (그 판 §1).
+
+| 순서 | PR (브랜치) | 내용 | 선행 |
+|---|---|---|---|
+| 0 | 이 PR `claude/contract-realdata` (문서만, PO 문구의 이름) | §13.6, §13.7, §12.7·§14.1·§14.3 의 2026-12-20 행, §14.4, Phase 3 §17.9, Phase 9 §12.8, ARCHITECTURE §14 항목 | V1 merge (`aff7e5f`) |
+| 1 | V1 후속 1 `claude/phase10-v1fu-select` | P10-33 전부 (Phase 3·e2e·visual run), FrameSetRecord 1.1, ffmpeg 판 처리 (Q45), `docs/ROADMAP.md:1219` 행 보강, Phase 3 §17·Phase 9 §12 의 구현 기록 | 0 |
+| 1′ | M1a `claude/phase10-m1a` (1 과 병행 가능) | 원래 M1a (`:187`), P10-31 의 메시지와 `site tag-sheet` 의 notes (Q4), TH10 의 식·메시지·G1 기록, SiteRecord 의 `combined` 구조·`surfaces`, triangulate 의 kind `combined` 거부 (Q47), heavy YAML 의 `ply_steps`, runbook AC-12·AC-13·AC-15 | 0 |
+| 1″ | M1b `claude/phase10-m1b` (frozen §1.5 `:188`, 바뀌지 않음) | 원래 M1b. P10-31 의 family 규칙은 M1a 의 detect 를 그대로 쓴다 | 1′ |
+| 1‴ | Phase 9 V3 (Phase 9 의 단계) | RD20 의 런처 줄 (`--kind video` 영상 파일에 `--fps` 를 붙이지 않음), combined 를 받지 않음 (RD23). Phase 9 V3 는 이 PR 뒤 언제 merge 되든 RD20 대로 만든다 (기본값, PO 확인 Q41). V1 후속 1 은 런처를 고치지 않는다. V1 후속 1 앞에서는 `visual run` 이 `--fps` 없는 영상 파일에 기본 2.0 을 넘기므로 (`minegs/visual/run.py:289`) **[read]** 어느 순서에서도 런처 줄이 돈다 **[inferred]** | 0 |
+| 2 | V1 후속 2 `claude/phase10-v1fu-combined` | 먼저 COLMAP 4.0.4 probe (S10). 통과하면 P10-32 의 Phase 3·Phase 9 전부, 초점 진단, FrameSetRecord 1.2, SfmRecord 1.1, VisualRunRecord 1.1, AC-16 문서, 그리고 M1a 가 먼저 merge 되었으면 P10-T127 의 kind combined 의 반 (Q47). 실패하면 초점 진단만 내고 combined 부분은 PO 에게 보고한다 | 1 (영상 part 가 P10-33 을 쓰고 1.2 가 1.1 위) |
+| 3 | M3-a `claude/phase10-m3a` | P10-34 감사 (CPU 기준, GPU 도우미, CLI, 레코드), P10-35 의 저장 step 경로, AC-14 runbook. M3 단계의 첫 PR 이라 S8 의 P10-T81 (`:2399`, "M3 테스트보다 먼저") 도 이 PR 이 넣는다 | 1′, 1″ (frozen §1.5 M3 행의 "M1", `:190`, `:195-196`, `:218-219`), 0 |
+| 3′ | (PO) AC-14 (a) 합성 모델 GPU 감사 | 레코드의 사실을 §12 에 적는다 | 3 |
+| 4 | M3-b `claude/phase10-m3` | 원래 M3, P10-35 (`site surfaces`, `by_step`, canonical profile), P10-34 (`depth_renderer`, 섞임 거부), P10-32 (조합 행, 결속, triangulate 의 combined 규칙) | 1′, 1″ (`:218-219`), 3, 3′, 2 (조합 부분만; 2 가 S10 이면 조합 부분은 기다린다) |
+| 5 | M4 `claude/phase10-m4` | 원래 M4, P10-35 (models 를 step 마다, 15,000 PLY 검사), P10-32 조합 행 (Q12) | 4, 1″ |
+| 6 | M2, M5, M6 | M5: image360_set (FrameSetRecord 1.3, combined 의 pano part 로도). M6: 현장 체크리스트 (AC-12–AC-16, Q2 지침), 성숙도 | frozen §1.5 대로 |
+| 7 | 깊이 방식 전환 개정 (PO 가 바꾸기로 정하면) | §13.7 끝 목록 | AC-14 (b) 레코드, G2 전 |
+
+이 소절의 글에서 접미사 없는 "M3" 는 M3-a 와 M3-b 둘 다다 (PO 문구 안의 M3 은 Q26 이 읽는다). compare-sensors 와 그 거부는 M3-b 다.
+
+학습 시점 메모: Theta·iPhone 의 metric 학습은 M1a (태그) 뒤에만 가능하다 **[inferred]**. Matterport (Phase 2) 는 지금도 학습할 수 있지만, M1a 의 YAML
+변경 전에 학습하면 15,000 PLY 가 없다 **[ran]** (`steps_argv`; Q39).
+
+**GPU·RunPod·CPU 비용과 실행 자리.** 이 개정은 CI 에 GPU 를 요구하지 않고, CI 는 CPU 만 그대로다 (아래 S7). 아래 시간·메모리는 잰 적이 없다. 이 환경에는 CUDA 가 없고
+`GsplatDepthRenderer` 는 실행된 적이 없다 (`minegs/eval/surface/render.py:20-22`) **[read]**. 실행 자리는 PO 데스크톱이 기본이고 (PO 확인
+Q32), RunPod 은 PO 가 그 실행을 따로 명시적으로 승인할 때만 쓴다. Phase 6 의 RunPod 레코드는 요율만 적고 합계를 만들지 않는다
+(`docs/PHASE6_CONTRACT.md:201-202`) **[read]**. 잰 시간과 GPU 메모리는 H1·§12 에 사실로만 적는다.
+* GPU 학습 (P10-35): run 4 개 (Matterport, Theta, iPhone, 360+휴대폰) × 30,000 steps 다. Q33 의 기본값은 15,000 을 같은 run 의 중간
+  checkpoint 로 읽어 학습을 늘리지 않고, 별도 15,000 run 이면 run 이 8 개다 **[inferred]**.
+* GPU 렌더 (P10-35): `site surfaces` (M3-b) 는 센서·조합마다 모든 view 의 depth 렌더가 2 회이고, M4 의 검사 사진 렌더도 (센서, step) 마다라 두 배다
+  **[inferred]**.
+* GPU 감사 (P10-34, AC-14): (a) 합성 모델 1 개, (b) 3차 run 4 개 × step 2 × 두 방식의 모든 view. 중앙 깊이는 index 경로를 범위 묶음으로 여러 번 부르므로
+  ED 렌더보다 느리다 **[inferred]**.
+* GPU 시각용 학습 (P10-32, data_factor {1}, Q9): 4K 휴대폰 프레임을 원래 해상도로 학습한다. 메모리 부족은 오류로 드러나고 거짓 결과가 되지 않으며, PO 의 preview 실행이
+  메모리를 기록한다 **[inferred]**.
+* CPU 프레임 채점 (P10-33, Q48 (a)): 예를 들어 4K 30 fps 190 s 영상 (190 s 는 가정한 길이, Q48 메모) 의 모든 디코드 프레임에 단일 스레드 약 32 분이다 (지금 2
+  fps 는 약 2–3 분) **[inferred]**. 잰 프레임당 시간은 1080p 64 ms, 4K 333 ms 다 **[ran]** (`probe_select`). HEVC 디코드는 재지 않았다.
+* CPU/GPU combined SfM (P10-32, exhaustive, Q8): N 장이면 N(N−1)/2 쌍 (600 장이면 약 18 만 쌍) 이고 시간은 재지 않았다 (H1 에 적음). CI
+  `visual-real` 은 작은 합성 clip 만 쓴다.
+
+**STOP (2026-12-20 추가).** §13.3 (`:3024-3032`) 의 표는 M0 기준으로 frozen 이다. 아래는 이 개정에 대한 상태다. S2–S8 은 §13.3 의 번호이고 S9·S10 은
+이 개정이 더한 번호다. 상태 어휘는 §13.3 과 같고 (닿음, 위험, 닿지 않음, 대기) **닫힘** 을 더한다. 이 개정은 §5 의 TH 값을 하나도 바꾸지 않으므로 `thresholds_id` 는
+`phase10-m0` 그대로다 (`:1549-1551`, site.yaml 의 Literal `:1652`) **[read]**.
+
+| S | 조건 | 상태 | 사실과 처리 |
+|---|---|---|---|
+| S2 | 기존 거부를 약하게 해야 한다 | 닿지 않음 | 모든 변경이 거부를 더하거나 새 명령의 opt-in 이다. P10-33 의 blur·dHash 는 fail-closed 거부가 아니라 선택 규칙이고 Phase 3 §13 의 목록 (`docs/PHASE3_CONTRACT.md:634-666`) 에 없다 **[read]**. kind video 파일의 `--fps` 거부가 더해진다. P10-35 의 저장 step 은 새 명령만 받고 `docs/ROADMAP.md:1100` 의 거부는 그대로다. P10-32 는 part 별 검사와 거부를 더하고, 지금 섞인 집합을 조용히 잘못 다룰 세 곳 (`minegs/dataset/from_sfm.py` 의 group, `minegs/ingest/video/models.py:294-309` 의 이른 return, `minegs/visual/run.py:374-386`·`:473-482` 의 전부 360 가정) 을 거부로 막는다 **[read]**. M1a 의 kind `combined` 거부를 M3-b 가 규칙으로 바꾸는 것은 이 소절이 미리 적은 변경이다 |
+| S4 | PO 의 태그가 OpenCV 가 지원하지 않는 family 다 | 닫힘 (PO 2026-12-20) | PO 의 문구 "2차 자료는 tagStandard41h12, minegs 밖에서 처리, 3차부터 tag36h11". 읽기는 위 "S4 닫힘" |
+| S5 | 임계값을 현장 데이터를 봐야만 정할 수 있다 | 위험 | 설계로 피했다. 새 수 (P10-33 의 Δ 0.5 s, P10-35 의 steps 15000·30000, §13.7 의 CPU 기대값과 GPU 자기 검사 한계) 는 TH 행이 아니라 PO 상수이거나 시험 기대값이고, 3차 자료 전에 고정해 현장 자료를 본 뒤 바꾸지 않는다. PO 가 Q48 (b) 나 Q50 (b) 로 새 수 (후보율, 다른 선명도 척도) 를 고르면 그 수도 같게 고정한다. Phase 10 의 3차 자료는 runbook 이 0.5 s 로 처리한다 (Q24). "3차 자료 처리 전" 이 붙은 PO 확인 질문은 그 전에 답을 받는다. 초점 진단은 기록만 한다. 깊이 방식은 임계값이 아니고, PO 의 판독은 G2 숫자 전에 모든 센서에 같게 한다 (Q27). TH10 의 식 (Q3) 은 M0 합성 근거의 식이라 값의 뜻을 바꾸지 않는다 |
+| S6 | 기존 테스트가 깨지고 계약이 그 변경을 적지 않았다 | 위험 | 이름 있는 변경은 아래뿐이고 단언의 뜻은 유지한다. V1 후속 1: `tests/test_visual_run.py:102-150` (seam), `:169-190`, `:373-377` (Case 를 video360 으로, 위 "P10-33"), `:389-395`, `:707-718` (fps 경우), `:794-822`, `:1332-1349` (resolver 설계에 따라 그대로일 수 있음); `tests/test_visual_run_tools.py:163`, `:183-212` (V-T28: Case 를 video360 으로 옮겨 frozen V-T28 의 단언 (`ExtractionRecord.fps` 가 넘긴 값, 기본 2.0) 을 그대로 단언; 위 "P10-33" 의 Case 이동과 같음), `:381`, `:459`, `:571`, `:831`, `:886`, `:922`, `:961`; `tests/visual_fakes.py:808-824` (`fps=2.0` 자리에 `synthetic_fps`, 위 "P10-33" ③), `:1799` (stand-in 의 판 줄을 5.1 이상으로), `:1871-1904` (stand-in 이 passthrough 와 pts 를 다룸), `:1960-1984`; `tests/visual_scene.py:21-22`, `:59` (주석만). seam 의 꼴을 바꾸면 `tests/test_visual_run_tools.py:492-516` 과 `tests/visual_fakes.py:1741-1783` 도 이름 있는 변경이다 (기본은 그대로: seam 의 꼴을 두고 visual run 이 `synthetic_fps` 를 넘긴다, 위 "P10-33" ③). V1 후속 2: `tests/test_visual_profiles.py:179-182` (DATA_FACTORS 표와 kind 목록), `tests/test_visual_cli_surface.py:58-90` (RUN_PARAMS·RUN_CHOICES·RUN_PLAIN), `tests/test_visual_records.py:118` (저장된 VisualRunRecord 의 schema "1.0"); 도우미 확장 `tests/visual_fakes.py:1806-1814` (stand-in COLMAP 의 명령 목록, 단언 변경 아님). M3-b: M1a 와 V1 후속 2 가운데 나중에 merge 되는 PR 이 넣을 "triangulate 가 kind combined 를 거부" 테스트 (P10-T127 의 둘째 문장; 파일 이름은 그 PR 이 정하고 M3-b 가 적음) 를 P10-T143 의 수용으로 바꾼다. 나중 전환 개정: `tests/test_depth_render.py:51-126`, `:215`, `tests/video_survey.py:224-250`, `tests/phase9_scene.py:204-223` (그 개정이 적음) **[read]**. 그 밖의 기존 테스트를 고쳐야 하면 STOP 이다. 특히 `tests/test_phase3_gate.py` 가 깨지면 범위가 kind video 밖으로 샌 신호다 |
+| S7 | G1 테스트에 GPU 가 필요하다 | 닿지 않음 | P10-34 의 CI 부분은 numpy 기준 합성기다 (P10-T130–P10-T135). GPU 부분은 사람 항목 AC-14 (H-depth) 이고 G1 이 아니다. P10-35 의 G1 은 합성 run 디렉터리를 쓴다 |
+| S9 (새) | P10-34 의 GPU 자기 검사가 실패한다 | 대기 (AC-14) | 감사 레코드를 쓰지 않고 멈춰 PO 에게 보고한다. 한계 (§13.7) 를 넓히지 않는다. 한계는 돌려 본 적이 없는 추론 값이다 (`minegs/eval/surface/render.py:20-22`: GPU 렌더러는 실행된 적 없음) **[read]** |
+| S10 (새) | P10-32 의 COLMAP 4.0.4 probe 가 crop K 정확과 휴대폰 초점 추정을 함께 보이지 못한다 | 대기 (V1 후속 2) | V1 후속 2 의 combined 부분은 멈추고 PO 에게 보고한다 (Phase 9 §5.4 의 global mapper 규칙은 그대로). 초점 진단 부분은 따로 갈 수 있다 |
+
+**PO 확인 (2026-12-20).** 결정이 정하지 않은 것이다. "기본값" 열이 단계 PR 이 따르는 읽기이고, PO 가 다르게 답한 질문은 그 답을 따른다. "3차 전" 은 3차 인쇄·촬영 전에, "3차
+자료 처리 전" 은 3차 자료를 처리하기 전에, "M1a 전" 은 M1a 를 구현하기 전에 답이 필요한 질문이다.
+
+| Q | 결정 | 물음 | 기본값 | 다른 선택지 |
+|---|---|---|---|---|
+| Q1 | P10-31 | 3차 전. 인쇄 원본과 흰 여백 (frozen P10-3 `:2978`·§2.4 `:616`·AC-3 `:2661-2663` 과 지시서 (2026-12-20, 저장소 파일 아님) §9 가 다름) | (ii) tag-sheet 전 임시 인쇄를 받음: AC-12 기록, 무늬 기준 번호, 종이 밖 흰 폼보드 테두리 ≥ 1 칸 (21 mm), 한 촬영에 family 하나, 2차 41h12 판은 3차 전에 뗌. 흰 보드가 아니면 (iii) | (i) P10-3·AC-3 그대로 (M1a 뒤 tag-sheet 로 인쇄, 여백 ≥ 2 칸, 168 mm 는 A3); (iii) 종이 위 흰 여백 2 칸 (A4 에서 140 mm) |
+| Q2 | P10-31 | 3차 전. 태그 경로의 360 crop 크기와 현장 거리 지침 (지시서 (2026-12-20, 저장소 파일 아님) §9 의 "정면 ±60°, 4 m 안" 과 다름) | (a) 1200 px (f = 600) 유지, 지침 "태그마다 정면 ±45°, 3 m 안에 360 위치 세 곳 이상" | (b) 측정 경로 crop 을 `--size 2048` 로 고정 (f ≈ 1024, 픽셀 약 2.9 배, SfM·학습 비용도 큼); (c) 지시서 §9 그대로 (기본 crop 에서 짧은 변 약 13 px, TH5 20 px 아래) |
+| Q3 | TH10 | TH10 식 | (a) parent 마다 CropRecord 순서의 첫 등록 crop 에 대한 최대 각 (M0 의 식), 쌍별 최대는 진단 | (b) parent 안 쌍별 최대 (최대 2 배라 TH10 을 몰래 조임); (c) parent 평균 회전에 대한 각 |
+| Q4 | P10-31 | 3차 전. `tags.side_m` 기본 0.2 m | (a) 스키마 그대로, AC-12 가 잰 값을 적게 함 | (b) M1a 로더에서 필수 (거부 추가) |
+| Q5 | TH10 | 3차 전. H1 의 TH10 재측정 범위 (S4 의 PO 문구 "2차 자료는 … minegs 밖에서 처리" 와 TH10 의 "M1a 에서 minegs 설정으로 다시 재서" 가 다른 쪽을 가리킴) | (b) 1차와 2차의 360 스틸. S4 의 문구는 2차의 태그 (41h12) 에, TH10 의 문구는 2차 360 스틸에 적용 | (a) 2차만; (c) 1차만 (2차 자료는 minegs 에 넣지 않음) |
+| Q6 | P10-32 | 조합 입력의 모양 | (a) kind `combined` 의 FrameSetRecord 하나 (`parts[2]`, `images/` 하나, SfM 하나) | (b) frame set 둘과 frameset_id 둘을 받는 SfM |
+| Q7 | P10-32 | 내부표정 | (a) combined 에만 incremental + crop camera 상수 + `ba_refine_sensor_from_rig 0`, 휴대폰 SIMPLE_PINHOLE; COLMAP 4.0.4 probe 뒤 (S10). Phase 9 §5.4 의 global 만 규칙의 개정 | (b) global + fix_intrinsics + 휴대폰 prior (초점이 정제되지 않음); (c) global 자유 내부표정 (crop K 가 흘러 TH7 거부) |
+| Q8 | P10-32 | matcher | (a) exhaustive | (b) sequential (지금 기본, `minegs/ingest/video/sfm/base.py:57` **[read]**); (c) vocab_tree (`docs/PHASE9_CONTRACT.md:1040` 이 뺌 **[read]**) |
+| Q9 | P10-32 | 시각용 data_factor 와 visual run 의 기존 kind 거부 메시지 | (a) {1}, GPU 메모리는 PO 의 preview 실행이 기록. video·video360·image_set 의 기존 거부 메시지 문자열은 바이트 그대로 두고, combined 는 자기 분기와 메시지 | (b) {2}; (c) {1} + 영상 part 의 scale_width; (d) 메시지는 기존 문자열에 combined 를 넣어 고침 (`tests/test_visual_theta.py:644-653` 같은 단언이 S6 의 이름 있는 변경이 됨) |
+| Q10 | P10-32 | dataset source | (a) `video360` (AD-24 선례) | (b) `video`; (c) 새 DatasetSource (거부 자리가 늘어남) |
+| Q11 | P10-32 | 조합 행의 자리 | (a) site.yaml 의 별도 `combined` 목록과 레코드의 `combined []`, 공통 영역·마스크는 센서 행만 | (b) kind combined 인 센서 행 |
+| Q12 | P10-32 | M4 에도 조합 행을 두는가 | (a) M3-b·M4 둘 다 | (b) M3-b 만 |
+| Q13 | P10-32 | part 원본이 센서 행의 입력과 같아야 하는가 | (a) 예, digest 로 묶음 | (b) 독립 |
+| Q14 | P10-32 | `--max-frames` 와 pano part 의 종류 | (a) combined 에서 `--max-frames` 거부, pano 는 폴더만 (M5 뒤 image360_set) | (b) part 별 적용, 360 영상도 받음 |
+| Q15 | P10-32 | `focal_diagnostics` 의 필드, AC-16 의 확인, 35 mm 값이 없는 휴대폰 영상 (재압축본 등) | 위 "P10-32" 의 필드; AC-16 은 ffprobe 의 tag 줄만 H1 에; 값이 없으면 status `no_35mm_value` 로 기록만 (거부 없음) | 필드를 줄임; AC-16 없이 V1 후속 2 의 합성 MOV 시험만 |
+| Q16 | 공통 | Phase 3 §17.9·Phase 9 §12.8 의 표시 소절을 넣는 PR | (a) 이 PR (이유는 §14.4) | (b) 단계 PR (§13.5 1 의 M0 읽기) |
+| Q17 | 공통 | FrameSetRecord 번호 | merge 순서대로: 1.1 P10-33, 1.2 P10-32, 1.3 M5 | V1 후속 1·2 를 한 PR 로 합치면 1.1 하나, M5 는 1.2 |
+| Q18 | P10-33 | 3차 자료 처리 전. `visual run --kind video` 파일의 `--fps` | (a) exit 2 | (b) `--fps F` 를 1/F 창으로 재해석; (c) 새 `--interval` |
+| Q19 | P10-33 | 3차 자료 처리 전. 범위 | (a) kind video 영상 파일만 | (b) 모든 영상 파일 (video360 포함) |
+| Q20 | P10-33 | 3차 자료 처리 전. 창 방식 안의 blur 하한·dHash | (a) 없음 | (b) 연속해 고른 장의 dHash; (c) 고른 장에 blur 60 하한 |
+| Q21 | P10-33 | 3차 자료 처리 전. 디스크 | (a) 고른 장만 쓰고 모든 디코드 프레임은 결정 행 (`phash` 도 모든 디코드 프레임에 계산해 기록하고 선택에 쓰지 않음) | (b) 모든 프레임 PNG |
+| Q22 | P10-33 | 3차 자료 처리 전. 끈 임계값의 기록 | (a) AD-24 관례 (hamming −1, blur 0.0) + `method` | (b) nullable 필드 |
+| Q23 | P10-33 | 3차 자료 처리 전. e2e `Phase3Inputs` | (a) 새 기본을 따르고 지문에 `interval_s` (한 번 stale) | (b) e2e 는 임계값 방식 고정 |
+| Q24 | P10-33 | 3차 자료 처리 전. kind video 파일에 옛 방식 (`--select threshold`) 을 남기는가, Phase 10 자료의 간격을 어떻게 지키는가 | (a) 남기지 않음 (`--interval-s` 만, Phase 3 의 편의 옵션). Phase 10 의 3차 자료는 M1a·M6 runbook 이 0.5 s 로 처리 | (b) 남김 (지시서 (2026-12-20, 저장소 파일 아님) §0.1 의 P10-33 (b) 에 가까움); (c) M3-b·M4 가 kind video frame set 의 `selection.interval_s` ≠ 0.5 를 exit 2 로 거부 |
+| Q25 | P10-34 | 중앙 깊이 구현 | A 공개 `rasterize_to_indices_in_range` + torch 축약 (GPU), D numpy (CI oracle), B 깊이 조각 (≤ 5 view 의 bracket) | C CUDA kernel fork; E 2DGS; F 새 gsplat (PINNED_GSPLAT 이 바뀜) |
+| Q26 | P10-34 | 감사 코드의 자리와 시기 (PO 문구 "M3 전에 … 그 결과로 … 정한다": 기본값은 감사를 M3 단계의 첫 PR 로 두고 M3-b 를 ED 로 먼저 구현하며, 깊이 결정은 AC-14 (b) 뒤의 별도 개정이다. (a′) 가 문구에 더 가깝다) | (a) M3 단계의 첫 PR M3-a (M3-b 보다 먼저 merge), AC-14 (a) 의 레코드는 M3-b merge 전, 현장 감사는 G2 숫자 전 | (a′) PO 가 AC-14 (a) 만 보고 M3-b 전에 깊이를 정함; (b) M3 PR 의 첫 작업 묶음; (c) 현장 감사만 |
+| Q27 | P10-34 | 3차 자료 처리 전. 깊이 전환의 판단 | (a) PO 가 레코드를 읽음 (수치 규칙 없음). 볼 지표·집계를 현장 감사 전에 §12 에 적고, 모든 센서에 같게 | (b) 사전 수치 규칙 (현장 자료로 정할 임계값이 됨, S5); (c) 방향 규칙 |
+| Q28 | P10-34 | M3-b 가 `depth_renderer` 를 기록하고 섞인 방식을 지금 거부하는가 | 예 | 아니오 |
+| Q29 | P10-34 | M4 τ_mis 의 깊이 | (c) 전환 개정이 정함. M4 는 frozen 대로 ED, 0.25 px 그대로 | 없음 (확인만) |
+| Q30 | P10-34 | 감사의 checkpoint | (a) P10-35 의 15,000·30,000 | (b) 최종만 |
+| Q31 | P10-34 | Phase 7·Phase 4 에 미리 표시하는가 | (a) 하지 않음 (개정할 문장이 아직 없음) | (b) "대기 개정" 표시 |
+| Q32 | P10-34 | GPU 실행 자리 | (a) PO 데스크톱 | (b) RunPod (비용; PO 가 그 실행을 따로 승인할 때만) |
+| Q33 | P10-35 | PO 문구 "15,000 과 30,000 체크포인트" 의 15,000 의 뜻 | (a) 30,000 steps run 하나의 중간 checkpoint (파일 step 14999) | (b) max_steps 15000 인 별도 run (학습이 두 배) |
+| Q34 | P10-35 | 3차 자료 처리 전. 같은 profile 의 이름 | (a) 계약에 `heavy-base` 를 적음 | (b) 같음만 요구; 다른 builtin (depth profile 은 센서 kind 마다 supervision 출처가 다름, `minegs/train/supervision/build.py:384-387` **[read]**) |
+| Q35 | P10-35 | 15,000 PLY | (a) heavy YAML 넷에 `ply_steps` | (b) 새 builtin; (c) M4 가 ckpt 를 렌더 |
+| Q36 | P10-35 | 15,000 표면 | (a) 새 `site surfaces` + opt-in 저장 step | (b) `eval render-depth --checkpoint-step` (`docs/ROADMAP.md:1100` 의 거부를 좁힘, S2); (c) 별도 15,000 run |
+| Q37 | P10-35 | 3차 자료 처리 전. 주 step (지시서 (2026-12-20, 저장소 파일 아님) §0.1 의 P10-35 추천 "어느 쪽을 볼지는 현장 자료 전에 정한다" 는 PO 결정 문구에 없다. (b) 가 그 추천이다) | (a) 없음, step 마다 status | (b) 사전 지정 (3차 자료 전에 이 소절에 적음) |
+| Q38 | P10-35 | 레코드 모양 | `by_step` 열 둘인 레코드 하나 | `--step` 별 레코드 둘 |
+| Q39 | P10-35 | profile 변경의 단계 | (a) M1a. PO 가 M1a 전에 학습하면 작은 별도 PR | 없음 (조건 확인) |
+| Q40 | P10-35 | heavy YAML 변경의 Phase 4 표시 | (a) 두지 않음 (AD-6 `docs/PHASE4_CONTRACT.md:358-375` 는 ply_steps 를 고정하지 않음 **[read]**) | (b) Phase 4 §14.6 표시 |
+| Q41 | 순서 | 단계 순서와 M4·M5·M6·Phase 9 V3 몫 | 위 **단계 PR** 표의 순서와 몫 (M3-a 도 frozen §1.5 대로 M1b 뒤). Phase 9 V3 는 merge 순서와 무관하게 RD20 대로 런처 줄을 만들고 V1 후속 1 은 런처를 고치지 않음. 테스트 번호는 V1 후속 1 다음 V1 후속 2 | V1 후속 1 → V1 후속 2 → M1a (조합의 M1a 몫을 M1a 에); V3 가 먼저 merge 되면 V1 후속 1 이 런처 줄을 고침 (그러면 V3 의 런처 테스트가 S6 의 이름 있는 변경이 됨) |
+| Q42 | 문서 | ROADMAP | (a) 고치지 않음 (Phase 10 상태 "계약 frozen (M0), NOT IMPLEMENTED" 는 그대로 참, `docs/ROADMAP.md:36` **[read]**) | (b) Phase 10 행의 "다음 순서" 를 새 순서로 |
+| Q43 | 문서 | 새 test·AC 를 이 소절에 정의 | 예 (§9·§10.4 의 frozen 표는 그대로) | §9·§10.4 표 끝에 행을 더함 |
+| Q44 | 문서 | §14.1·§14.3 에 더하는 방식 | 날짜 구분 행 (base `aff7e5f` 를 그 행에 적음), 다른 문서에 넣는 곳은 새 §14.4 | 새 §14.5 표; §14.2 에 행 추가 |
+| Q45 | P10-33 | 3차 자료 처리 전. ffmpeg 판 (`-fps_mode` 는 5.1 부터) 과 대체 추출 | (a) ffmpeg 가 PATH 에 없으면 지금처럼 `MissingDependencyError` (exit 4). 있으면 Phase 3 가 ffmpeg 를 직접 부를 때 `ffmpeg -version` 첫 줄의 판이 5.1 미만이거나 그 줄에서 판을 못 읽으면 kind video 영상 파일을 exit 2, runbook 에 "ffmpeg ≥ 5.1". 대체 추출은 판 검사 없이 settings 키 `synthetic_fps` 간격의 합성 pts 와 `real_execution false`, 그 키가 없으면 exit 2. `visual run` 은 대체 추출을 받은 kind video 영상 파일에 `synthetic_fps` 2.0 (지금의 `DEFAULT_FPS`) 을 넘김 | (b) 5.1 미만에서 `-vsync passthrough` (4.4 에서 돌린 근거 없음); (c) 언제나 `-vsync passthrough` |
+| Q48 | P10-33 | 3차 자료 처리 전. 창의 후보 프레임 | (a) 창 안의 모든 디코드 프레임 (PO 문구를 글자 그대로 읽음; Q45 가 필요) | (b) 고정 후보율 N fps (예: 10 fps 면 0.5 s 창당 후보 5) 를 지금의 ffmpeg `fps=` 필터로: 채점 약 1/3, ffmpeg ≥ 5.1 불필요, 대신 고른 장은 표본 후보 가운데 선명한 장이고 모든 프레임 가운데가 아님 |
+| Q46 | 순서 | 단계 PR 의 브랜치 이름 | (a) frozen 규칙 (`:179-180`) 대로 `claude/phase10-<단계>` (`claude/phase10-v1fu-select`, `claude/phase10-v1fu-combined`, `claude/phase10-m3a`, `claude/phase10-m3`) | (b) PO 가 예외로 `claude/phase3-frame-select`·`claude/phase3-combined` 를 정함 (crop-rig 선례) |
+| Q47 | P10-32 | M1a 의 triangulate 가 kind `combined` 를 만나면 | (a) exit 2 로 거부하고 M3-b 가 P10-T143 규칙으로 바꿈 | (b) combined 규칙을 M1a 에 넣음 (M1a 가 V1 후속 2 에 묶임) |
+| Q49 | TH10 | 360 전제 거부 메시지의 내용 | (a) TH7–TH10 의 잰 값과 한계를 모두 적음 (첫 실패만이 아님; P10-T126) | (b) 첫 실패만 적고 값은 진단 파일에 |
+| Q50 | P10-33 | 3차 자료 처리 전. PO 의 "가장 선명한" 의 척도와 동점 | (a) 지금 `blur_score` (Laplacian 분산) 최대, 같으면 이른 pts | (b) 다른 척도 (새 수가 생기면 3차 자료 처리 전에 고정) |
+| Q51 | TH10 | M1a 전. H1 재측정의 경로, 360 전제 판정 (TH7–TH10) 과 검출 처리의 순서, 그리고 0 검출 입력에서도 잰 값을 내는가 (TH10 의 PO 문구 "M1a 에서 minegs 설정으로 다시 재서 H1 에 기록한다", AC-15) | (a) 경로는 Phase 3 CLI: `ingest video frameset --kind video360 --hamming -1` (파노라마 폴더, 기본 링, Theta preset convention) → `ingest video sfm --fix-intrinsics` → `ingest tags triangulate --sfm`. M1a 의 `ingest tags triangulate --sfm` 은 360 전제 판정을 검출 처리보다 먼저 돌리고, 잰 값 (TH10 p50·p95·max 와 TH7–TH9) 을 통과·거부와 무관하게 화면에 한 줄로 낸다. 0 검출 (1차는 태그 없음, 2차는 41h12 판) 로 뒤에서 exit 2 가 되어도 H1 이 값을 적는다 (P10-T126) | (b) M1a 가 정해 runbook 에 적음; (c) 360 전제만 재는 진단 옵션 |
+
+Q48 은 Q45 와 묶어 Q45 다음에 둔다. Q48 메모. (a) 의 비용은 4K 30 fps 190 s 영상에 단일 스레드 약 32 분이다 **[inferred]** (잰 333 ms/프레임
+**[ran]**). (b) 의 10 fps 는 그 약 1/3 이다 **[inferred]**. 지시서 (2026-12-20, 저장소 파일 아님) §0.1 #5 의 379 장 (minegs 밖 값, 이 저장소에서
+확인 불가) 은 약 190 s 영상의 2 fps 추출 수와 맞는다 **[inferred]**. 2 fps 에서는 0.5 s 창에 후보가 하나뿐이므로 (`probe_select` A **[ran]**), minegs
+밖의 처리는 2 fps 보다 촘촘한 후보를 썼을 것이다 **[inferred]**.
+
+### 13.7 P10-34 깊이 감사 설계
+
+§13.6 의 P10-34 기본값 (PO 확인 Q25–Q32) 의 설계다. 감사는 진단이고 claim 을 내지 않으며 깊이 방식을 바꾸지 않는다. 줄은 base `aff7e5f` 이고, `gsplat/...`
+줄은 pin 된 gsplat 1.5.3 의 py3-none-any wheel (Python 과 CUDA 소스를 담음) 의 줄이다.
+
+**정의.**
+* ED 는 gsplat `render_mode "ED"` 의 Σ αᵢTᵢzᵢ / max(1−T, 1e-10) 이고, zᵢ 는 Gaussian 중심의 camera-z 다
+  (`gsplat/cuda/csrc/ProjectionEWA3DGSFused.cu:205`, `gsplat/rendering.py:760-766`) **[read]**. minegs 의
+  `GsplatDepthRenderer` 가 이것을 쓴다 (`minegs/eval/surface/render.py:136`, `:183`) **[read]**.
+* 중앙 깊이는 앞에서 뒤로 누적 불투명도가 처음 0.5 에 닿는 Gaussian 의 중심 camera-z 다. gsplat 1.5.3 의 2DGS 규칙 ("앞의 T 가 0.5 보다 큰 마지막 Gaussian",
+  `gsplat/cuda/csrc/RasterizeToPixels2DGSFwd.cu:402-405`) 을 그대로 쓴다 **[read]**. 3DGS `rasterization()` 에는 중앙 모드가 없다
+  (`gsplat/rendering.py:51`) **[read]**. alpha < 0.5 픽셀은 NaN 이다 (minegs 의 `DEFAULT_MIN_ALPHA = 0.5`,
+  `minegs/eval/surface/render.py:52` **[read]**).
+
+**(i) CPU 합성 (CI, M3-a).** numpy 기준 합성기가 gsplat 1.5.3 규칙을 따른다: α = min(0.999, ·), α < 1/255 는 건너뜀, T·(1−α) ≤ 1e-4 에서
+배타적 중단, 깊이는 중심 camera-z (`gsplat/cuda/csrc/RasterizeToPixels3DGSFwd.cu:148`, `:149`, `:154`) **[read]**. C0 감사 A6 의
+stand-in 은 alpha clamp 0.99 라 (§2.6 의 #12) **[read]** 그대로 쓰지 않는다. 장면 다섯 (고정 seed): A 얇은 벽, B 반투명 floater (floater 만의
+누적 불투명도 < 0.5), B′ 일부 픽셀에서 floater 가 0.5 를 넘음, C 두꺼운 벽, D 기운 벽. 기대값은 합성 근거이고 이 개정에서 고정한다 (probe `ed_vs_median`,
+`oblique` **[ran]**). 테스트는 P10-T130–P10-T135 다.
+
+| 장면 | 기대값 (상대오차 중앙값) | probe |
+|---|---|---|
+| A | ED·중앙 둘 다 ≤ 0.01 % | 0.00 % / 0.00 % |
+| B | ED ≥ 10 %, 중앙 ≤ 0.1 % | 13.38 % / 0.00 % |
+| B′ | 중앙 깊이의 실패 비율 = floater α > 0.5 인 픽셀 비율 ± 1 %p | 41.4 % = 41.4 % |
+| C | 둘 다 ≤ 1 % | 0.59 % / 0.40 % |
+| D | 두 방식 차의 중앙값 ≤ 0.5 % | 70° 에서 2.00 % / 2.35 % (중심 camera-z 치우침을 함께 가짐) |
+
+중앙 깊이가 고르게 낫지는 않다. B″ (floater 만으로 0.5 를 넘는 B 의 변형, 300 × 0.20) 에서는 중앙 67 % 대 ED 50 % 였다 **[ran]** (`ed_vs_median`). 그래서
+감사는 한 값이 아니라 분포와 floater 가 0.5 를 넘는 비율을 낸다.
+
+**(ii) GPU (AC-14, H-depth).**
+* 대상: (a) `minegs/core/synthetic_staging.py` 의 합성 장면으로 학습한 minegs gsplat 모델 (정답을 알고 현장 자료가 없어 3차 전·M3-b merge 전에 돌 수
+  있다 **[inferred]**), (b) 3차 촬영 minegs run 의 15,000·30,000 checkpoint (P10-35) 와 K2·Matterport reference (TLS_GLOBAL,
+  M3 와 같은 datum 결속). (b) 는 G2 비교 숫자를 읽기 전에 돈다.
+* 모든 dataset view 를 두 방식으로 렌더한다 (자료를 본 뒤 view 를 고르지 않는다). ED 는 기존 `GsplatDepthRenderer`, 중앙은 아래 구현 경로다.
+* 자기 검사 (유효성이고 판정 기준이 아님): 중앙 경로의 표본으로 다시 잰 ED·alpha 가 rasterization 의 ED·alpha 와 같아야 한다. 한계는 모든 kept 픽셀에서 ED 상대 차 ≤
+  1e-4, alpha 절대 차 ≤ 1e-5 다 **[inferred]** (돌려 본 적 없음). 실패하면 S9 다 (§13.6).
+* 잴 것 (두 방식 모두, 같은 stride 로 역투영해 TLS_GLOBAL 로): (1) TH28 의 표면 지표 (`compare_clouds`), (2) TH21·TH22 의 단면 지표 (|dr|
+  중앙값·p95, 부호 평균, 면적 오차) 와 ∫A ds 의 reference 대비 차, (3) view 별 깊이 오차 (reference 를 각 view 에 z-buffer), (4) |ED − 중앙|/중앙
+  의 분포, 중앙 < 0.95·ED 인 kept 픽셀 비율, floater 가 0.5 를 넘는 영역의 비율. 선택: ≤ 5 view 에 깊이 조각 bracket (독립 검사).
+* 레코드: `depth_audit.json` (DepthAuditRecord 1.0) 을 `<out-root>/depth_audit_<id>/` 에 write-once 로 쓴다 (AD-14). 필드는
+  `run {run_id, dataset_id, dataset_hash, backend, profile, checkpoint {file, sha256, step}}`,
+  `renderers {ed, median {rule, min_alpha}}`, `self_check`, `reference {cloud_sha256, frame, producer_record_sha256}`,
+  `T_tls_from_local`, `grid`, `per_mode {ed, median}` (surface, sections, volume, per_view), `ed_minus_median`, (a) 이면
+  `synthetic {scene_id, seeds}`, `execution {host, gpu, real_gpu_evidence}`, §6.0 의 공통 필드다. `claim` 은 없다. 실데이터 레코드와 깊이
+  맵은 commit 하지 않는다.
+* 명령: `minegs eval depth-audit RUN_DIR DATASET_DIR --reference REF.ply --out-root DIR` (M3-a). reference 는 TLS_GLOBAL
+  만 받고 (§8.6), Phase 9 §15.1 의 런처 허용 목록에 넣지 않는다.
+
+**구현 경로 (기본값, PO 확인 Q25).** GPU 는 pin 된 gsplat 1.5.3 의 공개 `rasterize_to_indices_in_range` (`gsplat/__init__.py:15`) 를
+범위 묶음으로 부르고 torch 로 줄인다. 그 kernel 은 같은 clamp·건너뜀·중단을 쓴다 (`gsplat/cuda/csrc/RasterizeToIndices3DGS.cu:141-163`)
+**[read]**. `gsplat.accumulate` 는 nerfacc 가 필요하고 (`gsplat/cuda/_torch_impl.py:556-559`) train extra 에 nerfacc 가 없어
+(`pyproject.toml:43`) 쓰지 않는다 **[read]**. CPU 는 numpy 기준이 CI 의 oracle 이다. 감사 경로의 이름은 `known_renderer_names`
+(`minegs/eval/surface/render.py:272-280`) 에 넣지 않으므로 surface 로 승격되지 않는다. manifest 검증은 renderer 의 이름·판만 본다
+(`minegs/eval/surface/models.py:386-432`) **[read]**. `PINNED_GSPLAT` 은 그대로다.
+
+**판독 (기본값, PO 확인 Q27).** 새 수치 기준을 두지 않고 PO 가 레코드를 보고 정한다. 현장 감사 (b) 의 레코드는 센서별 TH28 표면 지표를 두 깊이 방식으로 담으므로, 그 자체가 G2 비교
+숫자의 일부다 **[inferred]**. 그래서 PO 는 (b) 를 돌리기 전에 볼 지표와 집계를 §12 에 적고, 정한 깊이는 모든 센서에 같게 쓰며, 두 방식의 결과는 둘 다 레코드에 남는다.
+
+**깊이 방식 전환 개정이 한꺼번에 고칠 곳.** 지금은 고치지 않는다. PO 가 AC-14 (b) 의 레코드를 보고 바꾸기로 정하면, G2 전의 별도 계약 개정이 아래를 함께 고친다.
+* 새 renderer 이름 (예: `gsplat-median`) 을 `known_renderer_names`·`pinned_renderer_version` 에 넣고 `get_depth_renderer` 의
+  기본을 정한다 (`minegs/eval/surface/render.py:236-243`, `:272-280`, `:283-291`). 새 이름이 필요한 것은 manifest 검증이 설정을 보지 않기 때문이다.
+* Phase 10 AD-18·§6.14 (M3 표면·단면·커버리지의 깊이). M4 TH31 의 깊이가 따를지 (0.25 px 그대로).
+* Phase 7 §4.3·§5.8 (`docs/PHASE7_CONTRACT.md:420-427`, `:815-816`): 깊이 렌더러를 method identity 에 넣고 방식이 다른 두 epoch 를
+  거부한다. 지금 `minegs/eval/change/pair.py:437-443` 의 `_METHOD_FIELDS` 에는 renderer 가 없다 **[read]**.
+* Phase 1C 체적 (`docs/ARCHITECTURE.md:375-401`), compare-runs·compare-paths·compare-execution, Phase 5 chunk compose 의
+  섞인 방식 거부.
+* Phase 4 #14 (`docs/PHASE4_CONTRACT.md:219-221`; 학습 항은 ED 그대로) 의 표시, `docs/ROADMAP.md:493`·`README.md:400` 을 적는
+  ARCHITECTURE §14 항목.
+* 이름 있는 테스트 변경 (S6): `tests/test_depth_render.py:51-126`, `:215`, `tests/video_survey.py:224-250`,
+  `tests/phase9_scene.py:204-223`.
+* 표시 소절의 자리: Phase 7 §12 의 §12.6 뒤 (`docs/PHASE7_CONTRACT.md:3178` 앞), Phase 4 §14 의 §14.5 뒤 (파일 끝
+  `docs/PHASE4_CONTRACT.md:754`).
+
+바꾸지 않기로 정하면 레코드와 PO 의 결정을 이 문서의 §12 와 ARCHITECTURE §14 에 적는다.
+
 ## 14. 기존 계약 개정 목록
 
 ### 14.1 개정 표
@@ -3181,6 +3763,38 @@ PO 에게 묻는 것, 남은 위험, 미룬 것이다. 각 단계 PR 은 그 단
 | `docs/ARCHITECTURE.md` §14 (534 행 뒤, 535 행 "보류 — GLUEMAP" 앞) | 마지막 항목: Phase 9 freeze | 항목 하나 (§14.2) | M0 |
 | `docs/ROADMAP.md` 상태 표 (35 행 Phase 9 뒤) | Phase 10 행 없음 | 행 하나 (§14.2) | M0 |
 | 지시서 (저장소 파일 아님). 요약: §0 "360 스틸 입력 없음", §3 P10-11 "2.0 px" 등 임계값, §4 `--e57-panos`·known_target 명령, §6 grid·bootstrap·입력, §7 "태그 4 장 미만", §8 M5 명령, §2 `.partial → rename`·FORBIDDEN | 지시서 문장 그대로 | 지시서는 고치지 않는다. 계약이 다르게 정한 지시서 문장의 전체 목록은 §4 의 이탈 표 D1–D30 이다 (D 행이 없는 것은 §1.6) | M0 |
+| **2026-12-20 실데이터 개정 (P10-31–P10-35). 아래 행의 인용은 base `aff7e5f`** | 효력은 PO 가 `claude/contract-realdata` 를 merge 한 때부터다. "지금" 열은 "대상" 열의 줄을 base `aff7e5f` 에서 읽은 것이다 **[read]** | 규칙은 §13.6 의 결정별 문단에 있고 이 행들은 가리키기만 한다. 행 번호는 RD1–RD31 이다 ("RD" 는 2026-12-20 실데이터 개정의 행이고, Phase 9 §14 의 R1–R20 과 다른 번호다). §13.6·§14.1·§12.7·§14.3·§14.4, Phase 3 §17.9, Phase 9 §12.8 이 이 번호를 쓴다 | 단계 이름은 §13.6 의 **단계 PR** 표 |
+| RD1. `:616` (§2.4 의 P10-3 요약), `:621-622` (§2.4 S4), `:2207` (§8.2), `:2320` (P10-T2), `:2623-2626` (§10.4 1·2), `:2661-2663` (AC-3), `:2978` (P10-3), `:2979` (P10-4), `:3028` (§13.3 S4), `:3040-3041` (§13.4), `:1655`·`:1764-1777` (`tags.side_m`, TagSheetRecord) | S4 대기, 인쇄는 `site tag-sheet` 만 (흰 여백 ≥ 2 칸), 거리 문장은 Theta 의 4–5 m | 줄은 고치지 않는다. S4 닫힘과 읽기는 §13.6 의 "S4 닫힘"·"P10-31 과 S4" 문단 (AC-12, Q1·Q2·Q4; P10-3 의 읽기는 Q1). family 규칙·값·스키마 그대로 | 이 PR (문장) / M1a (메시지) / M6 (체크리스트) |
+| RD2. `:1573` (TH10), `:1792-1793` (§6.4), `:2213-2215` (§8.2), `:2454` (§10.1 H1), `:2498-2501` (G1-M1a-360-real) | 값 ≤ 0.5°, 식 없음, 거부 메시지 규정 없음 | 값 그대로. 식 (Q3), 쌍별 최대 진단, TH7–TH10 의 잰 값을 담은 거부 메시지 (Q49), AC-15 (Q5), H1 경로와 판정 순서·0 검출의 값 한 줄 (Q51), G1 기록은 §13.6 의 "TH10" 문단 | M1a (H1 기록은 M1a runbook·M6) |
+| RD3. `:1683`, `:1695-1696`, `:1710-1711`, `:1733-1734` (§6.1) | 센서 행만, `surface` 하나 | `combined []` 목록 (구조 검사 M1a, 결속 M3-b) 과 `artifacts.surfaces {"15000", "30000"}`: §13.6 의 "P10-32"·"P10-35" 문단, P10-T127·P10-T128 | M1a / M3-b |
+| RD4. `:1565` (TH2), `:1570-1573` (TH7–TH10) | kind 별 규칙 | combined frame set 은 M1a 에서 exit 2 (Q47), M3-b 부터 중심 정체는 part 별·TH7–TH10 은 crop 에만 (P10-T143). 값 그대로 | M1a / M3-b |
+| RD5. `:1108-1119` (AD-11), `:1285-1307` (AD-21), `:1680` (`check_camera`) | 센서 행만 | 조합 행의 digest 결속, 검사 사진 분리, `same_device_as` 상속: §13.6 의 "P10-32" 문단, P10-T142·P10-T145·P10-T146 | M3-b / M4 |
+| RD6. `:1977-2031` (§6.14, `geometry_source` `:2001-2002`), `:1217-1249` (AD-18) | step 없음, `depth_source` 만 | `steps`·`training`·`by_step`, step 별 `geometry_source` 와 `depth_renderer`, `combined []`: §13.6 의 "P10-35"·"P10-34"·"P10-32" 문단 | M3-b |
+| RD7. `:2088-2127` (§6.17) | step 없음 | `steps`·`training`, (센서, step) 의 models[], step 별 masks·status, grid 이름, `combined []`: §13.6 의 "P10-35" 문단 | M4 |
+| RD8. `:2128-2142` (§6.18), `:192` (§1.5 M5 행), `:1351` (AD-24), `:2608` (§10.3), 이 표의 `:3160`·`:3162` | FrameSetRecord 1.1 과 `--hamming` 기본 None 은 M5 몫 | 번호는 §13.6 의 "레코드 버전" (1.1 P10-33, 1.2 P10-32, M5 는 다음 번호; Q17). `--hamming` None 규칙은 kind video 영상 파일의 창 방식 (`--hamming` 을 주면 exit 2, §13.6 의 "P10-33" ⑨) 과 함께 읽는다 | 이 PR (문장) / V1 후속 1·2 / M5 |
+| RD9. `:2998` (P10-15), `:2292` (§8.7), `:2424` (P10-T106), `:741` (§2.6), `:2255-2275` (§8.6) | profile 이름 일치, M4 만 | canonical profile sha 와 backend, M3-b·M4 둘 다, step 산출물 요구: §13.6 의 "P10-35" 문단, P10-T137 | M3-b / M4 |
+| RD10. `:2164`, `:2167` (§7.1) | step 옵션 없음 | step 옵션을 더하지 않고 두 step 을 언제나 낸다 (P10-T147). 새 명령 `eval depth-audit` (§13.7) 과 `site surfaces` (§13.6 의 "P10-35") | M3-a / M3-b / M4 |
+| RD11. `:190` (§1.5 M3 행) | "M3 에는 §14.1 개정이 없다" | 이 개정부터 맞지 않는다: RD3–RD6, RD9, RD10, RD26, RD30 에 M3 (M3-a·M3-b) 몫이 있다. 줄은 고치지 않는다 | 이 PR (문장) |
+| RD12. `:2307-2443` (§9, 번호 규칙 `:2311-2312`) | P10-T124 까지 | P10-T125–P10-T147 은 §13.6 의 "추가 negative test (planned)" 표 (Q43) | 이 PR (정의) / 각 단계 PR (테스트) |
+| RD13. `:2616-2692` (§10.4) | AC-11 까지 | AC-12–AC-16 은 §13.6 의 "추가 ACCEPTANCE 항목" (Q43) | 이 PR (정의) / M1a·M3-a·V1 후속 2·M6 (ACCEPTANCE 문서) |
+| RD14. `:3024-3032` (§13.3) | S0–S8 (M0 기준) | 이 개정의 상태와 새 S9·S10 은 §13.6 의 "STOP (2026-12-20 추가)" 표 | 이 PR |
+| RD15. `docs/PHASE3_CONTRACT.md:29-30`, `:353-354`, `:396-397` | 고정 fps 추출 뒤 blur·중복 선별 | §13.6 의 "P10-33" 문단 (kind video 영상 파일만). 표시는 Phase 3 §17.9 | V1 후속 1 |
+| RD16. `docs/PHASE3_CONTRACT.md:347`, `:359`, `:394-395`, `:403-404` | 입력 하나, 카메라 하나, kind 셋 | §13.6 의 "P10-32" 문단 (kind `combined`, part 둘). 기존 세 kind 그대로. 표시는 Phase 3 §17.9 | V1 후속 2 |
+| RD17. `docs/PHASE3_CONTRACT.md:416-417` | options 와 카메라 요약만 | SfmRecord 1.1 의 `focal_diagnostics[]` (진단만) 와 combined 의 options (§13.6 의 "P10-32"). 표시는 Phase 3 §17.9 | V1 후속 2 |
+| RD18. `docs/PHASE3_CONTRACT.md:501`, `:522-524` | source 하나, kind 별 group 종류 | combined 의 source `video360`, group 은 part 마다, group 없는 이미지는 거부 (§13.6 의 "P10-32"). 표시는 Phase 3 §17.9 | V1 후속 2 |
+| RD19. `docs/PHASE9_CONTRACT.md:1246-1251`, `:1327`, `:1347-1348`, `:2105-2106` (D16), `:1887-1889` (§12.2), `:625`, `:688`, `:2856` (O-8) | 영상 파일이면 `--fps` 명시 (기본 2.0), 비교에 60/6 | §13.6 의 "P10-33" 문단 (③, ⑨, ⑪, ⑫). 표시는 Phase 9 §12.8 | V1 후속 1 |
+| RD20. `docs/PHASE9_CONTRACT.md:3058` (§15.1 L2), `:3096` (§15.2 fps 행), `:1185-1187` (§5.8) | 런처 L2 는 영상 파일에 `--fps` | §13.6 의 "P10-33" ⑨ (kind video 영상 파일에는 `--fps` 를 붙이지 않고 fps 입력란을 보이지 않는다, Q18). 표시는 Phase 9 §12.8 | Phase 9 V3 (merge 순서와 무관, Q41; §13.6 단계 PR 표의 1‴) |
+| RD21. `docs/PHASE9_CONTRACT.md:588`, `:599-600`, `:622-641`, `:972`, `:1019-1040`, `:1064-1065`, `:1115-1123`, `:1294-1296`, `:1308-1309`, `:1321-1333`, `:1439` | 입력 하나, mapper 는 global, data_factor 는 kind 별 | §13.6 의 "P10-32" 문단 (visual run, 카메라·SfM). 표시는 Phase 9 §12.8 | V1 후속 2 |
+| RD22. `docs/PHASE9_CONTRACT.md:1338`, `:2826` (#18), `:132-134` (§1 non-goal, 인용) | Phase 3 함수를 바꾸지 않고 부름 | 그대로 참이다 (개정된 Phase 3 함수를 그대로 부른다). Phase 9 §12.8 이 적는다 | 개정 없음 (인용) |
+| RD23. `docs/PHASE9_CONTRACT.md:3094` (§15.2 입력 종류), `:1101-1124` (§5.7) | kind 셋, 시각용 profile | 고치지 않는다: 런처는 combined 를 받지 않고, 시각용 profile 은 P10-35 밖이다. Phase 9 §12.8 이 적는다 | 명시적 비변경 |
+| RD24. `minegs/ingest/video/frames.py:12-31`; `minegs/ingest/video/dedup_blur.py:49-74`; `minegs/ingest/video/build.py:62`, `:121-138` (seam, 꼴은 그대로), `:141-196`, `:199-243`, `:374-394`, `:442-449`, `:477-480`; `minegs/ingest/video/models.py:78-113`, `:148`, `:281-322`; `minegs/cli/ingest.py:462-473`, `:543-554`, `:559-562`; `minegs/e2e/models.py:119-131`; `minegs/e2e/phase3.py:108-131`, `:183-200` | fps 필터 추출, blur·dHash 임계값, FrameSetRecord 1.0 | §13.6 의 "P10-33" 문단 (①–⑫ 와 코드) | V1 후속 1 |
+| RD25. `minegs/visual/run.py:132-140`, `:281-289`, `:389-432`, `:613-627`; `minegs/cli/visual.py:150-156` (도움말) | blur·hamming 상수, 영상 파일 fps 기본 2.0 | §13.6 의 "P10-33" 문단 (③, ⑨, ⑪, ⑫). 이름 있는 테스트 변경은 §13.6 STOP 표의 S6 행 | V1 후속 1 |
+| RD26. `minegs/eval/surface/render.py:506-516`, `:549-555`, `:625`, `:665-670`; `minegs/eval/surface/models.py:57-88`, `:218-239`, `:262-300`, `:353-372`; `minegs/eval/surface/depth.py:281-300`; `docs/ROADMAP.md:1100` | 깊이·표면은 run 의 최종 checkpoint 만 | 키워드 전용 opt-in 저장 step, SurfaceRecord 1.1, DepthManifest 1.1 (§13.6 의 "P10-35" 문단, P10-T136). 기본, 기존 CLI, rederive (`minegs/eval/surface/depth.py:421-470`), ROADMAP 의 거부는 그대로 | M3-a |
+| RD27. `minegs/ingest/video/models.py:47-49`, `:145-170`, `:294-309`, `:325-333`; `minegs/ingest/video/build.py:374-484`; `minegs/visual/theta.py:266-326` (새 `minegs/ingest/common/` 모듈로 옮김); `minegs/cli/ingest.py:462-573`, `:599-662`; `minegs/ingest/video/sfm/base.py:38-62`; `minegs/ingest/video/sfm/colmap_incremental.py:11-24`, `:59-79`; `minegs/ingest/video/sfm/run.py:90-226`; `minegs/ingest/video/sfm/models.py:58-95`; `minegs/dataset/from_sfm.py:82`, `:154-168`, `:199-204`, `:321-325`, `:371-379` | 입력 하나, 카메라 하나 | §13.6 의 "P10-32" 문단 (frame set, 카메라·SfM, 초점 진단, dataset) | V1 후속 2 |
+| RD28. `minegs/visual/run.py:115`, `:156-169`, `:188-205`, `:219-327`, `:374-386`, `:389-453`, `:456-483`, `:486-515`, `:613-640`, `:651-668`, `:700-712`, `:840-867`; `minegs/cli/visual.py:56-61`, `:78-81`, `:138-177`; `minegs/visual/profiles/__init__.py:28-34`; `minegs/visual/records.py:119-156`, `:388`, `:452-462`; `minegs/visual/trainer_input.py:196-232` | SOURCE 하나 | §13.6 의 "P10-32" 문단 (visual run). 이름 있는 테스트 변경은 §13.6 STOP 표의 S6 행 | V1 후속 2 |
+| RD29. `minegs/train/profiles/heavy.yaml:27-29`, `minegs/train/profiles/heavy-base.yaml:23-25`, `minegs/train/profiles/heavy-appearance.yaml:23-25`, `minegs/train/profiles/heavy-depth.yaml:24-26` | `ply_steps` 없음 (PLY 6999·29999 **[ran]**, `steps_argv`) | 네 profile 에 같은 `ply_steps: [15000, 30000]` (§13.6 의 "P10-35", P10-T129). Phase 4 표시 소절 없음 (Q40, §14.3 의 끝 목록) | M1a |
+| RD30. `minegs/eval/surface/render.py:87-196`, `:272-280` | ED 렌더러 하나 | 고치지 않는다. 감사는 새 모듈이고 그 이름은 `known_renderer_names` 밖이다 (§13.7) | M3-a |
+| RD31. `:1322` (AD-22), `:1594` (TH31); `docs/PHASE7_CONTRACT.md:420-427`, `:815-816`; `docs/PHASE4_CONTRACT.md:219-221`; `docs/ROADMAP.md:493`; `README.md:400`; `docs/ARCHITECTURE.md:375-401` | ED 깊이 전제 | 이 개정에서 고치지 않는다. 깊이 방식 전환 개정이 한꺼번에 고친다 (§13.7 의 끝 목록) | 나중 개정 |
 
 ### 14.2 이 PR 이 다른 문서에 넣는 곳
 
@@ -3214,6 +3828,9 @@ M0 PR 이 이 문서 밖에서 바꾸는 곳은 둘이다 (지시서 §3, §10).
 | Phase 9 (`docs/PHASE9_CONTRACT.md`) | §12 구현 기록 (`:1818`) 의 새 소절 | #13 (`:1892`) 과 O-6 (`:1925`) 이 P10-14 (b) 로 닫힘 | `claude/phase3-crop-rig` |
 | Phase 9 | 같은 §12 의 새 소절 | §15.1 허용 목록 L7–L17 (`:2119-2150`), §15.2 입력 검증 (`:2151-2180`), §5.8 범위 (`:1226`), §5.2 guard 대상 (`:927-945`), §6 `minegs gui --site` (`:1302`) | M5 |
 | `docs/ARCHITECTURE.md:105-119` (계약이 아님, 구현 기록 절 없음) | ARCHITECTURE §14 의 새 항목 | metric 센서 cloud (K2) 의 측정 SE3 문 (MetricRegistrationRecord) | M2 (P10-9 뒤) |
+| **2026-12-20 실데이터 개정 (P10-31–P10-35). 아래 행의 인용은 base `aff7e5f`** | 아래 두 소절은 개정 PR 이 넣는다 (이유는 §14.4) | §14.1 의 2026-12-20 행 번호 | 구현 사실은 단계 PR 이 그 계약의 구현 기록에 적는다 |
+| Phase 3 (`docs/PHASE3_CONTRACT.md`) | §17 구현 기록, §17.8 뒤의 새 §17.9 (파일 끝 `:992` 뒤) | RD15–RD18 (P10-33, P10-32) | `claude/contract-realdata` (이 PR) |
+| Phase 9 (`docs/PHASE9_CONTRACT.md`) | §12 구현 기록, §12.7 뒤의 새 §12.8 (빈 `:2783` 뒤, §13 `:2784` 앞) | RD19–RD23 (P10-33, P10-32, 런처 줄, 인용, 명시적 비변경) | `claude/contract-realdata` (이 PR) |
 
 표시 소절이 없는 §14.1 행.
 * 코드·테스트·설정 행 (`minegs/…`, `tests/…`, `pyproject.toml`, `.github/workflows/ci.yml`) 은 계약 문장이 아니다. 그
@@ -3223,6 +3840,83 @@ M0 PR 이 이 문서 밖에서 바꾸는 곳은 둘이다 (지시서 §3, §10).
   `docs/PHASE7_CONTRACT.md:884-887` (인용), `docs/PHASE8_CONTRACT.md:413-418` (`minegs/viz/wording.py` 16–20 행 그대로).
 * `docs/ROADMAP.md:168-170` 은 계약이 아니다. 이 M0 PR 이 이 문서 (§2.2 #4 와 그 결정, AD-7) 와 ROADMAP 의 Phase 10
   행에 이미 적었다 (§14.1).
+
+표시 소절이 없는 2026-12-20 행.
+* RD1–RD14 는 이 문서의 절이다. 읽기와 정의는 §13.6·§13.7 에 있고 다른 계약의 표시 소절은 없다.
+* RD24–RD30 은 코드 행이다. 그 단계 PR 이 구현 기록 (이 문서의 §12, Phase 3 §17, Phase 9 §12) 에 적는다. RD26 의
+  `docs/ROADMAP.md:1100` 은 계약이 아니고, 그 거부 행은 그대로 참이라 고치지 않는다 **[read]**.
+* RD29 에는 Phase 4 의 표시 소절이 없다. AD-6 (`docs/PHASE4_CONTRACT.md:358-375`) 은 `ply_steps` 를 정하지 않고 "네
+  profile 은 `requests.{appearance_embedding, depth_loss}` 만 다르다" 는 그대로 참이다 **[read]** (기본값, PO 확인 Q40).
+* RD31 은 나중 개정이다. 깊이 방식을 바꾸기로 정하면 그 개정이 Phase 7 §12.6 뒤 (`docs/PHASE7_CONTRACT.md:3178` 앞) 와
+  Phase 4 §14.5 뒤 (파일 끝 `docs/PHASE4_CONTRACT.md:754`) 에 표시한다 (§13.7; 기본값, PO 확인 Q31).
+* 행이 아닌 `docs/ARCHITECTURE.md:250-264` (§6.2, 영상·360 입력) 는 계약이 아니다. ARCHITECTURE §14 의 2026-12-20
+  항목이 적고 그 줄은 고치지 않는다. 같은 파일의 §11 (`:375-401`) 은 RD31 의 행이고 위 RD31 항목을 따른다.
+
+### 14.4 실데이터 개정 PR 이 넣는 곳
+
+2026-12-20 실데이터 개정 PR (`claude/contract-realdata`, 문서만) 이 바꾸는 곳이다. 모두 base `aff7e5f` 의 어느 줄
+**뒤**에 줄을 더하기만 하고, 지우거나 고치는 줄은 없다 (`git diff -U0 aff7e5f -- docs` 의 hunk 가 모두 `-N,0` 이다)
+**[ran]**. 줄 수는 그 뒤 줄이 이 branch 에서 밀리는 수다. 넣은 문장은 그 자리에 있고 여기 다시 적지 않는다.
+
+| 파일 | 자리 (base `aff7e5f`) | 줄 수 | 내용 |
+|---|---|---|---|
+| 이 문서 §12.7 | 표의 끝 `:2934` 뒤, 빈 `:2935` 앞 | 2 | 행 둘: Phase 3 §17.9, Phase 9 §12.8 |
+| 이 문서 §12.7 | 끝의 빈 `:2939` 뒤, "## 13." `:2940` 앞 | 5 | 문단 하나와 빈 줄: Phase 9 §12.8 이 미는 줄, 이 PR 이 표시 소절을 넣는다는 것 |
+| 이 문서 §13 | §13.5 끝 `:3141` 뒤, "## 14." `:3142` 앞 | 575 | 새 §13.6 "실데이터 결정 P10-31–P10-35 (PO 2026-12-20)" 과 새 §13.7 "P10-34 깊이 감사 설계" |
+| 이 문서 §14.1 | 표의 끝 `:3183` 뒤 | 32 | 날짜 구분 행과 RD1–RD31 |
+| 이 문서 §14.3 | 표의 끝 `:3216` 뒤 | 3 | 날짜 구분 행과 Phase 3·Phase 9 의 행 |
+| 이 문서 §14.3 | 끝의 빈 `:3226` 뒤, "## 15." `:3227` 앞 | 77 | 목록 "표시 소절이 없는 2026-12-20 행" 과 이 §14.4 |
+| `docs/PHASE3_CONTRACT.md` | 파일 끝 `:992` 뒤 | 46 | §17.9 (RD15–RD18 의 표시) |
+| `docs/PHASE9_CONTRACT.md` | §12.7 끝의 빈 `:2783` 뒤, "## 13." `:2784` 앞 | 53 | §12.8 (RD19–RD23 의 표시) |
+| `docs/ARCHITECTURE.md` | §14, `:553` (2026-12-17 Phase 10 항목의 끝) 뒤, `:554` "보류 — GLUEMAP" 앞 | 18 | 항목 하나 |
+
+그래서 이 branch 와 이 PR 의 merge 뒤 main 에서는 이 문서의 base `:2935` 부터 2 줄, `:2940` 부터 7 줄, `:3142` 부터
+582 줄, `:3184` 부터 614 줄, `:3217` 부터 617 줄, `:3227` (§15) 부터 694 줄이 밀린다 (§15 는 이 branch 의 3921 행).
+Phase 9 는 `docs/PHASE9_CONTRACT.md:2784` 부터 53 줄, ARCHITECTURE 는 `docs/ARCHITECTURE.md:554` 부터 18 줄 밀리고,
+Phase 3 은 밀리는 줄이 없다 **[ran]**. 2026-12-20 의 글 (§13.6, §13.7, §14 의 2026-12-20 행, 이 §14.4, Phase 3 §17.9,
+Phase 9 §12.8) 은 그 뒤의 줄도 base `aff7e5f` 번호로 인용한다 (`git show aff7e5f:<path>` 로 읽는다). 머리말 인용 규칙의
+base `441b2f0` 는 그 앞의 글에만 쓴다.
+
+**표시 소절을 이 PR 이 넣는 이유** (기본값, PO 확인 Q16). 지시서 (2026-12-20, 저장소 파일 아님) §2 는 기존 계약을 바꿀 때
+해당 계약의 구현 기록 절에 개정 표시 소절을 넣으라고 하고, 그 판 §10 메시지 2 는 이 PR 을 "문서만" 으로 정할 뿐 바꿀 파일을
+한정하지 않는다 **[read]**. §13.5 1 (`:3107-3112`) 과 §14.3 머리말 (`:3200-3205`) 의 "단계 PR 이 넣는다" 는 M0 PR 의
+변경을 세 파일로 한정한 M0 지시서에 묶인 읽기였다 **[read]**. Phase 9 C0 는 표시 소절을 같은 PR 에 넣었다 (`docs/PHASE9_CONTRACT.md:6`)
+**[read]**. 그래서 결정 문구와 바뀐 계약 줄을 적는 Phase 3 §17.9 와 Phase 9 §12.8 은 이 PR 이 넣고, 구현 사실은 V1 후속
+1·2 와 V3 이 그 계약의 구현 기록에 적는다. PO 가 Q16 에 (b) 로 답하면 이 PR 은 두 소절을 빼고 V1 후속 1·2 가 넣는다.
+
+**이 PR 이 표시 소절을 넣지 않는 곳.** Phase 4 (RD29 는 AD-6 이 정한 값이 아님, Q40; RD31 은 나중 개정, Q31), Phase 7
+(RD31, Q31), Phase 8 (이 개정이 바꾸는 문장이 없음). `docs/ROADMAP.md` 는 고치지 않는다: Phase 10 행의 "계약 frozen (M0),
+NOT IMPLEMENTED" 는 그대로 참이다 (`docs/ROADMAP.md:36`) **[read]** (기본값, PO 확인 Q42). README 와 `docs/GATES.md` 도
+그대로다 **[ran]**.
+
+**임계값.** 이 개정은 §5 의 TH 값을 하나도 바꾸지 않으므로 `thresholds_id` 는 `phase10-m0` 그대로다 (`:1549-1551`,
+site.yaml 의 Literal `:1652`) **[read]**. 이 개정이 더하는 수 (P10-33 의 Δ 0.5 s, P10-35 의 steps 15000·30000, §13.7 의
+CPU 기대값과 GPU 자기 검사 한계) 는 TH 행이 아니라 PO 상수이거나 G1·H-depth 의 시험 기대값이다. PO 가 Q48 (b)·Q50 (b) 로 고르는
+수도 그렇다. 모두 3차 촬영 자료 전에 고정하고 현장 자료를 본 뒤 바꾸지 않는다 (지시서 (2026-12-20, 저장소 파일 아님) §2; PO 문구 "현장 자료를 보고 임계값을
+바꾸지 않는다"). TH10 의 식 (기본값, PO 확인 Q3) 은 TH10 의 합성 근거를 낸 C0 감사 A3 의 probe `analyze` 의 식 (parent
+마다 첫 등록 crop 에 대한 최대 각) 이라 값의 뜻을 바꾸지 않는다 **[read]**.
+
+**대안** (기본값, PO 확인 Q44). 이 소절 대신 §14.2 표에 날짜 구분 행을 더할 수도 있다. §14.2 머리말 (`:3187-3188`) 이
+"M0 PR 이 이 문서 밖에서 바꾸는 곳은 둘이다" **[read]** 라서 거기 행을 더하면 그 문장과 어긋나 보이므로, 새 §14.4 를 기본으로 한다.
+
+**근거 probe (2026-12-20).** frozen §15 에 덧붙이지 않고 여기 둔다. 꼴은 §15 와 같다 (이름 — 잰 것 — 환경). probe 는
+저장소 밖 scratch 에서 돌렸고 commit 하지 않으며, 장면과 파일은 모두 합성이다. C0 감사 A3 의 `analyze` 는 §15 에 있다.
+* `family_layout` — libapriltag 의 family 배치 (tag36h11 은 PNG 10 칸·검은 사각 8 칸, tagStandard41h12 는 9·5 칸) 와
+  A4 폭 210 mm 의 검은 변 (흰 여백 1 칸이면 168.0 mm, 2 칸이면 140.0 mm) — pupil-apriltags 1.0.4.post11.
+* `rig_drift` — crop-rig probe 의 COLMAP 4.0.4 CPU 합성 모델 둘 (파노라마 12 × crop 8 × 1200 px, Phase 9 §5.4 설정) 에서
+  설정한 cam_from_rig 와 모델의 각 차 (0.04–0.26°) — numpy 2.4.6.
+* `th10_parent` — 같은 두 모델의 parent 안 쌍별 최대 회전 각 (12 parent, 0.259°·0.249°; Q3 (a) 의 식은 정의상 이 값
+  이하) — base `aff7e5f` 와 같은 트리의 minegs `CropView`.
+* `probe_qt` — ffmpeg 6.1.1 로 쓴 합성 MOV 의 QuickTime mdta key (35 mm 환산 26) 를 ffprobe 가 format tag 로 보이고, 뽑은
+  PNG 에는 EXIF 가 없음 — ffmpeg·ffprobe 6.1.1.
+* `probe_select` (A·B·C) — 합성 clip 에서 2 fps 추출의 0.5 s 창당 후보 (최대 1), passthrough 디코드의 창당 후보와 빈 창,
+  timestamp 구멍, pipe 와 PNG 의 픽셀 일치, 프레임당 채점 시간 (1080p 64 ms, 4K 333 ms) — ffmpeg 6.1.1, CPU 4 개
+  컨테이너, minegs `dedup_blur`.
+* `ed_vs_median`, `oblique` — gsplat 1.5.3 규칙을 따른 numpy 합성기의 ED 와 중앙 깊이 (§13.7 의 장면 표) — numpy 2.4.6.
+* `steps_argv` — builtin profile 마다 `GsplatBackend.build_command` 의 argv 와 upstream 저장 규칙이 내는 ckpt·PLY step
+  (heavy 계열 PLY 6999·29999) — base `aff7e5f` 와 같은 트리의 minegs.
+* 소스 읽기 (실행 아님): pin 된 gsplat 1.5.3 wheel (§13.7), COLMAP 4.0.0 소스 (`colmap:` 접두사), COLMAP 4.0.4 소스
+  (`CMakeLists.txt` 의 판 문자열 4.0.4).
 
 ## 15. 근거 probe (scratch, commit 하지 않음)
 

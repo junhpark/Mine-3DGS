@@ -990,3 +990,49 @@ Phase 10 계약 (`docs/PHASE10_CONTRACT.md` §14.1, §14.3) 이 이 계약에 �
   `crops[].parent_frame` 을 따라간다. gate 의 선별은 파노라마를 하나도 거부하지 않으므로, T3 은 gate 의 파노라마
   하나를 되풀이한 frame set 을 gate 와 같은 설정으로 만들어 함께 검사한다. 새 테스트는 `tests/test_phase3_crop_rig.py`
   다 (Phase 10 §12.3).
+
+### 17.9 Phase 10 계약의 개정 표시: 실데이터 결정 (P10-32·P10-33, 2026-12-20)
+
+Phase 10 계약 (`docs/PHASE10_CONTRACT.md` §13.6, §14.1, §14.3) 이 이 계약에 대해 적은 개정이다. §1–§16 의 본문은 고치지
+않았다 (Phase 9 #21 선례). 효력: PO 결정 2026-12-20, PO 가 `claude/contract-realdata` (문서만) 를 merge 한 때부터다. 이
+소절은 그 PR 이 넣었고 (이유는 Phase 10 §14.4), 구현은 Phase 10 의 단계 PR V1 후속 1 (P10-33) 과 V1 후속 2 (P10-32) 다.
+「PO 문구:」 뒤의 따옴표 안이 PO 의 결정 문구이고, 줄 번호와 함께 쓴 따옴표 안은 그 frozen 줄의 문구다. 기본값은
+Phase 10 §13.6 의 PO 확인 항목 (Q 번호) 이고, RDn 은 Phase 10 §14.1 의 2026-12-20 행 번호다. 아래 `:N` 은 base `aff7e5f`
+에서 이 파일의 줄이다. 이 소절은 파일 끝에 붙어 밀리는 줄이 없다.
+
+* RD15 (P10-33; `:29-30`, `:353-354`, `:396-397`). PO 문구: "영상은 일정 간격 (기본 0.5 s) 마다 가장 선명한 한 장을
+  고른다. Phase 3 선택 방식의 개정이고 visual run 의 video 기본값이다." 기본값 (Q18–Q24, Q45, Q48, Q50): `kind=video`
+  이고 SOURCE 가 영상 파일이면, 0.5 s 창마다 창 안의 모든 디코드 프레임 가운데 `blur_score` 가 가장 큰 한 장을 쓰고
+  (같으면 이른 pts), blur 하한과 dHash 중복 제거는 두지 않는다. 모든 디코드 프레임이 결정 행이 되고 디스크에는 창마다 한
+  장만 쓴다. 그 입력에 `--fps`·`--blur`·`--hamming` 을 주면 exit 2 이고, `--interval-s` (기본 0.5) 는 이 CLI 의 편의
+  옵션이다. ffmpeg 가 없으면 §13 (`:638`) 대로 `MissingDependencyError` 다 **[read]**. ffmpeg 가 있고 Phase 3 가 그것을
+  직접 부를 때 `ffmpeg -version` 첫 줄의 판이 5.1 미만이거나 그 줄에서 판을 읽지 못하면 그 입력은 exit 2 다 (Q45). 대체
+  추출은 판 검사 없이 settings 키 `synthetic_fps` 간격의 합성 pts 를 쓰고, 그 키가 없으면 exit 2 다. 이 exit 2 셋
+  (`--fps`·`--blur`·`--hamming`, ffmpeg 판, `synthetic_fps` 없음) 은 §13 (`:634-666`) 의 목록에 더해지는 거부이고,
+  목록의 기존 행은 그대로다 **[read]**. FrameSetRecord 는 1.1 (선택 방식 필드, MIGRATIONS 1.0→1.1) 이고, 이 개정 앞의
+  frame set 은 그대로 읽힌다. 세부는 Phase 10 §13.6 의 P10-33 문단 ①–⑫ 다.
+* RD15 에서 그대로인 것. `:360`·`:403` (파일을 지우지 않고 빠진 프레임도 기록) 은 새 방식에서도 성립한다 **[read]**.
+  video360 (`:367`), 디렉터리 SOURCE, image_set 의 선별 (blur 60·dHash 6) 과 기존 거부는 그대로다 (기본값, Q19). frozen
+  `:585` (§11) 의 "실제 선별 지표" 도 그대로다: `blur_score` (`minegs/ingest/video/dedup_blur.py:20-24`) 는 바뀌지
+  않는다 **[read]**.
+* RD16–RD18 (P10-32; `:347`, `:359`, `:394-395`, `:403-404`, `:416-417`, `:501`, `:522-524`). PO 문구: "Phase 3 SfM 과
+  visual run 이 360 파노라마 폴더 하나와 영상 하나를 한 복원으로 받게 한다." 와 "SfM 레코드에 카메라별 초점거리와 EXIF
+  35 mm 환산값의 비교를 진단으로 남긴다." 기본값 (Q6–Q15):
+  * 새 kind `combined` 의 frame set 하나 (`ingest video frameset SOURCE OUT --kind combined --video FILE`, SOURCE 는 360
+    파노라마 폴더), part 둘 (pano, video), `images/` 하나, SfM 하나. frozen `:347` 의 "다른 입력" 은 part 마다 성립한다:
+    두 part 는 자기 kind 의 전처리를 따로 거치고 `images/` 와 SfM 에서만 만난다. 선별 일치 검사는 part 마다다.
+    `:403-404` 의 규칙도 part 마다다: 선별에서 빠진 프레임은 그 part 의 기록에 남고, mask 는 `images/` 안의 이름 (영상
+    프레임은 `images/video/` 아래) 과 대응이 확인된 것만 유효하다.
+  * frozen `:359` 의 "카메라는 하나" 는 combined 에서 crop view 마다 하나 (CropRecord K, 고정) 와 영상 하나
+    (SIMPLE_PINHOLE, 추정) 로 개정된다. rig 는 crop 에만 둔다. SfM 은 combined 에만 incremental mapper, crop camera
+    상수, `ba_refine_sensor_from_rig 0`, exhaustive matcher 다 (Q7, Q8). V1 후속 2 가 COLMAP 4.0.4 로 실행해 확인한
+    뒤에만 구현하고, 실패하면 Phase 10 §13.6 STOP 표의 S10 이다.
+  * RD17. SfmRecord 1.1 은 모든 kind 에 `focal_diagnostics[]` 를 더해 기록만 한다 (임계값·거부·exit code 영향 없음).
+    `:416-417` 의 options 에는 combined 의 SfM 옵션이 기록된다.
+  * RD18. `dataset from-sfm` (`:501`, `:522-524`) 은 combined 의 모든 이미지를 capture group 에 넣고 (crop `camera_rig`,
+    영상 `trajectory_segment`; 새 group 종류 없음), source 는 `video360` (Q10) 이며, group 없는 이미지는 거부한다.
+  * 기존 세 kind 의 동작과 거부는 그대로다. 세부는 Phase 10 §13.6 의 P10-32 문단이다.
+* RD15–RD18 의 테스트. 새 테스트 번호는 V1 후속 1 이 T39 부터 매기고 (마지막 T38, `:907`) **[read]**, V1 후속 2 는
+  V1 후속 1 의 마지막 번호 다음부터 매긴다. 이름 있는 기존 테스트 변경은 Phase 10 §13.6 STOP 표의 S6 행에 있고, S6 행의
+  V1 후속 1·2 몫에는 Phase 3 의 테스트 파일이 없다 (`tests/test_phase3_gate.py` 가 깨지면 S6 STOP). 각 V1 후속 PR 이
+  구현 사실을 이 §17 에 적는다.
