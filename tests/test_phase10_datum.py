@@ -64,6 +64,11 @@ def _flat(text: str) -> str:
     return " ".join(text.split())
 
 
+#: SGR colour codes. Typer forces a colour terminal when GITHUB_ACTIONS / FORCE_COLOR / PY_COLORS
+#: is set (as in CI) and then splits option names such as "--out-root" with these codes.
+_SGR = re.compile(r"\x1b\[[0-9;]*m")
+
+
 def run(*argv: str):
     res = _runner().invoke(app, list(argv), env={"COLUMNS": "400"})
     err = res.stderr if res.stderr_bytes is not None else ""
@@ -943,10 +948,11 @@ def test_datum_check_cli_surface_and_help():
     cmd = typer.main.get_command(app).commands["site"].commands["datum-check"]
     assert sorted(p.name for p in cmd.params) == ["out_root", "site_yaml"]
     res, _ = run("site", "datum-check", "--help")
-    assert res.exit_code == 0 and "--out-root" in res.output
-    assert ranking_violations([res.output]) == []
+    plain = _SGR.sub("", res.output)
+    assert res.exit_code == 0 and "--out-root" in plain
+    assert ranking_violations([plain]) == []
     res, _ = run("site", "--help")
-    assert "datum-check" in res.output
+    assert "datum-check" in _SGR.sub("", res.output)
     res, err = run("site", "datum-check", "/nonexistent/site.yaml")
     assert res.exit_code == 2 and "no site.yaml there" in _flat(err)
 
