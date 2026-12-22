@@ -149,8 +149,12 @@ def register(
         help="known_target (independent metric evidence) | sim3_to_tls (coordinates read "
         "off the TLS reference)",
     ),
-    targets: Path = typer.Option(..., help="id,x,y,z CSV in the reconstruction's own frame"),
-    targets_tls: Path = typer.Option(..., help="id,x,y,z CSV in TLS_GLOBAL"),
+    targets: Path = typer.Option(
+        ..., help="id,x,y,z[,frame] CSV in the reconstruction's own frame (frame: SFM_INTERNAL)"
+    ),
+    targets_tls: Path = typer.Option(
+        ..., help="id,x,y,z[,frame] CSV in TLS_GLOBAL (frame: TLS_GLOBAL)"
+    ),
     target_ranges_m: str | None = typer.Option(
         None, help="chainage the TLS-side targets came from, e.g. '0:20,60:80'"
     ),

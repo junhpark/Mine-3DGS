@@ -27,3 +27,4 @@ backend_args:
   eval_steps: [7000, 15000, 30000]
   save_steps: [15000, 30000]
   save_ply: true
+  ply_steps: [15000, 30000]        # PLY at both surface steps of Phase 10 (P10-35)
