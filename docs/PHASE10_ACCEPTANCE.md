@@ -156,10 +156,10 @@ minegs ingest tags triangulate "$W/tags/det_<id>" --sfm "$W/theta_still_sfm" --o
 
 ### 3.3 Theta 360 영상
 
-Theta 360 영상은 스티칭된 equirectangular 내보내기여야 한다. V1 후속 1 이 merge 된 main 에서는 `--kind video360` 영상
-파일의 메타데이터가 스티칭되지 않았다고 하거나 (RICOH Image Type 2, equirectangular 가 아님) 그 증거를 읽을 수 없으면
-exit 2 로 거부된다. 그런 증거가 없는 (absent) 파일은 그대로 진행하므로 증거 없는 dual-fisheye 파일은 거부되지 않는다 (V1
-후속 1 의 §12.6 PQ2). V1 후속 1 앞의 main 은 아무것도 거부하지 않는다. 어느 main 에서든 PO 가 내보내기 설정을 확인한다.
+Theta 360 영상은 스티칭된 equirectangular 내보내기여야 한다. `--kind video360` 영상 파일의 메타데이터가 스티칭되지
+않았다고 하거나 (RICOH Image Type 2, equirectangular 가 아님) 그 증거를 읽을 수 없으면 exit 2 로 거부된다 (V1 후속 1,
+#41; Phase 3 §17.10). 그런 증거가 없는 (absent) 파일은 그대로 진행하므로 증거 없는 dual-fisheye 파일은 거부되지 않는다
+(Phase 10 §12.6 의 V1 후속 1 PQ2). 그래서 PO 가 내보내기 설정을 확인한다.
 파노라마 스틸 폴더 (§3.2) 는 이 거부와 무관하다.
 
 ```bash
@@ -172,12 +172,12 @@ minegs ingest video frameset "$W/in/theta.mp4" "$W/theta_video_fs" --kind video3
 않는다). 쓴 값을 §3.7 에 적는다. 그 뒤는 §3.2 의 `ingest video sfm --fix-intrinsics`, `ingest tags detect`,
 `ingest tags triangulate --sfm` 과 같다.
 
-### 3.4 iPhone 영상 (V1 후속 1 이 있는 main 에서만)
+### 3.4 iPhone 영상
 
-휴대폰 영상은 V1 후속 1 (P10-33) 이 merge 된 main 에서만 이 runbook 으로 돌린다. 그 main 에서 `--kind video` 의 영상
-파일은 0.5 s 창마다 초당 10 장 표본 가운데 `blur_score` 가 가장 큰 한 장을 남긴다 (PO 확인 답 2026-12-22 의 Q48 (b)).
-그래서 `--fps`·`--blur`·`--hamming` 을 주면 exit 2 이고, Phase 10 자료는 기본 0.5 s 로 처리하므로 `--interval-s` 도 주지
-않는다 (Q24 (a)). V1 후속 1 앞의 main 에서는 같은 명령이 옛 선별 (fps·blur·dHash) 로 돌므로 Phase 10 자료로 쓰지 않는다.
+`--kind video` 의 영상 파일은 0.5 s 창마다 초당 10 장 표본 가운데 `blur_score` 가 가장 큰 한 장을 남긴다 (V1 후속 1,
+#41, P10-33; PO 확인 답 2026-12-22 의 Q48 (b)). 그래서 `--fps`·`--blur`·`--hamming` 을 주면 exit 2 이고, Phase 10 자료는
+기본 0.5 s 로 처리하므로 `--interval-s` 도 주지 않는다 (Q24 (a)). #41 앞의 main (`b8814fe` 까지) 에서 만든 휴대폰 frame
+set 은 옛 선별 (fps·blur·dHash) 이므로 Phase 10 자료로 쓰지 않는다.
 
 ```bash
 minegs ingest video frameset "$W/in/iphone.mov" "$W/iphone_fs" --kind video

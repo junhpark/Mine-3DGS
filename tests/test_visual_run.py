@@ -372,7 +372,7 @@ def test_vt27_a_directory_source_takes_no_fps(tmp_path):
 
 @pytest.mark.parametrize("fps", [0, -1.0, math.nan, math.inf, True, "2"])
 def test_fps_is_a_finite_rate_above_zero(tmp_path, fps):
-    case = Case(tmp_path, "video")
+    case = Case(tmp_path, "video360")
     with pytest.raises(ContractError, match="--fps must be a finite number > 0"):
         case.run(fps=fps, stop_after="frameset")
     assert not case.wd.exists() and case.extractor.calls == []
@@ -387,7 +387,7 @@ def test_max_frames_is_at_least_one(tmp_path, max_frames):
 
 
 def test_a_given_fps_reaches_the_extraction_record(tmp_path):
-    case = Case(tmp_path, "video")
+    case = Case(tmp_path, "video360")
     case.run(fps=5.0, max_frames=2, stop_after="frameset")
     assert [c["fps"] for c in case.extractor.calls] == [5.0]
     rec_fs, _ = load_frameset(case.wd / "frameset")
@@ -707,7 +707,7 @@ def _extra_photo(case: Case) -> None:
 @pytest.mark.parametrize(
     ("kind", "change", "field"),
     [
-        ("video", {"fps": 3.0}, "extraction.fps: recorded 2.0, requested 3.0"),
+        ("video360", {"fps": 3.0}, "extraction.fps: recorded 2.0, requested 3.0"),
         ("video", {"max_frames": 2}, "selection.max_frames: recorded None, requested 2"),
         ("video", _other_video, "source_sha256"),
         ("image_set", _other_folder, "SOURCE tree digest"),
@@ -799,7 +799,7 @@ def test_vt27_stages_written_with_other_phase3_settings_differ(tmp_path):
         ({"start_s": 1.0}, "extraction.start_s"),
         ({"duration_s": 4.0}, "extraction.duration_s"),
         ({"pattern": "f_%04d.png"}, "extraction.pattern"),
-        ({"hamming_threshold": 3}, "selection.hamming_threshold"),
+        ({"interval_s": 1.0}, "selection.interval_s: recorded 1.0, requested 0.5"),
     ],
 )
 def test_vt27_a_video_frame_set_with_other_extraction_settings_differs(tmp_path, setting, field):
@@ -811,7 +811,7 @@ def test_vt27_a_video_frame_set_with_other_extraction_settings_differs(tmp_path,
         case.wd / "frameset",
         kind="video",
         video=case.source,
-        fps=DEFAULT_FPS,
+        synthetic_fps=DEFAULT_FPS,
         extractor=copy_extractor(case.src),
         **setting,
     )
@@ -1330,9 +1330,12 @@ def test_the_help_of_visual_run_names_no_unit_and_no_metric(tmp_path):
 
 
 def test_the_constants_are_phase3_s_defaults():
-    """§5.9: the fps passed for a file is Phase 3's extraction default; §5.5: the 360 ring is
-    the Phase 3 ``video frameset`` command's default ring; D16: the selection defaults."""
+    """§5.9: the fps passed for a video360 file is Phase 3's extraction default; §5.5: the 360
+    ring is the Phase 3 ``video frameset`` command's default ring; D16: the selection defaults,
+    which Phase 3's resolver gives (the CLI's are None; Phase 10 P10-33: the threshold method's
+    60/6, the window method's 0.5 s out of a 10 per second sample)."""
     from minegs.cli import ingest as ingest_cli
+    from minegs.ingest.video import build as build_mod
 
     params = inspect.signature(ingest_cli.video_frameset).parameters
     opts = {name: p.default.default for name, p in params.items()}
@@ -1345,8 +1348,13 @@ def test_the_constants_are_phase3_s_defaults():
         yaw_offset_deg=opts["yaw_offset_deg"],
     )
     assert ring == VISUAL_RING
-    assert (opts["blur"], opts["hamming"]) == (run_mod.BLUR_THRESHOLD, run_mod.HAMMING_THRESHOLD)
+    assert (opts["blur"], opts["hamming"], opts["interval_s"]) == (None, None, None)
+    assert (run_mod.BLUR_THRESHOLD, run_mod.HAMMING_THRESHOLD) == (
+        build_mod.THRESHOLD_BLUR,
+        build_mod.THRESHOLD_HAMMING,
+    )
     assert (run_mod.BLUR_THRESHOLD, run_mod.HAMMING_THRESHOLD) == (60.0, 6)
+    assert run_mod.INTERVAL_S == 0.5 and run_mod.CANDIDATE_FPS == 10.0
     assert DEFAULT_FPS == 2.0 and run_mod.FRAME_PATTERN == "v_%06d.png"
 
 
@@ -1721,3 +1729,235 @@ def test_a_visual_run_whose_record_cannot_be_read_is_damaged_named_and_kept(
     assert NOT_METRIC_BANNER not in text and "Traceback" not in text
     assert _listing(tmp_path) == before
     assert native.held == [] and len(case.trainer.calls) == 1
+
+
+# ---------------------------------------------------------------- Phase 10 P10-33: V-T64, V-T66, V-T67
+#
+# A ``--kind video`` file keeps one frame per 0.5 s window of Phase 3's fixed 10 per second
+# sample (docs/PHASE10_CONTRACT.md §13.6 P10-33, PO Q48 (b) of 2026-12-22). ``visual run``
+# refuses ``--fps`` for it (⑨), hands a substituted extraction ``synthetic_fps`` (③), and a
+# frame set written before the change differs while every other input's stays done (⑫).
+
+from minegs.ingest.video.build import (  # noqa: E402
+    extract_frames_recorded,
+    select_frames_recorded,
+)
+from minegs.ingest.video.models import FRAMESET_FILE, INTERVAL_METHOD  # noqa: E402
+
+from visual_fakes import isolated_path  # noqa: E402
+
+KIND_VIDEO_FPS = (
+    "--fps is not taken for a --kind video file: Phase 3 keeps one frame per 0.5 s window out "
+    "of a fixed 10 per second sample (docs/PHASE10_CONTRACT.md §13.6 P10-33, Q48 b); nothing "
+    "was written"
+)
+#: The fields FrameSetRecord 1.1 adds (Phase 10 P10-33 ⑪), on the selection and on its rows.
+WINDOW_FIELDS = ("method", "interval_s", "windows", "empty_windows", "max_gap_s")
+ROW_FIELDS = ("sample", "window")
+
+
+@pytest.mark.parametrize(
+    ("fps", "arg"), [(2.0, "2"), (10.0, "10"), (0.0, "0"), (math.nan, "nan")], ids=str
+)
+def test_vt64_fps_on_a_kind_video_file_is_refused_before_workdir_exists(
+    tmp_path, monkeypatch, fps, arg
+):
+    """⑨ (Q18): ``--fps`` for a ``--kind video`` file is refused, exit 2, before WORKDIR exists
+    and before any tool is looked up (PATH holds nothing) or the extractor is called, in the
+    library (``check_run_args``, ``visual_run``) and in the command, with no traceback. It is
+    the same refusal for a value that is no rate at all (it comes before the finiteness check).
+    A ``--kind video`` directory still gets the directory's refusal ("--fps is only for a video
+    file"), which comes first. Rules that must make this fail: no refusal (the given rate is
+    then silently not used); the refusal placed before the directory check."""
+    isolated_path(monkeypatch, tmp_path / "empty_bin")
+    case = Case(tmp_path, "video")
+    with pytest.raises(ContractError) as e:
+        check_run_args(case.source, case.wd, kind="video", fps=fps)
+    assert str(e.value) == KIND_VIDEO_FPS
+    with pytest.raises(ContractError) as e:
+        case.run(fps=fps, stop_after="frameset")
+    assert str(e.value) == KIND_VIDEO_FPS
+    assert not case.wd.exists() and case.extractor.calls == []
+    for last in ("frameset", "sfm"):
+        res = _cli(case.source, case.wd, "--kind", "video", "--fps", arg, "--stop-after", last)
+        assert res.exit_code == 2 and res.exit_code != 1, res.output
+        assert _folded(KIND_VIDEO_FPS) in _plain(res.output)
+        assert "Traceback" not in res.output and NOT_METRIC_BANNER not in res.output
+        assert not case.wd.exists()
+    res = _cli(case.source, case.wd, "--kind", "video", "--stop-after", "frameset")
+    assert res.exit_code == 4, res.output  # without --fps the request goes on, to ffmpeg
+
+    folder = Case(tmp_path / "folder", "image_set")
+    with pytest.raises(ContractError, match="--fps is only for a video file"):
+        check_run_args(folder.source, folder.wd, kind="video", fps=fps)
+    res = _cli(folder.source, folder.wd, "--kind", "video", "--fps", arg)
+    assert res.exit_code == 2 and res.exit_code != 1, res.output
+    assert "--fps is only for a video file" in _plain(res.output)
+    assert "not taken for a --kind video file" not in _plain(res.output)
+    assert not folder.wd.exists()
+
+
+def test_vt66_a_substituted_kind_video_file_is_spaced_at_synthetic_fps_2(tmp_path):
+    """③: ``visual run`` hands a substituted extraction of a ``--kind video`` file
+    ``synthetic_fps`` ``DEFAULT_FPS`` (2.0) and no ``fps``. Its three frames are then one per
+    0.5 s window: three windows, all three kept under their own names, recorded as ``copy`` with
+    rate 2.0 (and the window method's 0.0 / -1), and a second run skips the stage. Rules that
+    must make this fail: passing the candidate rate 10 (the three frames fall in one window and
+    one is kept); passing ``fps`` (Phase 3 refuses it)."""
+    case = Case(tmp_path, "video")
+    res = case.run(stop_after="frameset")
+    assert res.stages == {"frameset": "written"}
+    assert case.extractor.calls == [{"pattern": "v_%06d.png", "synthetic_fps": DEFAULT_FPS}]
+    assert DEFAULT_FPS == 2.0
+    rec, _ = load_frameset(case.wd / "frameset")
+    ex, sel = rec.extraction, rec.selection
+    assert (ex.method, ex.real_execution, ex.fps, ex.tool_version) == ("copy", False, 2.0, None)
+    assert (sel.method, sel.interval_s, sel.blur_threshold, sel.hamming_threshold) == (
+        INTERVAL_METHOD,
+        0.5,
+        0.0,
+        -1,
+    )
+    assert [(d.name, d.sample, d.window, d.keep) for d in sel.decisions] == [
+        (f"v_{k + 1:06d}.png", k, k, True) for k in range(3)
+    ]
+    assert (sel.considered, sel.kept, sel.windows, sel.empty_windows, sel.max_gap_s) == (
+        3,
+        3,
+        3,
+        [],
+        0.5,
+    )
+    again = case.run(stop_after="frameset")
+    assert again.stages == {"frameset": "skipped"} and len(case.extractor.calls) == 1
+
+
+def _as_1_0(fs: Path) -> dict:
+    """Rewrite ``fs``'s threshold-method record as FrameSetRecord 1.0 had it: schema "1.0" and
+    none of 1.1's fields (they are all None on the threshold method, which is checked)."""
+    path = fs / FRAMESET_FILE
+    data = json.loads(path.read_text(encoding="utf-8"))
+    sel = data["selection"]
+    assert sel["method"] == "threshold" and [sel[k] for k in WINDOW_FIELDS[1:]] == [None] * 4
+    data["schema_version"] = "1.0"
+    for key in WINDOW_FIELDS:
+        del sel[key]
+    for row in sel["decisions"]:
+        assert [row[k] for k in ROW_FIELDS] == [None, None]
+        for key in ROW_FIELDS:
+            del row[key]
+    path.write_text(json.dumps(data, indent=2), encoding="utf-8")
+    return data
+
+
+def _kind_video_frame_set_before_p10_33(case: Case) -> None:
+    """``WORKDIR/frameset`` as ``visual run`` wrote it for this ``--kind video`` file before
+    Phase 10 P10-33 (b8814fe): the substituted extraction at fps 2.0 and the threshold method
+    (blur 60, dHash 6), in FrameSetRecord 1.0. The images are the same three frames; the
+    extraction and selection records are made by the threshold path's own functions, which
+    P10-33 did not change."""
+    fs = case.wd / "frameset"
+    build_frameset(
+        fs,
+        kind="video",
+        video=case.source,
+        synthetic_fps=DEFAULT_FPS,
+        extractor=copy_extractor(case.src),
+    )
+    frames, extraction = extract_frames_recorded(
+        case.source,
+        case.root / "threshold_frames",
+        fps=DEFAULT_FPS,
+        extractor=copy_extractor(case.src),
+    )
+    selection = select_frames_recorded(
+        frames,
+        case.root / "threshold_frames",
+        blur_threshold=run_mod.BLUR_THRESHOLD,
+        hamming_threshold=run_mod.HAMMING_THRESHOLD,
+        max_frames=None,
+    )
+    path = fs / FRAMESET_FILE
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data["extraction"] = extraction.model_dump(mode="json")
+    data["selection"] = selection.model_dump(mode="json")
+    path.write_text(json.dumps(data, indent=2), encoding="utf-8")
+    _as_1_0(fs)
+
+
+def test_vt67_a_frame_set_written_before_p10_33_differs_and_others_stay_done(tmp_path):
+    """⑫: a ``--kind video`` file's frame set written before P10-33 (the threshold method at
+    fps 2.0, FrameSetRecord 1.0) loads, migrated, as the threshold method and passes
+    ``check_frameset``, so its WORKDIR is not damaged; it differs from a ``visual run`` request
+    by its method first, then by the thresholds and the window length it does not have. The
+    library and the command refuse it (exit 2) and leave the WORKDIR byte-identical (the run
+    adds only its lock file), and the extractor is not called. Rules that must make this fail:
+    no 1.0→1.1 migration (damaged instead of differs); no ``selection.method`` comparison."""
+    case = Case(tmp_path, "video")
+    case.wd.mkdir()
+    _kind_video_frame_set_before_p10_33(case)
+    on_disk = json.loads((case.wd / "frameset" / FRAMESET_FILE).read_text(encoding="utf-8"))
+    assert on_disk["schema_version"] == "1.0" and "method" not in on_disk["selection"]
+    rec, root = load_frameset(case.wd / "frameset")
+    assert (rec.schema_version, rec.selection.method, rec.extraction.fps) == (
+        "1.1",
+        "threshold",
+        2.0,
+    )
+    assert (rec.selection.blur_threshold, rec.selection.hamming_threshold) == (60.0, 6)
+    assert rec.selection.kept == 3
+    check_frameset(rec, root)
+
+    want = (
+        "differs from this request (selection.method: recorded 'threshold', requested "
+        "'interval_max_blur'; selection.blur_threshold: recorded 60.0, requested 0.0; "
+        "selection.hamming_threshold: recorded 6, requested -1; selection.interval_s: recorded "
+        "None, requested 0.5)"
+    )
+    before = _listing(case.wd)
+    with pytest.raises(ContractError) as e:
+        case.run(stop_after="frameset")
+    before[LOCK_FILE] = sha256_file(case.wd / LOCK_FILE)  # the run's own lock file
+    msg = _folded(e.value)
+    assert f"{case.wd / 'frameset'}: frame set {rec.frameset_id} {want}" in msg
+    assert DAMAGED not in msg
+    assert _listing(case.wd) == before and case.extractor.calls == []
+    argv = ["visual", "run", str(case.source), str(case.wd), "--kind", "video"]
+    res = runner.invoke(app, [*argv, "--stop-after", "frameset"], env={"COLUMNS": "4096"})
+    assert res.exit_code == 2 and res.exit_code != 1, res.output
+    assert want in _plain(res.output) and "Traceback" not in res.output
+    assert _listing(case.wd) == before
+
+
+@pytest.mark.parametrize(
+    ("kind", "source"),
+    [("video360", "file"), ("image_set", "folder"), ("video", "folder")],
+    ids=["video360_file", "image_set", "kind_video_folder"],
+)
+def test_vt67_a_1_0_frame_set_of_every_other_input_stays_done(tmp_path, kind, source):
+    """⑫: a FrameSetRecord 1.0 frame stage of a ``--kind video360`` file, a photo folder or a
+    ``--kind video`` folder (D22) is still this request's frame stage: skipped, its files kept,
+    the extractor not called again. These inputs keep the threshold method. Rules that must
+    make this fail: no 1.0→1.1 migration (damaged); the window method for any of these."""
+    case = Case(tmp_path, "image_set" if source == "folder" else kind, n=1)
+
+    def run():
+        return visual_run(
+            case.source,
+            case.wd,
+            kind=kind,
+            stop_after="frameset",
+            extractor=case.extractor,
+            camera="theta" if kind == "video360" else None,
+            echo=case.lines.append,
+        )
+
+    assert run().stages == {"frameset": "written"}
+    _as_1_0(case.wd / "frameset")
+    rec, _ = load_frameset(case.wd / "frameset")
+    assert (rec.schema_version, rec.selection.method) == ("1.1", "threshold")
+    before = _listing(case.wd)
+    assert run().stages == {"frameset": "skipped"}
+    assert _listing(case.wd) == before
+    if case.extractor is not None:
+        assert len(case.extractor.calls) == 1

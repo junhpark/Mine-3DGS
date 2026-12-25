@@ -150,7 +150,10 @@ def run(
     fps: float | None = typer.Option(
         None,
         "--fps",
-        help="frames per second taken from a video file (default 2.0); not for a folder",
+        help=(
+            "frames per second taken from a --kind video360 file (default 2.0); not for a "
+            "folder, and not for a --kind video file, which keeps one frame per 0.5 s window"
+        ),
     ),
     max_frames: int | None = typer.Option(
         None, "--max-frames", help="keep at most this many frames"

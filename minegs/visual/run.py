@@ -56,8 +56,16 @@ interpreter calling Phase 3 unchanged, handed WORKDIR's lock, waiting for its to
 there has exited. A substituted extractor or SfM, a directory SOURCE (its images are copied; no
 tool runs) and native Windows run the stage in this process. What stays open is recorded
 (docs/PHASE9_CONTRACT.md §12; ``minegs.visual.stage_process``): a SIGKILL of the stage process
-itself leaves its tool running without the lock, and on an interrupt ``subprocess.run`` kills its
-tool without waiting for it to be gone.
+itself leaves its tool running without the lock, and on an interrupt ``subprocess.run`` (a
+``--kind video360`` file's extraction, COLMAP) kills its tool without waiting for it to be gone.
+The sample decoder of a ``--kind video`` file (Phase 10 P10-33) kills ffmpeg and waits for it.
+
+How a video file's frames are chosen is Phase 3's resolver (``resolve_selection``, Phase 10
+P10-33, PO Q48 (b) of 2026-12-22), which ``visual run`` follows and never overrides: a
+``--kind video`` file keeps one frame per 0.5 s window out of a fixed 10 per second sample, so it
+takes no ``--fps``; a ``--kind video360`` file keeps the threshold method at ``--fps`` (default
+``DEFAULT_FPS``). A substituted extraction of a ``--kind video`` file has its frames spaced at
+``DEFAULT_FPS`` (``synthetic_fps``, P10-33 ③).
 """
 
 from __future__ import annotations
@@ -79,7 +87,19 @@ from minegs.core.errors import ContractError, MinegsError
 from minegs.core.provenance import sha256_file
 from minegs.ingest.common.equirect import RingCropSpec
 from minegs.ingest.common.geometry import PanoConvention
-from minegs.ingest.video.build import FRAMES_DIRNAME, Extractor, build_frameset, find_images
+from minegs.ingest.video.build import (
+    CANDIDATE_FPS,
+    DEFAULT_INTERVAL_S,
+    FRAMES_DIRNAME,
+    INTERVAL_METHOD,
+    THRESHOLD_BLUR,
+    THRESHOLD_HAMMING,
+    Extractor,
+    SelectionPlan,
+    build_frameset,
+    find_images,
+    resolve_selection,
+)
 from minegs.ingest.video.frames import extract_command
 from minegs.ingest.video.models import FrameSetRecord, check_frameset, load_frameset
 from minegs.ingest.video.sfm.base import SfMOptions
@@ -130,13 +150,18 @@ def _default(fn: Callable[..., Any], name: str) -> Any:
     return inspect.signature(fn).parameters[name].default
 
 
-#: Phase 3's extraction default, passed explicitly for a video file so that
-#: ``ExtractionRecord.fps`` is the value that ran (§5.9; ``ingest/video/frames.py:15``).
+#: Phase 3's extraction default, passed explicitly for a ``--kind video360`` file so that
+#: ``ExtractionRecord.fps`` is the value that ran (§5.9; ``ingest/video/frames.py:15``). For a
+#: ``--kind video`` file it is the spacing of a substituted extraction's frames
+#: (``synthetic_fps``, Phase 10 P10-33 ③); ffmpeg's own sample there is ``CANDIDATE_FPS``.
 DEFAULT_FPS: float = _default(extract_command, "fps")
-#: Phase 3's selection defaults and frame pattern; ``visual run`` never sets them, so a frame set
-#: made with other values differs from a ``visual run`` request (D16).
-BLUR_THRESHOLD: float = _default(build_frameset, "blur_threshold")
-HAMMING_THRESHOLD: int = _default(build_frameset, "hamming_threshold")
+#: Phase 3's threshold-method defaults (a ``--kind video360`` file, any directory SOURCE), the
+#: window method's window length and candidate rate (a ``--kind video`` file, Phase 10 P10-33),
+#: and the frame pattern; ``visual run`` never sets them, so a frame set made with other values
+#: differs from a ``visual run`` request (D16).
+BLUR_THRESHOLD: float = THRESHOLD_BLUR
+HAMMING_THRESHOLD: int = THRESHOLD_HAMMING
+INTERVAL_S: float = DEFAULT_INTERVAL_S
 FRAME_PATTERN: str = _default(build_frameset, "pattern")
 #: Phase 3's CLI ring for 360 crops (``cli/ingest.py`` ``video frameset``: 8 yaws, FOV 90°, size
 #: 1200, pitch 0, yaw offset 0; §5.5 "crop 값").
@@ -194,8 +219,9 @@ class RunRequest:
     kind: str
     source_is_file: bool
     camera: str | None
-    #: The extraction rate passed to Phase 3 (a video file: given or ``DEFAULT_FPS``); None for a
-    #: directory SOURCE (no extraction).
+    #: The extraction rate passed to Phase 3 (a ``--kind video360`` file: given or
+    #: ``DEFAULT_FPS``); None for a ``--kind video`` file (Phase 3's window method samples at a
+    #: fixed ``CANDIDATE_FPS``, Phase 10 P10-33) and for a directory SOURCE (no extraction).
     fps: float | None
     max_frames: int | None
     nadir_el_deg: float | None
@@ -234,10 +260,12 @@ def check_run_args(
 
     Order: kind and last stage; ``--camera`` (theta, video360 only; a video360 run needs it,
     D21); ``--nadir-el-deg`` (video360 only, §2.9); SOURCE (exists; image_set takes a folder,
-    D22); ``--fps`` (a video file only, finite and > 0, default ``DEFAULT_FPS``, §5.9);
-    ``--max-frames`` (≥ 1); ``--data-factor`` (the kind's set, §5.7); ``--profile`` (one of the
-    two, needed when the train stage runs; a given value is checked either way); a directory
-    SOURCE neither is WORKDIR nor holds it nor lies in it (resolved, §6); WORKDIR is not a file.
+    D22); ``--fps`` (a video file only, and not a ``--kind video`` one, which keeps one frame
+    per 0.5 s window of Phase 3's fixed 10 per second sample, Phase 10 P10-33; finite and > 0,
+    default ``DEFAULT_FPS``, §5.9); ``--max-frames`` (≥ 1); ``--data-factor`` (the kind's set,
+    §5.7); ``--profile`` (one of the two, needed when the train stage runs; a given value is
+    checked either way); a directory SOURCE neither is WORKDIR nor holds it nor lies in it
+    (resolved, §6); WORKDIR is not a file.
     """
     if kind not in KINDS:
         raise ContractError(f"unknown --kind {kind!r} (one of: {', '.join(KINDS)})")
@@ -284,9 +312,17 @@ def check_run_args(
                 f"--fps is only for a video file; SOURCE {src} is a directory, whose images are "
                 f"taken as they are ({_REF} §5.9); nothing was written"
             )
+        if kind == "video":
+            raise ContractError(
+                "--fps is not taken for a --kind video file: Phase 3 keeps one frame per 0.5 s "
+                f"window out of a fixed {CANDIDATE_FPS:g} per second sample "
+                "(docs/PHASE10_CONTRACT.md §13.6 P10-33, Q48 b); nothing was written"
+            )
         if not _number(fps) or not math.isfinite(fps) or fps <= 0:
             raise ContractError(f"--fps must be a finite number > 0, got {fps!r}")
-    rate = (float(fps) if fps is not None else DEFAULT_FPS) if is_file else None
+    # A --kind video file: Phase 3's window method takes no rate (its sample is CANDIDATE_FPS).
+    takes_rate = is_file and kind != "video"
+    rate = (float(fps) if fps is not None else DEFAULT_FPS) if takes_rate else None
     if max_frames is not None and (
         isinstance(max_frames, bool) or not isinstance(max_frames, int) or max_frames < 1
     ):
@@ -386,20 +422,53 @@ def _recorded_nadir(rec: FrameSetRecord) -> float | str | None:
     return float(values[0])
 
 
+def _requested_selection(req: RunRequest) -> SelectionPlan:
+    """The selection Phase 3's resolver gives this request (Phase 10 P10-33 ①: one resolver
+    decides it for the CLI, the library, e2e and ``visual run``): the window method for a
+    ``--kind video`` file (0.5 s windows, the switched-off rules recorded as 0.0 and -1), the
+    threshold method with its defaults for every other input. Pure; ``check_run_args`` has
+    already refused what the resolver would (``--fps`` for a ``--kind video`` file)."""
+    file = req.source_is_file
+    return resolve_selection(
+        req.kind,
+        video=req.source if file else None,
+        image_dir=None if file else req.source,
+        fps=req.fps,
+    )
+
+
+def _requested_rate(req: RunRequest, plan: SelectionPlan, method: str) -> float | None:
+    """The ``ExtractionRecord.fps`` this request asks for: a ``--kind video`` file's candidate
+    rate (``CANDIDATE_FPS`` when ffmpeg ran, ``DEFAULT_FPS`` for a substituted extraction,
+    whose frames ``visual run`` spaces at it), else ``req.fps``."""
+    if plan.method != INTERVAL_METHOD:
+        return req.fps
+    return CANDIDATE_FPS if method == "ffmpeg" else DEFAULT_FPS
+
+
 def _frameset_diffs(
     rec: FrameSetRecord, root: Path, req: RunRequest, source_digest: str | None
 ) -> list[str]:
-    """§6 "비교" for the frame set stage: common values, D16 extras, then the input's own."""
+    """§6 "비교" for the frame set stage: common values, D16 extras, then the input's own.
+
+    The selection is compared with what Phase 3's resolver gives this request: its method
+    first (a ``--kind video`` frame set written before Phase 10 P10-33 records the threshold
+    method and so differs), then its thresholds and window length."""
     diffs: list[str] = []
     video360 = req.kind == "video360"
+    plan = _requested_selection(req)
     _compare(diffs, "kind", rec.kind, req.kind)
     sel = rec.selection
     if sel is None:
         diffs.append("selection: none recorded")
     else:
+        _compare(diffs, "selection.method", sel.method, plan.method)
         _compare(diffs, "selection.max_frames", sel.max_frames, req.max_frames)
-        _compare(diffs, "selection.blur_threshold", sel.blur_threshold, BLUR_THRESHOLD)
-        _compare(diffs, "selection.hamming_threshold", sel.hamming_threshold, HAMMING_THRESHOLD)
+        _compare(diffs, "selection.blur_threshold", sel.blur_threshold, plan.blur_threshold)
+        _compare(
+            diffs, "selection.hamming_threshold", sel.hamming_threshold, plan.hamming_threshold
+        )
+        _compare(diffs, "selection.interval_s", sel.interval_s, plan.interval_s)
     _compare(
         diffs,
         "pano_convention",
@@ -423,7 +492,7 @@ def _frameset_diffs(
             except OSError as e:
                 raise _unreadable_source(req.source, e) from e
             _compare(diffs, "source_sha256", rec.source_sha256, source_sha256)
-        _compare(diffs, "extraction.fps", ex.fps, req.fps)
+        _compare(diffs, "extraction.fps", ex.fps, _requested_rate(req, plan, ex.method))
         _compare(diffs, "extraction.scale_width", ex.scale_width, None)
         _compare(diffs, "extraction.start_s", ex.start_s, None)
         _compare(diffs, "extraction.duration_s", ex.duration_s, None)
@@ -611,13 +680,22 @@ def _publish(partial: Path, final: Path, stage: str) -> None:
 
 
 def _phase3_frameset(req: RunRequest, extractor: Extractor | None) -> FrameSetRecord:
-    """Phase 3's ``build_frameset`` into ``frameset.partial/``, as it is (#18)."""
+    """Phase 3's ``build_frameset`` into ``frameset.partial/``, as it is (#18).
+
+    A ``--kind video`` file gets no ``fps`` (Phase 3's window method samples at its fixed
+    ``CANDIDATE_FPS``); a substituted extraction of it gets ``synthetic_fps=DEFAULT_FPS``, the
+    spacing of the frames the substitute returns (Phase 10 P10-33 ③). A ``--kind video360``
+    file gets ``fps=req.fps``."""
     kw: dict[str, Any] = {
         "kind": req.kind,
         "max_frames": req.max_frames,
         "nadir_el_deg": req.nadir_el_deg,
     }
-    if req.source_is_file:
+    if req.source_is_file and req.kind == "video":
+        kw.update(video=req.source, extractor=extractor)
+        if extractor is not None:
+            kw.update(synthetic_fps=DEFAULT_FPS)
+    elif req.source_is_file:
         kw.update(video=req.source, fps=req.fps, extractor=extractor)
     else:
         kw.update(image_dir=req.source)
@@ -981,10 +1059,12 @@ def visual_run(
 __all__ = [
     "BLUR_THRESHOLD",
     "CAMERAS",
+    "CANDIDATE_FPS",
     "DEFAULT_FPS",
     "FRAMESET_DIR",
     "FRAME_PATTERN",
     "HAMMING_THRESHOLD",
+    "INTERVAL_S",
     "KINDS",
     "SFM_DIR",
     "SKIPPED",

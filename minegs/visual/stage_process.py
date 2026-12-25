@@ -22,14 +22,17 @@ for the stage process and then renames or removes the ``.partial`` itself (AD-10
 * The stage process runs this process's minegs package: its program puts that package first when
   its own ``sys.path`` would find another, and it refuses to run a stage under any other one.
 * On an interrupt (or any other exception while waiting) the stage process is given SIGINT, which
-  Phase 3's ``subprocess.run`` answers by killing its tool, then ``STAGE_STOP_GRACE`` seconds,
-  then SIGKILL; the exception goes on once the stage process is reaped.
+  Phase 3 answers by killing its tool (``subprocess.run`` for a ``--kind video360`` file's
+  extraction and for COLMAP; the sample decoder of a ``--kind video`` file, Phase 10 P10-33, kills
+  ffmpeg and waits for it), then ``STAGE_STOP_GRACE`` seconds, then SIGKILL; the exception goes on
+  once the stage process is reaped.
 
 Limits, recorded (§12): a SIGKILL of the stage process itself leaves its tool running without the
 lock (this process then reports the stage process's end and removes the ``.partial``, and the next
 lock holder may meet the tool's late writes); ``subprocess.run`` kills its tool on an interrupt but
-does not wait for it to be gone; native Windows runs the stage in this process (no descriptor can
-be handed to a child there, see ``minegs.visual.lock``).
+does not wait for it to be gone (the ``--kind video`` sample decoder does wait); native Windows runs
+the stage in this process (no descriptor can be handed to a child there, see
+``minegs.visual.lock``).
 """
 
 from __future__ import annotations
@@ -163,8 +166,8 @@ def _result(stage: str, data: bytes, code: int) -> None:
 
 
 def _stop(proc: subprocess.Popen[bytes]) -> None:
-    """Pass the interrupt on (Phase 3's ``subprocess.run`` then kills its tool), give the stage
-    process ``STAGE_STOP_GRACE`` seconds, then kill it; return once it is reaped."""
+    """Pass the interrupt on (Phase 3 then kills its tool), give the stage process
+    ``STAGE_STOP_GRACE`` seconds, then kill it; return once it is reaped."""
     try:
         if proc.poll() is None:
             proc.send_signal(signal.SIGINT)
