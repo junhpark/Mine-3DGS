@@ -48,6 +48,19 @@ python -V && colmap -h | head -1 && (. /etc/os-release && echo "$PRETTY_NAME")
 minegs ingest video frameset <video-or-image-dir> work/fs --kind video --fps 2 --blur 60 --hamming 6
 ```
 
+**메모 (2026-12-22, Phase 10 V1 후속 1).** 위 명령은 영상 파일에서 V1 후속 1 의 merge 부터 exit 2 다. `--kind video`
+영상 파일은 0.5 s 창마다 초당 10 장 표본 가운데 `blur_score` 가 가장 큰 한 장을 남기고, blur 하한과 dedup 이 없으므로
+`--fps`·`--blur`·`--hamming` 을 받지 않는다 (`docs/PHASE10_CONTRACT.md` §13.6 의 P10-33 과 §13.8 의 Q48 (b),
+`docs/PHASE3_CONTRACT.md` §17.11). 영상 파일은 아래 명령으로 돌리고 (`--interval-s` 는 선택, 기본 0.5), 이미지
+디렉터리는 위 명령 그대로다.
+
+```bash
+minegs ingest video frameset <video> work/fs --kind video
+```
+
+영상 파일에서는 아래 판정의 "dedup 이 과하지 않고" 가 해당하지 않는다. 창마다 한 장을 남기므로 남은 수는 영상 길이
+(초) 의 두 배에 가깝다 (`frameset.json` 의 `selection.windows`).
+
 사람이 `work/fs/images/` 에서 **몇 장을 직접 열어 본다.**
 
 PASS: 이미지가 깨지지 않았고, 방향이 정상이고, dedup 이 과하지 않고(남은 수가 합리적),

@@ -255,10 +255,13 @@ class Workflow:
             # someone changed: comparing raw dicts made every such addition look like one and
             # condemned ledgers that are still exactly what they say they are. A real
             # difference — a moved path, another profile, a different holdout — still differs
-            # after parsing, which is the thing this refusal is for.
-            if config is not None and config.model_dump(mode="json") != E2EConfig.from_dict(
-                dict(self.state.config)
-            ).model_dump(mode="json"):
+            # after parsing, which is the thing this refusal is for. A default that changed is
+            # read the same way (_stored_config, _same_settings): Phase 10 P10-33 moved the
+            # phase3 thresholds' defaults from 60 and 6 to None, and a ledger written before
+            # holds the old ones written out.
+            if config is not None and _same_settings(config) != _same_settings(
+                _stored_config(self.state.config)
+            ):
                 # Silently adopting a new config would make every recorded fingerprint a
                 # statement about settings that are no longer in force.
                 raise ContractError(
@@ -275,7 +278,7 @@ class Workflow:
 
     @property
     def config(self) -> E2EConfig:
-        return E2EConfig.from_dict(dict(self.state.config))
+        return _stored_config(self.state.config)
 
     def save(self) -> Path:
         self.state.updated_at = now_iso()
@@ -497,6 +500,23 @@ def load_e2e_config(path: str | Path) -> E2EConfig:
     if not p.is_file():
         raise ContractError(f"workflow config {p} not found")
     return E2EConfig.load(p).resolve_paths(p.parent)
+
+
+def _stored_config(stored: dict[str, Any]) -> E2EConfig:
+    """The config a ledger stored, as this version reads it (``Phase3Inputs.read_stored``)."""
+    data = dict(stored)
+    if isinstance(data.get("phase3"), dict):
+        data["phase3"] = Phase3Inputs.read_stored(data["phase3"])
+    return E2EConfig.from_dict(data)
+
+
+def _same_settings(config: E2EConfig) -> dict[str, Any]:
+    """What the reopen comparison compares: the parsed config, with a phase3 block read by
+    ``Phase3Inputs.same_settings``."""
+    data = config.model_dump(mode="json")
+    if data.get("phase3") is not None:
+        data["phase3"] = Phase3Inputs.same_settings(data["phase3"])
+    return data
 
 
 def _stale(stage: Stage, rec: StageRecord, now: dict[str, Any]) -> str:
