@@ -754,3 +754,32 @@ def test_steps_scaler_is_refused():
     prof.backend_args = {**prof.backend_args, "steps_scaler": 3.0}
     with pytest.raises(ContractError, match="steps_scaler"):
         get_backend("gsplat").build_command(Path("/d"), Path("/o"), prof, trainer=Path("/t.py"))
+
+
+# ================================================================ Phase 10 (P10-35)
+
+
+@pytest.mark.parametrize("name", ["heavy", "heavy-base", "heavy-appearance", "heavy-depth"])
+def test_p10_t129_heavy_profiles_save_15000_and_30000_ply(scene, name):
+    """P10-T129 (docs/PHASE10_CONTRACT.md §13.6 "P10-35"): every heavy profile keeps a
+    checkpoint and a PLY at both steps Phase 10 compares, and the trainer is told so."""
+    prof = load_profile(name)
+    args = prof.backend_args
+    assert prof.max_steps == 30000
+    assert {15000, 30000} <= set(args["save_steps"])
+    assert {15000, 30000} <= set(args["ply_steps"])
+    assert args["save_ply"] is True
+    depth = prof.requests["depth_loss"]
+    v = scene.supervision
+    cmd = get_backend("gsplat").build_command(
+        Path("/s"),
+        Path("/o"),
+        prof,
+        trainer=Path("/t.py"),
+        depth_supervision_dir=Path("/s/supervision/depth/x") if depth else None,
+        depth_supervision_sha256=v.artifact_sha256 if depth else None,
+    )
+    argv = cmd.argv
+    i = argv.index("--ply_steps")
+    assert argv[i : i + 3] == ["--ply_steps", "15000", "30000"]
+    assert argv.count("--ply_steps") == 1

@@ -2743,6 +2743,7 @@ thresholds_id: "phase10-m0"}` 참조만 있다 (AD-28, P10-T123). 주입한 렌�
 |---|---|---|---|
 | crop-rig (`claude/phase3-crop-rig`, PO 결정 2026-12-17) | P10-14 (b). `cut_ring_crops` 의 crop 이름 `<view>/<view>_<stem>.png` (`minegs/ingest/video/build.py:287`). `rig_config_from_crops` (`minegs/ingest/video/rig.py:90`) 와 legacy `rig_config_json` 의 기본값 (`rig.py:34`) 의 `image_prefix` `<view>/<view>_`. `rig_config_from_crops` 의 옛 이름 거부와, 그 거부를 출력 디렉터리를 건드리기 전에 내는 `run_sfm` 의 호출 (`minegs/ingest/video/sfm/run.py:103` 뒤) 과 `ingest video sfm --dry-run` 의 호출 (`minegs/cli/ingest.py:635` 뒤) (§12.2 1). docstring·주석 (`build.py:269-271`, `:282-286`, `rig.py:31-32`, `:62-69`, `minegs/ingest/common/equirect.py:1-6`). 이름 있는 테스트 변경 둘 (`tests/video_survey.py:186-188`, `tests/test_phase3_gate.py:433`) | P10-T21 (§12.3): 새 `tests/test_phase3_crop_rig.py` 의 다섯과 다시 쓴 T3 | Phase 3 §17.8, Phase 9 §12.7, 이 §12 |
 | V1 후속 1 (`claude/phase10-v1fu-select`, PO 결정 2026-12-20 P10-33, PO 확인 답 2026-12-22 Q48 (b)·관찰 답 2) | P10-33 을 Q48 (b) 로 (§12.2 의 "V1 후속 1"). 10 fps 표본 decoder (`minegs/ingest/video/frames.py` 의 `sample_command`·`iter_samples`·`open_samples`), 창 선택기 (`minegs/ingest/video/dedup_blur.py` 의 `select_by_interval`), FrameSetRecord 1.1 과 재도출 (`minegs/ingest/video/models.py` 의 `_check_window_choice`, MIGRATIONS 1.0→1.1), Phase 3 resolver 와 창 방식의 build (`minegs/ingest/video/build.py` 의 `resolve_selection`·`extract_select_interval`), `ingest video frameset --interval-s`, e2e 의 `Phase3Inputs.interval_s` 와 지문, visual run 의 kind video `--fps` 거부와 재개 비교 (`minegs/visual/run.py`), `--fps` 도움말 (`minegs/cli/visual.py`). video360 영상 파일의 투영 증거 거부 (`build_frameset`) 와 그 판독기의 이동 (`minegs/ingest/common/projection_evidence.py`, `minegs/visual/theta.py` 는 재수출). S6 의 이름 있는 테스트 변경 (Phase 9 §12.9) | T39–T55 (`tests/test_phase3_interval_select.py`, `tests/test_phase3_video360_evidence.py`; Phase 3 §17.10–§17.11), V-T64–V-T69 (`tests/test_visual_run.py`, `tests/test_visual_run_tools.py`, `tests/test_visual_theta.py`), V-T70–V-T75 (`tests/test_visual_real_select.py`, visual_real; Phase 9 §12.9) | Phase 3 §17.10·§17.11, Phase 9 §12.9, 이 §12 와 §13.8, `docs/ROADMAP.md:36`·`:1219`, `docs/PHASE3_ACCEPTANCE.md` 의 A1 메모 |
+| M1a (`claude/phase10-m1a`, PO 결정 2026-12-17·2026-12-20, PO 확인 답 2026-12-22) | §1.5 의 M1a 행 (`:187`) 과 §13.6 단계 PR 표의 1′ (`:3538`). 명령: `minegs site validate`, `minegs ingest tags detect`, `minegs ingest tags triangulate --sfm`, `minegs site tag-sheet`, `minegs site datum-check`, `minegs eval register` 의 P10-19 거부. 새 코드: `minegs/core/publish.py` (AD-14 의 `publish_once`·`publish_set`), `minegs/site/` (`ids`·`guard`·`paths`·`records`·`csvio`·`load`·`validate`·`fit`·`consume`·`datum`), `minegs/tags/` (`cv2gate`·`idlist`·`detector`·`detect`·`sheet`·`colmap_text`·`rig360`·`triangulate`·`tagset`), `minegs/eval/register/target_frame.py`, CLI `minegs/cli/site.py`·`minegs/cli/tags.py` (`minegs/cli/main.py` 와 `minegs/cli/ingest.py` 에는 등록 줄만). 바꾼 곳: `minegs/viz/wording.py` (157 행 뒤에 `RANKING`·`ranking_violations()`, P10-22), `minegs/eval/register/run.py` (`load_targets_csv` 앞의 호출 둘), `minegs/cli/eval_cmd.py` (`--targets`·`--targets-tls` 도움말), heavy profile 넷의 `ply_steps` (RD29), `pyproject.toml` (`tags` extra, `all`, marker), `.github/workflows/ci.yml` (core job 설치 줄, 새 job `m1a-360-real`), `tests/conftest.py` (끝에 hook 추가) | §12.3 의 M1a 표: `tests/test_phase10_*.py` 열다섯 (`tests/phase10_scene.py` 는 도우미), `tests/test_phase4_trainer.py` 에 더한 P10-T129 함수 하나 | Phase 3 §17.12, Phase 8 §12.9, 이 §12, `docs/PHASE10_ACCEPTANCE.md` (새 파일), `docs/ROADMAP.md:36` 과 §6 의 행 |
 
 실제 commit: crop-rig 는 commit 둘이다. "Phase 3: bind 360 crops of one panorama into one COLMAP rig frame (P10-14 b)"
 (base `cc1c2f0`) 와 그 위의 리뷰 반영 "Phase 3 crop-rig review: refuse old crop names before --overwrite and in
@@ -2754,6 +2755,12 @@ thresholds_id: "phase10-m0"}` 참조만 있다 (AD-28, P10-T123). 주입한 렌�
 commit 이다. V1 후속 1 의 글 (이 §12 의 "V1 후속 1" 몫, §13.8, Phase 3 §17.10–§17.11, Phase 9 §12.9) 은 문서 줄을 base
 `b8814fe` 로 인용하고, 이 PR 이 더한 코드는 함수 이름으로 적는다. 코드와 테스트는 `aff7e5f` 와 `b8814fe` 에서 같다
 (`git diff --stat aff7e5f b8814fe -- minegs tests .github pyproject.toml` 이 비어 있다) **[ran]**.
+
+**M1a.** 실제 commit: base `b8814fe` 위의 PR #42 의 `0b707c2` (작업 commit 열을 합친 것), `f6f1f69` (CI 의 help 테스트
+고침, §12.5), `3d0fe1b` (CI 기록) 와, V1 후속 1 (#41, main `5db13e0`) 을 합친 merge commit 이다. merge 에서 충돌은 문서
+셋 (이 문서, Phase 3 계약, ROADMAP) 뿐이었고 코드와 테스트에는 없었다. M1a 의 글은 문서 줄을 base `b8814fe` 로 인용하고
+(§13.6 안의 `:N` 은 base `aff7e5f`, §14.1·§14.3 의 M0 행은 base `441b2f0` 이다), 이 PR 이 더한 코드는 파일과 함수
+이름으로 적는다. base 의 코드 줄은 base `b8814fe` 의 줄이다.
 
 ### 12.2 구현하며 정한 것
 
@@ -2994,6 +3001,349 @@ Q42 도 (b) 다. 나머지 Q1–Q51 은 기본값이다. 아래는 그 답으로
 이 밖의 P10-33 문장 (①, ⑤ 의 척도, ⑥, ⑨, ⑩, ⑫, frozen 줄 `:3331-3335`, S2·S5, Phase 9 §12.8 의 `:2797-2799` 와
 `:2805-2809`) 은 (b) 에서도 그대로 성립한다.
 
+**M1a.** M1a 는 PO 확인 답 (2026-12-22) 가운데 Q48 (b) 를 runbook 의 휴대폰 영상 문장에 따르고, Q1 (ii)·Q2 (a)·Q5
+(b)·Q26·Q33 의 기본값을 따른다. Q42 는 관찰 답 3 에 따라 (b) 로 읽어 ROADMAP `:36` 을 고치고, 나머지 Q1–Q51 은 기본값을
+따른다. 아래는 계약이 M1a 에 넘긴 것과 구현하며 정한 것이다. 계약이 정하지 않아 M1a 가 고른 읽기에는 **PO 확인** 을
+붙였고, 기본값이므로 PO 가 다르게 답하면 그 답을 따르는 개정이 필요하다. 문서 줄은 base `b8814fe` 이고, M1a 가 더한
+코드는 파일과 함수 이름으로 적는다.
+1. **모듈 자리.** 계약이 이름을 정한 것은 `minegs/site/load.py` (`:1646`), `minegs/core/publish.py` (`:1156-1165`) 와
+   M1b 의 `minegs/site/regcheck.py` 뿐이다. 나머지는 이렇게 두었다: `minegs/site/` 에 id·canonical JSON (`ids.py`), 순위
+   문구 guard (`guard.py`), 경로와 트리 거부 (`paths.py`), Phase 10 레코드 모델 (`records.py`), CSV (`csvio.py`),
+   site.yaml (`load.py`, `validate.py`), SE3·배치·반사 (`fit.py`), 다른 명령이 만든 입력의 소비자 검사 (`consume.py`),
+   datum-check (`datum.py`). `minegs/tags/` 에 OpenCV 판 검사 (`cv2gate.py`), family·id 목록 (`idlist.py`), 검출기
+   (`detector.py`, `detect.py`), 인쇄 원본 (`sheet.py`), COLMAP text 읽기 (`colmap_text.py`), 360 전제 (`rig360.py`),
+   삼각측량 (`triangulate.py`, `tagset.py`). CLI 는 `minegs/cli/site.py` 와 `minegs/cli/tags.py` 이고,
+   `minegs/cli/ingest.py` 에는 `ingest tags` 를 붙이는 두 줄만 더했다 (V1 후속 1 과 다른 hunk). 모든 M1a 코드는
+   `minegs/visual/` 밖이고, cv2 는 모듈 머리에서 import 하지 않는다. 그래서 `import minegs.cli.main` 은 cv2 와
+   `minegs.site`·`minegs.tags` 를 import 하지 않는다
+   (`tests/test_phase10_site.py::test_site_group_is_listed_and_imports_no_phase10_code_at_startup`,
+   `tests/test_phase10_detect.py::test_tags_group_is_listed_and_imports_no_tag_code_at_startup`).
+2. **canonical JSON 은 AD-13 그대로다.** `minegs.site.ids.canonical_bytes` 는 `sort_keys=True`, `separators=(",", ":")`,
+   `ensure_ascii=True` 이고 (`:1137-1139`, `:1719-1720`), 유한하지 않은 수는 `allow_nan=False` 로 거부한다 (유한한
+   입력에서는 AD-13 과 같은 바이트다). `split_sha256`, `tag_spec_sha256` 과 모든 출력 id 가 이것을 쓴다. 기존
+   `minegs/core/config.py` 의 `canonical_json` (`ensure_ascii=False`) 은 바꾸지 않았다.
+3. **출력 id 는 해석하지 않은 파일의 sha256 으로 만든다 (AD-14, §8.1; PO 확인).** `output_id` 는
+   `{kind, 정렬한 입력 sha256, parameters, thresholds_id, minegs_version, git_commit}` 의 canonical JSON 의 sha256 앞 16
+   hex 이고, 판과 commit 은 레코드 자신의 provenance 에서 온다 (`git_commit` 은 `<sha>[-dirty]` 또는 `unknown` 그대로).
+   §8.1 은 "출력 id 를 정하는 데 필요한 입력 sha256 만 계산한 뒤, 입력을 해석하거나 계산하기 전에 거부" 하라고 한다.
+   그래서 id 의 입력은 해석 없이 읽는 레코드 파일의 바이트 sha256 이고, 그 파일들이 나머지 digest 를 이미 묶는다. `det`:
+   `frameset.json` (또는 0C dataset 의 `manifest.json` 과 `build_config.json`); parameters 는 family, 선언한 id (없으면
+   null), source 종류, OpenCV 에서 다시 읽은 검출기 설정 (`cv2_version` 포함), 규칙 "80/max(W,H)". `tags`:
+   `tag_detections.json` 과 `sfm.json`; parameters 는 pose source `colmap_sfm`, frame `SFM_INTERNAL`, 모서리 fit 방법과
+   0.5 px. `sheet`: 파일 입력이 없다; family, id, side_mm, page, 흰 여백 칸 수, 막대 길이, cv2 판. `datum`: dataset
+   `manifest.json`, `reference.json`, E57 쪽 `tags.json` (또는 picked CSV), 측량 CSV (basis survey), centerline CSV;
+   parameters 는 basis, split_sha256, tag_spec_sha256, E57 쪽 형식, picked_in_sha256, 측량 선언 (axis_order,
+   coordinate_kind, combined_scale_factor, unit, frame_label, sigma_m). site.yaml 의 sha256 은 넣지 않는다 (§6.9
+   `:1899`, P10-T47). datum 의 입력은 site.yaml 을 읽어야 알 수 있으므로 site.yaml 을 읽은 직후 거부한다. 각 명령의
+   write-once 테스트는 출력 디렉터리를 먼저 만들고 id 입력이 아닌 입력 (이미지, PLY, CSV 구성 파일) 을 망가뜨린 뒤에도
+   sha 나 해석 오류가 아닌 "already computed at" 이 나오는지 본다.
+4. **`tag_spec_sha256` (§6.9 `:1879` 가 이름만 둠).**
+   `tag_spec = {"family", "side_m": {id: 그 id 의 변 (tags.side_m 또는 side_m_by_id)}, "ids": n 오름차순}` 이고
+   `tag_spec_sha256` 은 그 canonical JSON 의 sha256 이다 (`minegs.site.ids.tag_spec`). `site validate` 의 비교와
+   datum-check 가 같은 함수를 쓴다.
+5. **write-once (AD-14).** `minegs/core/publish.py` 는 `minegs/cli/eval_cmd.py` 의 `_write_once` 와 같은 알고리즘
+   (O_EXCL 임시 파일, fsync, `os.link`, 안 되면 `open("xb")`, `finally` 에서 임시 파일 제거) 을 새로 쓴 것이고
+   `_write_once` 는 그대로다 (Phase 7 의 인용 `docs/PHASE7_CONTRACT.md:884-887` 그대로). `publish_set` 은
+   `os.mkdir(<prefix>_<id>)` 를 단일 writer 잠금으로 쓰고, 구성 파일을 하나씩 낸 뒤 모든 입력을 다시 해시하고 (바뀌면
+   exit 2, 자기가 쓴 것만 지움), 레코드 JSON 을 마지막에 낸다. 한 집합의 모든 파일은 같은 방식으로 낸다: 디렉터리에서
+   hard link 를 한 번 시험하고 그 결과 (`link` 또는 `exclusive_create`) 를 레코드의 `publish_method` 에 적는다. 이미
+   있는 디렉터리 (완성, 빈 것, 레코드 없는 것) 는 "already computed at <dir>" 로 거부하고, 레코드가 없으면 "incomplete
+   (미완료) … minegs 는 지우지 않는다" 를 더한다. 예외 (KeyboardInterrupt 포함) 가 나면 그 호출이 쓴 것만 지운다.
+   테스트만 쓰는 키워드 전용 hook 둘 (`_after_member`, `_before_rehash`) 이 있고 CLI 에서는 닿지 않는다.
+6. **레코드 공통 (§6.0).** 모든 Phase 10 레코드는 `Phase10Record` 이고 `schema_version "1.0"`,
+   `contract {document: "docs/PHASE10_CONTRACT.md", thresholds_id: "phase10-m0"}`,
+   `inputs [{role, path_as_given, sha256}]`, `members [{name, sha256}]`, `publish_method`, `provenance` 를 갖는다.
+   `<kind>_id` 는 16 hex 이고 디렉터리 이름은 `<prefix>_<id>` 이며, 읽기는 레코드의 id 가 디렉터리 이름과 다르면
+   거부한다. JSON 은 `indent=2`, `ensure_ascii=False`, LF 다. `VersionedModel.save` (덮어씀) 는 Phase 10 레코드에서
+   `TypeError` 다. provenance 는 `{minegs_version, git_commit, python, numpy, platform}` 과, OpenCV 를 쓴 명령에만 `cv2`
+   다 (`:1638`). 기존 `minegs/core/provenance.py` 의 도구 목록에는 cv2 를 넣지 않았다 (다른 모든 레코드의
+   `tool_versions` 가 바뀌므로). 레코드 안의 임계값 블록은 M0 값에 고정했다 (`TAGSET_THRESHOLDS`, `DATUM_THRESHOLDS`).
+7. **유한한 수와 null 의 사유 (§6.0, §8.1).** pydantic 의 `model_dump_json` 은 NaN 을 조용히 null 로 쓴다 **[ran]**
+   (pydantic 2.14.4). 그래서 모든 float 필드 (xyz, 4×4 행렬, 백분위 포함) 를 엄격한 유한 수 (`Finite`, `NonNegative`,
+   `Positive`: NaN·inf·bool·문자열 거부) 로 두고, NaN 은 테스트에서 크게 실패한다. 정의되지 않은 값의 형식은 계약이 열어
+   두었으므로 이렇게 읽었다: 객체마다 `null_reasons {field: code}` 를 두고, `None` 인 필드는 거기 이름이 있어야 하며
+   거기 이름이 있는 필드는 `None` 이어야 한다. `null_reasons` 는 비면 쓰지 않는다. 해당할 때만 있는 키
+   (`provenance.cv2`) 는 null 이 아니라 생략한다. 받은 검출은 `reason: null` 과 `null_reasons {reason: accepted}` 다.
+8. **레코드 모델이 소비자 검사를 맡는다 (fail closed).** 레코드는 통과한 판정만 담을 수 있다. 검출 레코드는 TH5·TH6 의
+   상수, `corners_uv = corners_cv + 0.5` (AD-6), 거울상 규칙 (AD-16), 개수를 본다. 태그 레코드는 frame 이 `pose_source`
+   에서만 오고 (`:1803`), outputs 가 받은 태그의 CSV 둘이며 (받은 태그가 없으면 없음), 받은 태그는 TH2–TH4 를 통과하고
+   `.ctr` 은 모서리 평균이며 (AD-4), 거부된 태그는 실패한 gate 만 정확히 적고, 360 블록은 TH7–TH10 안이다. datum
+   레코드는 split_sha256 과 tag_spec_sha256 을 다시 계산하고, basis 가 블록을 정하며, TH12–TH16·TH24 와 AD-22 (대각 하나
+   또는 네 모서리) 와 `target_ranges_m` 꼴을 본다. 읽기 (`load_set`) 는 모든 거부를 ContractError (exit 2) 로 바꾼다.
+   TLS_GLOBAL 태그 레코드와 ReferenceCloudRecord 는 모델과 소비자 검사만이다 (생산자는 M1b, `:187`).
+9. **순위 문구와 site.yaml 의 자유 문장 (AD-25, P10-22).** `RANKING` 은 AD-25 의 세 줄 (`:1371-1375`) 을 이은 패턴에
+   `re.IGNORECASE` 이고, `ranking_violations()` 와 함께 `minegs/viz/wording.py` 의 157 행 뒤와 `__all__` 에만 더했다
+   (1–157 행과 Phase 8 의 `FORBIDDEN` 그대로, Phase 9 의 NFKC 정규화 없음). minegs 가 쓰는 문자열은 고정 template 과
+   그대로 옮긴 값으로 만들고, template·레코드의 minegs 문자열·CSV 머리·md·console 이 `require_clean` 을 지난다 (걸리면
+   AssertionError, §8.1 의 "버그"). 사용자의 말 (경로, 0C `dataset_id`, 검출 source 의 `id`, `description`,
+   `exclude.reason`, `frame_label`, `tool`, `operator`, `pano_convention`) 은 그대로 옮기는 키로 두어 검사하지 않는다.
+   그래서 사용자의 단어가 AD-25 guard 를 건드려 exit 1 이 되는 일이 없다. 0C `dataset_id` 는 네 모델에서 모두 그렇다:
+   TagDetectionRecord 의 source `id`, TagSetRecord (TLS_GLOBAL) 의 `pose_source.dataset_id`, ReferenceCloudRecord 와
+   DatumRecord 의 `dataset_id` (리뷰 1 회차에서 TagSetRecord·ReferenceCloudRecord 의 verbatim 키에 더함;
+   `tests/test_phase10_records.py::test_a_users_dataset_id_with_an_ordering_word_is_published_verbatim`). site.yaml 의
+   자유 문장은 어느 console 에도 찍지 않는다 (`:1380-1381`): `site validate` 는
+   `<field>: verbatim text, not shown (sha256 …)` 과 "exclude: yes (reason kept verbatim, not shown)" 만 찍고,
+   datum-check 와 모든 거부 메시지는 그 값을 넣지 않는다 (pydantic 의 입력 값도 메시지에 넣지 않는다). 실행 때만이
+   아니라 정적으로도 본다: `tests/test_phase10_infra.py` 가 M1a 모듈의 docstring 이 아닌 모든 문자열 literal 을,
+   `tests/test_phase10_exit_codes.py` 가 새 명령과 `eval register` 의 `--help` 를 `ranking_violations` 로 검사한다.
+10. **Phase 8·9 트리의 거부 (AD-26, P10-T27; PQ1 은 PO 확인).** 모든 Phase 10 입력 경로 (site.yaml 의 경로, SOURCE_DIR,
+    DET_DIR, SFM_DIR, 검출이 가리키는 frame set) 는 두 술어를 지난다. AD-26: 경로나 그 조상 디렉터리가
+    `visual.json`·`visual_export.json`·`export.json` 을 바로 담음 (`:1396-1397`). P10-T27: 조상 A 에
+    `A/visual/<id>/visual.json` 이 있음 (`:2345`) → `phase9_visual_workdir`. 기본값으로 더한 것: Phase 9 의 잠금 파일
+    `.minegs-write.lock` 을 담은 조상도 `phase9_visual_workdir` 다. WORKDIR 은 3 단계부터 그 파일을 가지므로 SfM 뒤에
+    멈춘 WORKDIR 도 거부된다 (§12.6 의 PQ1). 표시 파일 이름은 Phase 8·9 의 상수와 같은지 테스트가 본다.
+11. **site.yaml 의 경로 (AD-27, `:1409-1412`).** 상대 경로는 site.yaml 이 있는 폴더 기준이고 현재 폴더와 무관하다. 절대
+    경로는 POSIX 만이다. `D:\`·`D:/`, UNC (`\\`, `//host`), 앞의 `~`, 제어 문자, 앞뒤 공백을 `/mnt/<drive>/…` 안내와
+    함께 거부하고, 기본값으로 백슬래시가 있는 모든 경로 (Windows 식 상대 경로) 도 "/ 로 적는다" 는 메시지로 거부한다.
+12. **site.yaml loader (§6.1).** 순서: 접미사가 정확히 `.yaml`·`.yml` (P10-T32) → `read_user_text` (utf-8-sig, cp949
+    문장) → 모든 깊이에서 같은 키 두 번을 키 이름과 줄·열로 거부하는 SafeLoader (P10-T28) → 그 밖의 YAML 오류는 위치만
+    ("content not shown") → `schema_version` 은 문자열 `"1.0"` → 모든 깊이 `extra="forbid"` 의 pydantic → 거부는
+    `loc: 규칙` 으로 (입력 값은 넣지 않음). `load_structured` 는 쓰지 않고 `SiteRecord.load` 는 `load_site` 를 부른다.
+    YAML 이 바꾼 값 (`07`, `010`, `no`) 은 "must be a quoted string; YAML read the unquoted value as int 8" 로 거부한다
+    (P10-T29; 자유 문장은 형만 적는다). 기본값으로 정한 읽기: YAML merge key `<<` 는 키를 조용히 덮으므로 거부한다 (PO
+    확인). `geometry` 와 `view_model` 은 기본값 없이 필수다 (PO 확인). `combined_scale_factor` 는 `projected_grid` 에
+    필수이고 `local_ground` 에서는 거부한다 (PO 확인; 0.99–1.01 구간은 datum-check 의 gate). `unit` 은 `m` 만이다.
+    `description` 과 `split.photo` 와 `distances` 는 선택이다. `thresholds_id` 는 `phase10-m0` 필수다. `tags.family` 는
+    `tag36h11` 만 (P10-31). `tags.side_m` 기본 0.2 m 는 그대로이고 (Q4 (a)) `side_m_by_id` 의 키는 `tags.ids` 안이다.
+    분할 규칙 (P10-T35): 세 목록 (photo 포함) 이 서로 겹치지 않고, 통제 ≥ 5, 검사 ≥ 4 (TH24), 모두 `tags.ids` 안, id 는
+    587 미만이고 정규형 (`T0` 은 태그, `T00` 과 `T587` 은 거부, P10-T12). 센서 규칙 (P10-T36, P10-T37):
+    `site_id`·`sensor_id` 는 소문자 정규식과 RANKING, reference 는 정확히 하나, `repeat_of` 는 같은 kind 의 다른
+    센서이고 그 센서는 반복이 아님 (사슬 없음), `exclude` 는 비지 않은 reason, `capture_time_min` 은 유한한 0 이상의 수
+    (bool·문자열 거부), `check_camera.same_device_as` 는 서로 다른 센서 id.
+13. **`combined` (D15, P10-T127 의 첫 반) 과 `artifacts.surfaces` (D16, P10-T128).** §13.6 의 키 목록에 `role` 이 없지만
+    P10-T127 은 "role 이 `measured` 가 아니면" 을 말한다. 그래서 `role: Literal["measured"]` 을 선택 키로 두고,
+    component 는 정확히 둘 (kind theta360 하나와 iphone 하나) 이며 둘 다 role `measured` 인 `sensors[]` 의 행이고,
+    `combined_id` 는 유일하고 어느 `sensor_id` 와도 같지 않으며, `repeat_of` 키는 없다. 구조만 보고 결속은 M3-b 다
+    (RD3). `surfaces` 는 없어도 되고 ("해당하는 것만", `:1688`), 있으면 키가 정확히 `"15000"`·`"30000"` (따옴표 문자열)
+    이고 각각 `{path, record_sha256}` 이며, `geometry: minegs_surface` 인 센서·조합에만 있다. 단수 `surface` 는
+    `surfaces` 를 가리키는 메시지로 거부한다.
+14. **핀 검사.** 파일 핀은 파일의 sha256 이다. Phase 10 레코드 디렉터리 (`detections`, `tags`, `datum.e57_tags`,
+    `datum.reference_cloud`, `datum.record`) 는 `load_set` 으로 읽는다 (레코드 없으면 미완료, 구성 파일 재해시, 모델
+    검사, 디렉터리 이름 = id). 그 밖의 디렉터리 핀은 그 안의 레코드 JSON (`frameset.json`, `sfm.json`,
+    `registration.json`, `manifest.json`, `run.json`, `surface.json`) 의 sha256 이다 (이름은 쓰는 쪽의 상수와 같은지
+    테스트가 본다). 맞지 않으면 "sha256 mismatch" 이고 (P10-T34), 실패한 핀은 모두 한 exit 2 메시지에 이름이 나온다.
+    `k2_import`·`k2_registration` 핀은 M2 가 레코드를 정하기 전까지 "defined by M2" 로 거부한다 (PO 확인; M2 는
+    `tests/test_phase10_site.py::test_k2_pins_are_refused_until_m2` 를 이름 있는 변경으로 적어야 한다).
+15. **`site validate` 의 출력과 종료 코드.** console 은 해석한 절대 경로, 분할 목록, `split_sha256`·`tag_spec_sha256`,
+    모든 핀과 그 sha256 과 "verified", 센서·조합 행을 site.yaml 순서로 찍고 (P10-T121), 아무것도 쓰지 않는다. exit 3
+    (ProtocolViolation) 은 핀으로 준 DatumRecord 의 `split_sha256` 이 다시 계산한 값과 다를 때뿐이다 (§7.1 이 3 으로
+    적은 것은 분할뿐이다). `tag_spec_sha256`, basis, 결속된 datum 입력 (측량 CSV, centerline, `reference.json`, 0C
+    `manifest.json`, E57 `tags.json` 또는 picked CSV 와 `picked_in_sha256`) 이 다르면 exit 2 다. 핀으로 준 datum 이
+    결속한 입력을 site.yaml 이 더는 핀으로 주지 않아도 exit 2 다. DatumRecord 의 측량 선언 (`axis_order`,
+    `coordinate_kind`, k) 이 site.yaml 의 `datum.survey` 와 달라도 그 필드마다 짚는 exit 2 다 (리뷰 1 회차). datum 은 그
+    선언 아래에서 맞췄고 datum id 의 parameters 가 그것을 묶으므로 (위 3), `:1731-1732` 의 "datum 입력 sha 에만 묶인다"
+    의 datum 입력에 그 선언이 든다고 읽었다 (PO 확인). `frame_label` 과 `sigma_m` 은 비교하지 않는다. console 의 "…
+    basis and datum inputs agree with site.yaml" 은 이 비교까지를 뜻한다. datum-check 는 validate 가 비교하는 바로 그
+    필드를 쓴다.
+16. **P10-19 (`eval register`, D14).** `minegs/eval/register/target_frame.py` 의 `require_role_frame` 을 `register_sfm`
+    이 `load_targets_csv` 바로 앞에서 두 역할에 부른다 (`--targets` 는 SFM_INTERNAL, `--targets-tls` 는 TLS_GLOBAL).
+    머리는 `read_user_text` 뒤 `csv.reader(io.StringIO(text, newline=""))` 로 읽는다 (`load_targets_csv` 와 같은
+    reader). 그래서 BOM 과 Excel 의 CRLF 가 그곳과 같게 읽힌다. `frame` 열이 없으면 아무것도 보지 않는다 (4 열 CSV
+    그대로). 정확히 `frame` 만 열 이름이고, `Frame`·` frame` 은 이름을 짚어 거부하고, `frame` 두 번도 거부한다. 빈 줄이
+    아닌 모든 행이 역할의 frame 을 정확히 (대소문자 포함) 적어야 한다: 빈 칸, 짧은 행, 섞인 파일, `SITE_DATUM` 은 exit 2
+    다. 빈 파일은 옛 "no targets" 거부에 맡긴다. `load_targets_csv`, RegistrationRecord 1.0, gate, 출력은 그대로다.
+    도움말은 `id,x,y,z[,frame]` 로 바꿨다 (고정한 테스트 없음).
+17. **`ingest tags detect` 의 순서 (§8.1).** `--family`, `--ids` → OpenCV 판 검사 (exit 4) → SOURCE_DIR 이 디렉터리이고
+    트리 거부를 지남 → 어느 레코드인지와 그 파일 바이트의 sha256 → 출력 id 와 이미 있는 출력의 거부 → 그 뒤에야 source
+    를 해석하고 검증 → 이미지마다 한 번 읽어 그 바이트를 검증한 sha 와 맞추고 같은 바이트에서 decode → 거울상 거부 →
+    `publish_set` (레코드 파일과 모든 이미지를 다시 해시, P10-T119). family 는 `tag36h11` 만 받고,
+    `tagStandard*`·`tagCircle*` 의 메시지는 family 이름, "cv2.aruco 에 사전이 없음", P10-31 을 적으며 S4 가 열려 있다고
+    말하지 않는다 (§13.6 의 P10-31 읽기). OpenCV 가 없어도 family 거부가 먼저다 (exit 2).
+18. **검출 규칙 (§6.2, TH5, TH6, AD-16).** 검출기는 `cv2.aruco.ArucoDetector` (4.11 에는 이것뿐) 에
+    `DICT_APRILTAG_36h11`, `maxCorrectionBits 5` (4.11 기본은 0), `errorCorrectionRate 0.6`, `CORNER_REFINE_SUBPIX`,
+    `detectInvertedMarker False`, 이미지마다 `minMarkerPerimeterRate = 80/max(W,H)` 이다. `params_dump` 는 OpenCV
+    객체에서 다시 읽은 DetectorParameters 와 Dictionary 전부이고, 이미지마다 다른 rate 는 규칙 문자열로 적는다. 입력은
+    PIL 로 8 bit 회색 (`L`) 으로만 바꾼다 (16 bit·float 모드는 exit 2). 반환 꼴 (ids `(N,1)`, `(N,)`, `None`, `(0,)`;
+    corners 의 `(1,4,2)` 묶음) 은 adapter 가 하나로 맞춘다 (P10-T8). `u = x_cv + 0.5` 는 한 번만 하고 `corners_cv` 와
+    `corners_uv` 를 둘 다 적는다 (AD-6). 사유는 처음 맞는 하나다: `out_of_dictionary` → `undeclared_id` (`--ids`) →
+    `duplicate_in_image` (같은 id 가 두 번이면 그 id 의 모든 정상 검출) → `below_min_side` (가장 짧은 변 < 20 px) →
+    받음. 다른 사전 (16h5, 25h9, 36h10) 의 검출은 `other_family`, 좌우 뒤집은 이미지의 36h11 검출은 `mirrored` 로 적고
+    (모서리는 x → W−1−x 로 되돌림), 둘 다 `n_normal` 에 세지 않는다. `n_mirrored ≥ 1` 이고 `≥ n_normal` 이면
+    `mirrored_input` 으로 exit 2 이고 출력 디렉터리가 없다. P10-T5 의 "15 px 태그는 below_min_side" 는 TH5 의 정의 (가장
+    짧은 변) 로 읽었다: 정사각 15 px 태그는 둘레 60 px 라 OpenCV 가 내지 않으므로 테스트는 30 × 15 px 로 기운 인쇄 (가장
+    짧은 변 14.6 px) 를 쓴다 **[ran]**. `centre_group` 은 360 이 `CropRecord.parent_frame` (모든 이미지에 CropRecord 가
+    있어야 함), video·image_set 이 이미지 자신, 0C 가 capture group 이고, 그 밖의 frame set kind 는 exit 2 다.
+    `path_as_given` 은 SOURCE 인자를 글자 그대로 적는다. Python API 에만 키워드 `backend=` 가 있고 (stand-in), 그 검출의
+    `cv2_version` 과 `provenance.cv2` 는 `"stub:<name>"` 이라 cv2 실행으로 보일 수 없다. CLI 는 언제나 판 검사를 지난
+    OpenCV 다.
+19. **0C dataset 을 source 로 (§7.1, D18).** `manifest.json` 과 `build_config.json` 을 읽고, `config_hash(config)` =
+    `manifest.provenance.config_hash`, `camera.mode = e57_pinhole` (`e57_spherical` 은 이름을 짚어 거부), `images/` 에
+    manifest 가 적지 않은 이미지 없음, manifest 의 모든 이미지 바이트가 `manifest.provenance.source_assets` 의 sha256
+    가운데 있음을 본다 (dataset 에는 이름별 이미지 digest 가 없어 집합 소속으로 본다). `images_sha256` 은 manifest
+    이미지의 `{name: sha}` 에 대한 `sha256_tree_of` 다. 0B staging (`extraction_manifest.json`) 은 이름을 짚어 거부한다.
+    이 검출을 `triangulate --sfm` 에 주면 exit 2 이고 `--e57-dataset` (M1b) 를 짚는다.
+20. **`site tag-sheet` (§6.3, D19; PQ2 는 PO 확인).** 쪽마다 태그 하나의 SVG (mm 단위, `viewBox` 1 단위 = 1 mm) 다. 칸은
+    `generateImageMarker(dict, id, 8, borderBits=1)` 의 8 × 8 이고, 흰 여백은 사방 2 칸 (12 칸 정사각 안에는 다른 것이
+    없음), `T<n>.c0..c3` 은 여백 밖에 cv2.aruco 순서로 (c0·c1 위, c3·c2 아래), id 와 100 mm 막대가 있다. AprilRobotics
+    PNG 의 180° 번호는 쓰지 않는다 (P10-3). `--page A4`·`A3` (세로) 는 여백 정사각이 폭에 맞아야 하므로 검은 변의 최대는
+    A4 140 mm (`:3221` 과 같음), A3 198 mm 이고, 높이도 띠 (22 + 12 + 20 mm) 를 담아야 한다. 모자라면 exit 2 이고
+    메시지가 맞는 최대 변을 적는다. `--page` 를 빼면 쪽이 태그에 맞춰지고 `page: "fit"` 로 적는다. §7.1 의 예
+    `--side-mm 200` 은 그 경우에만 인쇄된다. `notes[0]` 은 언제나 Q4 의 고정 문장 "인쇄한 검은 테두리 한 변과 100 mm
+    막대를 자로 재서 site.yaml 에 적는다" 이고, id 186·314·487·548 이 있으면 AD-16 의 인쇄 비권장 문장이 뒤따른다. id ≥
+    587, 같은 id 두 번, 모르는 page 나 소문자 `a4`, 0 이하이거나 유한하지 않은 변은 OpenCV 를 부르기 전에 exit 2 다 (id
+    587 은 OpenCV 에서 `cv2.error` 다 **[ran]**).
+21. **`ingest tags triangulate --sfm` 의 순서 (§8.2, Q47, Q51).** (1) DET_DIR·SFM_DIR 이 디렉터리이고 트리 거부를 지남.
+    (2) DET_DIR 에 `tag_detections.json` 이 없으면 미완료로 exit 2 (P10-T118 의 소비자 반), SFM_DIR 에는 `sfm.json`. (3)
+    출력 id (3 항) 와 이미 있는 출력의 거부. (4) 해석과 결속: 검출 레코드의 sha 가 해시한 값과 같음,
+    `source.kind e57_dataset` 은 exit 2, frame set 은 검출 레코드의 `inputs[role=source].path_as_given` (절대 경로는
+    그대로, 상대 경로는 현재 폴더 기준; PQ3), 그 frame set 도 트리 거부를 지나고 `frameset.json` 의 sha 가
+    `source.record_sha256` 과 같으며 `check_frameset` 을 지남, `frameset_id`·`images_sha256` 이 검출·frame set·SfM 에서
+    같음, `check_sfm(..., images_sha256=)`, 검출의 이미지가 frame set 의 이미지와 sha 까지 같음, 이미지마다
+    `centre_group` 이 triangulate 의 규칙과 같음. (5) kind (Q47): `video`·`image_set` 은 이미지마다 광학 중심,
+    `video360` 은 `parent_frame` 마다, `combined` 는 exit 2 ("the rules for a combined frame set … are M3-b's (P10-32,
+    Q47)"), 그 밖은 Q47 을 짚는 exit 2. (6) text 모델: `images.txt` 의 모든 이름이 frame set 의 이미지이고, 모든 camera
+    가 PINHOLE 이나 SIMPLE_PINHOLE 인지를 어느 K 도 읽기 전에 본다 (P10-T22; `colmap_io` 는 SIMPLE_RADIAL 을
+    SIMPLE_PINHOLE 처럼 읽는다). (7) 360 이면 TH7–TH10 을 계산해 그 한 줄을 곧바로 내고, 하나라도 실패하거나 정의되지
+    않으면 모든 값을 담은 한 메시지로 exit 2 다 (Q49, P10-T126). (8) 등록된 이미지마다 검출 레코드의 크기 = camera 크기
+    (P10-T23). 이 검사가 360 판정 뒤의 "검출 단계 거부" 다. (9) 받은 검출 → 태그 gate → CSV (받은 태그 ≥ 1 일 때만) →
+    `tags.json`. 다시 해시는 두 레코드 파일, `frameset.json`, 모델 (`model_digest`), frame set 의 모든 이미지다.
+22. **0 검출과 Q51 의 "뒤에서 exit 2" (D9).** §7.1 은 CSV 를 "받은 태그 ≥ 1 일 때" 내고 거부된 태그를 기록한 exit 0
+    이라고 한다 (`:2156`). 그래서 받은 태그가 0 이면 exit 0 이고 `tags.json` (모든 태그와 사유, `outputs []`,
+    `members []`) 만 쓰며 CSV 는 없다. Q51 의 "0 검출 … 로 뒤에서 exit 2 가 되어도" 는 조건문으로 읽었다 (exit 2 를
+    요구하지 않음). 360 한 줄은 어느 쪽이든 먼저 나온다. P10-T126 의 변이 (판정을 검출 처리 뒤로) 는 0 검출에서는 줄이
+    여전히 나오므로, 두 테스트가 순서를 본다: 그 줄이 출력의 첫 줄이고, 360 판정 뒤의 검출 단계 거부 (이미지 크기
+    불일치) 에서도 TH7–TH10 의 모든 값을 담은 그 줄이 거부 앞에 나온다 (§12.3).
+23. **TH7–TH10 의 계산 (D12; 값 그대로).** TH7: 등록된 모든 crop 의 fx·fy·cx·cy 마다 `|K_model/K_crop − 1|` 의 최대
+    (SIMPLE_PINHOLE 은 fx = fy = f). TH8: CropRecord 순서의 view 마다 등록 수를 가장 많이 등록된 view 의 수로 나눔 (0 개
+    view 도 0 으로 셈). TH9: parent 를 처음 나온 순서로 두고, 등록 crop 중심의 평균 사이 거리의 중앙값 (`median_step`)
+    으로 parent 안 퍼짐을 나눔. 등록 parent 가 둘 미만이거나 중앙값이 0 이면 null 과 사유
+    (`fewer_than_two_registered_parents`, `zero_median_step`) 이고 `rig_inconsistent` 로 거부한다 (fail closed). TH10:
+    Q3 (a). `R_cam_i_from_pano` 는 rig config 와 같은 `CropView.R_scanner_from_cam` 으로 만들고, ref 는 CropRecord
+    순서의 첫 **등록** crop, p50·p95·max 는 `numpy.percentile` (linear) 이며, parent 안 쌍별 최대는
+    `rot_pairwise_max_deg` 의 진단이다. 등록 crop 이 하나도 없으면 모든 값이 정의되지 않고 사유 셋이 모두 나온다.
+    등록되지 않은 파노라마는 레코드와 메시지에 이름이 나오고, 그것만으로 TH8 이 실패하지는 않는다 (모든 view 가 crop
+    하나씩 잃는다). 한 줄의 꼴 (한 줄을 여기서만 나눠 적음):
+    `360 preconditions (TH7-TH10): TH7 max |K/K_crop - 1| … (limit 1e-06);` `TH8 min view completeness … (limit 0.9);`
+    `TH9 max panorama centre spread … (limit 0.05);` `TH10 rot_disagreement_deg p50 … p95 … max … (limit 0.5);`
+    `registered n/N crops, m/M panoramas; pass|refused`. 거부 메시지는 모든 값과 한계, TH7 의 가장 나쁜 crop·변수, TH8
+    의 가장 나쁜 view `n_reg/n_max`, TH9 의 중앙 step, TH9·TH10 의 한계를 넘은 파노라마와 그 값 (20 개 뒤는 "+N more"),
+    등록되지 않은 파노라마를 적는다. frames.txt·rigs.txt 는 읽지 않는다 (P10-T20).
+24. **COLMAP text 읽기 (D11).** `minegs/tags/colmap_text.py` 는 `cameras.txt` 와 `images.txt` 만 읽는다
+    (`colmap_io.read_model` 은 `rigs.txt`·`frames.txt` 를 맨 `int()` 로 읽으므로 쓰지 않는다). `images.txt` 는 COLMAP 의
+    `ReadImagesText` 규칙 (머리 줄, 해석하지 않는 POINTS2D 줄, 이름은 줄의 나머지) 이고 `colmap_io` 의 `Camera`·`Image`
+    를 다시 쓴다. 해석 오류는 모두 파일과 줄을 짚는 ContractError 다 (유한하지 않은 camera 값 포함).
+25. **태그 gate 와 진단 (D13, AD-2–AD-4).** 모서리는 광선 최소제곱으로 시작해 px 단위 Gauss–Newton (연속 좌표, step
+    halving) 으로 풀고 `.ctr` 은 네 모서리 평균이다. TH2 의 중심 위치는 이미지의 camera 중심이거나 파노라마의 등록 crop
+    중심 평균이다. TH3 은 서로 다른 중심에서 `.ctr` 로 가는 광선 사이 최대 각, TH4 는 AD-2 대로다. 태그는 값이 실패한
+    gate 만 실패한다. 중심이 둘 미만이면 모든 값이 null 이고 사유 `too_few_centres` 다. 중심은 둘 이상인데 점이 정해지지
+    않으면 (평행 광선) null 과 `degenerate_rays` 이고 `max_angle_deg` 는 관측 광선 방향에서 온다. 진단 정의 (계약이
+    정하지 않음): `loo_ratio_max` 는 중심 하나씩 빼고 다시 삼각측량한 RMS 를 전체 RMS 로 나눈 최대 (전체 RMS 가 정확히 0
+    이면 1.0, 중심 셋 미만이면 null `fewer_than_three_centres`). `ctr_sigma_pred_mm` 은 모서리 fit 마다 0.5 px 를 전파해
+    `Σ_ctr = ΣΣ_j/16` 의 1000·sqrt(trace). `side_lengths_m` 은 c0c1·c1c2·c2c3·c3c0. `elevation_range_deg` (§6.4 가
+    이름만 둠) 는 관측한 파노라마에서 `.ctr` 로 가는 광선의 고도 (그 파노라마 frame, z 위) 의 최대 − 최소이고
+    video·image_set 에서는 null `not_360` 이다. SFM_INTERNAL 레코드의 `side_lengths_m`·`ctr_sigma_pred_mm` 은 SfM
+    단위이고 레코드의 `frame` 이 단위 체계를 적는다 (TH12 "SfM 센서는 기록만", `:1575`; §12.6 의 PQ4). 등록되지 않은
+    이미지에만 받은 검출이 있는 태그는 `n_centres 0` 과 `too_few_centres` 로 `tags[]` 에 남는다. 거부된 태그의 console
+    줄은 RMS 의 경우 "id 중복 또는 자세 불일치 의심" 을 적는다. `preconditions.360` 은 video·image_set 에서 null
+    `not_360`, `e57` 은 null `pose_source_colmap_sfm` 이다.
+26. **SE3·배치·반사 라이브러리 (§6.11 의 공유, `minegs/site/fit.py`).** SE3 는 모든 점의 scale 없는 Umeyama 다 (RANSAC
+    없음, TH16; `align_correspondences` 는 쓰지 않는다). 점 셋 미만이거나 퇴화면 ContractError 다. `reflection_test` 의
+    정상 RMS 는 SE3 fit 의 값이고 반사 RMS 는 det −1 인 직교 사상의 최소제곱 (numpy; `SE3`·`Sim3` 은 det −1 을 거부한다)
+    이며, 반사 RMS 가 엄격히 작을 때만 `mirror` 다. LOO 는 점 넷 이상에서 한다. `layout` 은 중심을 뺀 점의 특이값/√n 을
+    σ_k 로 쓰고 (AD-5), 실패한 모든 규칙을 적는다 (`too_few_control_tags`, `chainage_coverage_below_min`,
+    `near_collinear`, `near_coplanar`; `failed_rules` 는 `n_control`, `coverage`, `s2_s1`, `s3_s1`, `sigma3`). 점이 모두
+    겹치면 비율은 None 이고 모양 규칙이 모두 실패한다. `near_collinear`·`near_coplanar` 의 메시지는 맞은편 벽·다른
+    높이·천장에 통제 태그를 더하라고 한다. TH15·TH16 의 값은 `DATUM_THRESHOLDS` 한 곳에서 읽는다. M1b 의 register-check
+    와 M2·M3·M4 가 같은 모듈을 쓴다. P10-T46 의 글자 배치는 저장소 밖 `probe_layout` 의 기하라 (`:2364`, §15 는 이름만)
+    TH15 의 규칙으로 다시 만들었다 (PO 확인; §12.6 의 PQ5): 통제 여덟을 두 대칭 ±1 무늬에 두어 σ_k 가 정확히 진폭이 되게
+    하고, 글자마다 통과한 규칙은 한계에서 10 % 이상 위, 실패한 규칙은 10 % 이상 아래다. A (70 m, ±2.5 m, ±0.8 m) 통과; B
+    (±0.4 m, ±0.2 m) s2/s1 = 0.0175 만 실패; C (한쪽 벽, 높이 ±1.0 m, s2/s1 0.044) s3/s1 과 σ3; D (앞 절반) 덮음 0.457
+    만; E (두 벽, 높이 하나) s3/s1 과 σ3; F 통과; G (10 m 파일럿, σ3 0.05 m) σ3 만 (s3/s1 0.0156 은 통과); H (70 m 의 양
+    끝, σ1 31.5 m, σ3 0.12 m) s3/s1 = 0.0038 만; H2 (σ3 0.25 m) 통과; I (10 m, σ3 0.6 m) 통과. 테스트는 글자마다
+    `failed_rules` 를 정확히 단언하므로 하위 규칙 하나를 빼면 바로 그 글자의 경우만 뒤집힌다.
+27. **`site datum-check` 의 순서와 읽기 (D20, D21).** site.yaml 을 읽음 → 빠진 datum 핀을 모두 한 exit 2 메시지에 짚음
+    (`datum.e57_dataset`, `datum.reference_cloud`, `datum.e57_tags` 또는 picked, `datum.centerline`, basis survey 면
+    `datum.survey`; M1a 만 있는 파일럿의 기대 기록, `:216-224`) → id 입력의 sha256 (3 항) → 이미 있는 출력의 거부 →
+    datum 입력의 핀만 검사 (`verify_pins(only=…)`; 센서 핀은 보지 않음) → 소비자 검사 → 측량·picked CSV → E57 쪽 → fit
+    (basis survey) → 배치 → centerline → 출력 → 통과하고 `--out-root` 가 있을 때만 publish. `--out-root` 가 없으면
+    보고만 찍고 쓰지 않는다. 종료는 0·2 뿐이고 OpenCV 가 없어도 4 가 아니다. 계산한 모든 숫자 (E57 변, 측량 대각, fit
+    잔차와 LOO, 검사 잔차, Sim(3), 반사, 통제마다 chainage·lateral 이 있는 배치, 분할 태그마다 centerline 거리, 구간,
+    PnP 수, template) 를 거부 전에 찍는다. 기본값으로 정한 읽기 (PO 확인 표시는 그 항목에): 측량 CSV 의 행이 `tags.ids`
+    밖 태그를 적으면 exit 2. NEU 는 x·y 를 바꿔 ENU 로 적는다. `projected_grid` 는 `c + (p − c)/k` 이고 c 는 모든 측량
+    행의 평균, p 는 xyz 전체다 (PO 확인). 선언한 k 가 (0.99, 1.01) 밖이면 datum-check 가 `grid_scale_out_of_range` 로
+    거부한다. 대각은 c0c2·c1c3 의 완성된 것만 쓰고 (TH13: 길이 15 mm, 두 대각 중점 10 mm; picked 는 TH14 40 mm), 대각
+    짝이 없는 측량 모서리는 "not used" 로 찍고 PnP 에 넣지 않는다 (AD-22). 분할의 모든 태그는 E57 쪽에서 받아들여져
+    있어야 하고 빠지거나 거부된 태그는 `missing_split_tag` 로 이름이 나오며 교집합으로 지우지 않는다 (`:1904`, P10-T43).
+    TH12 의 `side_err_mm` 은 |오차| 가 가장 큰 변의 부호 있는 오차 (mm) 이고, picked 에서는 `{}` 다 (TH12 는 삼각측량한
+    변에 대한 것). picked 의 `picked_in_sha256` 은 결속한 reference cloud 의 `reference_TLS_GLOBAL.ply` sha256 이어야
+    하고 CSV 를 해석하기 전에 본다 (P10-T48). basis survey 의 fit 은 통제 `.ctr` 의 survey → TLS_GLOBAL SE3 이고 gate 는
+    모든 통제의 LOO < 0.10 m (실패한 태그를 모두 짚음), `mirror` 면 X=북/Y=동 을 짚는 `axis_order`,
+    `|s_sim3 − 1| > 0.01` 이면 단위나 grid 축척을 짚는 `unit_or_grid_scale` 이다. `check_residual_m` 은 |SE3(측량 검사
+    `.ctr`) − E57 검사 `.ctr`| 다. 배치와 TH19 는 E57 쪽 `.ctr` 에서 잰다 (그 레코드로 TLS_GLOBAL 이고 fit 과 무관하며
+    강체 fit 은 σ 를 바꾸지 않는다; PO 확인). chainage 와 3D 거리는 `Centerline.project` 에서 오고, `lateral_m` 은 그
+    chainage 의 단면 frame y 축 방향 부호 있는 거리다 (§6.9 가 이름만 둠). `Centerline.from_csv` 의
+    ValueError·IndexError·KeyError 는 exit 2 로 감싼다. 출력 CSV: basis survey 의 통제·검사 CSV 는 SE3 로 옮긴 측량
+    `.ctr`, basis e57 은 E57 `.ctr` 다. PnP (AD-22): basis survey 는 완성된 대각의 측량 모서리를 SE3 로 옮긴 것
+    (태그마다 2 또는 4 행, `survey`), basis e57 삼각측량은 E57 의 네 모서리 (`e57_triangulated`), basis e57 picked 는
+    완성된 대각의 picked 모서리 (`picked_by_human`) 다. basis survey 에 picked E57 쪽이면 측량 모서리를 쓴다 (AD-22 (a);
+    (c) 는 basis e57 에만, §13.5 12). `target_ranges_m` (D21) 은 통제 chainage 의 `[ch − 0.5, ch + 0.5]` 합집합이고
+    겹치거나 맞닿은 구간을 합치며 (DatumRecord 는 오름차순, 서로소, `lo < hi`), 수는 `repr(float)`, 꼴은
+    `eval register --target-ranges-m` 의 `lo:hi,…` 다. `register_command_template` 는 자리표시자만 쓰고 (사용자 경로
+    없음) ICP·gate 옵션이 없다 (AD-32). `inputs[]` 의 `path_as_given` 은 site.yaml 의 문자열 그대로이고 site.yaml 자신은
+    입력이 아니다. `survey.k` 는 `local_ground` 에서 null, `survey.frame_label` 은 site.yaml 에 없으면 null
+    `not_declared`, 0C `dataset_id` 는 그대로 옮기는 키다.
+28. **G1 장면의 읽기 (§10.2; PO 확인).** G1-M1a-geom (`:2476-2484`): 갱도 x ∈ [0, 70], y ∈ [−2.5, 2.5], z ∈ [0, 4]; 벽
+    태그는 x 순서로 `y = +2.5` 와 `−2.5` 를 번갈아 (첫째가 +2.5) 서 있고, 천장 태그는 아래를 보며, z ~ U(0.8, 3.0) 은
+    seed 의 생성기에서 태그 순서로 뽑는다. camera 는 모두 `y = 0`, `z = 1.5` m 에서 계약의 간격으로 x ∈ [0, 70] 을
+    지난다. Theta crop 은 수평 (pitch 0) yaw `k·45°`, iPhone 은 `k // 8` 이 짝수인 프레임에서 +45°, 아니면 −45°, E57
+    station 은 정육면체의 여섯 면이다. 보임은 네 모서리가 앞에 있고 이미지 안, 투영한 가장 짧은 변 ≥ 20 px, 태그 법선과
+    camera 방향의 각 ≤ 70° 다. 광학 중심 (TH2) 은 Theta 파노라마, iPhone 프레임, E57 station 이다. **받은 비율은 그 run
+    의 seed 를 합한 "받은 태그 / 보이는 관측이 하나 이상인 태그" 다** (계약의 근거 100/96/78/96 % 는 capture 마다 20
+    seed 의 비율 하나다). seed 마다의 비율은 찍기만 하고 판정하지 않는다. 이 재구성에서 iPhone 의 seed 마다 비율은 seed
+    0–19 에서 0.65–0.91 (최대는 seed 17 의 21/23, 합 0.806) 이고, seed 마다로 읽으면 seed 9·10·13 이 0.70 아래다
+    **[ran]** (§12.6). CI 의 seed: Theta 영상 `(0,)`, Theta 스틸과 E57 `(0, 1, 2)`, iPhone `(0, 1, 2, 3, 4)`. 20 seed 의
+    값은 §12.5 다. G1-M1a-img (`:2485-2488`): 10 m 구간, 태그 여섯 (id 0, 13, 21, 99 (천장), 300, 586; AD-16 의 넷은
+    피함), 무늬를 `cv2.warpPerspective` 로 4× supersampling 한 뒤 면적 평균, σ 0.7 px 의 GaussianBlur, N(0, 2 DN),
+    uint8. 검출은 M1a 의 backend 와 adapter 다. fixture 전제 (품질 임계값이 아님): 같은 보임 규칙으로 중심 셋 이상에
+    보이는 모든 태그가 받아들여져야 하고, 그래서 허용치를 빈 집합에서 판정하지 않는다 (V-T50 의 "등록 ≥ L" 선례). CLI
+    연결 하나: 2400 × 1200 equirect 파노라마 다섯 → `ingest video frameset --kind video360` (폴더) → 참 자세를 알려진
+    Sim(3) (s 0.37) 으로 옮긴 stand-in SfM → CLI `ingest tags detect` (실제 OpenCV) → CLI
+    `ingest tags triangulate --sfm` (첫 줄이 TH7–TH10, `pass`) → `load_targets_csv` 가 `targets_SFM_INTERNAL.csv` 를
+    `tags.json` 과 비트까지 같게 읽음 → 5 열 CSV 둘로 CLI `eval register --basis known_target` 이 exit 0 이고 축척과
+    변환을 되찾음. G1-M1a-360-real (`:2498-2501`): V-T50 의 합성 방 (`tests/visual_scene.py`, 고치지 않음) 의 파노라마
+    30 장을 PNG 폴더로, Theta preset convention (V-T50 이 그 방의 GPano 파노라마가 맞는다고 보인 convention) 으로
+    `ingest video frameset --kind video360 --hamming -1 --blur 0 --size 400` →
+    `ingest video sfm --fix-intrinsics --no-gpu` (실제 COLMAP 4.0.4, global mapper) → `ingest tags detect` (방에 태그가
+    없어 0 검출) → `ingest tags triangulate --sfm`. 단언은 구조뿐이다: COLMAP 판 정확히 4.0.4, `fix_intrinsics` true,
+    파노라마 30 × crop 8, 테스트 자신이 `frames.txt` 와 `images.txt` 를 읽어 크기 8 인 rig frame 30 개 (각각 한
+    파노라마의 crop) 를 찾음, TH7–TH10 줄이 triangulate 의 첫 줄, TH7 의 모든 `k_check` 값이 정확히 0, exit 0 과 `pass`,
+    `rot_disagreement_deg` 는 float 으로 기록만. 하나라도 어긋나면 실패 메시지가 "STOP (… report, never a tolerance,
+    never a threshold change)" 와 모든 숫자를 적는다.
+29. **P10-T124 메타 테스트 (§9 머리 `:2309`, `:2442`).** `tests/test_phase10_exit_codes.py` 는 M1a 의 모든 negative
+    경로가 §7.1 의 그 명령의 코드 (validate {0,2,3}, tag-sheet {0,2,4}, datum-check {0,2}, detect {0,2,4}, triangulate
+    {0,2}, eval register 의 P10-19 {0,2}) 로 끝나고 exit 1 과 traceback 이 없음을 본다. CliRunner 는 traceback 을
+    숨기므로 `res.exception` 이 `SystemExit` 가 아니면 실패한다. 정한 경로 49 개 (exit 3 하나, exit 4 셋, OpenCV 가
+    없어도 4 가 아닌 둘 포함), 명령이 읽는 모든 파일 × 손상 여덟 가지 (비움, 반으로 자름, binary, 첫 소수 → `nan`, 첫
+    소수 → 글자, 첫 줄 지움, 줄 되풀이, 지움) 를 핀을 다시 맞추어 (그렇지 않으면 핀이 먼저 멈춘다), tag-sheet 의 옵션
+    값과 detect 의 `--ids` 값, 실제 자식 프로세스의 거부 여섯, 그리고 `minegs/cli/site.py`·`minegs/cli/tags.py` 의 모든
+    명령 본문이 `run_guarded` 를 부르는지의 정적 검사다. 모든 M1a CLI 테스트는 자기 종료 코드와 traceback 없음을
+    단언한다. 있지만 읽을 수 없는 입력 (`OSError`: `PermissionError`, EIO) 은 `tags detect`·`tags triangulate` 처럼 exit
+    2 다 (리뷰 2 회차): `site validate` 에서는 `load_site` (site.yaml) 와 `verify_pins` (핀마다; `load_set` 이 읽는
+    레코드와 member 포함) 가, `site datum-check` 에서는 명령 전체가 그 파일을 이름 지은 `ContractError` 로 바꾸고,
+    datum-check 는 아무것도 쓰지 않는다. 테스트는 `PermissionError` 를 patch 로 내므로 root 에서도 문다 (chmod 000 은
+    root 를 막지 않는다).
+30. **heavy profile 의 `ply_steps` (RD29, P10-35).** `heavy.yaml`, `heavy-base.yaml`, `heavy-appearance.yaml`,
+    `heavy-depth.yaml` 의 `save_ply: true` 뒤에 같은 줄 `ply_steps: [15000, 30000]` 을 더했다 (네 profile 은 여전히 두
+    request 만 다르다). Phase 4 표시 소절은 없다 (Q40). `ply_steps` 는 렌더와 무관하고 목록 그대로 trainer 에 넘어간다.
+31. **extra 와 CI (D23, D24).** `pyproject.toml` 에 `tags = ["opencv-python-headless>=4.11,<4.12"]` 를 더했다 (§14.1).
+    `all` 에 `tags` 를 넣었다: pip 26.3 의 `--dry-run --ignore-installed` (core + 모든 extra + tags, pdal 없이,
+    `--only-binary=:all:`) 가 Python 3.10 에서 opencv-python-headless 4.11.0.86·pycolmap 4.2.1·numpy 2.2.6, 3.11 에서
+    4.11.0.86·4.2.1·numpy 2.4.6, 3.12 에서 4.11.0.86·4.2.1·numpy 2.5.5 로 풀었고, pdal 을 넣은 3.11 (pdal 3.5.5 sdist)
+    에서도 opencv 4.11.0.86 이었다 **[ran]**. CI core job 의 설치 (core + e57 + export + dev + tags + `==4.11.0.86`) 는
+    4.11.0.86·numpy 2.4.6 으로 풀었다 **[ran]**. marker 는 `m1a_360_real`, 변수는 `MINEGS_REQUIRE_M1A_360_REAL=1`, job
+    은 `m1a-360-real` 이다 (`visual_real` 을 다시 쓰면 visual-real job 안에서 돌아 따로 된 job 이 아니다).
+    `tests/conftest.py` 끝에 hook 둘을 더했다 (기존 hook 과 1–233 행은 바이트 그대로): `-m` 이 marker 를 긍정으로 이름
+    짓지 않으면 그 항목을 deselect 하고, 변수가 있으면 colmap (판이 정확히 4.0.4, `global_mapper`) 과 `require_cv2()` 가
+    안 될 때 collection 을 `pytest.UsageError` 로 실패시킨다 (skip 아님; cv2 는 변수가 있을 때만 import). 그래서 core
+    job 의 `-m "not viz and not visual_real"` 과 visual-real job 의 `-m visual_real` 은 그 줄을 바꾸지 않고 360-real
+    항목을 뺀다. 이 conftest 추가는 계약이 이름 짓지 않은 테스트 기반 추가다 (§12.6). job `m1a-360-real` 은 visual-real
+    job 의 COLMAP 4.0.4 방법과 cache key 를 쓰고, cache 를 restore 만 하며 (miss 면 저장 없이 빌드, 두 job 이 한 key 를
+    저장하려 다투지 않게), `.[dev,e57,export,tags]` + `opencv-python-headless==4.11.0.86` + CPU torch 를 설치하고,
+    `MINEGS_REQUIRE_M1A_360_REAL=1 pytest -m m1a_360_real -v -s` 를 `timeout-minutes: 90` 으로 돈다 (차가운 COLMAP
+    빌드는 apt 133 s + 빌드 649 s, `docs/PHASE9_CONTRACT.md:2222-2223`; crop 240 개의 SfM 은 rig 묶음으로 sequential
+    match 가 4–5 배라 5–20 분으로 추정, `:2888`, `:2908`). 계획의 core job CLI smoke 줄은 더하지 않았다 (`ci.yml` 의
+    변경을 작게; 같은 경로는 P10-T124 테스트가 돈다).
+
 ### 12.3 negative test 대응 (§9)
 
 (각 단계 PR 과 `claude/phase3-crop-rig` (P10-T21) 가 채운다. §9 의 P10-T 번호마다 테스트 이름과 규칙을 끈 변이의 결과를
@@ -3035,6 +3385,101 @@ Q42 도 (b) 다. 나머지 Q1–Q51 은 기본값이다. 아래는 그 답으로
 combined 반은 M1a·V1 후속 2 가운데 나중에 merge 되는 PR 의 몫이다). 테스트는 Phase 3 의 T39–T55 와 Phase 9 의
 V-T64–V-T75 이고 (§13.6 의 번호 규칙), 테스트와 규칙의 대응과 규칙을 끈 변이의 결과는 Phase 3 §17.11 (T39–T55) 과 Phase
 9 §12.9 (V-T64–V-T75) 의 표에 있다.
+
+**M1a.** 테스트는 `tests/test_phase10_*.py` (도우미 `tests/phase10_scene.py`, 실데이터 없음) 와
+`tests/test_phase4_trainer.py` 에 더한 함수 하나다. 모든 CLI 테스트는 기대 종료 코드와 stderr 의 traceback 없음을
+단언한다 (§9 머리, P10-T124). 아래 표의 "변이" 는 규칙을 끈 사본에서 그 테스트가 실패한 것이다 **[ran]** (저장소 사본
+하나에 변이 하나, 사본의 `minegs` 를 import 함을 확인, 사본은 지움, commit 하지 않음). 짧은 이름 `detect`,
+`triangulate`, `rig360`, `datum`, `site`, `fit`, `infra`, `records`, `csv`, `tag_sheet`, `register_frame`, `exit_codes`,
+`g1` 은 `tests/test_phase10_<이름>.py` 다.
+
+| P10-T / gate | 테스트 | 변이 (모두 실패로 잡힘) |
+|---|---|---|
+| T1 | `detect::test_t1_other_family_prints_are_recorded_not_accepted` | 다른 사전 검사를 뺌 |
+| T2 | `detect::test_t2_other_families_are_refused_with_the_p10_31_reading` (tag16h5, tagStandard41h12, tagCircle21h7; OpenCV 가 없어도 exit 2; "S4" 없음), `tag_sheet::test_tag_sheet_prints_tag36h11_only` | 어떤 family 든 받음 |
+| T3 | `detect::test_t3_a_duplicate_id_in_one_image_drops_both` | 중복을 버리지 않음 |
+| T4 | `detect::test_t4_a_mirrored_frameset_is_refused_with_no_record`, `::test_t4_mirrored_detections_are_recorded_and_the_majority_rule_holds` | 뒤집은 이미지 검사를 뺌; 규칙을 `>` 로 |
+| T5 | `detect::test_t5_min_side_and_perimeter_rate` | OpenCV 기본 rate 0.03; 변 규칙을 뺌 |
+| T6 = G1-M1a-px | `detect::test_t6_g1_px_continuous_corners_within_0_1_px` | 변환 방향을 거꾸로; +0.5 를 뺌 |
+| T7 | `tag_sheet::test_t7_svg_cells_equal_generate_image_marker_and_corner_labels_follow_opencv`, `::test_t7_168_mm_needs_a3`, `::test_t7_notes_without_the_weak_ids_hold_only_the_ac12_sentence`, `::test_page_left_out_is_a_page_sized_to_the_tag` | AprilRobotics (180°) 번호; 한쪽 흰 여백 1 칸; 칸 반전; AD-16 문장을 뺌; Q4 문장을 뺌; 90 mm 막대; 여백을 변에 넣음; 쪽 크기 검사를 뺌 |
+| T8 | `detect::test_t8_detector_return_shapes_give_the_same_record`, `::test_adapter_refuses_inconsistent_returns` | adapter 가 `None` ids 를 다루지 않음 |
+| T9 | `detect::test_t9_cv2_missing_or_out_of_range_is_exit_4`, `tag_sheet::test_t9_tag_sheet_without_cv2_is_exit_4`, `infra::test_cv2_missing_and_wrong_version_exit_4` | 맨 `import cv2` (detect, tag-sheet); 판 검사를 뺌 |
+| T10 | `detect::test_t10_two_flipped_bits_are_corrected` | `maxCorrectionBits` 를 두지 않음 (4.11 기본 0) |
+| T11 | `detect::test_t11_edited_image_or_stowaway_file_is_exit_2` | `check_frameset` 을 건너뜀 |
+| T12 | `site::test_t0_is_a_tag_and_t00_t587_are_refused`, `detect::test_t12_id_0_is_t0`, `tag_sheet::test_t12_tag_sheet_refuses_ids_0_600_duplicates_and_small_pages` | id 0 을 범위 밖으로; 범위 검사를 뺌 (OpenCV `cv2.error`, exit 1); 중복 검사를 뺌 |
+| T13 | `triangulate::test_t13_three_crops_of_one_parent_and_one_of_another_is_two_centres` | 중심 대신 관측을 셈; `elevation_range_deg` 를 계산하지 않음 |
+| T14 (+ D9) | `triangulate::test_t14_two_wide_video_frames_are_refused_and_no_tag_is_exit_0` | `n_centres < 2` |
+| T15 | `triangulate::test_t15_three_centres_over_15_degrees` | 각 한계 5° |
+| T16 | `triangulate::test_t16_two_tags_merged_into_one_id_fail_rms` (rms 8.9 mrad, "id 중복 또는 자세 불일치 의심"), `::test_th4_rms_is_recomputed_from_the_recorded_corners` (fx ≠ fy 인 camera, 잡음 있는 모서리; `rms_mrad`·`rms_px`·`max_obs_residual_mrad` 를 따로 계산해 상대 1e-12 안) | RMS gate 를 뺌; 관측 수 대신 이미지 수로 나눔; f = fx; 자유도 보정 (N − 3); 축마다 (2N 으로 나눔); `rms_px` 를 이미지 수로 나눔 |
+| T17 | `rig360::test_t17_fy_drift_is_crop_intrinsics_drift` (`StandInSfm`, `crop_k_scale=(1, 0.6)`), `::test_t17_principal_point_drift_is_crop_intrinsics_drift[cx, cy]` (`PoseSfm` 의 한 camera 의 cx 또는 cy 를 1 px 옮김; 사유, 그 매개변수 이름, 잰 값 1/c) | TH7 검사를 뺌; cx·cy 를 비교하지 않음; cy 를 비교하지 않음 |
+| T18 | `rig360::test_t18_centre_offset_and_crop_rotation_are_rig_inconsistent` (0.2 step 의 중심 이동 → 퍼짐 0.175; crop 마다 2° 회전) | TH9 검사를 뺌; TH10 검사를 뺌; TH9 를 중앙 step 으로 나누지 않음 |
+| T19 | `rig360::test_t19_unregistered_view_stream` | TH8 검사를 뺌 |
+| T20 | `rig360::test_t20_frames_txt_is_never_read` (view_directory frame, rig_config frame, 깨진 frames.txt 에서 `preconditions` 바이트가 같음) | `read_model` (rigs·frames 를 읽음) 을 먼저 부름 |
+| T22 | `triangulate::test_t22_distorted_camera_models_are_refused` (SIMPLE_RADIAL, OPENCV), `::test_simple_pinhole_is_accepted` | pinhole 검사를 뺌 |
+| T23 | `triangulate::test_t23_image_size_differs_from_camera` | 크기 검사를 뺌 |
+| T26 | `csv::test_targets_csv_rows_round_trip_through_load_targets_csv_bit_for_bit`, `triangulate::test_t26_targets_csv_ctr_only_frame_column_repr_float` | numpy scalar 의 repr; targets 에 `.ctr` 대신 모서리 |
+| T27 | `infra::test_tree_predicates`, `detect::test_t27_frameset_inside_a_phase9_workdir_is_refused`, `triangulate::test_t27_sfm_inside_a_phase9_workdir_is_refused`, `site::test_paths_inside_a_phase8_or_phase9_tree_are_refused` (완성된 `visual run` WORKDIR, 잠금 파일만 있는 WORKDIR, `export.json` 트리) | AD-26 술어를 뺌; P10-T27 술어를 뺌; 잠금 파일 규칙을 뺌 (detect, triangulate, site 마다) |
+| T28 | `site::test_duplicate_split_check_key_is_refused_by_name` | `yaml.safe_load`; merge key 를 받음 |
+| T29 | `site::test_unquoted_ids_are_refused` (`07`, `010`, `no`) | 따옴표 문자열 검사를 뺌 |
+| T30 | `csv::test_survey_id_variants_name_the_bad_id`, `datum::test_t30_survey_id_variants_through_datum_check` (`T01.c0`, `t1.C0`, `T1.ctr `) | id 의 앞뒤 공백을 지우고 읽음 (`row[0].strip()`) |
+| T31 | `site::test_cp949_site_yaml_is_refused_and_bom_utf8_in_a_korean_path_reads`, `datum::test_t31_cp949_survey_is_exit_2` | 맨 `decode('utf-8')` |
+| T32 | `site::test_upper_case_suffix_is_refused` | 접미사를 대소문자 없이 (+ `.json`) |
+| T33 | `site::test_windows_drive_path_is_refused_with_mnt_hint_and_output_is_cwd_independent`, `infra::test_site_paths_are_relative_to_the_site_yaml_or_absolute_posix` | 현재 폴더 기준으로 해석 |
+| T34 | `site::test_reference_cloud_changed_after_pin_is_sha256_mismatch`, `::test_every_failing_pin_is_named_in_one_refusal`, `datum::test_a_datum_input_changed_after_its_pin_is_sha256_mismatch` | 핀 검사를 뺌; datum 에서 sha 비교를 뺌; datum 이 센서 핀까지 검사 |
+| T35 | `site::test_split_overlap_and_minimum_counts_name_the_ids` | 겹침 규칙을 뺌; 통제 ≥ 4 |
+| T36 | `site::test_…_and_upper_case_sensor_ids_are_refused` (순위어가 든 id, `iPhone`) | id 의 RANKING 검사를 뺌 |
+| T37 | `site::test_sensor_field_rules` | `repeat_of` 사슬을 받음; reference 0 개를 받음; 빈 reason 을 받음 |
+| T38 | `csv::test_survey_csv_refusals`, `::test_survey_csv_from_excel_in_a_korean_folder_reads` | 중복 id 를 남김 |
+| T39 | `datum::test_t39_adjacent_corner_diagonal_and_midpoint_disagreement` | TH13 길이를 뺌; 중점을 뺌 |
+| T40 | `datum::test_t40_neu_declared_enu_is_the_axis_message` | NEU 교환을 하지 않음; 반사 gate 를 뺌 |
+| T41 | `datum::test_t41_unit_coordinate_kind_and_grid_scale` (feet, mm, coordinate_kind 없음, projected_grid k 0.9996, local_ground 의 약 400 ppm 기록, k 1.02), `datum::test_t123_datum_record_names_every_m0_threshold` (M0 값) | 축척 gate 를 뺌; `max_scale_deviation` 0.015; grid 변환을 뺌; k 구간 검사를 뺌 |
+| T42 | `datum::test_t42_one_control_moved_0_15_m_fails_loo_by_name`, `fit::test_loo_names_a_moved_control_tag_the_fit_hides` | LOO gate 를 fit 안 잔차로; LOO = fit 안 잔차 |
+| T43 | `datum::test_t43_rejected_e57_control_tag_is_not_intersected_away` | 빠지거나 거부된 E57 태그를 교집합으로 지움; 거부를 기록하지 않음 |
+| T44 | `datum::test_t44_sfm_internal_tags_json_as_e57_side` | frame 검사를 뺌 |
+| T45 | `datum::test_t45_centerline_moved_50_m`, `datum::test_t123_datum_record_names_every_m0_threshold` (M0 값) | TH19 를 뺌; TH19 한계 40 m |
+| T46 = G1-M1a-layout | `fit::test_t46_g1_layout_verdicts` (A–I, H2), `::test_t46_the_s2_s1_rule_alone_accepts_c_e_g_h`, `datum::test_t46_layout_through_datum_check`, `datum::test_t123_datum_record_names_every_m0_threshold` (M0 값) | s2/s1 규칙만; σ3 규칙을 뺌; s3/s1 규칙을 뺌; 덮음을 뺌; s2/s1 한계 0.01; 안내 문장을 뺌; datum-check 가 배치 문제를 내지 않음; 덮음 한계 0.70; s2/s1 한계 0.025; `fit.MIN_COVERAGE` 를 표와 따로 0.70 |
+| T47 | `datum::test_t47_basis_e57_ranges_ids_shas_and_no_site_yaml_binding`, `site::test_t47_validate_half_description_and_sensor_pins_keep_the_datum` | datum id 를 site.yaml sha 에 묶음; 반폭 0.4 m; E57 `.ctr` = c0 |
+| T48 | `datum::test_t48_picked_csv_binding`, `datum::test_t123_datum_record_names_every_m0_threshold` (M0 값) | picked 결속을 뺌; picked 대각 한계 50 mm |
+| T49 | `datum::test_t49_e57_side_25_mm_long` | TH12 를 뺌 |
+| T50 | `datum::test_t50_pnp_points` | 측량한 모든 모서리로 PnP (대각 짝 없는 모서리 포함); E57 PnP 를 대각 하나로 |
+| T52 | `register_frame::test_t52_sfm_targets_given_as_tls_targets_is_exit_2`, `::test_frame_column_must_match_on_every_row`, `::test_a_bom_crlf_five_column_csv_with_the_right_frame_registers`, `::test_four_column_csvs_behave_as_before`, `::test_cp949_and_empty_target_csvs_keep_their_old_refusals` | P10-19 호출을 뺌; 첫 행만 봄; 머리를 대소문자 없이; frame 열을 필수로; 머리를 `split("\n")` 으로 (CRLF 에서 `frame\r`) |
+| T57 = G1-M1a-layout | `fit::test_t57_reflection_test_function` | verdict 가 언제나 proper; 반사 fit 을 det +1 로 |
+| T117 | `infra::test_publish_once_never_overwrites`, `::test_an_existing_output_directory_is_refused_before_anything_and_kept`, 명령마다 `test_*_outputs_pass_…_and_write_once` (다시 실행, 빈 `<prefix>_<id>/`, id 입력이 아닌 입력의 손상; 바이트와 mtime 그대로), `site::test_no_overwrite_no_hash_diagnostic_or_threshold_option[site, ingest tags]` | `os.replace`; `makedirs(exist_ok=True)`; 이른 거부를 뺌 (detect, triangulate, datum-check) |
+| T118 | `infra::test_publish_set_record_is_last_and_exception_leaves_nothing`, `::test_publish_set_killed_child_leaves_an_incomplete_dir_that_is_named_not_deleted`, `::test_publish_set_writes_members_first_and_the_record_last`, 명령마다 `test_t118_*`; 소비자 반: `records::test_loaders_refuse_incomplete_altered_and_foreign_sets`, `site::test_pinned_phase10_directories_without_their_record_are_incomplete`, `triangulate::test_t118_a_recordless_detection_directory_is_incomplete`, `datum::test_t118_recordless_e57_tags_and_reference_directories_are_incomplete` | 레코드를 먼저 냄; 정리를 하지 않음; 다시 실행이 잔여물을 지움; 레코드 없는 디렉터리를 읽음 (loader, validate, triangulate, datum-check) |
+| T119 | `infra::test_publish_set_refuses_an_input_changed_before_publish`, 명령마다 `test_t119_an_input_changed_before_publication_is_refused` | 다시 해시하지 않음 (publish, detect, triangulate, datum-check) |
+| T120 | `infra` 의 AD-25 패턴 테스트 (`test_…_pattern_is_ad25_and_bites`), `::test_require_clean_raises_assertion_error`, `::test_every_message_literal_of_the_m1a_code_passes_…`, `site::test_validate_console_passes_the_ad25_guard`, `site::test_free_text_never_reaches_the_console`, `datum::test_free_text_never_reaches_the_console`, 명령마다 `test_a_…_word_in_a_console_template_is_a_bug`, `exit_codes::test_every_m1a_help_passes_…`, `records::test_a_users_dataset_id_with_an_ordering_word_is_published_verbatim` (0C `dataset_id` 와 source `id` 는 사용자의 말이고, 역할 이름 같은 minegs 의 말에서는 guard 가 그대로 문다) | lookbehind 없는 `1\s*위`; guard 가 조용히 돌아감; `record_bytes` 의 guard 를 뺌; console template 의 guard 를 뺌 (validate, detect, triangulate, datum-check); 자유 문장을 찍음; pydantic 입력을 메시지에; SVG 의 순위어; TagSetRecord 또는 ReferenceCloudRecord 의 verbatim 키에서 `dataset_id` 를 뺌 |
+| T121 | `site::test_validate_output_follows_site_order` | 센서를 id 로 정렬 |
+| T122 | `records::test_records_have_no_nan_tokens_and_no_maturity_fields`, `::test_every_float_of_every_record_is_strict_and_finite`, `::test_nan_inf_and_booleans_fail_loudly`, `::test_a_null_needs_its_reason_and_a_reason_its_null`, 명령마다 write-once 테스트 (모든 null 에 사유) | float 하나를 맨 `float` 로; null 사유 검사를 끔 |
+| T123 | 같은 레코드 테스트와 명령마다 write-once 테스트 (contract 블록, 성숙도 키 없음, G2 판정 문구 없음, M0 임계값: TagSetRecord 는 write-once 테스트가 전부), `datum::test_t123_datum_record_names_every_m0_threshold` (datum-check 가 쓴 DatumRecord 의 M0 값 17 개 전부와 `minegs.site.fit` 의 상수; 리뷰 1 회차) | `Phase10Provenance` 에 `real_data_run` 필드를 더함; `min_check` 3 (TH24 의 DatumRecord 사본) |
+| T124 | `exit_codes` 의 217 항목 (도움말 자리표시자 넷은 아래 §7.1 행; §12.2 의 M1a 29), 그 가운데 `::test_an_unreadable_input_is_exit_2_never_a_traceback` 13 (validate: site.yaml, 핀 파일, 디렉터리 핀의 레코드, DatumRecord 와 그 member; datum-check: site.yaml, 측량 CSV 의 해시와 해석, centerline 해석, manifest, build config, reference.json, tags.json; 리뷰 2 회차) | 측량 CSV 를 `load_targets_csv` 로 읽음 (KeyError → exit 1); detect 본문을 `run_guarded` 밖으로; 레코드의 `ValidationError` 가 `load_set` 밖으로; COLMAP text 의 맨 `float()`; `load_site`·`verify_pins`·`datum_check` 의 `OSError` 변환을 하나씩 뺌 |
+| T125 | `rig360::test_t125_rotation_0_45_passes_0_55_refused` | TH10 한계 0.6 |
+| T126 | `rig360::test_t126_one_message_carries_th7_to_th10` (TH8 + TH10), `::test_t126_the_line_comes_first_even_with_zero_detections` (그 줄이 `lines[0]`), `::test_t126_the_line_comes_before_a_detection_stage_refusal`, `::test_the_line_is_given_to_the_caller_before_a_refusal` | 첫 사유만; TH8 에서 멈춤; 그 줄을 검출 단계 뒤에 냄 (검출 단계 거부의 변형이 잡음) |
+| T127 (첫 반) | `site::test_combined_structure` | kind 검사를 뺌; id 겹침을 뺌 |
+| T128 | `site::test_surfaces_need_both_steps` | `"30000"` 만 요구; 단수 `surface` 를 짚지 않음 |
+| T129 | `tests/test_phase4_trainer.py::test_p10_t129_heavy_profiles_save_15000_and_30000_ply` (heavy 넷) | heavy-depth 에서 `ply_steps` 를 뺌; heavy-base 에 `[30000]` |
+| Q3 (a), Q47, §8.2 | `rig360::test_th10_is_the_angle_to_the_first_registered_crop`; `triangulate::test_a_kind_not_enumerated_is_refused` (`model_construct(kind="not_a_kind")`), `detect::test_centre_groups_are_the_optical_centres`; `triangulate::test_detection_and_sfm_of_different_frame_sets_are_refused`, `::test_the_frame_set_is_checked_again_before_triangulation`, `::test_a_relative_frame_set_path_is_read_from_the_folder_detect_ran_in`, `::test_detections_of_a_0c_dataset_are_not_triangulated_with_sfm` | 쌍별 최대를 TH10 으로; 모르는 kind 가 video 규칙으로; 360 중심 = crop; SfM–frame set 결속·frameset.json sha·`check_sfm` 을 건너뜀; triangulate 의 `check_frameset` 을 뺌; frame set 경로를 DET_DIR 기준으로; 0C 검출을 거부하지 않음 |
+| §7.1 validate 의 datum 핀 (§12.2 의 M1a 15) | `site::test_validate_survey_declaration_differs_from_pinned_datum_is_exit_2` (NEU; projected_grid 와 k 0.9996; 다른 필드는 짚지 않고 `frame_label` 을 찍지 않음), `::test_validate_each_bound_datum_input_differs_from_pinned_datum_is_exit_2` (측량 CSV, reference.json, E57 tags.json 을 다른 것으로 다시 핀; 핀하지 않은 reference cloud; 리뷰 2 회차), `::test_validate_picked_e57_side_differs_from_pinned_datum_is_exit_2` (picked CSV 와 `picked_in_sha256`; picked 대신 tag set 핀; 리뷰 2 회차) | `axis_order` 비교를 뺌; `coordinate_kind` 비교를 뺌; k 비교를 뺌; `datum.survey`·`datum.reference_cloud`·`datum.e57_tags`·`datum.e57_tags.picked` 결속 비교를 하나씩 뺌; `picked_in_sha256` 비교를 뺌; 핀하지 않은 결속 입력을 짚지 않음 |
+| §7.1 도움말의 출력 이름 | `exit_codes::test_every_m1a_help_keeps_its_output_placeholders` (detect, triangulate, tag-sheet, datum-check; `det_<id>`, `tags_<id>`, `sheet_<id>/page_<k>.svg`, `T<n>.c0..c3`, `datum_<id>`) | 리뷰 1 회차 전의 도움말 문자열 (code span 없는 `<id>` 를 markdown 이 지움) |
+| 검출 사유 순서 (§12.2 의 M1a 18) | `detect::test_reason_precedence_is_the_first_that_applies` (stand-in backend, `--ids 0-3`: 밖의 id 두 번은 `undeclared_id`, 사전 밖 id 두 번은 `out_of_dictionary`, 작은 중복은 `duplicate_in_image`, 작은 하나는 `below_min_side`; 리뷰 2 회차) | `undeclared_id` 와 `duplicate_in_image` 의 순서를 바꿈; `duplicate_in_image` 와 `below_min_side` 의 순서를 바꿈; `out_of_dictionary` 와 `undeclared_id` 의 순서를 바꿈 |
+| TH9·TH10 의 p50·p95 (`numpy.percentile` linear, §12.2 의 M1a 23) | `rig360::test_th9_th10_p50_p95_are_numpy_percentile_linear` (파노라마 다섯이 서로 다른 크기로 어긋나 통과; 기록과 그 줄의 p50·p95 가 linear 값이고 p95 가 최대가 아님; 리뷰 2 회차) | `method="nearest"`; `method="higher"` |
+| G1-M1a-geom | `g1::test_g1_m1a_geom[theta_video, theta_stills, iphone, e57]` | `.ctr` = c0; TH3 두 배 (M0 보다 엄격한 gate); TH4 RMS × 100 |
+| G1-M1a-img | `g1::test_g1_m1a_img[theta_video, theta_stills]`, `::test_g1_m1a_img_end_to_end_through_the_cli` | detector adapter 의 모서리 순서를 하나 돌림 |
+| G1-M1a-datum | `fit::test_g1_m1a_datum_noiseless_and_rigid_invariance` (20 seed), `datum::test_g1_m1a_datum[7, 8, 9]` | 점을 float32 로 읽음 (`fit._points`; 회전 4.75 mrad > 4) |
+| G1-M1a-360-real | `tests/test_phase10_360_real.py::test_g1_m1a_360_real` (CI job `m1a-360-real` 만), hook 은 `tests/test_phase10_360_real_hooks.py` (17) | deselect hook 을 뺌 (core job 에서 돌게 됨); 4.0.4 가 아닌 COLMAP 을 받음; OpenCV 판 검사를 뺌; 변수 없이 cv2 를 import |
+
+변이는 모두 **[ran]** (2026-12-22) 234 번이다: 기반·레코드·CSV 24, site.yaml·P10-19·heavy YAML 35, detect·tag-sheet 39,
+triangulate·360 전제 39, 라이브러리·datum-check 46, G1·hook·P10-T124 14, 리뷰 1 회차 23 (T16 다섯, T17 둘, T30 하나,
+T41·T45·T46·T48·T123 의 M0 값 일곱, T120 둘, T123 의 성숙도 필드 하나, G1-M1a-datum 하나, validate 의 측량 선언 셋,
+도움말 하나), 리뷰 2 회차 14 (읽을 수 없는 입력의 변환 셋, validate 의 datum 결속 여섯, detect 사유 순서 셋, p50·p95 의
+percentile 방식 둘). 하나를 빼고 모두 잡혔다. 남은 하나 (`not m1a_360_real` 을 marker 를 이름 지은 것으로 읽음) 는 동등
+변이다: pytest 자신의 `-m "not m1a_360_real"` 이 그 항목을 어차피 뺀다 (visual_real 선례와 같은 설계). 돌리기 전에 뺀
+후보가 하나 있다: tag-sheet 의 이른 out 거부를 빼는 변이는 해석할 입력이 없고 `publish_set` 의 `mkdir` 이 같은 문장으로
+거부해 관측할 수 없다 (detect 의 같은 변이는 잡힌다). 첫 실행에서 살아남은 변이는 테스트를 좁히거나 더해 다시 돌렸고
+모두 잡혔다: frame 이 `pose_source` 에서 오지 않음과 split·tag_spec 비교를 뺌 (그 경우가 다른 규칙에도 걸렸다), site
+경로를 현재 폴더 기준으로 (읽기 쪽 해석에 넣어 다시), pydantic 입력을 메시지에 (자유 문장을 품은 거부를 더함),
+triangulate 의 `check_frameset` (publish 의 이미지 재해시가 먼저 잡았다; stowaway 경우를 더함), 측량 모서리 전부로 PnP
+(대각 짝 없는 모서리 경우를 더함), TH4 RMS × 10 (E57 의 0.24 mrad × 10 은 아직 4 mrad 아래; × 100), 값의 형을 바꾸는
+손상 (숫자 → 글자 손상을 더함).
 
 ### 12.4 hostile review
 
@@ -3186,6 +3631,125 @@ V-T64–V-T75 이고 (§13.6 의 번호 규칙), 테스트와 규칙의 대응�
 * V-T74 의 CI 숫자 (runner CPU 4 개, 참고값; PR run·push run): 1080p 후보당 decode 14.5·14.0, `blur_score` 15.6·18.2,
   `dhash` 8.8·11.2, build 83.1·93.3 ms; 4K 46.4·44.7, 87.8·125.7, 46.6·74.0, 264.6·353.5 ms.
 
+**M1a.** 모두 2026-12-22 에 이 branch 의 작업 commit 위에서 돌린 값이다 **[ran]**. Python 3.11.18 (작업 venv), numpy
+2.4.6, pydantic 2.14.4, pytest 9.2.0, ruff 0.17.6 이고, `PYTHONPATH` 로 이 branch 의 `minegs` 를 import 함을 확인했으며
+`COLUMNS=300` 과 함께 돌렸다 (이 환경의 다른 checkout 의 editable install 과 80 열 접기 때문이다; base 에서도 같다).
+OpenCV 는 `opencv-python-headless==4.11.0.86` (`cv2.__version__` 4.11.0, `cv2.aruco` 있음) 을 작업 venv 밖의 디렉터리에
+설치해 OpenCV 가 필요한 실행에만 `PYTHONPATH` 에 두었다. 이 환경에는 COLMAP 4.0.4 가 없다.
+* `ruff check .` 과 `ruff format --check .`: 통과 (`ruff format` 은 Markdown 을 포함해 331 파일).
+* collection (OpenCV 없이): 전체 3657/3660 (3 deselected), `-m "not viz and not visual_real"` 3631/3660,
+  `-m m1a_360_real` 1/3660, `-m visual_real` 2/3660. base 는 3149 와 3123 이었다. base 의 전체는 3151 (3149 + deselected
+  2) 이고, M1a 가 더한 항목은 509 이며 (`tests/test_phase10_*.py` 505 와 P10-T129 넷), core job 의 식은 360-real 항목을
+  뺀다. collection 은 cv2 를 import 하지 않는다.
+* `tests/test_phase10_*.py`: OpenCV 와 함께 504 passed, 1 deselected (360-real) (247 s). OpenCV 없이 425 passed, 1
+  deselected, 79 errors (193 s). 79 개는 모두 OpenCV 가 필요한 테스트의 fixture 가 setup 에서 내는
+  `MissingDependencyError` 다 (skip 이 아님). OpenCV 가 필요 없는 모든 테스트가 OpenCV 없이 통과하고, viz·visual-real
+  job 처럼 OpenCV 없이 모든 모듈이 collect 된다.
+* 위험 목록의 기존 테스트 (계획의 지킴 목록, 바뀌지 않음, `-m "not viz and not visual_real"`; 작업 commit 마다 그 commit
+  이 닿는 묶음을 돌림): heavy profile 을 쓰는 열일곱 파일 (`test_cli`, `test_e2e`, `test_phase5_train`,
+  `test_phase5_train_torch`, `test_phase4_trainer`, `test_phase4_trainer_torch`, `test_phase6_chunks`,
+  `test_phase6_torch`, `test_phase6_sync`, `test_train_ingest_viz`, `test_phase4_compare`, `test_phase5_compose`,
+  `test_phase6_runpod`, `test_depth_render`, `test_visual_profiles`, `test_visual_train`, `test_visual_fakes`) 537
+  passed; P10-19 의 지킴 (`test_phase3_gate`, `test_e2e`, `test_visual_reference`, `test_text_encoding`,
+  `test_eval*.py`, `test_phase4_compare`) 232 passed; 문구·CLI 표면 (`test_text_encoding`, `test_visual_wording`,
+  `test_phase8_viewer`, `test_phase8_layers`, `test_phase8_h1_sample`, `test_cli`, `test_visual_cli_surface`,
+  `test_change_pair_cli`, `test_visual_separation`, `test_visual_real_hooks`) 와 TH10 문단의 지킴
+  (`test_phase3_crop_rig`, `test_visual_run`, `test_train_ingest_viz`, `test_phase3_gate`, `test_visual_fakes`) 은 네 번
+  돌려 (묶음이 서로 겹침) 991, 667, 584, 204 passed 다. 실패·skip·xfail 은 없다. `tests/test_visual_real_hooks.py` 는
+  conftest 추가 뒤에도 12 passed 이고, `tests/test_phase10_360_real_hooks.py` 와 함께 29 passed 다. `-m viz` 의
+  `tests/test_phase8_viewer.py tests/test_phase8_layers.py` 는 3 passed (viser 1.1.1).
+* CI 시간 (이 기계, CPU 4 개를 다른 단계와 나눔, OpenCV 와 함께): `tests/test_phase10_g1.py` 97.8 s (geom: Theta 영상 약
+  35–40 s, iPhone 약 16 s, 스틸 약 12 s, E57 약 5 s; img: 영상 약 22–24 s, 스틸 약 4.5 s; CLI 연결 약 17 s),
+  `tests/test_phase10_exit_codes.py` 55.8 s, `tests/test_phase10_360_real_hooks.py` 12.3 s,
+  `tests/test_phase10_detect.py` 와 `tests/test_phase10_tag_sheet.py` 합 25.9 s, 나머지는 파일마다 1 분 아래다. 이 값은
+  `--cov` 없이 잰 것이고, 위 파일들만 더해도 191.8 s, Phase 10 전체는 247 s (약 4.1 분) 다. core job 은 `--cov=minegs`
+  로 돌며 (`ci.yml:44`), 리뷰 1 회차가 이 기계에서 잰 `--cov` 의 늦어짐은 테스트마다 다르다
+  (`test_g1_m1a_geom[theta_stills]` +57–75 %, `test_g1_m1a_img_end_to_end_through_the_cli` +3–10 %). 그래서 core job 의
+  Python 판마다 약 5–6 분이 더해진다고 어림한다 (timeout 60 분). 첫 CI 실행의 파일별 시간을 여기에 더한다.
+* 변이: §12.3 의 M1a 문단 (234 번, 233 잡힘, 1 동등).
+* 리뷰 1 회차 뒤 (2026-12-22): 테스트 항목 11 을 더했다 (records 2, triangulate 1, rig360 2, site 1, datum 1, exit_codes
+  4; 모두 OpenCV 가 필요 없다). collection 은 전체 3668/3671 (3 deselected), `-m "not viz and not visual_real"`
+  3642/3671, `-m m1a_360_real` 1/3671 이고, M1a 가 더한 항목은 520 (`tests/test_phase10_*.py` 516 과 P10-T129 넷) 이다.
+  `tests/test_phase10_*.py` 와 문서를 읽는 `tests/test_phase8_h1_sample.py`·`tests/test_gate_prep.py` 는 OpenCV 와 함께
+  594 passed, 1 deselected (258 s), `tests/test_phase10_*.py` 는 OpenCV 없이 436 passed, 1 deselected, 79 errors (172 s;
+  79 개 모두 위와 같은 fixture 의 `MissingDependencyError`) 다. `ruff check .`·`ruff format --check .` 통과 (331 파일).
+* 리뷰 2 회차 뒤 (2026-12-22): 테스트 항목 17 을 더했다 (exit_codes 13, site 2, detect 1, rig360 1; 모두 OpenCV 가 필요
+  없다). collection 은 전체 3685/3688 (3 deselected), `-m "not viz and not visual_real"` 3659/3688, `-m m1a_360_real`
+  1/3688 이고, M1a 가 더한 항목은 537 (`tests/test_phase10_*.py` 533 과 P10-T129 넷) 이다. `tests/test_phase10_*.py` 는
+  OpenCV 와 함께 532 passed, 1 deselected (267 s), OpenCV 없이 453 passed, 1 deselected, 79 errors (180 s; 79 개 모두
+  위와 같은 fixture 의 `MissingDependencyError`) 이고 failed 는 없다. 문서를 고친 뒤 문서를 읽는
+  `tests/test_phase8_h1_sample.py`·`tests/test_gate_prep.py`·`tests/test_phase10_infra.py` 는 121 passed 다.
+  `ruff check .`·`ruff format --check .` 통과 (331 파일).
+* 최종 검증 (2026-12-22, 리뷰 2 회차의 commit 위; 그 뒤의 commit 은 이 기록만 더한다; 실패·xfail 없음): 전체
+  `pytest -m "not viz and not visual_real"` 는 OpenCV 와 함께 3658 passed, 1 skipped, 29 deselected (1600 s), OpenCV
+  없이 3579 passed, 1 skipped, 29 deselected, 79 errors (1431 s) 다. skip 하나는 base 와 같은
+  `tests/test_phase6_live.py:20` (live RunPod opt-in) 이고, deselected 29 는 viz 26, visual_real 2, `m1a_360_real` 1
+  이다. OpenCV 없이 난 79 개는 모두 OpenCV 가 필요한 테스트 (`detect` 17, `exit_codes` 41, `g1` 3, `tag_sheet` 18) 의
+  fixture 가 setup 에서 내는 `MissingDependencyError` 다. 두 실행은 서로, 그리고 아래 변이 sweep 과 CPU 4 개를 나눠
+  썼다. `MINEGS_REQUIRE_VIZ=1 pytest -m viz` 는 26 passed (viser 1.1.1, 15 s) 다. 계획의 지킴 목록 열두 파일
+  (`test_phase3_gate`, `test_text_encoding`, `test_phase3_crop_rig`, `test_visual_run`, `test_train_ingest_viz`,
+  `test_phase4_trainer`, `test_depth_render`, `test_visual_profiles`, `test_phase8_viewer`, `test_phase8_layers`,
+  `test_visual_wording`, `test_visual_real_hooks`) 만 돌리면 544 passed, 3 deselected (271 s) 다. G1-M1a gate 항목만
+  (`tests/test_phase10_g1.py` 전부와 px·datum·layout 항목, 25 개) 돌리면 79.4 s 이고 (geom Theta 영상 19.7 s, img Theta
+  영상 18.4 s, CLI 연결 14.7 s, geom iPhone 7.5 s, geom 스틸 5.3 s, img 스틸 4.2 s, px 3.1 s, geom E57 2.1 s, 나머지는
+  하나에 1 s 아래), 찍은 숫자는 아래 표의 CI 설정 칸과 같다. Python 3.10.20 (scratch venv, numpy 2.2.6, pydantic 2.14.4)
+  에서 `tests/test_phase10_*.py`, `tests/test_phase4_trainer.py`, `tests/test_text_encoding.py` 는 OpenCV 와 함께 631
+  passed, 1 deselected (253 s) 다. `-m m1a_360_real` 은 `tests/test_phase10_360_real.py::test_g1_m1a_360_real` 하나만
+  모으고, 기본 실행과 `-m "not viz and not visual_real"` 은 그것을 뺀다. 이 기계에서 `MINEGS_REQUIRE_M1A_360_REAL=1` 을
+  주면 collection 이 exit 4 ("colmap is not on PATH") 다. §12.3 의 변이 234 를 저장소 사본마다 하나씩 다시 돌렸고 233 이
+  잡혔으며, 남은 하나는 같은 동등 변이다. 각 변이의 테스트 묶음 152 개는 변이 없는 트리에서 모두 통과했다.
+  `ruff check .`·`ruff format --check .` 통과 (331 파일).
+
+G1 (§10.2) 의 실행 값이다. 허용치는 M0 값 그대로이고 아래 표의 항목이 통과했다 (G1-M1a-360-real 은 돌지 않았다, 표 아래
+문단). 계약의 근거 (`:2481-2488`) 는 geom 모서리 최대 8.0 mm, `.ctr` 최대 3.4 mm, 받은 비율 100/96/78/96 %, img 모서리
+최대 4.31·5.13 mm 다.
+
+| gate | CI 설정 | 20 seed (테스트 모듈의 장면 그대로) |
+|---|---|---|
+| G1-M1a-px (P10-T6) | 면적 적분한 태그 24 개, seed 20261222, 변 60–110 px, 임의 회전, ±10 % 비등방; \|mean(참 − `corners_uv`)\| = 0.0024, 0.0013 px (허용 0.1), 모든 태그가 맞는 id 로 검출 | — |
+| G1-M1a-geom Theta 영상 | seed 0: 28/28 받음, 모서리 최대 1.92 mm, `.ctr` 최대 0.84 mm | 560/560 = 1.0, 모서리 최대 3.94 mm, `.ctr` 최대 1.37 mm (20 seed 에 521 s) |
+| G1-M1a-geom Theta 스틸 | seed 0–2: 비율 0.929 (천장 T10·T17 은 `too_few_centres`), 모서리 ≤ 7.10 mm, `.ctr` ≤ 2.41 mm | 520/560 = 0.929, 모서리 최대 7.10 mm, `.ctr` 최대 2.81 mm |
+| G1-M1a-geom iPhone | seed 0–4: 99/118 = 0.839 (28 개 전체 대비 0.707), 모서리 ≤ 7.27 mm, `.ctr` ≤ 2.83 mm; 거부는 모두 `intersection_angle_below_min` | 378/469 = 0.806 (28 개 전체 대비 0.675; seed 마다 0.65–0.91), 모서리 최대 7.79 mm, `.ctr` 최대 3.13 mm |
+| G1-M1a-geom E57 | seed 0–2: 1.0, 모서리 ≤ 1.52 mm, `.ctr` ≤ 0.81 mm | 560/560 = 1.0, 모서리 최대 1.76 mm, `.ctr` 최대 0.82 mm |
+| G1-M1a-img Theta 영상 | 6/6 받음; crop 328 장에 검출 295; 틀린 id 0; 모서리 순서 틀림 0; 모서리 최대 2.98 mm, `.ctr` 최대 0.22 mm; 검출 모서리와 참값의 차 ≤ 1.73 px | — |
+| G1-M1a-img Theta 스틸 | 5/6 받음 (천장 T99 는 파노라마 둘에서만 보여 `too_few_centres`); crop 88 장에 검출 73; 틀린 id 0; 순서 틀림 0; 모서리 최대 2.84 mm, `.ctr` 최대 0.46 mm | — |
+| G1-M1a-img CLI 연결 | 4/4 받음, 각각 중심 넷; 모서리 최대 2.45 mm, `.ctr` 최대 0.35 mm; `eval register` 가 축척과 변환을 되찾음 | — |
+| G1-M1a-datum | seed 1000–1019 (라이브러리), 70 m 갱도의 태그 14, 통제 7, 측량 모서리 축마다 2 mm, E57 `.ctr` 축마다 3 mm, offset 4.5–5.5e5 m, 임의 방위: 회전 최대 1.893 mrad (≤ 4), 통제 중심의 이동 최대 3.66 mm (≤ 15), 통제 LOO 최대 0.031 m (< 0.10), 20 seed 모두 반사 음성; 잡음 없는 T 는 모든 태그 점에서 1e-6 m 안; 강체 불변성 1e-6 m 안. `site datum-check` 를 거친 seed 7·8·9 (통제 5) 도 같은 허용치 안 | (왼쪽이 20 seed 다) |
+| G1-M1a-layout | P10-T46 의 열 배치 (A–I, H2; §12.2 의 M1a 26) 가 모두 그 글자의 판정이고, P10-T57 은 비평면 거울상 `mirror`, 정상 `proper` | — |
+
+G1-M1a-360-real 은 이 기계에서 돌지 않았다 (COLMAP 4.0.4 없음). CI job `m1a-360-real` 에서만 돈다. 이 기계의 증거는
+COLMAP 대신 stand-in SfM 을 넣은 scratch harness 다 **[ran]**: `StandInSfm(frames="rig_config")` 에서 구조 검사가 모두
+성립했고 (크기 8 인 frame 30 개, 각각 한 파노라마, 그 줄이 첫 줄, `pass`), COLMAP 에만 있는 검사 (4.0.4 판, 실제 실행)
+만 실패했으며, TH7 은 1.1e-16 이었다 (stand-in 의 text 모델이 K 를 반올림한다; 고정 intrinsics 에서 실제 COLMAP 의 crop
+K 차이는 0 이었다, `docs/PHASE9_CONTRACT.md:1941-1943`). `frames="view_directory"` 에서는 rig 검사가 실패했고 (크기 1 인
+frame 240 개), fy 를 1e-5 흘리면 triangulate 가 거부해 (exit 2, 첫 줄 `refused`) 테스트가 실패했다. 시간: 렌더 약 45 s,
+frame set 약 35 s, detect 약 7 s, triangulate 1 s 미만 (stand-in harness).
+
+CI (PR #42) **[ran]**. 첫 commit `0b707c2` (run `51169722024` push, `51169862934` pull_request) 에서 core 3.10·3.11·3.12
+는 모두 1 failed·3657 passed 였다. 실패는 `tests/test_phase10_datum.py::test_datum_check_cli_surface_and_help` 하나다.
+CI 는 `GITHUB_ACTIONS` 를 두어 Typer 가 색 터미널로 help 를 내고, SGR 색 코드가 `--out-root` 를 갈라 문자열 비교가
+깨졌다 (이 기계에서는 `GITHUB_ACTIONS=true` 로 재현). `f6f1f69` 가 그 테스트만 help 를 읽기 전에 SGR 을 지우게 했고
+(Phase 9 의 CLI 테스트와 같은 방식; 단언은 그대로), 같은 환경에서 Phase 10 테스트 전부가 통과했다. 제품 코드는 바뀌지
+않았다. `f6f1f69` 의 run `51174300709` (pull_request) 와 `51174290802` (push) 는 일곱 job 이 모두 green 이다.
+pull_request run 에서 core 3.10 (20 분 20 초)·3.11 (16 분 13 초)·3.12 (16 분 35 초) 는 각 3658 passed·1 skipped·29
+deselected 이고, viz 26 passed, visual-real 2 passed (V-T50 둘), `m1a-360-real` 1 passed (6 분 21 초), dockerfiles 는
+통과했다. Python 3.12 는 CI 에서만 돌았다.
+`m1a-360-real` (실제 COLMAP 4.0.4, CPU) 의 네 실행 (위 네 run) 은 모두 통과했다. 모두 rig frame 30 개가 크기 8 이고 각각
+한 파노라마이며, crop 240/240·파노라마 30/30 이 등록됐고 TH7 은 0 (K 가 정확히 같음), TH8 은 1 이다. TH9 (한계 0.05) 는
+0.0114–0.0151, TH10 의 `rot_disagreement_deg` (한계 0.5°) 는 0.076–0.202° 다 (기록만, 새 허용치로 판정하지 않음). SfM
+단계는 230–329 s 였다. 그래서 §12.6 의 멈춤 조건은 일어나지 않았다.
+
+V1 후속 1 (#41, main `5db13e0`) 을 합친 뒤 (2026-12-25, 이 기계) **[ran]**. `ruff check`·`ruff format --check` 통과 (335
+파일). OpenCV 가 있는 전체 `-m "not viz and not visual_real"` 는 3835 passed·1 skipped·39 deselected 와 1 failed 다 (41
+분 03 초; 다른 작업과 CPU 를 나눔). 실패는
+`tests/test_visual_train.py::test_stale_visual_partials_are_removed_by_the_lock_holder_and_printed` 하나이고 원인은
+실행의 임시 디렉터리 이름이다: 그 테스트는 minegs 가 찍은 문장 (경로가 들어 있다) 을 `visual_violations` 로 검사하는데,
+이름 `merge-full` 의 `merge` 가 Phase 8 금지어다. 그 낱말이 없는 이름에서 그 파일은 세 번 모두 62 passed 다. 그 테스트는
+M1a 앞의 것이라 고치지 않고 보고한다 (S6). viz 26 passed, 실제 ffmpeg 의 `tests/test_visual_real_select.py` 10 passed.
+두 단계가 맞물리는 곳은 scratch 에서 봤다: 창 방식의 FrameSetRecord 1.1 과 schema 1.0 으로 되돌린 레코드를 `ingest tags
+detect` 가 모두 읽고 태그를 찾았으며, triangulate 의 레코드 읽기도 1.0 을 1.1 로 옮긴다. merge commit 의 CI 결과는 PR
+#42 본문에 적는다.
+
 ### 12.6 한계와 미룬 것
 
 (각 단계 PR 이 채운다. §13.4 의 열린 항목 가운데 그 단계에서 닫히지 않은 것을 포함한다.)
@@ -3303,6 +3867,68 @@ S1 때문에 M1a 에 두자고 제안한다 (§13 머리말)." 는 merge 전에 
   §12.9, 이 §12 와 §13.8 이 그 자리다.
 * §12.4 (hostile review) 에는 이 PR 이 적지 않았다.
 
+**M1a.**
+* G1 은 합성 자료뿐이다 ("G1: 합성 테스트 통과, 실데이터 미실행"). H1 (10 m 파일럿, `:2454`) 과 AC-15 의 TH10 재측정은
+  실행하지 않았고 PO 가 `docs/PHASE10_ACCEPTANCE.md` 에 적는다. 실제 태그 인쇄·실제 Theta·iPhone·Matterport 자료는 쓰지
+  않았다. native Windows 는 NOT VERIFIED 이고, WSL2 `/mnt/<drive>` 에서의 `os.link` 도 확인하지 않았다 (§10.3;
+  `publish_method` 가 실제 방식을 적는다).
+* G1-M1a-360-real 은 CI job `m1a-360-real` 에서만 돈다 (이 기계에 COLMAP 4.0.4 가 없음). 단언은 크기 8 인 rig frame,
+  정확히 같은 K, TH8–TH10 통과이고, 어긋나면 허용치나 임계값을 바꾸지 않고 멈춰 PO 에게 보고한다. CI 실행의 결과와
+  시간은 §12.5 에 있다.
+* datum-check 의 통과 경로는 실데이터에서 M1b 전에는 닿지 않는다 (`:216-224`). E57 쪽 TagSetRecord (TLS_GLOBAL) 와
+  ReferenceCloudRecord 는 M1a 의 모델과 `publish_set` 으로 0C 합성 dataset 위에 만든 stand-in 이고 M1b 의 생산 명령
+  출력이 아니다. M1b 의 `site reference-cloud` 는 `minegs/site/consume.py` 가 읽는 PLY 머리
+  (`comment minegs frame=TLS_GLOBAL` 하나, `element vertex N`, x y z `double`) 를 써야 하고, `triangulate --e57-dataset`
+  은 detect 와 같은 0C `images_sha256` 꼴을 써야 한다.
+* §13.4 의 열린 항목 가운데 M1a 가 닫은 것은 없다: E57 inventory (AC-9), 측량 좌표계, K2 파일 목록, LPIPS backbone
+  sha256 은 그대로 대기다. 태그 family 는 S4 가 닫혔고 (§13.6 의 "S4 닫힘"), "P10-19 의 단계" 는 열린 항목이 아니다 (위
+  "정정 (§13.4, frozen)"). 그래서 둘 다 대기로 세지 않는다.
+* P10-T127 의 kind combined 반은 더하지 않았다. V1 후속 2 가 아직 merge 되지 않아 kind `combined` 의 frame set 이 load
+  되지 않는다. 그래서 triangulate 의 `combined` 분기 (exit 2, M3-b 를 짚음) 는 테스트가 없고, 그 반은 M1a 와 V1 후속 2
+  가운데 나중에 merge 되는 PR 이 더한다 (`:3312-3313`, `:3473`). `ingest tags detect` 도 kind `combined` 를 거부한다
+  (`centre_groups` 는 video360·video·image_set 만 안다, §12.2 의 M1a 18). combined 의 TH2 중심 정체 (360 crop 은 그
+  `parent_frame`, 휴대폰 영상 부분의 이미지는 그 자신) 는 M3-b 가 정하는 part 별 규칙 (`:3308`, P10-T143 `:3489`) 이고,
+  triangulate 는 각 검출의 `centre_group` 을 자기 규칙과 비교하므로, detect 가 combined 를 거부하는 동안에는 combined
+  frame set 의 det_ 레코드가 없다. 그래서 M3-b (P10-T143) 가 triangulate 의 거부를 바꿀 때 detect 의 거부도 같이 푼다.
+  kind combined 테스트를 더하는 PR (M1a 와 V1 후속 2 가운데 나중) 은 두 거부를 함께 단언한다. Q47 (`:3310-3313`) 과
+  §13.6 의 M3-b 행 (`:3544`) 은 triangulate 의 combined 규칙만 이름 짓는다. M1a 의 kind 테스트는 어느 단계도 더하지 않을
+  kind 문자열 (`not_a_kind`) 을 쓰므로 M3-b·M5 가 M1a 의 테스트를 바꾸지 않아도 된다.
+* runbook 의 휴대폰 영상 단계와 Theta 360 영상 파일의 투영 증거 거부 (스티칭되지 않았다는 증거나 읽을 수 없는 증거는
+  exit 2, 증거가 없으면 통과; PO 관찰 답 2) 는 V1 후속 1 (#41) 에 기댄다. 이 PR 은 #41 뒤에 merge 되므로 둘 다 이 main
+  에 있다. #41 앞의 main 에서 만든 휴대폰 frame set 은 옛 선별이라 runbook 은 그것을 Phase 10 자료로 쓰지 말라고 적는다.
+* runbook 의 읽기 셋 (PO 확인). (1) Theta 360 영상의 `--fps <F>` 는 PO 에게 맡긴다: 계약이 값을 정하지 않고 runbook 도
+  기본값을 두지 않으며, PO 가 쓴 값을 H1 표에 적는다. (2) 휴대폰 영상은 V1 후속 1 (#41) 의 창 방식으로만 돈다 (Q24 (a)·
+  Q48 (b); 위 항목). (3) Matterport 의 검출 경로는 `dataset calibrate-camera` 뒤 `dataset from-e57`
+  (`camera.mode: e57_pinhole`) 이다. §7.1 의 detect source 가 0C e57_pinhole dataset 이고 그것을 만드는 0C 명령은
+  이것뿐이다. build config 는 `minegs dataset build-config-example` 에서 시작한다 (`dataset_id`, `source_frame`,
+  `camera` 가 필수).
+* `tests/conftest.py` 끝의 hook 추가는 계약 (§13.3 S6, §13.6 S6 행, §14.1 의 `ci.yml:30` 행) 이 이름 짓지 않은 테스트
+  기반 추가다. 기존 hook 은 바이트 그대로이고 `tests/test_visual_real_hooks.py` 는 그대로 통과한다 (§12.5). PO 확인.
+* `k2_import`·`k2_registration` 핀의 거부는 임시다 (§12.2 의 M1a 14). M2 는
+  `tests/test_phase10_site.py::test_k2_pins_are_refused_until_m2` 를 이름 있는 변경으로 적는다. PO 확인.
+* P10-T124 의 손상 탐색이 찾은 것 (고치지 않음, exit 1 이 아님): 같은 키를 두 번 적은 JSON 레코드
+  (`tag_detections.json`, `sfm.json`, `tags.json`, `reference.json`, `datum.json`) 는 `json.loads` 대로 뒤의 값으로 읽혀
+  받아들여진다. 등록 이미지가 없는 모델 (빈 `images.txt` 를 `sfm.json` 에 다시 묶은 것) 에서 triangulate 는 모든 태그를
+  `too_few_centres` 로 적고 exit 0 이다.
+* G1-M1a-geom 의 iPhone 비율은 seed 를 합한 값이다 (§12.2 의 M1a 28). seed 마다로 읽으면 이 재구성에서 seed 9·10·13 이
+  0.70 아래다. 계약의 근거가 seed 마다의 값인지 PO 가 확인한다 (PO 확인).
+* AC-12 의 "붙인 방향" 을 무늬 번호로 바꾸는 것 (§13.6 의 P10-31 문단: "측량은 붙인 방향과 물리 위치로 모서리를 적고,
+  M1a 가 무늬 번호로 바꾼다") 은 코드가 아니다. 측량 CSV 의 id 는 무늬 번호 (`T<n>.c0`–`c3`) 만 받고, runbook 이 바로
+  세워 붙인 AprilRobotics PNG 의 번호 대응 (오른쪽 아래·왼쪽 아래·왼쪽 위·오른쪽 위가 c0·c1·c2·c3) 을 적어 PO 가 무늬
+  번호로 적게 한다 (PO 확인).
+* 계획한 core job 의 CLI smoke 줄 (`minegs site --help`, tag-sheet 한 번, `--family tagStandard41h12` 의 exit 2) 은
+  더하지 않았다 (`ci.yml` 을 작게 바꿈; 같은 경로는 `tests/test_phase10_exit_codes.py` 가 돈다).
+* `docs/ROADMAP.md:35` (Phase 9 행) 는 아직 "계약 frozen (C0), NOT IMPLEMENTED" 라고 하지만 Phase 9 V1 은 merge 되었다
+  (#39). 이 PR 은 그 줄을 고치지 않고 보고한다.
+* PO 확인 질문 (기본값으로 구현했고 막지 않는다): PQ1 (§12.2 의 M1a 10) Phase 9 의 잠금 파일을 담은 조상도
+  `phase9_visual_workdir` 로 거부하는가 (기본: 거부; P10-T27 은 `visual/<id>/visual.json` 만 적는다). PQ2 (M1a 20)
+  `--page` 를 빼면 태그에 맞춘 쪽인가 (기본: 그렇다; 흰 여백 2 칸이면 200 mm 태그는 A4 (≤ 140 mm) 에도 A3 (≤ 198 mm)
+  에도 맞지 않는데 §7.1 의 예는 `--side-mm 200` 이다). PQ3 (M1a 21) triangulate 가 frame set 을 검출 레코드의
+  `path_as_given` 으로 찾는가 (기본: 그렇다; 상대 경로면 현재 폴더에 기대므로 runbook 은 절대 경로를 권한다; 계약은
+  frame set 경로를 어느 레코드에도 두지 않는다). PQ4 (M1a 25) SFM_INTERNAL 태그 레코드의
+  `side_lengths_m`·`ctr_sigma_pred_mm` 은 frozen 이름이 `_m`·`_mm` 이지만 SfM 단위다 (기본: 기록하고 `frame` 이 단위
+  체계를 적는다; metric 이 아니다). PQ5 (M1a 26) P10-T46 의 글자 배치를 TH15 규칙으로 다시 만들었다 (보고만).
+
 ### 12.7 개정 표시 (§14.3)
 
 (각 개정을 구현하는 PR (단계 PR 과 `claude/phase3-crop-rig`) 이 채운다. 해당 계약의 구현 기록 절에 넣은 개정 표시 소절을
@@ -3315,6 +3941,8 @@ S1 때문에 M1a 에 두자고 제안한다 (§13 머리말)." 는 merge 전에 
 | `claude/contract-realdata` | `docs/PHASE3_CONTRACT.md` §17.9 "Phase 10 계약의 개정 표시: 실데이터 결정 (P10-32·P10-33, 2026-12-20)" (base `aff7e5f` 992 행 뒤, 파일 끝) | 2026-12-20 의 RD15–RD18 행 | Phase 3 의 2026-12-20 행 |
 | `claude/contract-realdata` | `docs/PHASE9_CONTRACT.md` §12.8 "Phase 10 계약의 개정 표시: 실데이터 결정 (P10-32·P10-33, 2026-12-20)" (base `aff7e5f` 2783 행 뒤, §13 앞) | 2026-12-20 의 RD19–RD23 행 | Phase 9 의 2026-12-20 행 |
 | V1 후속 1 `claude/phase10-v1fu-select` | `docs/PHASE3_CONTRACT.md` §17.10 "Phase 10 계약의 개정 표시: video360 영상의 투영 증거 거부 (PO 2026-12-22)" (base `b8814fe` 1038 행 뒤, 파일 끝) | 없음 (PO 확인 답 2026-12-22 의 관찰 답 2, §13.8) | 없음 |
+| M1a `claude/phase10-m1a` | `docs/PHASE3_CONTRACT.md` §17.12 "Phase 10 계약의 개정 표시: eval register 의 target CSV frame 열 거부 (P10-19, M1a)" (main `5db13e0` 1276 행 뒤, 파일 끝) | `minegs/eval/register/run.py:101-102` 와 `docs/PHASE3_CONTRACT.md` §7 규칙 (`:461-478`) 행 (P10-19) | Phase 3 의 P10-19 행 |
+| M1a `claude/phase10-m1a` | `docs/PHASE8_CONTRACT.md` §12.9 "Phase 10 계약의 개정 표시: CI core job 의 tags extra (M1a)" (base `b8814fe` 1459 행 뒤, §13 앞) | `.github/workflows/ci.yml:30` 과 `docs/PHASE8_CONTRACT.md:612` 행 | Phase 8 의 core job 행 |
 
 Phase 9 §12.7 이 §13 앞에 27 줄을 넣으므로, 이 PR 뒤에는 Phase 9 의 base 1855 행부터 27 줄 밀린다 (#13 은 1919 행,
 O-6 은 1952 행). 이 문서는 머리말의 인용 규칙대로 그 줄도 base 번호로 인용한다. Phase 3 §17.8 은 파일 끝에 붙어 밀리는
@@ -3333,6 +3961,18 @@ Phase 3 §17.10 이 표시하고, 근거는 §13.8 이다. 줄 밀림은 이렇�
 행 뒤, 5 줄), §12.2 의 블록 (2798 행 뒤, 191 줄), §12.3 (2835 행 뒤, 5 줄), §12.5 (2889 행 뒤, 96 줄), §12.6 (2924 행
 뒤, 82 줄), §12.7 의 행 (2936 행 뒤, 1 줄) 과 이 문단 (2945 행 뒤, 9 줄), §13.8 (3722 행 뒤, 45 줄) 이 들어간다. 그래서
 §13 (2947 행) 은 390 줄, §14 (3724 행) 와 §15 (3921 행) 는 435 줄 밀린다.
+
+**M1a.** §14.1 의 M1a 행 가운데 코드·설정 행 (`pyproject.toml` 의 `tags`, `minegs/viz/wording.py`,
+`minegs/core/publish.py`, RD29 의 heavy YAML) 은 표시 소절이 없고 §12.2 가 적는다 (아래 §14.3 의 "표시 소절이 없는 §14.1
+행"). RD1–RD4 는 이 문서의 절이라 다른 계약의 표시 소절이 없다. M1a 의 줄 밀림은 이렇다. V1 후속 1 (#41, main `5db13e0`)
+이 먼저 merge 되어, 이 문단은 그 뒤의 자리와 두 PR 을 합친 밀림을 적는다. M1a 의 글은 밀린 줄도 base `b8814fe` 번호로
+인용한다. Phase 3 §17.12 는 파일 끝에 붙어 밀리는 줄이 없다 (V1 후속 1 이 §17.10·§17.11 을 써서 §17.10 에서 다시
+매겼다). Phase 8 §12.9 (21 줄) 는 1459 행 (빈 줄) 뒤에 들어가 1460 행 (§13) 부터 21 줄을 민다 (§13 은 1481 행으로). 이
+문서에서 M1a 가 넣은 것은 main `5db13e0` 의 줄로 §12.1 의 행 (2745 행 뒤, 1 줄) 과 문단 (2757 행 뒤, 6 줄), §12.2 의
+블록 (2996 행 뒤, 343 줄), §12.3 (3038 행 뒤, 95 줄), §12.5 (3188 행 뒤, 119 줄), §12.6 (3305 행 뒤, 62 줄), §12.7 의 행
+(3317 행 뒤, 2 줄) 과 이 문단 (3336 행 뒤, 12 줄) 이고 (`git diff -U0 5db13e0 -- docs` 의 hunk 자리) 모두 640 줄이다. V1
+후속 1 의 몫 (§13 까지 390 줄, §14 부터 435 줄) 과 합치면 base `b8814fe` 의 §13 은 2947 행에서 3977 행으로, §14 는 3724
+행에서 4799 행으로, §15 는 3921 행에서 4996 행으로 밀린다.
 
 ## 13. PO 결정과 STOP
 

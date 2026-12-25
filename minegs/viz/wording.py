@@ -157,12 +157,34 @@ def visual_key_violations(keys: Iterable[str]) -> list[str]:
     ]
 
 
+# ---------------------------------------------------------------- Phase 10 (P10-22, AD-25)
+#
+# docs/PHASE10_CONTRACT.md AD-25: the tool orders nothing. Every string minegs writes for a
+# Phase 10 command (json, csv, md, console) and every user id it reads (sensor_id, site_id) is
+# checked against this one pattern; a hit in minegs' own text is a bug (AssertionError, §8.1).
+# Verbatim input text (site.yaml free sentences, copied protocol strings) is outside it. The
+# pattern is the contract's three lines joined, unchanged; it is not FORBIDDEN (Phase 8's
+# viewer words, above) and adds none of the Phase 9 normalisations.
+RANKING = re.compile(
+    r"(?<![a-z])best(?![a-z])|(?<![a-z])winn(?:er|ers|ing)(?![a-z])|(?<![a-z])most[\s\-_]*accurate(?![a-z])"
+    r"|(?<![a-z])superior(?:ity)?(?![a-z])|(?<![a-z])outperform[a-z]*|(?<![a-z])rank(?:ed|ing|s)?(?![a-z])"
+    r"|(?<![a-z])top[\s\-_]+performing(?![a-z])|최고|우수|가장\s*정확|승자|(?<![0-9A-Za-z_.])1\s*위(?![\w])|일위(?![\w])",
+    re.IGNORECASE,
+)
+
+
+def ranking_violations(strings: Iterable[str]) -> list[str]:
+    """The strings the AD-25 pattern hits (docs/PHASE10_CONTRACT.md P10-22)."""
+    return [s for s in strings if RANKING.search(s)]
+
+
 __all__ = [
     "CHUNK_OVERLAP",
     "DISPLAY_ONLY",
     "EXPORT_PURPOSE",
     "FORBIDDEN",
     "NOT_METRIC_BANNER",
+    "RANKING",
     "SAME_DATASET_RUNS",
     "VISUAL_EXEMPT_KEY",
     "VISUAL_KEY_TAIL",
@@ -171,6 +193,7 @@ __all__ = [
     "VISUAL_WHITELIST",
     "WHITELIST",
     "is_whitelisted",
+    "ranking_violations",
     "violations",
     "visual_key_violations",
     "visual_unit_violations",

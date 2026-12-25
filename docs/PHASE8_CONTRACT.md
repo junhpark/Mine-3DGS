@@ -1457,6 +1457,27 @@ Phase 9 계약 (`docs/PHASE9_CONTRACT.md` §14) 이 이 계약을 시각용 모�
 * 개정하지 않는다: §1 non-goal (`:59`), §13 #1·#2 (base `359c388` 의 `:1387-1388`. 이 소절이 그 앞에 들어가 이 파일에서는
   아래로 밀린다), §5.3.4 문구 guard, T1–T45 (Phase 9 §14 "개정하지 않는다").
 
+### 12.9 Phase 10 계약의 개정 표시: CI core job 의 tags extra (M1a)
+
+Phase 10 계약 (`docs/PHASE10_CONTRACT.md` §14.1, §14.3) 이 이 계약에 대해 적은 개정이다. §0–§11·§13 의 본문은 고치지
+않았다 (Phase 9 #21 선례). 효력: Phase 10 계약 freeze (PO 결정 2026-12-17, PO 가 그 PR 을 merge 한 때) 부터다. 구현은
+Phase 10 의 단계 PR M1a (`claude/phase10-m1a`) 다. 아래 `:N` 은 base `b8814fe` 에서 이 파일의 줄이고,
+`.github/workflows/ci.yml` 의 줄도 base `b8814fe` 다.
+* §5.6 의 core job 문장 (`:612`, "`.[dev,e57,export]` + CPU torch, `pytest -m "not viz"`") 은 이 개정부터 설치가
+  `.[dev,e57,export,tags]` 와 `opencv-python-headless==4.11.0.86` 이다 (`ci.yml:30` 의 한 줄이 두 줄로). `tags` extra 는
+  `opencv-python-headless>=4.11,<4.12` 이고 Phase 10 의 태그 검출기와 인쇄 원본이 쓴다 (Phase 10 §6.2, TH5·TH6). 줄
+  자체는 고치지 않았다. 테스트 줄은 이 PR 앞에 이미 `-m "not viz and not visual_real"` 이고 (Phase 9 V1) 이 개정이
+  바꾸지 않는다.
+* Phase 8 의 코드와 테스트는 cv2 를 import 하지 않는다. minegs 의 어느 모듈도 머리에서 cv2 를 import 하지 않고 (Phase 10
+  의 코드는 함수 안에서만), 그래서 OpenCV 를 설치하지 않는 viz job (`:616`) 과 visual-real job 은 지금처럼 모든 테스트
+  모듈을 collect 한다. 두 job 의 설치 줄은 이 PR 이 바꾸지 않는다.
+* 같은 PR 이 Phase 10 의 G1-M1a-360-real 용 별도 CPU job `m1a-360-real` 을 더한다 (Phase 10 §14.1, §12.2). 그 job 은
+  실제 COLMAP 4.0.4 를 쓰고 core job 과 viz job 에는 닿지 않는다. 그 항목은 `tests/conftest.py` 의 새 hook 이 `-m` 이
+  이름 짓지 않는 한 뺀다.
+* 개정하지 않는다: §5.6 의 나머지 (exit 4 경로의 시험 방식, `importorskip` 없음, viz job 의 `MINEGS_REQUIRE_VIZ=1`),
+  §5.3.4 문구 guard 와 `minegs/viz/wording.py` 의 1–157 행 (Phase 10 은 그 뒤에 순위 문구 패턴만 더한다, Phase 10
+  P10-22; `:413-418` 의 인용은 그대로), T1–T45.
+
 ## 13. PO 결정이 필요한 항목
 
 결정 전에는 오른쪽 기본값이 계약이다. 어느 결정이든 계약 개정과 ARCHITECTURE §14 기록으로만 바뀐다.

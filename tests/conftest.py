@@ -231,3 +231,102 @@ def pod_env(tmp_path, monkeypatch):
     from phase6_fakes import make_pod_env
 
     return make_pod_env(tmp_path, monkeypatch)
+
+
+# ---------------------------------------------------------------- Phase 10 M1a: m1a_360_real
+#
+# docs/PHASE10_CONTRACT.md §10.2 G1-M1a-360-real (tests/test_phase10_360_real.py) runs the real
+# COLMAP 4.0.4 (CPU) in its own CI job (m1a-360-real, §14.1). The same rule as visual_real above,
+# whose hooks this section leaves as they are: the m1a_360_real items are deselected (never
+# skipped) unless the marker expression names m1a_360_real positively, so ``pytest -m "not viz
+# and not visual_real"`` (the core job) and ``pytest -m visual_real`` never run them; asked for,
+# a missing tool fails. With MINEGS_REQUIRE_M1A_360_REAL=1 (the m1a-360-real job) collection
+# fails before any test runs when colmap is missing, is not exactly COLMAP 4.0.4 or lists no
+# global_mapper, or when OpenCV fails the M1a gate (minegs[tags]: [4.11, 4.12) with cv2.aruco).
+# OpenCV is imported only when that variable is set.
+
+#: The COLMAP G1-M1a-360-real is pinned to (the Phase 9 V1 job's build, §10.2).
+_M1A_360_REAL_COLMAP = (4, 0, 4)
+
+
+def _names_m1a_360_real(expr: str) -> bool:
+    """Whether a ``-m`` expression names m1a_360_real other than as ``not m1a_360_real``."""
+    return bool(re.search(r"\bm1a_360_real\b", expr)) and not re.search(
+        r"\bnot\s+m1a_360_real\b", expr
+    )
+
+
+@pytest.hookimpl(specname="pytest_collection_modifyitems")
+def pytest_collection_modifyitems_m1a_360_real(config, items):
+    """Deselect every m1a_360_real item unless ``-m`` names the marker positively."""
+    if _names_m1a_360_real(config.getoption("markexpr") or ""):
+        return
+    keep, drop = [], []
+    for item in items:
+        (drop if item.get_closest_marker("m1a_360_real") is not None else keep).append(item)
+    if drop:
+        config.hook.pytest_deselected(items=drop)
+        items[:] = keep
+
+
+def _m1a_360_real_tool_output(argv: list[str]) -> str:
+    import subprocess
+
+    try:
+        done = subprocess.run(
+            argv,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=_TOOL_TIMEOUT_S,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError) as e:
+        raise pytest.UsageError(
+            f"MINEGS_REQUIRE_M1A_360_REAL=1 but {' '.join(argv)} could not run ({e})"
+        ) from e
+    return done.stdout + done.stderr
+
+
+@pytest.hookimpl(specname="pytest_configure")
+def pytest_configure_m1a_360_real(config):
+    """``MINEGS_REQUIRE_M1A_360_REAL=1`` (the CI m1a-360-real job): colmap on PATH with a
+    COLMAP 4.0.4 banner and a ``global_mapper`` command, and OpenCV through the M1a gate, or
+    collection fails (no skip, no other COLMAP; docs/PHASE10_CONTRACT.md §10.2)."""
+    import os
+    import shutil
+
+    if os.environ.get("MINEGS_REQUIRE_M1A_360_REAL") != "1":
+        return
+    colmap = shutil.which("colmap")
+    if colmap is None:
+        raise pytest.UsageError("MINEGS_REQUIRE_M1A_360_REAL=1 but colmap is not on PATH")
+    banner = _m1a_360_real_tool_output([colmap, "-h"])
+    m = _COLMAP_BANNER.search(banner)
+    pinned = ".".join(map(str, _M1A_360_REAL_COLMAP))
+    if m is None:
+        first = next((ln.strip() for ln in banner.splitlines() if ln.strip()), "")
+        raise pytest.UsageError(
+            "MINEGS_REQUIRE_M1A_360_REAL=1 but `colmap -h` names no COLMAP version "
+            f"(first line {first!r}); G1-M1a-360-real needs COLMAP {pinned}"
+        )
+    version = tuple(int(g or 0) for g in m.groups())
+    if version != _M1A_360_REAL_COLMAP:
+        raise pytest.UsageError(
+            f"MINEGS_REQUIRE_M1A_360_REAL=1 but colmap is COLMAP {'.'.join(map(str, version))}, "
+            f"not {pinned}; G1-M1a-360-real is pinned to COLMAP {pinned}"
+        )
+    commands = _m1a_360_real_tool_output([colmap, "help"])
+    if not re.search(r"^\s*global_mapper\s*$", commands, flags=re.MULTILINE):
+        raise pytest.UsageError(
+            "MINEGS_REQUIRE_M1A_360_REAL=1 but `colmap help` lists no global_mapper; the "
+            "SfM of G1-M1a-360-real is the global mapper"
+        )
+    from minegs.core.errors import MissingDependencyError
+    from minegs.tags.cv2gate import require_cv2
+
+    try:
+        require_cv2()
+    except MissingDependencyError as e:
+        raise pytest.UsageError(f"MINEGS_REQUIRE_M1A_360_REAL=1 but {e}") from e
