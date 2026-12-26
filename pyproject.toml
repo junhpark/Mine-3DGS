@@ -39,6 +39,9 @@ e57 = ["pye57>=0.4"]
 pdal = ["pdal>=3.2"]
 # 6.2 video / 360 ingest — ffmpeg + COLMAP >= 4.0 must be on PATH or in docker/Dockerfile.cpu
 video = ["opencv-python-headless>=4.9", "pycolmap>=3.11"]
+# Phase 10 tag detection and tag sheets (cv2.aruco tag36h11). The detector's behaviour is fixed
+# for 4.11 (docs/PHASE10_CONTRACT.md §6.2, TH5/TH6); minegs refuses any other OpenCV (exit 4)
+tags = ["opencv-python-headless>=4.11,<4.12"]
 # 8 training — GPU runtime (docker/Dockerfile.gpu). torch/gsplat versions are pinned in the image.
 train = ["torch>=2.2", "gsplat==1.5.3"]  # = PINNED_GSPLAT: render and promotion refuse any other
 # 11 surface extraction (TSDF / mesh) + LPIPS
@@ -57,7 +60,9 @@ dev = [
   "mypy>=1.10",
   "types-PyYAML",
 ]
-all = ["minegs[e57,pdal,video,eval,viz,export,runpod,dev]"]
+# tags joins all: pip dry-runs of every extra resolved opencv-python-headless 4.11.0.86 with
+# pycolmap 4.2.1 on Python 3.10, 3.11 and 3.12 (pdal, resolved from its sdist, on 3.11 only)
+all = ["minegs[e57,pdal,video,tags,eval,viz,export,runpod,dev]"]
 
 [project.scripts]
 minegs = "minegs.cli.main:app"
@@ -98,6 +103,7 @@ markers = [
     "runpod_live: billable RunPod execution; also needs MINEGS_RUNPOD_LIVE=1 (docs/PHASE6_ACCEPTANCE.md)",
     "viz: needs the real viser package; runs in the CI viz job with MINEGS_REQUIRE_VIZ=1 (docs/PHASE8_CONTRACT.md §5.6)",
     "visual_real: real ffmpeg and COLMAP 4.0.4 (CPU) on synthetic clips; deselected unless -m names it; runs in the CI visual-real job with MINEGS_REQUIRE_VISUAL_REAL=1 (docs/PHASE9_CONTRACT.md §5.10)",
+    "m1a_360_real: real COLMAP 4.0.4 (CPU) and opencv 4.11 on synthetic panoramas (G1-M1a-360-real); deselected unless -m names it; runs in the CI m1a-360-real job with MINEGS_REQUIRE_M1A_360_REAL=1 (docs/PHASE10_CONTRACT.md §10.2)",
 ]
 filterwarnings = ["error::DeprecationWarning:minegs.*"]
 

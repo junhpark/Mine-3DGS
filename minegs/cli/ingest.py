@@ -4,6 +4,7 @@ from pathlib import Path
 
 import typer
 
+from minegs.cli import tags as tags_cli
 from minegs.cli._common import console, dump_json, run_guarded
 
 app = typer.Typer(no_args_is_help=True)
@@ -11,6 +12,7 @@ e57_app = typer.Typer(no_args_is_help=True, help="E57 (TLS) path (§6.1)")
 video_app = typer.Typer(no_args_is_help=True, help="video / 360 path (§6.2)")
 app.add_typer(e57_app, name="e57")
 app.add_typer(video_app, name="video")
+app.add_typer(tags_cli.app, name="tags")
 
 
 @e57_app.command("inventory")

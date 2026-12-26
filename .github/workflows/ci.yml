@@ -27,7 +27,10 @@ jobs:
           # against the PDAL C++ library and cannot be pip-installed on a bare runner.
           # export: zstandard for .spz version 4 (Phase 8). viser is NOT installed here; the
           # viewer's real-server tests run in the separate viz job below.
-          pip install -e ".[dev,e57,export]"
+          # tags: OpenCV for the Phase 10 tag detector and tag sheets, pinned to the exact build the
+          # M1a tests were written against (docs/PHASE10_CONTRACT.md §14.1, S6 named change).
+          pip install -e ".[dev,e57,export,tags]"
+          pip install opencv-python-headless==4.11.0.86
           # Phase 4: the trainer adapter's torch code (depth term, gradient injection, the
           # Runner subclass) runs against a stand-in upstream on the CPU. The CPU wheel is
           # enough; gsplat and CUDA are not installed, and real training is not claimed.
@@ -512,6 +515,57 @@ jobs:
         env:
           MINEGS_REQUIRE_VISUAL_REAL: "1"
         run: pytest -m visual_real -v -s
+
+  m1a-360-real:
+    # Phase 10 G1-M1a-360-real (docs/PHASE10_CONTRACT.md §10.2, §14.1): the real COLMAP 4.0.4 CLI
+    # (CPU) on 30 synthetic panoramas x 8 crops x 400 px through the Phase 3 360 path (frameset
+    # from a folder, sfm --fix-intrinsics, ingest tags detect, ingest tags triangulate --sfm). The
+    # test asserts structure only: rig frames of size 8 read from frames.txt, K exactly equal
+    # (TH7), the TH7-TH10 line first and the 360 preconditions passing; rot_disagreement_deg is
+    # recorded, never judged by a new tolerance. A miss is reported, never loosened.
+    # COLMAP 4.0.4 is the visual-real job's recipe and cache key. This job only restores that
+    # cache: on a miss it builds without saving, so two jobs never race to save one key.
+    # MINEGS_REQUIRE_M1A_360_REAL=1 makes a missing colmap, one that is not 4.0.4 or an OpenCV
+    # outside [4.11, 4.12) a collection failure, never a skip.
+    runs-on: ubuntu-24.04  # pinned: the package list and the cache key assume 24.04
+    timeout-minutes: 90  # a cold COLMAP build (about 13 min) plus the SfM of 240 crops
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: apt (COLMAP 4.0.4 doc/install.rst dependencies)
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: |
+          start=$(date +%s)
+          bash .github/colmap-4.0.4.sh deps
+          echo "apt took $(( $(date +%s) - start )) s"
+      - name: COLMAP 4.0.4 (restore the cached install)
+        id: colmap-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/colmap-4.0.4
+          key: colmap-4.0.4-cpu-${{ runner.os }}-${{ runner.arch }}-ubuntu-24.04-${{ hashFiles('.github/colmap-4.0.4.sh') }}
+      - name: COLMAP 4.0.4 (CPU source build on a cache miss; not saved by this job)
+        if: steps.colmap-cache.outputs.cache-hit != 'true'
+        run: bash .github/colmap-4.0.4.sh build "$HOME/colmap-4.0.4"
+      - name: Put COLMAP on PATH
+        run: echo "$HOME/colmap-4.0.4/bin" >> "$GITHUB_PATH"
+      - name: Tool versions (log; the colmap on PATH must be 4.0.4 at the pinned commit)
+        run: bash .github/colmap-4.0.4.sh check
+      - name: Install (core + dev + e57 + export + tags, OpenCV 4.11.0.86, CPU torch so every test module collects)
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev,e57,export,tags]"
+          pip install opencv-python-headless==4.11.0.86
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          python -c "import cv2; print('cv2', cv2.__version__)"
+      - name: "m1a_360_real tests (G1-M1a-360-real: real COLMAP 4.0.4 on synthetic panoramas)"
+        env:
+          MINEGS_REQUIRE_M1A_360_REAL: "1"
+        run: pytest -m m1a_360_real -v -s
 
   dockerfiles:
     # Lint both images explicitly (their names are Dockerfile.cpu / Dockerfile.gpu, which the

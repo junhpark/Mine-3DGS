@@ -6,7 +6,7 @@ import sys
 import typer
 
 import minegs
-from minegs.cli import dataset, e2e_cmd, eval_cmd, gate, ingest, sync, train, visual, viz
+from minegs.cli import dataset, e2e_cmd, eval_cmd, gate, ingest, site, sync, train, visual, viz
 
 
 def _tolerate_console_encoding() -> None:
@@ -63,6 +63,11 @@ app.add_typer(
     visual.app,
     name="visual",
     help="visual-only 3DGS in SfM coordinates (arbitrary scale), for display: train, run",
+)
+app.add_typer(
+    site.app,
+    name="site",
+    help="Phase 10 site project (site.yaml): validate, tag-sheet, datum-check",
 )
 
 

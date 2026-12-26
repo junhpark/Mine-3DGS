@@ -1274,3 +1274,30 @@ PO 문구: "Phase 3 ingest video frameset --kind video360 이 이중 어안 영�
 | 창 방식 입력의 None `interval_s` 를 적힌 대로 비교 | T50 (`interval_s` 없음과 0.5, 2) |
 | decoder 의 ffmpeg 가 stdin 을 물려받음 (`stdin=subprocess.DEVNULL` 없음) | T49 (stdin, 1) |
 | 창 레코드의 kind 검사 없음 (source digest 만 봄) | T48 (`other_kind`, 1) |
+
+### 17.12 Phase 10 계약의 개정 표시: eval register 의 target CSV frame 열 거부 (P10-19, M1a)
+
+Phase 10 계약 (`docs/PHASE10_CONTRACT.md` §14.1, §14.3) 이 이 계약에 대해 적은 개정이다. §1–§16 의 본문은 고치지 않았다
+(Phase 9 #21 선례). 효력: Phase 10 계약 freeze (PO 결정 2026-12-17, PO 가 그 PR 을 merge 한 때) 부터다. P10-19 를 M1a 에
+둔 것은 같은 날의 PO 답이다 (Phase 10 §1.5, §13 머리말). 구현은 Phase 10 의 단계 PR M1a (`claude/phase10-m1a`) 다. 아래
+`:N` 은 base `b8814fe` 에서 이 파일의 줄이다. 이 소절은 파일 끝에 붙어 밀리는 줄이 없다.
+* P10-19 (Phase 10 AD-10, §8.4). `minegs eval register` 의 `--targets`·`--targets-tls` CSV 가 선택 열 `frame` 을 가지면
+  그 값이 역할의 frame 과 같아야 한다: `--targets` 는 `SFM_INTERNAL`, `--targets-tls` 는 `TLS_GLOBAL` 이다. 다르면
+  ContractError (exit 2) 이고 registration 출력을 쓰지 않는다. Phase 10 의 target CSV 는 다섯 열 `id,x,y,z,frame` 이다
+  (Phase 10 §6.5). 이 거부는 Phase 10 의 `ingest tags triangulate --sfm` 이 쓴 `targets_SFM_INTERNAL.csv` 를
+  `--targets-tls` 에 주는 경로 (Phase 10 의 S1) 를 막는다.
+* 그대로인 것. §7 의 규칙 (`:461-478`: 선언 금지 `:461`, support 는 최종 변환을 움직인 모든 기하, ICP 는 scale 을 바꾸지
+  않음, 미수렴 ICP 와 RANSAC 전체 fallback 의 거부, `rmse_m` 단독 신뢰 금지, 임계값은 파일럿 자료에서 `:474-478`) 은
+  바뀌지 않는다. RegistrationRecord 1.0, gate, 출력도 그대로다. `frame` 열이 없는 네 열 CSV (`id,x,y,z`) 는 이 개정 앞과
+  같이 읽힌다. 좌표를 읽는 `load_targets_csv` 는 바이트 그대로이고, frame 검사는 그 앞에서 두 역할에 부르는 별도 함수다
+  (`minegs/eval/register/target_frame.py` 의 `require_role_frame`).
+* 읽기 (fail closed, Phase 10 §12.2 의 M1a 16). 머리는 `load_targets_csv` 와 같은 `csv.reader` (`newline=""`) 로 읽어
+  UTF-8 BOM 과 CRLF 가 같게 읽힌다. 열 이름은 정확히 `frame` 이고, 공백이나 대소문자만 다른 이름 (`Frame`, ` frame`) 과
+  `frame` 두 번은 이름을 짚어 거부한다. `frame` 열이 있으면 빈 줄이 아닌 모든 행이 역할의 frame 을 정확히 적어야 하고,
+  빈 칸과 frame 이 섞인 파일은 거부한다. 빈 파일은 이 개정 앞의 "no targets" 거부다.
+* 이 거부는 더해진 것이고 기존 거부는 약해지지 않았다 (Phase 10 §13.3 S2). §13 의 목록 (`:634-666`) 의 기존 행은
+  그대로다. `eval register` 의 `--targets`·`--targets-tls` 도움말은 `id,x,y,z[,frame]` 을 적는다.
+* 테스트. 새 테스트는 `tests/test_phase10_register_frame.py` 다 (Phase 10 P10-T52 와 행마다·머리·BOM·CRLF·네 열의 경우;
+  Phase 10 §12.3). 이름 있는 기존 테스트 변경은 없다. 네 열 CSV 의 기존 테스트 (`tests/video_survey.py:75-82`,
+  `:149-150`, `tests/test_phase3_gate.py:110-111`, `tests/test_text_encoding.py:218-262`) 는 바뀌지 않고 통과한다 (Phase
+  10 §12.5).

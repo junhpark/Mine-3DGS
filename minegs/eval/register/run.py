@@ -43,6 +43,7 @@ from minegs.eval.register.models import (
     union_ranges,
 )
 from minegs.eval.register.rigid_icp import icp_point_to_point
+from minegs.eval.register.target_frame import require_role_frame
 from minegs.ingest.video.sfm.models import check_sfm, load_sfm
 
 
@@ -98,6 +99,9 @@ def register_sfm(
             "number this step exists to determine."
         )
 
+    # P10-19: a Phase 10 target CSV names its frame; one given for the other role is refused.
+    require_role_frame(targets_sfm, "targets")
+    require_role_frame(targets_tls, "targets_tls")
     src_map = load_targets_csv(targets_sfm)
     dst_map = load_targets_csv(targets_tls)
     src_pts, dst_pts, ids = match_by_id(src_map, dst_map)
