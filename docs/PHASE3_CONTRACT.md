@@ -1301,3 +1301,65 @@ Phase 10 계약 (`docs/PHASE10_CONTRACT.md` §14.1, §14.3) 이 이 계약에 �
   Phase 10 §12.3). 이름 있는 기존 테스트 변경은 없다. 네 열 CSV 의 기존 테스트 (`tests/video_survey.py:75-82`,
   `:149-150`, `tests/test_phase3_gate.py:110-111`, `tests/test_text_encoding.py:218-262`) 는 바뀌지 않고 통과한다 (Phase
   10 §12.5).
+
+### 17.13 Phase 10 계약의 개정 표시: 실데이터 결정 (P10-36·P10-37·P10-38, 2026-12-25)
+
+Phase 10 계약 (`docs/PHASE10_CONTRACT.md` §13.9, §14.1, §14.3) 이 이 계약에 대해 적은 개정이다. §1–§16 의 본문은 고치지
+않았다 (Phase 9 #21 선례). 효력: PO 결정 2026-12-25 와 답 2026-12-26 (Phase 10 §13.10), PO 가
+`claude/contract-realdata-2` (문서만) 를 merge 한 때부터다. 이 소절은 그 PR 이 넣었다 (이유는 Phase 10 §14.5). 구현은
+Phase 10 의 단계 PR 이다: P10-36 과 초점 진단은 V1 후속 2 (`claude/phase10-v1fu-rig`), P10-37 은
+`claude/phase10-v1fu-fisheye`. 「PO 문구:」 뒤의 따옴표 안이 PO 의 결정 문구이고, 줄 번호와 함께 쓴 따옴표 안은 그
+frozen 줄의 문구다. PO 문구와 그 답 밖의 규칙은 모두 기본값이고, 물음은 Phase 10 §13.9 의 PO 확인 표에 있다. RDn 은
+Phase 10 §14.1 의 행 번호다. 아래 `:N` 은 base `13d5a63` 에서 이 파일의 줄이다. 이 소절은 파일 끝에 붙어 밀리는 줄이
+없다.
+
+* RD34 (P10-36; `:371-372`, `:382`, `:415-418`, `:425-426`, `:634-666`). PO 문구: "360 rig 관계 (crop 사이, 렌즈 사이)
+  를 BA 에서 고정하고, 결과에서 바뀌지 않았는지 검사한다."
+  * `:371-372` 의 "COLMAP rig (같은 parent frame 의 crop 들이 한 rig)" 와 `:382` 의 중심 공유는 그대로다. 개정은 그
+    관계가 COLMAP 의 결과에서도 그대로일 것을 요구한다. COLMAP 4.0.4 의 global mapper 는 BA 앞에서 관계를 다시 추정한다.
+    그래서 `ingest video sfm` 은 crop 이 있는 frame set 에서 mapper 뒤에 설정값을 모델에 다시 적고, 관계를 고정한 BA 를
+    한 번 더 돌린다. mapper 는 바꾸지 않는다.
+  * §13 (`:634-666`) 의 목록에 거부가 더해진다 (모두 ContractError, exit 2, `sfm.json` 을 쓰지 않음). 결과의 rig 관계가
+    설정값과 다르거나 잴 수 없음, 그리고 360 SfM 에서 COLMAP 이 재구성을 둘 이상 냄 (global 과 incremental 모두). 뒤의
+    것은 `:425-426` 의 "여러 개면 거부" 를 실제 COLMAP 의 binary 결과에도 지키는 것이다. 지금 코드는 TXT 로 바꾼
+    `sparse/0` 만 세므로 둘째 재구성을 보지 못한다 (Phase 9 O-11). 뒤의 명령이 0 번 재구성만 다루므로 이 거부는
+    `--component` 로 넘을 수 없다. video 와 image_set 에는 그 구멍이 그대로 남는다. 기존 행은 그대로이고 약해지지 않는다
+    (Phase 10 §13.3 S2).
+  * `:415-417` 의 `commands` 에는 더해진 COLMAP 명령이 실제로 돈 순서로 남고, `options` 에는 `rig_relation` 이 더해진다.
+    SfmRecord 는 1.1 이 되어 검사의 값과 판정을 `rig_relation` 에 담는다. 1.0 레코드는 그대로 읽히고 그 필드는 null
+    이다. 대체 SfM (`:421`) 은 값을 재서 적되 `not_judged` 이고 거부하지 않는다.
+  * 이 개정 앞에 만든 360 SfM 을 `eval register` 와 `dataset from-sfm` 은 지금처럼 받는다. 그것을 거부하는 것은 Phase 10
+    의 `ingest tags triangulate --sfm` 뿐이다.
+  * 규칙, 허용치와 그 근거, 한계는 Phase 10 §13.9 의 P10-36 문단이다.
+* RD38 (P10-37; `:359`, `:371-372`, `:382`, `:394`, `:398-399`, `:403-404`, `:433-478`, `:501`, `:522-524`, `:634-666`).
+  PO 문구: "이중 어안 360 영상 입력 (렌즈별 fisheye 모델, 렌즈 rig 고정, 렌즈 마스크)."
+  * `:394` 의 kind 에 넷째 `dual_fisheye` 가 더해진다. 스티칭하지 않은 RICOH THETA 영상 파일 하나이고, 투영 증거 (Image
+    Type 2) 와 PO 가 주는 렌즈 보정 파일이 반드시 있어야 한다. 보정 파일에 적힌 영상 크기가 다르면 거부한다. §17.10 이
+    적은 `--kind video360` 의 거부는 메시지까지 그대로다.
+  * 이 kind 에서 `:359` 의 카메라 하나는 렌즈마다 하나로, `:382` 의 "translation 은 0" 은 두 렌즈 사이의 0 이 아닌
+    고정된 상대 위치로 읽는다. 앞 렌즈는 필수이고 뒤 렌즈는 선택이다 (PO 답 2026-12-26). 앞 렌즈만 있으면 카메라가
+    하나이고 검사할 rig 관계도 없다. 상대 위치는 길이 1 로 적으므로 이 재구성도 `:420` 의 `arbitrary_scale` 이고, 미터는
+    §7 의 registration 에서만 나온다.
+  * `:403-404` 의 "COLMAP 은 이름이 어긋난 mask 를 조용히 무시한다" 는 그대로 참이다. COLMAP 4.0.4 는 mask 를 찾지 못한
+    이미지도 말없이 뺀다 **[ran]** (Phase 10 §13.9). 그래서 이 kind 에서는 모든 이미지에 mask 가 있어야 하고, 하나라도
+    없으면 frame set 의 검사가 거부한다. 렌즈마다의 마스크 PNG 도 입력으로 받는다.
+  * SfM 은 이 kind 에서만 incremental mapper 와 고정된 K 를 요구하고, 사용자가 두 옵션을 적지 않으면 거부한다.
+  * dataset (`:501`, `:522-524`) 은 렌즈 화상이 아니라 렌즈마다 자른 pinhole crop 을 담는다. source 는 `video360`,
+    capture group 은 영상 프레임마다 하나 (`camera_rig`) 다. PINHOLE·SIMPLE_PINHOLE 이 아닌 카메라의 거부는 모든 kind 에
+    더해진다.
+  * §7 (`:433-478`) 의 claim. PO 문구: "SfM 자체 보정으로 만든 파일은 개발과 진단에만 쓴다. 측정에는 체커보드 보정
+    파일을 쓴다." 그래서 체커보드가 아닌 렌즈 보정으로 만든 SfM 의 정합은 임계값과 관계없이 claim 이 거부되고 diagnostic
+    으로 남는다. 어느 보정인지는 SfmRecord 에 이미 있는 `intrinsics_source` 가 적고, `dataset from-sfm` 은 그 값이 frame
+    set 의 보정 파일과 다르면 거부한다. §13 (`:634-666`) 의 목록에 두 거부가 더해진다. RegistrationRecord 의 필드와 판은
+    그대로다.
+  * 규칙은 Phase 10 §13.9 의 P10-37 문단이다. `:398-399` 의 `crops`·`masks` 옆에 더하는 필드는 같은 절의 **레코드 버전**
+    의 필드 목록에 있다.
+* RD42 (P10-38; §17.9 의 RD16–RD18, `:1018-1034`). PO 문구: "360+휴대폰 조합은 보류한다. 초점거리 진단만 남긴다."
+  * RD16 (kind `combined`, part 둘, 조합의 SfM) 과 RD18 (조합의 dataset) 은 보류다. 규칙은 지우지 않으며, PO 가 다시 열
+    때까지 어느 단계 PR 도 구현하지 않는다.
+  * RD17 은 초점 진단 `focal_diagnostics[]` 만 살아 있고, 조합의 options 는 보류다.
+  * §17.9 의 `:998` 과 `:1035-1038` 이 말한 V1 후속 2 의 내용은 P10-36 과 초점 진단으로 바뀐다.
+* 테스트. 새 번호는 T55 다음부터 매긴다. V1 후속 2 가 T56–T63 과 T64·T65, P10-37 의 단계 PR 이 T66–T78 을 쓴다. 표와
+  잡는 변이는 Phase 10 §13.9 에 있다. 이름 있는 기존 테스트 변경은 FrameSetRecord 의 판을 글자로 적은
+  `tests/test_phase3_interval_select.py` 의 단언뿐이고, Phase 10 §13.9 의 **이름 있는 테스트 변경** 목록에 있다. 각 단계
+  PR 이 구현 사실을 이 §17 에 적는다.

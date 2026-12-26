@@ -2969,6 +2969,48 @@ Phase 10 의 단계 PR V1 후속 1 (`claude/phase10-v1fu-select`) 이 §12.8 의
   는 SIGINT 에 ffmpeg 를 죽이고 기다린다. "죽이고 기다리지 않음" 은 video360 추출과 COLMAP 에만 남는다
   (`minegs/visual/stage_process.py` 의 docstring).
 
+### 12.10 Phase 10 계약의 개정 표시: 실데이터 결정 (P10-36·P10-37·P10-38, 2026-12-25)
+
+Phase 10 계약 (`docs/PHASE10_CONTRACT.md` §13.9, §14.1, §14.3) 이 이 계약에 대해 적은 개정이다. §0–§11·§13–§15 의 본문은
+고치지 않았다 (#21 선례). 효력: PO 결정 2026-12-25 와 답 2026-12-26 (Phase 10 §13.10), PO 가
+`claude/contract-realdata-2` (문서만) 를 merge 한 때부터다. 이 소절은 그 PR 이 넣었다 (이유는 Phase 10 §14.5). 구현은
+Phase 10 의 V1 후속 2 (`claude/phase10-v1fu-rig`) 이다. P10-37 은 시각용 경로의 동작을 바꾸지 않는다. 「PO 문구:」 뒤의
+따옴표 안이 PO 의 결정 문구이고, 줄 번호와 함께 쓴 따옴표 안은 그 frozen 줄의 문구다. PO 문구와 그 답 밖의 규칙은 모두
+기본값이고, 물음은 Phase 10 §13.9 의 PO 확인 표에 있다. RDn 은 Phase 10 §14.1 의 행 번호다. 아래 `:N` 은 base `13d5a63`
+에서 이 파일의 줄이고, 다른 파일 이름 뒤의 `:N` 은 그 파일의 줄이다. 이 소절은 빈 `:2971` 행 뒤에 들어가 base `:2972`
+(§13) 부터 42 줄을 민다.
+
+* RD35 (P10-36; §5.4 `:1019-1026`, `:1039-1040`, §6 `:1321-1324`). PO 문구: "360 rig 관계 (crop 사이, 렌즈 사이) 를 BA
+  에서 고정하고, 결과에서 바뀌지 않았는지 검사한다."
+  * mapper 는 그대로 global 이고 (`:1039-1040`), video360 의 SfM 옵션도 그대로다 (`:1023-1026`).
+    `GlobalMapper.skip_retriangulation` 도 계속 넘긴다. 개정은 mapper 뒤에 COLMAP 명령을 더하는 것이다. rig 관계를
+    설정값으로 되돌리고, 관계와 crop K 를 고정한 BA 를 한 번 더 돌린다. 이 추가가 `:1025-1026` 의 "바꾸려면 계약 개정"
+    에 해당한다. video 와 image_set 의 명령은 하나도 바뀌지 않는다.
+  * `visual run` 은 Phase 3 의 `run_sfm` 을 그대로 부른다 (#18, `:1338`). 그래서 관계의 검사도 그 안에서 돈다. 검사가
+    실패하면 SfM 단계가 exit 2 이고, 다른 SfM 실패처럼 `sfm.partial/` 을 남기지 않는다.
+  * 재개 (§6). SfM 옵션의 비교 (`:1322-1324`) 에 `rig_relation` 이 video360 에서만 더해진다. 그래서 이 개정 앞에 만든
+    video360 작업 폴더의 SfM 은 "differs" 다 (exit 2, 지우지 않음). 사용자는 `sfm/` 을 옮기고 다시 돌린다. video 와
+    image_set 작업 폴더는 완료 (done) 그대로다.
+  * VisualRunRecord 는 바뀌지 않고 1.0 그대로다. `sfm.options` 는 지금처럼 `camera_model`·`fix_intrinsics`·`extra` 만
+    옮긴다 (`:631-632`). 관계의 값은 `sfm/sfm.json` 에만 있고 visual.json 과 console 에 내지 않는다.
+  * §12.2 의 K 고정 probe (`:1941-1943`) 는 그대로다. 더해진 BA 도 K 를 고정한다.
+* RD39 (P10-37, 명시적 비변경). PO 문구: "이중 어안 360 영상 입력 (렌즈별 fisheye 모델, 렌즈 rig 고정, 렌즈 마스크)." 이
+  입력은 Phase 3 의 측정 경로에만 있다. VisualRunRecord 의 `source.kind` (`:622`) 는 지금의 셋이다. 코드가 그 kind 를
+  Phase 3 의 목록에서 가져다 쓰므로, P10-37 의 단계 PR 이 시각용 레코드의 kind 를 그 셋으로 묶는다. §1 의 non-goal
+  (`:129-130`: 스티칭 전 원본과 THETA X 의 `_0`/`_1` 파일을 받지 않음) 은 그대로다. `visual run` 은 새 kind
+  `dual_fisheye` 를 받지 않고, 런처의 입력 종류 (§15.2 `:3282`) 도 셋 그대로다. §5.5 의 투영 증거 거부와 메시지도
+  그대로다.
+* RD43 (P10-38; §12.8 의 RD21, `:2812-2828`). PO 문구: "360+휴대폰 조합은 보류한다. 초점거리 진단만 남긴다."
+  * RD21 (`--kind combined`, `--video`, VisualRunRecord 1.1, 조합만의 incremental mapper) 은 보류다. 규칙은 지우지
+    않으며, PO 가 다시 열 때까지 어느 단계 PR 도 구현하지 않는다. 그동안 §5.4 의 "mapper 는 global 이다" (`:1039`) 에는
+    예외가 없다.
+  * RD23 의 "런처는 combined 를 받지 않고" (`:2832`) 는 그대로 참이다.
+  * 초점 진단은 `sfm.json` 에 남고, visual.json 과 console 에 내지 않는다는 것 (`:2827-2828`) 도 그대로다.
+* 테스트. 새 번호는 V-T75 다음부터 매긴다. V1 후속 2 가 V-T76, P10-37 의 단계 PR 이 V-T77 을 쓴다. 이름 있는 기존 테스트
+  변경은 `tests/test_visual_run_tools.py` 의 명령 목록 단언, FrameSetRecord 의 판을 적은 `tests/test_visual_run.py` 의
+  단언 둘, kind 목록을 적은 `tests/test_visual_profiles.py` 의 단언 하나이고, Phase 10 §13.9 의 **이름 있는 테스트
+  변경** 목록에 있다. V-T50 은 바뀌지 않는다. V1 후속 2 가 구현 사실을 이 §12 에 적는다.
+
 ## 13. PO 결정 (결정됨 2026-12-16)
 
 PO 가 2026-12-16 에 #1–#31 과 O-17 을 정했다. 각 표의 오른쪽 열 "결정 (2026-12-16)" 이 계약이다. freeze 리뷰에서 찾은

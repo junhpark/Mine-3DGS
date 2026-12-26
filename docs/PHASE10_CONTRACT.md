@@ -3929,6 +3929,12 @@ S1 때문에 M1a 에 두자고 제안한다 (§13 머리말)." 는 merge 전에 
   `side_lengths_m`·`ctr_sigma_pred_mm` 은 frozen 이름이 `_m`·`_mm` 이지만 SfM 단위다 (기본: 기록하고 `frame` 이 단위
   체계를 적는다; metric 이 아니다). PQ5 (M1a 26) P10-T46 의 글자 배치를 TH15 규칙으로 다시 만들었다 (보고만).
 
+**PO 답 (2026-12-25, 2026-12-26).** 위 "V1 후속 1" 의 PQ1–PQ4 와 "M1a" 의 PQ1–PQ5 에 PO 가 답했다. 답과 읽기는 §13.10
+이다. #41 PQ4 의 결과도 왔다: 실제 THETA Z1 원본 MP4 셋이 모두 exit 2, Image Type 2 (DualFisheye) 다. 합친 MP4 의 확인만
+대기로 남는다. 위 글의 "3차 촬영" 과 "3차 자료" 는 4차로 읽는다 (§13.9 의 "촬영 번호"). 이 개정의 결정 가운데 둘이 이
+절의 미룬 항목을 바꾼다 (§13.9). P10-38 은 kind `combined` 를 구현하는 일을 보류했다. P10-39 는 K2 핀의 거부를 푸는 M2
+를 M3 앞으로 당겼다.
+
 ### 12.7 개정 표시 (§14.3)
 
 (각 개정을 구현하는 PR (단계 PR 과 `claude/phase3-crop-rig`) 이 채운다. 해당 계약의 구현 기록 절에 넣은 개정 표시 소절을
@@ -3943,6 +3949,9 @@ S1 때문에 M1a 에 두자고 제안한다 (§13 머리말)." 는 merge 전에 
 | V1 후속 1 `claude/phase10-v1fu-select` | `docs/PHASE3_CONTRACT.md` §17.10 "Phase 10 계약의 개정 표시: video360 영상의 투영 증거 거부 (PO 2026-12-22)" (base `b8814fe` 1038 행 뒤, 파일 끝) | 없음 (PO 확인 답 2026-12-22 의 관찰 답 2, §13.8) | 없음 |
 | M1a `claude/phase10-m1a` | `docs/PHASE3_CONTRACT.md` §17.12 "Phase 10 계약의 개정 표시: eval register 의 target CSV frame 열 거부 (P10-19, M1a)" (main `5db13e0` 1276 행 뒤, 파일 끝) | `minegs/eval/register/run.py:101-102` 와 `docs/PHASE3_CONTRACT.md` §7 규칙 (`:461-478`) 행 (P10-19) | Phase 3 의 P10-19 행 |
 | M1a `claude/phase10-m1a` | `docs/PHASE8_CONTRACT.md` §12.9 "Phase 10 계약의 개정 표시: CI core job 의 tags extra (M1a)" (base `b8814fe` 1459 행 뒤, §13 앞) | `.github/workflows/ci.yml:30` 과 `docs/PHASE8_CONTRACT.md:612` 행 | Phase 8 의 core job 행 |
+| `claude/contract-realdata-2` | `docs/PHASE3_CONTRACT.md` §17.13 "Phase 10 계약의 개정 표시: 실데이터 결정 (P10-36·P10-37·P10-38, 2026-12-25)" (base `13d5a63` 1303 행 뒤, 파일 끝) | 2026-12-25 의 RD34, RD38, RD42 행 | Phase 3 의 2026-12-25 행 |
+| `claude/contract-realdata-2` | `docs/PHASE4_CONTRACT.md` §14.6 "Phase 10 계약의 개정 표시: 스캐너 보조 깊이 감독 (P10-40, 2026-12-25)" (base `13d5a63` 754 행 뒤, 파일 끝) | 2026-12-25 의 RD54 행 | Phase 4 의 2026-12-25 행 |
+| `claude/contract-realdata-2` | `docs/PHASE9_CONTRACT.md` §12.10 "Phase 10 계약의 개정 표시: 실데이터 결정 (P10-36·P10-37·P10-38, 2026-12-25)" (base `13d5a63` 2971 행 뒤, §13 앞) | 2026-12-25 의 RD35, RD39, RD43 행 | Phase 9 의 2026-12-25 행 |
 
 Phase 9 §12.7 이 §13 앞에 27 줄을 넣으므로, 이 PR 뒤에는 Phase 9 의 base 1855 행부터 27 줄 밀린다 (#13 은 1919 행,
 O-6 은 1952 행). 이 문서는 머리말의 인용 규칙대로 그 줄도 base 번호로 인용한다. Phase 3 §17.8 은 파일 끝에 붙어 밀리는
@@ -3973,6 +3982,14 @@ Phase 3 §17.10 이 표시하고, 근거는 §13.8 이다. 줄 밀림은 이렇�
 (3317 행 뒤, 2 줄) 과 이 문단 (3336 행 뒤, 12 줄) 이고 (`git diff -U0 5db13e0 -- docs` 의 hunk 자리) 모두 640 줄이다. V1
 후속 1 의 몫 (§13 까지 390 줄, §14 부터 435 줄) 과 합치면 base `b8814fe` 의 §13 은 2947 행에서 3977 행으로, §14 는 3724
 행에서 4799 행으로, §15 는 3921 행에서 4996 행으로 밀린다.
+
+**`claude/contract-realdata-2`.** 이 PR 은 문서만 고치고 개정을 구현하지 않지만, 위 표의 표시 소절 셋을 넣는다. 이유와
+넣은 자리의 표는 §14.5 에 있다. 줄 밀림은 base `13d5a63` 의 줄로 적는다 (`git diff -U0 13d5a63 -- docs` 의 hunk 자리)
+**[ran]**. Phase 3 §17.13 과 Phase 4 §14.6 은 파일 끝에 붙어 밀리는 줄이 없다. Phase 9 §12.10 (42 줄) 은 빈 2971 행 뒤에
+들어가 2972 행 (§13) 부터 민다. 이 문서에서는 §12.6 의 문단 (3931 행 뒤, 6 줄), 이 절의 행 (3945 행 뒤, 3 줄) 과 이 문단
+(3976 행 뒤, 8 줄) 이 들어가 §13 (3977 행) 부터 17 줄 밀린다. 그 뒤의 밀림은 §14.5 에 있다. `docs/PHASE10_ACCEPTANCE.md`
+에는 머리말 끝의 빈 21 행 뒤에 문단 하나 (5 줄) 가 들어가 22 행부터 민다. 2026-12-25 의 글은 밀린 줄도 base 번호로
+인용한다.
 
 ## 13. PO 결정과 STOP
 
@@ -4796,6 +4813,1806 @@ PO 의 말 (2026-12-22, 실행자에게 보낸 메시지의 문구 그대로. "#
 이 소절과 그 앞의 빈 줄 (45 줄) 은 §13.7 의 끝 (3722 행) 뒤에 들어가 base 3723 행부터 밀고, §14 와 §15 의 밀림은 §12.7
 에 적었다.
 
+### 13.9 실데이터 결정 P10-36–P10-42 (PO 2026-12-25)
+
+PO 가 2026-12-25 에 P10-36–P10-42 를 정하고 P10-34 의 깊이 감사 (M3-a) 를 할 자리를 정했다. 2026-12-26 에는 K2 의 단위와
+시작, 이중 어안의 파일과 렌즈 보정, 어두운 영역의 정의를 답했다 **[read]** (PO 메시지 둘, 저장소 파일 아님). 효력은 PO
+가 이 개정 PR (`claude/contract-realdata-2`) 을 merge 한 때부터다. 이 PR 은 문서만 고치고, 구현은 아래 **단계 PR** 표의
+PR 이 한다. 일곱 결정은 모두 이 저장소에 처음 적는 것이다 **[ran]** (grep).
+
+* 먼저 읽을 것. PO 의 답이 없어서 시작하지 못하는 단계 PR 은 없다. PO 는 이 소절 뒤쪽에서 **단계 PR** 표 바로 뒤의 **PO
+  가 직접 하는 일** 목록과 **먼저 볼 질문** 넷을 읽으면 된다. PO 가 지금 돌려야 하는 것은 둘이다. AC-15 의 재측정은 V1
+  후속 2 의 merge 와, 그 뒤에 시작하는 P10-37 의 단계 PR 이 기다린다. AC-9 (실제 Matterport E57 에 명령 둘) 는 M1b 의
+  merge 가 기다리고, M3-a 부터 M4 까지가 M1b 를 기다린다. E57 에 사진이 없으면 비교 표를 만들 수 없는데, 그것도 AC-9
+  에서 안다.
+* 계약인 것. 아래 결정 표의 "결정 (2026-12-25, PO 문구)" 열과, §13.10 이 그대로 옮긴 2026-12-26 의 답이 계약이다. 표의
+  그 열에는 PO 의 문구만 둔다. 그 답에서 온 규칙에는 "PO 답 2026-12-26" 이라고 적는다. PO 가 정하지 않은 규칙은 이
+  문서가 고른 기본값이고 "기본값 (PO 확인 Qn)" 이라고 적는다. 아직 열린 질문은 이 소절 끝의 **PO 확인** 표에 있다. 단계
+  PR 은 기본값으로 구현하되, PO 가 다르게 답한 질문은 그 답을 따른다.
+* 규칙의 자리. 규칙은 결정마다 한 곳에만 적는다. P10-40 의 규칙은 §13.11 에, 나머지 결정의 규칙은 이 소절의 결정별
+  문단에 있다. 표, §14.1 의 행, 다른 계약의 표시 소절은 그 문단을 가리킨다. §13.10 은 PO 의 답을 기록한다: #41·#42 의
+  PQ, 그리고 이 개정의 질문에 2026-12-26 에 준 답이다.
+* 앞의 글과의 관계. §13 머리말 (`:3979`) 과 §13.1–§13.8 은 고치지 않는다. 이 결정과 다른 문장이 거기 있으면 이 소절의
+  읽기를 따른다. 바뀌는 문장의 목록은 §14.1 의 2026-12-25 행이다.
+* 줄 번호. §13.9–§13.11, §14.1 과 §14.3 의 2026-12-25 행, §14.5, 그리고 세 표시 소절 (Phase 3 §17.13, Phase 4 §14.6,
+  Phase 9 §12.10) 의 줄 번호는 모두 base `13d5a63` 의 줄이다. `git show 13d5a63:<path>` 로 읽는다. 앞 소절의 글은 저마다
+  더 앞의 base 를 쓴다. 그래서 같은 줄의 번호가 다르다: STOP S4 의 행은 §13.6 에서 `:3028` 이고 여기서는 `:4065` 다.
+  파일 이름 없는 `:N` 은 같은 행이나 같은 문단에서 바로 앞에 적은 파일의 줄이고, 앞에 적은 파일이 없으면 이 파일의
+  줄이다.
+
+**이 소절에서 쓰는 말.**
+* **rig 관계** 는 한 카메라가 같은 순간에 낸 이미지들 사이의 상대 회전과 상대 위치다. 파노라마 하나에서 자른 crop 들이
+  그렇고, 스티칭하지 않은 앞뒤 렌즈의 화상도 그렇다. minegs 는 이 관계를 미리 알고 `rig_config.json` 에 적어 COLMAP 에
+  넘긴다. 그 값을 **설정값** 이라고 부른다.
+* **mapper** 는 이미지들에서 카메라 자세와 3D 점을 처음 만드는 COLMAP 명령이다. global 과 incremental 두 가지가 있다.
+  **BA** (bundle adjustment) 는 자세와 점을 함께 고쳐 재투영 오차를 줄이는 계산이다.
+* **이중 어안 영상** 은 360 카메라의 앞뒤 렌즈가 찍은 둥근 화상 둘이, 한 장의 파노라마로 이어 붙이기 (스티칭) 전 그대로
+  한 프레임에 나란히 든 영상이다.
+* **스캐너 보조** 는 영상으로 만든 데이터셋을 스캐너 점군의 깊이로 감독하는 학습이다. 정확한 정의와 딸린 말은 §13.11 에
+  있다.
+* **단계 PR** 의 이름. V1 후속 2 는 360 rig 관계와 초점 진단을, "P10-37 의 단계 PR" 은 이중 어안 입력을 구현한다. M3 는
+  셋으로 나뉜다: M3-a 는 깊이 감사, M3-s 는 스캐너 보조 학습, M3-b 는 센서 비교다. 이 소절에서 접미사 없는 "M3" 는 셋
+  모두를 가리킨다.
+
+**촬영 번호.** 이 개정부터 촬영은 실제 순서로 센다. 3차 촬영은 2026-12-21 에 끝났고 그 태그는 2차와 같은
+tagStandard41h12 였다 (PO 답 2026-12-26, §13.10). 그런데 이 문서의 앞 소절과 다른 문서는 아직 하지 않은 다음 촬영을
+"3차" 라고 불렀다. 그 글은 고치지 않고 아래처럼 읽는다. 줄의 목록은 §14.1 의 RD71 이다.
+* 4차로 읽는 말. "3차 촬영", "3차 인쇄", "3차 자료", "3차 run", "3차 전", "3차 자료 처리 전" 은 모두 4차 촬영과 그
+  자료를 말한다. PO 의 2026-12-20 문구 "3차 촬영부터 tag36h11 로 다시 인쇄한다" 도 PO 의 답대로 4차로 읽는다. 이
+  저장소의 "3차" 가운데 이미 있는 자료를 가리킨 곳은 없다 **[ran]** (grep).
+* 그대로 읽는 말. "1차" 와 "2차" 는 이미 있는 자료를 말한다. AC-15 의 범위도 1차와 2차의 360 스틸 그대로다 (Q5 (b)).
+* 떼는 판. "2차의 41h12 판은 3차 전에 뗀다" (`:4532`) 는 이렇게 읽는다: 2차와 3차에 쓴 41h12 판을 4차 촬영 전에 모두
+  뗀다. 한 촬영 안에서 family 를 섞지 않는다는 규칙은 그대로다.
+* 3차 자료의 태그. S4 를 닫은 문구는 2차 자료의 태그를 minegs 밖에서 처리한다고 정했다. 3차의 태그도 같은 family 라서
+  같게 다룬다. `ingest tags detect`, `site tag-sheet`, site.yaml 은 tagStandard41h12 를 exit 2 로 거부한다 **[ran]**
+  (`family_41h12`). 그래서 3차 자료로는 DatumRecord 도, Phase 10 의 태그 정합도, 비교 표도 만들 수 없다. 이 거부는 풀지
+  않는다.
+* 3차 자료로 할 수 있는 것. 태그를 읽지 않는 명령은 그대로 돈다: K2 점군 가져오기 (AC-19), E57 의 inventory 와 pano-map
+  (AC-9), reference cloud 의 메모리 (AC-11), 360 SfM 과 그 관계 기록 (AC-17), 이중 어안 입력의 개발과 진단, 어두운
+  화소의 비율 (P10-41), Phase 9 의 시각용 경로. 여기서 나온 값은 개발과 진단의 기록이고 센서 비교의 결과가 아니다.
+* 수를 고정하는 때. 앞 개정은 새 수를 "3차 자료 전에" 고정한다고 적었다 (`:4464`, `:4609`, `:4779`, `:4970`). 그 때는
+  4차 촬영 전이다. 이 개정의 새 수도 모두 4차 촬영 전에 고정한다. 그때까지 3차 자료를 보고 수를 옮겨도 된다는 뜻은
+  아니다. PO 문구 "현장 자료를 보고 임계값을 바꾸지 않는다" 는 3차 자료에도 그대로 걸린다. 창 방식의 10 fps 는 실제 3차
+  촬영의 다음 날 (2026-12-22) 에 PO 가 답한 수이지만, 자료에서 온 것이 아니라 Q48 의 선택지에 있던 예다 (`:4665`)
+  **[read]**. 이 계약에서 3차 자료로 한 실험에서 온 수는 PO 가 직접 정한 어두운 영역의 값뿐이다 (아래 STOP 표의 S5).
+
+PO 의 말 (2026-12-25, 메시지의 문구 그대로). 2026-12-26 의 답은 §13.10 에 그대로 있다. 앞의 한 문단은 #42 의 충돌과 CI,
+#41·#42 의 PQ 에 대한 것이라 뺐다. 그 가운데 PQ 에 관한 문장은 §13.10 이 인용한다.
+
+> #42 merge 뒤 문서만 고치는 계약 개정 PR 을 연다 (claude/contract-realdata-2):
+> - P10-36: 360 rig 관계 (crop 사이, 렌즈 사이) 를 BA 에서 고정하고, 결과에서 바뀌지 않았는지 검사한다.
+>   COLMAP 4.0.4 옵션 이름은 probe 로 확인한다. TH10 값은 그대로 둔다.
+> - P10-37: 이중 어안 360 영상 입력 (렌즈별 fisheye 모델, 렌즈 rig 고정, 렌즈 마스크).
+> - P10-38: 360+휴대폰 조합은 보류한다. 초점거리 진단만 남긴다.
+> - P10-39: M2 (K2) 를 M3 앞으로 당긴다. map.las 는 LAS 1.2, 점 형식 3, 지역 좌표 (m) 다.
+>   P10-12 의 조건이 채워졌으니 numpy<2 dry-run 뒤 k2 extra 를 더한다.
+> - P10-40 (새): 360·영상 데이터셋에 스캐너 점군 깊이 감독을 쓰는 경로. image-only 경로의 거부
+>   (build_tls_projection) 는 그대로 두고, "스캐너 보조" 로 구분되는 별도 source 로 설계한다.
+>   감독에 쓴 스캔과 평가 기준 스캔은 달라야 하고, 같으면 거부한다.
+> - P10-41 (새): M3 표면 편차를 바닥·벽·천장과 어두운 영역으로 나눠 낸다. 전체 값만 내지 않는다.
+> - P10-42 (새): 사진 밝기 전처리는 보류한다. 조명 맞춤 실험이 끝난 뒤 정한다.
+> - P10-34 의 깊이 감사 (M3-a) 는 M2 다음 첫 작업으로 둔다.
+> 근거 (minegs 밖 Brush 실험, 한 장소): 등짐 K2 사진의 조명 맞춤 전후로 SSIM 은 거의 같고 바닥 오차는
+> 324 / 72 mm. K2 표면에서 시작해도 바닥 오차가 학습 중 19 → 54 mm 로 커졌다.
+> 금지: 현장 자료를 보고 임계값을 바꾸지 않는다. 실데이터·좌표를 commit 하지 않는다. merge 는 내가 한다.
+
+인용 안의 근거 수치는 minegs 밖 값이고 이 저장소에서 확인 불가다. 어떤 통계인지, 무엇을 기준면으로 쟀는지도 문구에 없다.
+이 계약은 이 수치를 규칙, 임계값, 테스트의 기대값에 쓰지 않는다.
+
+**결정별 지도.** 결정마다 고치거나 읽는 절, 코드 위치, 테스트의 자리다. 칸에는 참조만 둔다. 코드의 줄 목록은 §14.1 의
+2026-12-25 행에 있다. 이름 있는 기존 테스트 변경은 아래 **이름 있는 테스트 변경** 목록에 있다. 파일 이름 없는 절 번호는
+이 문서의 절이다.
+
+| 결정 | 고치거나 읽는 계약 절 | 코드 위치 (단계 PR) | 새 테스트 | 단계 |
+|---|---|---|---|---|
+| P10-36 | Phase 3 §4.2, §6, §13 (표시 §17.13); Phase 9 §5.4, §6 (표시 §12.10); §5.1 의 TH9·TH10, §6.4, §8.2, §13.6 의 "TH10" | `minegs/ingest/video/sfm/`, `minegs/ingest/video/rig.py`, `minegs/tags/tagset.py`, `minegs/visual/run.py`, `minegs/cli/ingest.py` (V1 후속 2) | Phase 3 T56–T63, P10-T148, Phase 9 V-T76 | 이 PR, V1 후속 2; AC-15 는 그 앞 |
+| P10-37 | Phase 3 §4.1, §4.2, §5, §7, §8, §13 (표시 §17.13); §5.1 의 TH2·TH7–TH10; AD-9, §6.4, §8.2, §8.4; 그대로 둠: AD-10, AD-17, AD-24, Phase 9 §1·§4.2·§15.2 (§12.10), Phase 4 §2.2 | `minegs/ingest/video/`, `minegs/ingest/common/`, `minegs/tags/`, `minegs/dataset/`, `minegs/train/supervision/`, `minegs/eval/`, `minegs/site/records.py`, `minegs/cli/`, `minegs/visual/records.py` (P10-37 의 단계 PR); 정합 검사 라이브러리의 거부 하나 (P10-37 의 단계 PR 과 M1b 가운데 나중) | Phase 3 T66–T78, P10-T149, P10-T150, Phase 9 V-T77 | 이 PR, P10-37 의 단계 PR, M1b |
+| P10-38 | §13.6 의 "P10-32"; Phase 3 §17.9 (표시 §17.13); Phase 9 §12.8 (표시 §12.10); §6.14, §6.17 | 초점 진단: `minegs/ingest/video/`, `minegs/ingest/common/` (V1 후속 2). `combined` 의 거부: 비교 명령 (M3-b, M4) | Phase 3 T64·T65, P10-T178, P10-T194 | 이 PR, V1 후속 2, M3-b, M4 |
+| P10-39 | §1.5, §2.7, §6.1, §6.7, §6.11, §6.12, §7.1, §8.5, §10.2, §13.3 의 S3, §13.4, §13.7 | `ingest k2 cloud`·`ingest k2 register` (새), `minegs/site/load.py`, `minegs/core/publish.py`, `pyproject.toml`, `.github/workflows/ci.yml` (M2); 기준의 생산 레코드와 centerline 투영 (M3-a) | P10-T151–P10-T160, P10-T165 | 이 PR, M2, M3-a |
+| P10-34 의 자리 | §1.5, §13.6 의 "P10-34" 와 단계 PR 표, §13.7 | 감사의 설계는 바뀌지 않음 (M3-a) | P10-T164, P10-T165 | M3-a |
+| P10-40 | Phase 4 AD-3 규칙 7, §4, §5.2, §7 (표시 §14.6); AD-15, AD-18, TH16, TH23, TH30, TH31, §6.1, §6.14, §6.17, §7.2, §13.6 의 "P10-35", §13.7 | `minegs/train/supervision/`, `minegs/cli/dataset.py`, `minegs/eval/`, `minegs/e2e/runner.py`, 새 모듈 (M3-s); 비교 표의 목록 (M3-b, M4) | P10-T159 (구조), P10-T166–P10-T177, P10-T179–P10-T181, P10-T195 | 이 PR, M2 (구조), M3-s, M3-b, M4 |
+| P10-41 | AD-18, TH28, §6.1, §6.14, §7.1, §8.6, §10.2 의 G1-M3, §13.6 의 "P10-35", §13.7 | 부분을 나누는 함수와 감사 (M3-a), 비교 표와 `site dark-masks` 와 장면 깊이 (M3-b), `dark_masks` 핀의 구조 (M2) | P10-T159 (구조), P10-T161–P10-T164, P10-T182–P10-T193, P10-T196 | 이 PR, M2 (구조), M3-a, M3-b |
+| P10-42 | 그대로 둠: P10-7, P10-24, Phase 4 AD-7, ARCHITECTURE `docs/ARCHITECTURE.md:266` | 없음 | 없음 | 기록만 |
+
+**결정 표.** "이 계약의 읽기" 열은 결정별 문단의 요약이다. PO 문구에도 2026-12-26 의 답에도 없는 내용은 모두 기본값이다.
+그 PO 확인 번호는 각 문단의 첫머리에 있다. 다른 선택지는 **PO 확인** 표에 있다. 단계 열에서 PO 문구가 정한 것은 M2 를 M3
+앞에 두는 것과 M3-a 를 M2 다음에 두는 것이고, 나머지는 기본값이다 (PO 확인 Q63, Q65, Q79).
+
+| # | 항목 | 결정 (2026-12-25, PO 문구) | 이 계약의 읽기 | 근거 | 단계 |
+|---|---|---|---|---|---|
+| P10-36 | 360 rig 관계 | 360 rig 관계 (crop 사이, 렌즈 사이) 를 BA 에서 고정하고, 결과에서 바뀌지 않았는지 검사한다. COLMAP 4.0.4 옵션 이름은 probe 로 확인한다. TH10 값은 그대로 둔다. | global mapper 에는 관계를 지키는 옵션이 없다. 그래서 mapper 뒤에 설정값을 되돌리고 관계를 고정한 BA 를 한 번 더 돌린다. SfM 단계가 결과를 검사하고, 바뀌었으면 거부한다 | global mapper 는 BA 앞에서 관계를 다시 추정한다. 합성 장면 둘에서 0.156° 와 0.364° 어긋났다 **[ran]** (`rig_stages`) | 이 PR, V1 후속 2, P10-37 의 단계 PR (렌즈 사이) |
+| P10-37 | 이중 어안 360 입력 | 이중 어안 360 영상 입력 (렌즈별 fisheye 모델, 렌즈 rig 고정, 렌즈 마스크). | RICOH THETA Z1 의 합치지 않은 원본 영상 파일 하나와, PO 가 카메라와 해상도마다 하나씩 주는 렌즈 보정 파일을 받는다. 앞 렌즈는 필수이고 뒤 렌즈는 선택이다 (여기까지 PO 답 2026-12-26). 이 입력은 새 kind `dual_fisheye` 로 받고 `--kind video360` 의 거부는 그대로 둔다. 태그와 학습에는 렌즈마다 자른 pinhole crop 을 쓴다. SfM 자체 보정 파일로 만든 결과는 claim 과 비교 표에 들어가지 못한다 | 지금은 이중 어안이라는 증거가 있는 영상 파일을 `--kind video360` 이 거부하고 (Phase 3 §17.10), 그것을 받는 다른 입력이 없다 **[read]**. 실제 Z1 파일 셋도 그렇게 거부됐다 (PO 가 준 결과, §13.10) | 이 PR, P10-37 의 단계 PR, M1b |
+| P10-38 | 360+휴대폰 조합 | 360+휴대폰 조합은 보류한다. 초점거리 진단만 남긴다. | 취소가 아니라 보류다. P10-32 의 규칙과 merge 된 코드는 그대로 두고 어느 PR 도 조합을 구현하지 않는다. 비교 명령은 비어 있지 않은 `combined` 를 거부한다 | PO 문구 | 이 PR, V1 후속 2 (초점 진단), M3-b, M4 |
+| P10-39 | K2 의 순서와 형식 | M2 (K2) 를 M3 앞으로 당긴다. map.las 는 LAS 1.2, 점 형식 3, 지역 좌표 (m) 다. P10-12 의 조건이 채워졌으니 numpy<2 dry-run 뒤 k2 extra 를 더한다. | M2 는 K2 점군만 가져온다. LAS 헤더에 단위 기록이 없으면 `--unit m` 을 적을 때만 받고 "사람이 선언한 단위" 로 남긴다. 헤더가 미터가 아니면 거부한다. 파일은 나눠 읽는다. M3 에 쓰는 K2 는 통제 태그로 스케일을 먼저 잰다 (TH20). PO 의 답은 실측 거리로 재는 길도 들었고, 그 길을 두지 않는 것은 기본값이다 (PO 확인 Q88) | PO 문구와 PO 답 2026-12-26 (§13.10). dry-run 은 네 경우 모두 풀렸다 **[ran]** (`k2_dry_run`) | 이 PR, M2, M3-a |
+| P10-34 의 자리 | 깊이 감사의 순서 | P10-34 의 깊이 감사 (M3-a) 는 M2 다음 첫 작업으로 둔다. | 감사의 설계는 그대로다. 감사가 내는 표면 지표도 부분별로 낸다. M3-a 는 M1b 도 기다린다 | 감사와 M3 표면 편차는 같은 지표를 쓴다 (`:4715`) **[read]** | M3-a |
+| P10-40 | 스캐너 점군 깊이 감독 | 360·영상 데이터셋에 스캐너 점군 깊이 감독을 쓰는 경로. image-only 경로의 거부 (build_tls_projection) 는 그대로 두고, "스캐너 보조" 로 구분되는 별도 source 로 설계한다. 감독에 쓴 스캔과 평가 기준 스캔은 달라야 하고, 같으면 거부한다. | 새 출처 `scanner_assisted` 다. 이 site 에서 감독에 쓸 수 있는 스캔은 K2 하나다. 그 결과는 센서 행과 다른 목록에 둔다. 설계는 §13.11 이다 | PO 의 근거 문장 (위 인용): minegs 밖 값, 이 저장소에서 확인 불가. 지금 영상 데이터셋에 붙일 수 있는 깊이는 SfM 점의 깊이뿐이다 (`minegs/train/supervision/build.py:383-387`) **[read]** | 이 PR, M2 (구조), M3-s, M3-b, M4 |
+| P10-41 | 표면 편차의 부분 | M3 표면 편차를 바닥·벽·천장과 어두운 영역으로 나눠 낸다. 전체 값만 내지 않는다. | 바닥·벽·천장은 reference 의 면 방향으로 정하고 모든 센서에 같게 쓴다. 어두운 영역은 기준 촬영의 원본 사진에서 어두운 화소다. 마스크를 한 번 만들어 모든 모델에 같게 쓰고, 중앙 깊이로 만든 점의 오차를 따로 낸다 | 어두운 영역의 정의는 PO 답 2026-12-26 (§13.10). PO 의 근거 문장 (위 인용): minegs 밖 값, 이 저장소에서 확인 불가. 합성에서 바닥만 50 mm 와 300 mm 낮춘 두 표면은 전체 중앙값으로 구별되지 않았다 **[ran]** (`parts_exp3`) | 이 PR, M2 (구조), M3-a, M3-b |
+| P10-42 | 사진 밝기 전처리 | 사진 밝기 전처리는 보류한다. 조명 맞춤 실험이 끝난 뒤 정한다. | 기록만 한다. PO 가 다시 열 때까지 어느 PR 도 그런 코드나 옵션을 더하지 않는다 | PO 의 근거 문장 (위 인용): minegs 밖 값, 이 저장소에서 확인 불가 | 기록만 |
+
+**P10-36.** PO 문구: "360 rig 관계 (crop 사이, 렌즈 사이) 를 BA 에서 고정하고, 결과에서 바뀌지 않았는지 검사한다. COLMAP
+4.0.4 옵션 이름은 probe 로 확인한다. TH10 값은 그대로 둔다." 이 문구 밖의 세부는 모두 기본값이다 (PO 확인 Q52–Q56).
+
+* 먼저 알릴 사실. BA 옵션만으로는 관계가 고정되지 않는다. COLMAP 4.0.4 의 `global_mapper` 는 BA 에서 이미 관계를
+  고정한다. 옵션 `--GlobalMapper.ba_refine_sensor_from_rig` 의 기본값이 0 이다 **[ran]** (`colmap global_mapper -h`).
+  관계는 BA 보다 앞에서 바뀐다. 첫 계산인 회전 평균 (rotation averaging) 은 설정한 상대 위치를 지우고 상대 회전까지 다시
+  추정한다. 다음 계산인 전역 위치 추정 (global positioning) 은 상대 위치를 다시 추정한다. BA 는 그렇게 바뀐 값을 고정할
+  뿐이다 **[read]** (COLMAP 4.0.4 소스 `src/colmap/estimators/rotation_averaging.cc:520-528`,
+  `src/colmap/estimators/rotation_averaging_impl.cc:119-133`, `src/colmap/estimators/global_positioning.cc:244-262`).
+  합성 장면 둘에서 회전 평균까지만 돌린 모델은 설정값과 0.156° 와 0.364° 어긋났고, 끝까지 돌린 모델도 같은 값만큼
+  어긋났다. 둘째 장면에서 위 옵션을 0 으로 적어 넘겨도 0.364° 였다 **[ran]** (`rig_stages`). 4.0.4 의 `global_mapper`
+  에는 이 재추정을 막는 옵션이 없다 **[read]**. 그래서 아래 규칙은 mapper 뒤에 단계를 더해 PO 문구의 "BA 에서 고정" 을
+  이룬다.
+* 확인한 옵션 이름. 셋 다 COLMAP 4.0.4 의 도움말에서 읽었다 **[ran]**.
+
+  | 명령 | 옵션 | 4.0.4 의 기본값 | 이 결정에서 |
+  |---|---|---|---|
+  | `global_mapper` | `--GlobalMapper.ba_refine_sensor_from_rig` | 0 (고정) | 넘기지 않는다. 0 으로 적어도 결과가 같고, 4.1.0 의 소스에는 이 이름이 없다 **[read]** |
+  | `mapper` (incremental) | `--Mapper.ba_refine_sensor_from_rig` | 1 (풀림) | 0 을 넘긴다 (⑤) |
+  | `bundle_adjuster` | `--BundleAdjustment.refine_sensor_from_rig` | 1 (풀림) | 0 을 넘긴다 (②). 진단 ⑩ 에서만 1 이다 |
+
+* frozen 줄. 고치는 문장은 없다. 거부와 명령이 더해진다.
+  * Phase 3 은 한 파노라마의 crop 들이 한 rig 이고 광학 중심을 공유한다고 적는다 (`docs/PHASE3_CONTRACT.md:371-372`,
+    `:382`). 이 결정은 그 관계가 결과 모델에서도 그대로일 것을 요구한다. Phase 3 의 fail-closed 목록
+    (`docs/PHASE3_CONTRACT.md:634-666`) 에 거부가 더해진다 (④·⑦·⑨). 표시는 Phase 3 §17.13 이다.
+  * Phase 9 는 video360 의 SfM 옵션을 두고 "옵션은 그대로 쓴다 (바꾸려면 계약 개정)" 라 하고
+    (`docs/PHASE9_CONTRACT.md:1025-1026`), "mapper 는 global 이다" 라고 적는다 (`docs/PHASE9_CONTRACT.md:1039-1040`). 두
+    문장은 그대로 참이다. mapper 와 그 옵션은 바뀌지 않고 mapper 뒤의 명령이 더해진다. 그 추가가 앞 문장이 말하는 계약
+    개정이다. 표시는 Phase 9 §12.10 이다.
+  * TH9·TH10 의 값 (`:1572-1573`), TH10 의 식과 거부 메시지 (§13.6 의 "TH10" 문단, `:4269-4296`), triangulate 가
+    `rigs.txt` 와 `rig_config.json` 을 읽지 않는다는 규칙 (`:2213-2215`) 은 그대로다.
+* 규칙.
+  * ① 범위. crop 이 있는 모든 frame set 의 SfM 에 언제나 적용한다. 지금은 kind `video360` 이고, M5 의 `image360_set` 도
+    같은 함수를 지난다. Phase 3 의 `ingest video sfm`, e2e, Phase 9 의 `visual run` 은 모두 `run_sfm` 하나를 부르므로
+    규칙도 하나다. 끄는 옵션은 두지 않는다. PO 문구의 "렌즈 사이" 는 렌즈가 둘인 입력이 생기는 P10-37 의 단계 PR 이 같은
+    검사로 구현한다.
+  * ② global mapper 의 경로. mapper 는 global 그대로 두고 그 뒤에 두 단계를 더한다. 먼저 `rig_configurator` 가 설정값을
+    완성된 모델에 다시 적는다. 이어 `bundle_adjuster` 가 관계를 고정한 채 카메라 위치와 점을 다시 맞춘다. 명령 순서는
+    아래와 같다.
+
+    ```text
+    1 feature_extractor
+    2 rig_configurator    database 에 설정값을 적음 (지금과 같음)
+    3 sequential_matcher  또는 고른 matcher (지금과 같음)
+    4 global_mapper       --output_path mapper
+    5 rig_configurator    --database_path database.db --rig_config_path rig_config.json
+                          --input_path mapper/0 --output_path sparse/0
+    6 bundle_adjuster     --input_path sparse/0 --output_path sparse/0 --BundleAdjustment.refine_sensor_from_rig 0
+    7 model_converter     sparse/0 을 TXT 로 (지금과 같음)
+    8 bundle_adjuster     --input_path sparse/0 --output_path free_rig/0 --BundleAdjustment.refine_sensor_from_rig 1  (진단 ⑩)
+    9 model_converter     free_rig/0 을 TXT 로                                                              (진단 ⑩)
+    ```
+
+    이 목록에는 더해지거나 눈여겨볼 인자만 적었다. 1–4 번의 `--database_path` 와 `--image_path` 같은 나머지 인자는
+    지금과 같다. 5 번의 `--database_path` 는 모델만 고칠 때도 COLMAP 4.0.4 의 필수 인자이고, 없으면 exit 1 이다 (COLMAP
+    4.0.4 소스 `src/colmap/exe/database.cc:132`) **[ran]**.
+
+    BA 가 따로 필요한 까닭은 관계만 되돌리면 카메라 위치가 옛 관계에 맞춰진 채 남기 때문이다. 합성 장면에서 참 위치에
+    맞춰 잰 카메라 중심의 오차 (rms) 는 mapper 뒤 6.2–6.4 mm, 5 번 뒤 1.2 mm, 6 번 뒤 0.22–0.23 mm 였다 **[ran]**
+    (`rig_fix`). 400 px crop 240 장의 이 장면에서 5·6 번은 13–30 s, 8·9 번은 18 s 가 더 걸렸다 (CPU 2 thread) **[ran]**.
+  * ③ 내부표정 K. `--fix-intrinsics` 를 준 실행은 6 번 명령에도 `--BundleAdjustment.refine_focal_length 0`,
+    `--BundleAdjustment.refine_principal_point 0`, `--BundleAdjustment.refine_extra_params 0` 을 넘긴다. Phase 10 의
+    측정 경로 (AC-7, `:2674-2677`) 와 `visual run` 이 이 경우다. `--fix-intrinsics` 를 주지 않은 실행에서는 5 번 명령이
+    K 도 CropRecord 의 값으로 되돌린다. `rig_config.json` 에 crop 의 K 가 적혀 있고, `rig_configurator` 가 모델의
+    카메라를 그 값으로 덮어쓰기 때문이다 (COLMAP 4.0.4 소스 `src/colmap/scene/rig.cc:360-373`,
+    `minegs/ingest/video/rig.py:120-121`) **[read]**. 그 뒤 6 번 BA 가 그 값에서 K 를 다시 추정한다. mapper 가 추정한 K
+    는 쓰이지 않는다. 이 경우는 돌려 보지 않았다.
+  * ④ 재구성이 하나일 것. 실제 실행에서 mapper 가 쓴 모델 디렉터리를 센다. 자리는 global 이면 `mapper/`, incremental
+    이면 `sparse/` 이고, `cameras.bin` 이나 `cameras.txt` 가 든 디렉터리를 모델 하나로 센다. 모델이 둘 이상이거나 이름이
+    `0` 이 아니면 exit 2 다. `--component` 를 주어도 같다. 뒤의 명령이 `0` 번만 옮기거나 TXT 로 바꾸므로 다른 조각을
+    고를 길이 없기 때문이다. 모델이 하나도 없으면 지금의 거부가 그대로 나온다.
+    * 이 규칙이 따로 필요한 까닭. 지금의 거부 (`minegs/ingest/video/sfm/run.py:172-181`) 는 실제 COLMAP 의 둘째 재구성을
+      보지 못한다. `enumerate_components` 는 TXT 파일이 있는 디렉터리만 세는데 (`minegs/ingest/video/sfm/run.py:45-54`),
+      COLMAP 은 모델을 binary 로 쓰고 minegs 는 `0` 번만 TXT 로 바꾸기 때문이다 **[read]**. `1` 에 binary 만 든 시험
+      디렉터리에서 이 함수는 `0` 하나만 돌려주었다 **[ran]**. Phase 9 가 이미 적어 둔 구멍이다 (O-11,
+      `docs/PHASE9_CONTRACT.md:3047`).
+    * COLMAP 4.0.4 의 global mapper 는 재구성을 하나만 낸다 (소스 `src/colmap/controllers/global_pipeline.cc:89-131`)
+      **[read]**. incremental mapper 는 여럿을 낼 수 있다. P10-37 은 incremental mapper 만 쓰므로 이 거부가 그 입력에서
+      특히 필요하다.
+  * ⑤ incremental mapper 의 경로. 사용자가 `--mapper incremental` 을 고른 실행은 mapper 에
+    `--Mapper.ba_refine_sensor_from_rig 0` 을 넘긴다. 넘기지 않으면 관계가 움직인다. 시차가 없는 합성 장면 셋에서
+    0.007–0.019° 움직였고, 0 을 넘기면 1e-13° 아래였다 **[ran]** (`rig_fix`). minegs 는 어느 경우에도 mapper 를 조용히
+    바꾸지 않는다.
+  * ⑥ 검사. `run_sfm` 은 쓸 재구성을 고른 뒤, 레코드를 쓰기 전에 관계를 검사한다. 근거는 결과 모델의 `images.txt` 와
+    frame set 의 CropRecord 다. `images.txt` 는 `model_sha256` 안에 있고 뒤의 모든 단계가 읽는 파일이다. 등록 crop 은
+    `images.txt` 에 있는 crop 이다. 파노라마마다 CropRecord 순서의 첫 등록 crop 을 기준으로 (TH10 의 기준과 같다),
+    나머지 등록 crop 의 상대 회전과 중심을 CropRecord 의 yaw·pitch 로 계산한 값과 비교한다.
+  * ⑦ 검사의 허용치. 회전 차이는 1e-6° 이하, 중심 차이는 연속한 등록 파노라마 사이 간격 중앙값의 1e-6 배 이하여야 한다.
+    간격은 TH9 와 같은 정의다. 하나라도 넘으면 exit 2 이고 `sfm.json` 을 쓰지 않는다. 메시지는 두 최댓값, 그 crop 의
+    이름, 두 허용치, COLMAP 의 판을 적는다. 실패한 `run_sfm` 은 자기가 만든 디렉터리를 지우므로
+    (`minegs/ingest/video/sfm/run.py:125-133`) 값은 메시지에만 남는다.
+  * ⑧ 1e-6 의 근거. 이 수는 정확도의 임계값이 아니라 텍스트 저장의 반올림을 넘기기 위한 값이다. 정확한 관계를 COLMAP 과
+    같은 17 자리 텍스트로 적고 다시 읽은 차이는 최대 1.2e-13° 와 간격의 1.3e-10 배였다 **[ran]** (`rig_roundtrip`).
+    mapper 가 관계를 실제로 바꾼 실행에서 가장 작은 변화는 0.007° 와 0.0013 배였다 **[ran]** (`rig_fix`). 1e-6 은 두 값
+    사이에 있다. TH 행이 아니므로 `thresholds_id` 는 그대로다.
+  * ⑨ 검사를 하지 못하는 경우. 등록된 파노라마가 둘보다 적거나, 간격이 0 이거나, 등록 crop 이 둘 이상인 파노라마가
+    없으면 실제 실행은 exit 2 다. 대체 실행 (테스트가 COLMAP 대신 넣는 모델, `real_sfm_execution: false`) 은 값을 재서
+    적되 판정은 `not_judged` 이고 거부하지 않는다. TH10 의 거부를 시험하는 테스트가 crop 을 일부러 돌린 모델을 넣기
+    때문이다 (P10-T18, P10-T125, P10-T126). `real_sfm_execution` 은 `run_sfm` 이 스스로 정하므로
+    (`minegs/ingest/video/sfm/run.py:157-163`), 실제 실행이 `not_judged` 를 갖는 길은 없다. 대체 실행에서 잴 수 없는
+    값은 null 이고 사유를 적는다. 등록된 파노라마가 둘보다 적으면 `fewer_than_two_registered_parents`, 간격이 0 이면
+    `zero_median_step` 이고 (지금의 360 검사와 같은 낱말이다, `minegs/tags/rig360.py:88-89`), 등록 crop 이 둘 이상인
+    파노라마가 없으면 `no_parent_with_two_crops` 다.
+  * ⑩ 진단 `free_ba`. 관계를 고정하면 TH9 와 TH10 이 0 근처가 된다. 그러면 스티칭 시차 (두 렌즈의 중심이 달라 생기는
+    어긋남) 나 잘못된 설정값을 보여 주는 값이 없어진다. 그래서 고정한 결과에서 출발해 관계만 풀고 BA 를 한 번 더 돌린 뒤
+    (8·9 번, incremental 경로에서도 같다), 관계가 얼마나 움직였는지를 적는다. 이때 K 는 언제나 고정한다. 값은 기록만
+    하고 한계와 판정을 두지 않으며, 레코드에 `rig_relation.free_ba` 로 남는다. `free_rig/` 의 모델은 어느 단계도 읽지
+    않는다. 8·9 번 명령이 0 이 아닌 값으로 끝나면 다른 COLMAP 명령처럼 exit 2 다. 합성 장면에서 시차가 없는 둘은
+    0.011–0.016°, 렌즈 간격 4 cm 의 시차를 넣은 하나는 0.14° 움직였다 **[ran]** (`rig_free_ba`). 장면이 셋뿐이라 이
+    값으로 한계를 정하지 않는다.
+  * ⑪ 검사가 보여 주지 않는 것. ② 의 경로에서는 5 번 명령이 관계를 설정값으로 되돌리므로 ⑥ 의 검사는 구성상 통과한다. 6
+    번 BA 를 빼먹어도 통과한다. BA 가 돌았다는 증거는 검사가 아니라 `SfmRecord.commands` 에 남는 실제 실행 목록과,
+    COLMAP 명령이 0 이 아닌 값으로 끝나면 멈추는 지금의 거부다 (`minegs/ingest/video/sfm/base.py:101-111`) **[read]**.
+    검사가 잡는 것은 5 번이 빠진 실행, incremental 에 옵션이 빠진 실행, 옵션을 무시하는 COLMAP 판이다.
+  * ⑫ TH10 과 AC-15. TH10 의 값 0.5° 와 식과 판정은 그대로다. 다만 이 규칙 뒤의 실제 실행에서 TH10 은 0 근처 (합성
+    장면에서 1e-13° 아래 **[ran]** `rig_fix`) 가 되어, 측정이 아니라 자기 확인이 된다. 그래서 AC-15 (`:4539-4540`) 의
+    재측정은 PO 가 #42 뒤의 main 에서 돌리고 commit 을 함께 적는다. V1 후속 2 의 merge 는 이 측정을 기다린다 (PO 확인
+    Q53). PO 가 그 질문에 (b) 로 답하면 merge 는 기다리지 않고, 나중에 V1 후속 2 바로 앞의 commit 을 checkout 해 돌린다.
+    그때도 같은 측정이다. 그 단계 PR 뒤의 실제 360 실행에서는 AC-17 이 `free_ba` 를 적는다.
+  * ⑬ 옛 360 SfM. `ingest tags triangulate --sfm` 은 실제 실행의 360 SfM 레코드에 `rig_relation.verdict: "unchanged"` 가
+    없으면 exit 2 로 거부한다. 이 결정 앞에 만든 SfM 이 그렇다. 메시지는 `ingest video sfm` 을 다시 돌리라고 적는다. 이
+    거부는 TH7–TH10 의 한 줄과 판정 (Q51) 뒤에 두고, 그 한 줄과 기존 메시지는 바이트 그대로다. 대체 실행은 지금처럼
+    지나간다.
+  * ⑭ 기록. SfmRecord 1.1 이 `rig_relation` 을 담는다. 필드는 아래 **레코드 버전** 의 필드 목록에 있다. 허용치를 넘은
+    실제 실행은 레코드를 쓰지 않으므로 verdict 에 "changed" 라는 값은 없다. `SfmRecord.options` 에는 rig 설정이 있을
+    때만 `rig_relation: "fixed"` 가 더해진다. `visual run` 은 재개할 때 video360 에서만 이 키를 비교한다. 그래서 이 결정
+    앞의 video360 작업 폴더는 SfM 단계가 "differs" (exit 2, 지우지 않음) 이고, video 와 image_set 작업 폴더는 그대로
+    이어진다.
+* 한계.
+  * 스티칭한 파노라마는 중심이 하나라고 두지만 실제 두 렌즈의 중심은 다르다. THETA 의 입사동은 가운데에서 9.8–13.6 mm
+    떨어져 있다 (`docs/PHASE9_CONTRACT.md:368`) **[read]**. 이때 고정한 관계는 실제와 다른 모델이고, 그 차이는 카메라
+    자세와 점으로 옮겨 간다. 렌즈 간격 4 cm (THETA 보다 넓다) 를 넣은 합성 장면에서 카메라 중심 오차는 3.7–3.9 mm, 점과
+    벽의 거리 중앙값은 16–18 mm 였다. 시차를 뺀 같은 장면은 0.23 mm 와 3.8 mm 이고, 시차가 있는 장면에서 관계를 풀면
+    점과 벽의 거리가 10 mm 였다 **[ran]** (`rig_parallax`). 벽이 1.5–2 m 앞인 작은 장면의 값이고 갱도에서 나올 값을
+    뜻하지 않는다.
+  * `unchanged` 는 COLMAP 이 관계를 바꾸지 않았다는 뜻뿐이다. 스티칭이 바른지, yaw 의 부호가 맞는지, 자세가 정확한지는
+    말하지 않는다. 이 값에서 claim 이나 정확도 문구를 만들지 않는다.
+  * ② 를 돌려 본 것은 COLMAP 4.0.4 와 합성 장면뿐이다. 4.0.0 과 실제 사진으로는 돌리지 않았다.
+    `docker/Dockerfile.gpu:17` 은 4.0.0 을 고정하고, Phase 9 F2 (`docs/PHASE9_CONTRACT.md:3076`) 대로 이 개정도 고치지
+    않는다. 그 판이 관계를 지키지 못하면 ⑥ 이 거부한다.
+  * `bundle_adjuster` 는 계산이 수렴하지 않아도 0 으로 끝난다 **[read]** (COLMAP 4.0.4 소스
+    `src/colmap/controllers/bundle_adjustment.cc:101-106`, `src/colmap/exe/sfm.cc:193-198`). 그 경우는 거부하지 않고
+    `sfm.log` 에만 남는다. 또 mapper 안의 BA 는 큰 오차의 영향을 줄이는 손실 함수 (Huber) 를 쓰지만 `bundle_adjuster` 는
+    제곱 손실을 쓴다 **[read]**. 실제 사진에서 이 차이가 얼마나 큰지는 모른다 **[inferred]**.
+  * ⑬ 의 거부는 triangulate 에만 있다. Phase 3 의 `eval register` 와 `dataset from-sfm` 은 이 결정 앞에 만든 360 SfM 을
+    지금처럼 말없이 받는다. Phase 10 의 비교 행은 `sfm_id` 결속 (AD-11, `:1108-1119`) 으로 triangulate 를 지나므로 이
+    구멍에 닿지 않고, Phase 3 만 따로 쓰는 경우에 남는다.
+  * ④ 는 rig 설정이 있는 실행과 kind `dual_fisheye` 의 실행만 본다. 앞 렌즈만 쓴 `dual_fisheye` 에는 rig 설정이 없지만
+    같은 거부를 건다 (P10-37 ⑨). kind `video` 와 `image_set` 의 incremental 실행에는 같은 구멍 (O-11) 이 그대로 남는다.
+    이 개정의 범위 밖이라 고치지 않고 보고한다.
+* 코드 (V1 후속 2). `minegs/ingest/video/sfm/colmap_global.py:15-52` 와
+  `minegs/ingest/video/sfm/colmap_incremental.py:56-93` 이 명령을, `minegs/ingest/video/sfm/base.py:81-112` 가
+  `mapper/`·`sparse/0`·`free_rig/0` 폴더를, `minegs/ingest/video/sfm/run.py:136-226` 이 ④·⑥–⑨ 와 기록을 맡는다. 검사는
+  `minegs/ingest/video/rig.py` 의 순수 함수로 두어, 설정한 상대 위치가 0 이 아닌 rig (P10-37) 도 처음부터 받게 한다. 그
+  밖에 `minegs/ingest/video/sfm/models.py:66-95`, `minegs/tags/tagset.py:329-341` (⑬), `minegs/visual/run.py:197-207`
+  (⑭), `minegs/cli/ingest.py:666-675` 를 고친다. 마지막 자리의 `--dry-run` 은 지금 360 frame set 에서도 rig 명령을
+  보이지 않는다 **[read]**. 이 PR 은 실제로 돌릴 명령을 그대로 보이게 한다.
+* 테스트. 새 것은 Phase 3 T56–T63, P10-T148, Phase 9 V-T76 이다. 실제 COLMAP 4.0.4 에서의 확인은 G1-M1a-360-real 에
+  단언을 더해 한다. V-T50 의 video360 은 고치지 않는다. ⑥ 이 `run_sfm` 안에 있어 그 실행도 판정하기 때문이다. 이름 있는
+  변경은 아래 **이름 있는 테스트 변경** 목록에 있다. 지킴: `tests/test_visual_run_tools.py:366-371` (global mapper 의
+  옵션 넷은 그대로), `tests/test_visual_run.py:232`, `:1372` (`extra`), `tests/test_train_ingest_viz.py:352-359`,
+  `tests/test_phase3_crop_rig.py`, `tests/test_phase10_rig360.py` **[read]**.
+* 단계. 문장은 이 PR 이고, 코드는 V1 후속 2 (`claude/phase10-v1fu-rig`) 다. M3 이 비교할 360 자료의 SfM 은 그 PR 뒤에
+  돌린다. "렌즈 사이" 는 P10-37 의 단계 PR 이다.
+
+**P10-37.** PO 문구: "이중 어안 360 영상 입력 (렌즈별 fisheye 모델, 렌즈 rig 고정, 렌즈 마스크)." PO 는 2026-12-26 에
+입력 파일, 렌즈 보정 파일, 앞뒤 렌즈, 자체 보정 파일의 쓰임을 답했다 (§13.10). 그 답에서 온 규칙에는 "PO 문구" 나 "PO 답
+2026-12-26" 이라고 적었다. 나머지 세부는 모두 기본값이다 (PO 확인 Q59–Q63, Q87).
+
+지금 Phase 3 은 이중 어안이라는 증거가 있는 영상 파일을 `--kind video360` 으로 넣으면 거부한다 (PO 2026-12-22, Phase 3
+§17.10). 이 결정은 그 거부를 풀지 않고, 렌즈마다 저마다의 중심을 가진 카메라로 다루는 새 입력을 더한다.
+
+* frozen 줄. 아래 읽기는 새 kind 에만 적용되고, 기존 세 kind 의 동작과 거부는 그대로다. 표시는 Phase 3 §17.13 과 Phase 9
+  §12.10 이다.
+  * Phase 3 의 카메라 하나 (`docs/PHASE3_CONTRACT.md:359`), 한 파노라마의 crop 이 중심을 공유하고 상대 위치가 0 이라는
+    문장 (`docs/PHASE3_CONTRACT.md:382`), kind 셋 (`docs/PHASE3_CONTRACT.md:394`) 은 새 kind 에서 렌즈마다 카메라 하나,
+    두 렌즈 사이의 0 이 아닌 상대 위치, 넷째 kind 로 읽는다.
+  * Phase 3 은 "COLMAP 은 이름이 어긋난 mask 를 조용히 무시한다" 고 적는다 (`docs/PHASE3_CONTRACT.md:403-404`). 이
+    문장은 이미지를 찾지 못한 mask 를 말한 것이고 그대로 참이다. 반대쪽도 있다. COLMAP 4.0.4 는 mask 를 찾지 못한
+    이미지를 database 에서 빼고 exit 0 으로 끝난다 **[ran]** (`mask_missing`: 이미지 4 장에 mask 3 장이면 3 장만 남음).
+    ⑥ 이 이 경우를 막는다.
+  * 정합 검사 라이브러리의 거부 목록 (AD-9 `:1070-1091`, §8.4 `:2240-2248`) 에 거부가 하나 더해진다 (⑯).
+    RegistrationRecord 의 1.0 (AD-10 `:1093-1106`) 과, Phase 10 이 claim 을 요구하지 않는다는 것 (AD-17 `:1206-1215`) 은
+    바뀌지 않는다.
+  * triangulate 와 학습이 pinhole 카메라만 받는다는 규칙 (`:2211`, `docs/PHASE4_CONTRACT.md:141`) 과, M5 의
+    `image360_set` 이 이중 어안 스틸을 거부하는 것 (`docs/PHASE10_CONTRACT.md:4043`, `:2426`) 은 그대로다.
+* 규칙.
+  * ① 이름. frame set 의 새 kind 는 `dual_fisheye` 다. `--kind video360` 의 거부는 메시지까지 바이트 그대로 둔다. 그
+    거부를 열어 이 입력을 받으면 PO 가 2026-12-22 에 막은 구멍이 다시 생기고, 그것은 S2 다.
+  * ② 받는 파일. PO 문구: "RICOH THETA Z1 의 합치지 않은 원본 MP4 (지금 1920x960, 다음 촬영부터 3840x1920)." 영상 파일
+    하나이고, 영상 스트림이 하나이며, 두 렌즈가 한 프레임에 나란히 있고, 파일의 RMKN 상자에 적힌 Image Type 이 2
+    (DualFisheye) 여야 한다. 이 증거는 반드시 있어야 한다. 다른 값, 읽을 수 없는 증거, 증거가 없는 파일은 exit 2 이고
+    아무것도 쓰지 않는다. PO 가 돌린 결과 1–3차 촬영의 실제 원본 세 개에서 이 값이 읽혔다 (§13.10 의 #41 PQ4). Image
+    Type 3 (upright) 도 거부한다. 이름대로라면 프레임마다 화상을 세워 돌린 파일이고, 그런 관계는 고정한 rig 가 아니기
+    때문이다 **[inferred]**. 제조사 문서는 3 의 뜻을 더 설명하지 않는다 **[read]**.
+  * ③ 받지 않는 파일. 렌즈마다 파일이 따로인 입력 (THETA X 의 `_0`·`_1`, Insta360), 영상 스트림이 둘인 파일, 이중 어안
+    사진은 exit 2 이고 메시지가 이 규칙을 짚는다. 받는 형식은 제조사 문서에 근거가 있는 것 하나다
+    (`docs/PHASE9_CONTRACT.md:362`, `:365`).
+  * ④ 렌즈 보정 파일. PO 문구: "보정 파일은 PO 가 준다. minegs 는 측정 경로에서 자체 보정하지 않는다. 파일이 없으면
+    거부한다." `--lens-calibration FILE` 로 JSON 하나를 받고, 주지 않으면 exit 2 다. 파일은 촬영마다가 아니라 카메라와
+    해상도마다 하나이고, 담을 것도 PO 가 정했다 (PO 답 2026-12-26). 필드는 아래 **레코드 버전** 의 필드 목록에 있다.
+    minegs 는 이 파일을 frame set 에 복사하고 sha256 을 적는다. 빠진 숫자를 채우는 기본값은 하나도 없다. 제조사가 공개한
+    렌즈 표는 설계값이고 카메라마다 보정하라고 적혀 있으므로 **[read]** (`theta-api-specs:theta-lens/README.md`), minegs
+    는 그 값을 코드·문서·테스트에 넣지 않는다.
+    * 쓰는 렌즈. PO 문구: "앞 렌즈는 필수, 뒤 렌즈는 선택이다. 뒤 렌즈가 없으면 앞 렌즈만 쓴다." 파일에서 두 렌즈의
+      이름은 `front` 와 `rear` 이고, minegs 는 파일에 있는 렌즈를 모두 쓴다. 앞 렌즈만 쓰려면 `rear` 와
+      `rear_from_front` 를 뺀 파일을 준다.
+    * 렌즈 화상. 프레임에서 `region` 을 잘라 반시계 방향으로 `rotation_ccw_deg` 만큼 돌린 이미지다. 각은 0, 90, 180, 270
+      가운데 하나라서 화소의 자리만 바뀌고 값은 그대로다. `params` 의 여덟 값, 쓸 수 있는 최대 각, 마스크, 축은 모두
+      돌린 뒤의 화상에서 잰 것이다. PO 문구: "앞 렌즈는 화면 오른쪽 절반이고 반시계 방향으로 90도 돌린 영상 기준이다."
+      그래서 3840 × 1920 영상의 앞 렌즈는 `region` 이 `[1920, 0, 1920, 1920]`, `rotation_ccw_deg` 가 90 이다. 뒤 렌즈의
+      자리와 각은 파일에 적힌 대로 쓴다. 아래 표는 `region` 이 `[x0, y0, w, h]` 일 때 렌즈 화상의 점 (u, v) 가 프레임의
+      어느 점 (X, Y) 에서 오는지다. 두 좌표 모두 왼쪽 위 모서리에서 재고 첫 화소의 중심이 0.5 다 **[ran]** (`lens_turn`:
+      네 각 모두 모든 화소가 맞음).
+
+      | `rotation_ccw_deg` | 렌즈 화상의 폭 × 높이 | X | Y |
+      |---|---|---|---|
+      | 0 | w × h | x0 + u | y0 + v |
+      | 90 | h × w | x0 + w − v | y0 + u |
+      | 180 | w × h | x0 + w − u | y0 + h − v |
+      | 270 | h × w | x0 + v | y0 + h − u |
+
+    * 화소 중심 규약. `pixel_center` 는 첫 화소의 중심이 0 이면 `integer` (OpenCV 의 규약), 0.5 이면 `half` (COLMAP 의
+      규약) 이고 반드시 적는다. minegs 안의 K 는 모두 `half` 를 쓰므로 (AD-6, `:1012-1020`), `integer` 이면 cx 와 cy 에
+      0.5 를 한 번 더한다. 그 밖에 고치는 값은 없다.
+    * 축. 렌즈 좌표의 x 는 돌린 화상의 오른쪽, y 는 아래쪽, z 는 렌즈가 보는 쪽이다. `rear_from_front` 는 앞 렌즈 좌표의
+      점을 뒤 렌즈 좌표로 옮기는 회전과 이동이다: x_rear = R · x_front + t. 이동에서는 방향만 쓰므로 (⑩) 파일은 그
+      길이의 단위를 적지 않고, minegs 는 그 길이를 미터로 읽지 않는다.
+    * 만든 방법. `method` 는 `checkerboard` 나 `sfm_self_calibration` 이고, 이 낱말이 파일을 어디까지 쓸 수 있는지를
+      정한다 (⑯). 파일의 값 가운데 하나라도 SfM 에서 왔으면 `sfm_self_calibration` 이라고 적는다. 두 렌즈 사이의 관계만
+      SfM 에서 온 파일도 그렇다 (PO 확인 Q87).
+  * ⑤ 보정 파일의 거부. 아래는 모두 exit 2 다.
+    * 꼴. 빠지거나 낯선 key, `front` 가 없음, `rear` 와 `rear_from_front` 가운데 하나만 있음, 카메라 모델이
+      `OPENCV_FISHEYE` 가 아님, `rotation_ccw_deg`·`pixel_center`·`method` 가 ④ 의 값이 아님.
+    * 값. 자리가 프레임 밖이거나 두 자리가 겹침, `front` 의 자리가 프레임의 오른쪽 절반 안이 아니거나 `front` 의
+      `rotation_ccw_deg` 가 90 이 아님 (PO 답 2026-12-26), 중심이 렌즈 화상 밖, 최대 각이 0 이하이거나 90° 이상, 최대
+      각까지 가는 동안 화상 중심에서의 거리가 늘지 않는 곳이 있음, 회전 quaternion 의 길이가 1 에서 1e-5 넘게 다름,
+      이동이 0 이거나 유한하지 않음. 1e-5 는 소수 다섯 자리로 적은 quaternion 까지 받기 위한 값이고, 그 안이면 길이로
+      나눠 쓴다.
+    * 해상도. 파일에 적힌 영상 크기가 영상 스트림의 크기와 다름. PO 문구: "해상도가 다르면 거부한다." minegs 는 값을
+      늘이거나 줄여 맞추지 않는다. `--scale-width` 도 이 kind 에서는 exit 2 다. 영상을 줄여 다른 해상도의 보정 파일에
+      맞추는 길이 되기 때문이다 (`minegs/ingest/video/frames.py:22-23`, `:101-102` **[read]**).
+  * ⑥ 렌즈 마스크. 이미지마다 마스크를 언제나 쓰고, 렌즈 축에서 잰 각이 `valid_half_angle_deg` (쓸 수 있는 최대 각) 를
+    넘는 화소를 가린다. 이 규칙은 화질이 아니라 틀린 광선을 막기 위한 것이다. COLMAP 의 fisheye 모델은 렌즈 축에서 90°
+    를 넘는 방향을 투영하지 못하는데, 그 바깥의 화소를 주면 오류 없이 약 57–60° 방향의 광선으로 바꾼다 **[ran]**
+    (`lens_fov`, COLMAP 의 fisheye 모델 일곱). 제조사의 렌즈 표는 100° 까지 있다 **[read]**. 그래서 가리지 않으면 방향이
+    30° 넘게 틀린 특징점이 들어간다. `check_frameset` 은 이미지와 마스크가 하나씩 짝인지 두 방향으로 검사하고, 하나라도
+    없으면 exit 2 다.
+    * PO 가 주는 마스크. PO 문구: "렌즈별 마스크도 입력으로 받는다." 촬영자와 삼각대처럼 렌즈에 늘 보이는 것을 가리는 데
+      쓴다. `--lens-mask front=FILE` 로 주고 뒤 렌즈는 `rear=FILE` 이다. 돌린 렌즈 화상과 크기가 같은 8 bit 회색 PNG
+      이고, COLMAP 의 mask 처럼 0 은 가리고 255 는 쓴다. 크기가 다르거나, 0 과 255 밖의 값이 있거나, 보정 파일에 없는
+      렌즈의 마스크이면 exit 2 다.
+    * 합치는 법. 각의 마스크와 이 마스크가 모두 쓰라고 한 화소만 남긴다. 그래서 이 마스크로 각의 한계를 넘을 수 없다.
+      남는 화소가 없으면 exit 2 다. 0 과 255 를 뒤바꾼 마스크는 알아낼 수 없으므로, 렌즈마다 남은 화소의 비율을 화면에
+      찍고 레코드에 적는다.
+    * 거는 곳은 둘이다. SfM 의 특징점과, 스캐너 보조 학습의 깊이 표본 (§13.11) 이다. 태그를 찾는 crop 과 학습 이미지에는
+      걸지 않는다. 그래서 이 마스크로 가린 촬영자도 학습 이미지에는 남는다 (아래 한계).
+  * ⑦ 카메라 모델과 K. 렌즈마다 COLMAP 의 `OPENCV_FISHEYE` 하나를 쓴다. 공개된 설계 곡선 셋에 맞춘 잔차가 최대 1.6 px
+    였고 **[ran]** (`lens_model_fit`; 설계값이라 실제 렌즈의 근거는 아니다), minegs 의 COLMAP 판독기가 아는 fisheye
+    모델이 이것뿐이다 (`minegs/ingest/common/colmap_io.py:18-26`) **[read]**. BA 는 보정 파일의 값을 바꾸지 않는다.
+    바꾸면 그것이 자체 보정이다.
+  * ⑧ 프레임 고르기. 영상 파일이므로 P10-33 의 창 방식 (0.5 s 창, 10 fps 표본, `blur_score` 최대) 을 쓴다. 점수는 언제나
+    프레임 전체로 잰다. 그래서 뒤 렌즈를 쓰든 쓰지 않든 같은 프레임이 뽑히고, 한 렌즈의 화상만 남는 프레임이 없다.
+    `--fps`·`--blur`·`--hamming` 은 kind video 영상 파일과 같이 exit 2 다. 렌즈 화상은 `images/<lens>/<lens>_<stem>.png`
+    로 적어, COLMAP 이 한 순간의 두 화상을 한 rig frame 으로 묶게 한다.
+  * ⑨ SfM. incremental mapper 만 쓴다. global mapper 는 두 렌즈의 관계를 다시 추정하고, P10-36 ② 로 관계를 되돌려도
+    모델의 축척이 렌즈 간격과 맞지 않은 채 남는다 **[ran]** (`lens_scale`). 사용자는
+    `--mapper incremental --fix-intrinsics` 를 둘 다 적어야 한다. Phase 3 CLI 의 기본은 global 이라, 적지 않으면 exit 2
+    이고 메시지가 두 옵션을 알려 준다. minegs 가 mapper 를 대신 바꾸지 않는다. 실행에는 P10-36 ⑤ 의
+    `--Mapper.ba_refine_sensor_from_rig 0` 이 들어간다. 재구성이 둘 이상이면 P10-36 ④ 가 거부한다.
+    * 렌즈 값을 넘기는 법. feature extraction 에는 `--ImageReader.camera_params` 로 앞 렌즈의 값을 넘긴다. 이 옵션은
+      모든 이미지에 값 한 벌만 받고, 넘기는 목적은 초점거리가 알려진 값이라는 것을 COLMAP 에 알리는 것이다. 빼면 오류
+      없이 점의 14 % 가 줄었다 **[ran]** (`lens_fisheye`). 렌즈마다의 값은 이어지는 `rig_configurator` 가
+      `rig_config.json` 에서 읽어 database 에 넣는다 (COLMAP 4.0.4 소스 `src/colmap/scene/rig.cc:360-373`) **[read]**.
+    * 앞 렌즈만 쓸 때. 카메라가 하나이므로 `rig_config.json`, `rig_configurator`, 관계의 옵션을 쓰지 않는다. 나머지는
+      같다. 한 kind 에 규칙을 하나만 두기 위해서다. 합성 장면에서 앞 렌즈의 화상 14 장은 모두 등록됐고, 결과의 카메라
+      값은 파일과 같았으며, 카메라 중심의 오차는 0.67 mm (rms) 였다 **[ran]** (`lens_front`).
+  * ⑩ 렌즈 간격은 길이 1 로 적는다. 렌즈 간격은 두 렌즈의 중심 사이 거리다. COLMAP 은 끝에서 모델 전체의 크기를 바꿔 이
+    간격을 `rig_config.json` 의 숫자에 맞춘다 (COLMAP 4.0.4 소스 `src/colmap/estimators/alignment.cc:551-591`)
+    **[read]**. 그 숫자를 미터로 적으면 모델의 길이도 미터처럼 읽히지만, 그것은 몇 cm 의 간격 하나를 갱도 전체로 늘린
+    값이다. 간격을 정확히 적은 합성 장면에서도 모델의 길이가 참 길이와 2 배 넘게 다른 실행이 있었다 **[ran]**
+    (`lens_scale`, global mapper). 그래서 minegs 는 파일의 이동을 그 길이로 나눠 적고, 좌표는
+    `SFM_INTERNAL`·`arbitrary_scale` 그대로다. 미터는 `eval register` 에서만 나온다. 어느 출력도 모델의 길이에 렌즈
+    간격을 곱하지 않는다. 곱하면 S1 이다.
+  * ⑪ 관계의 검사. P10-36 ⑥–⑨ 의 검사를 그대로 쓰고, 설정값은 보정 파일의 회전과 ⑩ 의 길이 1 인 이동이다. 렌즈 간격의
+    길이는 COLMAP 이 언제나 맞추므로, 길이가 같다는 것은 근거가 되지 않는다. 검사가 보는 것은 회전과 방향이다.
+    `rig_relation.free_ba` 도 같은 필드에 적는다.
+    * 앞 렌즈만 쓸 때. 검사할 관계가 없다. `rig_relation` 은 null 이고, 그 까닭은 frame set 의 `lens_rig` 에 사유
+      `single_lens` 로 남는다. 통과로 적지 않으며 `free_ba` 도 없다. P10-36 ⑬ 의 triangulate 거부는 렌즈가 둘인 SfM 에만
+      건다. 렌즈의 수는 SfM 레코드가 아니라 frame set 레코드에서 읽으므로, 렌즈가 둘인데 `unchanged` 가 없는 SfM 은
+      거부된다.
+    * `free_ba` 는 자체 보정이 아니라 진단이다. K 를 고정한 채 관계가 얼마나 움직이는지만 적고, 그때 얻은 모델은 어느
+      단계도 읽지 않는다 (P10-36 ⑩). 그 값을 보정 파일로 옮기는 명령도 두지 않는다.
+  * ⑫ 태그, 학습, 깊이는 pinhole crop 을 받는다. minegs 는 frame set 을 만들 때 렌즈마다 원래 화상에서 crop 을 잘라
+    `crops/` 에 둔다. SfM 의 입력인 `images/` 밖이라 SfM 은 이것을 보지 않는다. 기본은 렌즈마다 yaw −45°·0°·+45°, pitch
+    0°, 화각 80° 다. yaw 와 pitch 는 돌린 렌즈 화상의 축에서 재고, 부호는 지금의 360 crop 과 같다. 두 렌즈의 화소를 한
+    crop 에 섞지 않는다. crop 의 자세는 SfM 이 구한 렌즈 자세에 crop 의 회전을 곱해 얻는다. 쓴 값은 `lens_crops[]` 에
+    남는다. 두 렌즈를 다 써도 양옆의 10° 폭은 어느 crop 에도 들지 않고, 앞 렌즈만 쓰면 뒤쪽이 이 frame set 에 없다.
+    * 크기. crop 의 초점거리는 렌즈의 초점거리를 넘을 수 없고, 넘으면 exit 2 다. 렌즈의 초점거리는 √(fx·fy) 이고, 렌즈가
+      둘이면 작은 쪽이다. `--size` 를 주지 않으면 이 한계 안에서 가장 큰 짝수 px 를 쓴다. 렌즈의 초점거리가 600 px 이면
+      1006 px, 300 px 이면 502 px 다 **[ran]** (산술).
+    * 크기를 묶는 까닭. crop 의 가운데에서 화상을 늘리지 않게 하려는 것이다. TH5 의 20 px 은 crop 의 화소로 세므로,
+      화상을 늘리면 렌즈에 작게 찍힌 태그도 20 px 를 넘겨 값을 바꾸지 않고도 규칙이 느슨해진다. 초점거리 300 px 의 합성
+      렌즈 화상에서 변이 15 px 인 태그가 TH5 를 통과한 비율은 f = 715 px 의 crop 에서 78 %, 한계를 지킨 crop 에서 0 %
+      였다 **[ran]** (`tag_crop_scale`). 그렇게 통과한 태그의 모서리 오차가 한계를 지킨 crop 의 20–30 px 태그보다 크지는
+      않았다. 그러므로 까닭은 잰 피해가 아니라 TH5 의 뜻을 지키는 것이다. 가장자리에서는 이 한계 안에서도 화상이 1.9
+      배까지 늘어난다 **[ran]** (산술).
+    * 각의 한계. 가장 먼 화소가 `valid_half_angle_deg` 를 넘거나 렌즈 화상 밖에 떨어지는 crop 은 frame set 을 만들 때
+      거부한다. 기본 crop 의 가장 먼 화소는 85.8° 다 **[ran]** (산술). 보정 파일의 최대 각이 그보다 작으면 기본 crop 이
+      거부되고, 메시지가 두 각과 바꿀 옵션을 적는다. yaw 를 ±40° 로 줄이면 81.6°, ±35° 로 줄이면 77.4° 다 **[ran]**
+      (산술). minegs 는 yaw 를 스스로 줄이지 않는다.
+    * 옵션. 렌즈마다의 yaw 목록은 새 옵션 `--lens-yaws-deg` (예: `--lens-yaws-deg front=-45,0,45`) 로 바꾼다. pitch,
+      화각, 크기는 이미 있는 `--pitches-deg`, `--fov-deg`, `--size` (`minegs/cli/ingest.py:492-494`) 로 바꾼다.
+      파노라마에만 맞는 `--n-yaw`, `--yaw-offset-deg`, `--nadir-el-deg`, `--pano-*` 는 이 kind 에서 exit 2 다.
+  * ⑬ 임계값의 읽기. 값은 하나도 바뀌지 않는다.
+    * TH2 의 광학 중심은 영상 프레임이고 두 렌즈를 하나로 센다. 렌즈마다 세면 몇 cm 떨어진 중심 둘로 view 수가 부풀기
+      때문이다.
+    * TH7 은 `cameras.txt` 의 렌즈 값을 보정 파일에서 온 값과 비교한다. 초점거리와 중심은 TH7 의 상대 1e-6 이고, 왜곡
+      계수는 0 일 수 있으므로 절대 1e-6 이다.
+    * TH8 의 view 흐름은 렌즈다. TH10 은 두 렌즈가 각각 말하는 rig 방향의 차이다.
+    * TH9 는 설정한 상대 위치를 뺀 뒤의 퍼짐으로 잰다. 빼지 않으면 렌즈 간격의 절반이 퍼짐으로 잡힌다. 그러면 렌즈
+      간격이 26 mm 인 카메라는 프레임 사이 거리가 0.26 m 보다 짧을 때 아무 잘못이 없어도 거부된다 (산술).
+    * 앞 렌즈만 쓸 때. TH2 와 TH7 은 그대로 판정한다. TH8, TH9, TH10 은 견줄 둘째 렌즈가 없어 언제나 1, 0, 0 이 된다. 그
+      값을 적으면 검사를 통과한 것처럼 읽히므로, 셋은 null 과 사유 `single_lens` 를 적고 판정하지 않는다.
+  * ⑭ dataset 과 SfM 점의 깊이.
+    * `dataset from-sfm` 의 source 는 이미 있는 값 `video360` 을 쓰고 새 값을 만들지 않는다. 이유는 AD-24 와 같다
+      (`:1358-1361`). 한 프레임에서 나온 crop 은 렌즈가 하나든 둘이든 capture group 하나 (`camera_rig`) 를 이룬다.
+      `sparse/0` 에는 PINHOLE 카메라의 crop 만 들어간다. 보정 파일과 렌즈마다의 최종 마스크는 dataset 의
+      `provenance/phase3/` 에 복사한다. 이 마스크는 crop 이 아니라 렌즈 화상의 것이므로 dataset 의 `masks/` 에는 넣지
+      않는다.
+    * 지금 코드는 모르는 kind 를 source `video` 로 넘기고 (`minegs/dataset/from_sfm.py:199`), pinhole 이 아닌 카메라의
+      왜곡을 말없이 버린다 (`minegs/ingest/common/colmap_io.py:37-43`) **[read]**. 그래서 이 PR 은 kind 를 열거해
+      검사하고, `dataset from-sfm` 과 image-only Golden Gate 가 PINHOLE·SIMPLE_PINHOLE 이 아닌 카메라를 거부하게 한다.
+      뒤의 거부는 모든 kind 에 걸린다.
+    * SfM 모델에는 렌즈 화상만 있고 crop 은 없다. 그래서 라이브러리 함수 하나가 crop 의 카메라와 자세를 만들고, 렌즈
+      화상의 특징점을 crop 의 화소로 옮긴다. triangulate, `dataset from-sfm`, image-only Golden Gate, 그리고
+      `sfm_tracks` 깊이를 만들고 검증하는 코드가 이 함수를 함께 쓴다. 옮기지 않으면 지금 코드가 그 점을 모두 학습 밖의
+      트랙으로 보고 버려 `sfm_tracks` 가 표본을 하나도 내지 못한다 (`minegs/train/supervision/build.py:247-254`,
+      `minegs/train/supervision/depth.py:447-451`) **[read]**. 한 관측은 그 방향을 담는 crop 가운데 축이 가장 가까운
+      하나에만 넣는다. 겹친 crop 둘에 넣으면 한 번 본 점을 두 번 본 것으로 세기 때문이다. 어느 crop 에도 들지 않는
+      관측은 버리고 그 수를 적는다. 원본 SfM 모델은 지금처럼 `source_assets` 에 남는다.
+  * ⑮ 받지 않는 경로. `visual run`, 런처, e2e 의 `Phase3Inputs`, 보류 중인 `combined` 는 `dual_fisheye` 를 받지 않는다.
+    시각용 문이 스티칭 전 원본을 받지 않는다는 Phase 9 의 non-goal (`docs/PHASE9_CONTRACT.md:129-130`) 도 그대로다. 다만
+    시각용 레코드의 kind 는 지금 Phase 3 의 목록을 그대로 쓰므로 (`minegs/visual/records.py:121`) **[read]**, Phase 3 에
+    kind 를 더하면 그 레코드까지 말없이 넓어진다. 그래서 이 PR 은 시각용 레코드의 kind 를 지금의 셋으로 묶는다.
+    VisualRunRecord 의 판과 내용은 바뀌지 않는다.
+  * ⑯ 자체 보정 파일의 쓰임. PO 문구: "SfM 자체 보정으로 만든 파일은 개발과 진단에만 쓴다. 측정에는 체커보드 보정 파일을
+    쓴다." 이 영상에서 미터는 `eval register` 에서 처음 생기고, 뒤의 미터 숫자는 모두 그 정합을 지난다. 그래서 정합에
+    사유를 적고, 거기에 기대는 claim 과 Phase 10 의 비교 표를 막는다. 정합 자체는 거부하지 않는다. 정합이 없으면 dataset
+    을 만들 수 없어 학습과 진단도 하지 못하기 때문이다 (PO 확인 Q87).
+    * 표시. `ingest video sfm` 은 보정 파일의 `method` 를 SfmRecord 에 이미 있는 필드 `intrinsics_source`
+      (`minegs/ingest/video/sfm/models.py:80-82`) 에 `lens_calibration:checkerboard` 나
+      `lens_calibration:sfm_self_calibration` 으로 적는다. `dataset from-sfm` 과 `ingest tags triangulate` 는 frame set
+      과 SfM 레코드를 함께 읽으므로, kind 가 `dual_fisheye` 이면 이 값이 그 frame set 의 `lens_rig.calibration.method`
+      와 같은지 보고 다르면 exit 2 다. 이 검사가 없으면 그 값을 적지 않았거나 손으로 고친 `sfm.json` 이 claim 을 얻는다
+      **[ran]** (`calib_gate`).
+    * claim. `checkerboard` 가 아닌 렌즈 보정을 쓴 SfM 의 정합은 임계값과 관계없이 언제나 `claim_allowed: false` 이고,
+      `claim_refusals` 에 "개발과 진단용 보정" 이라는 고정 사유가 하나 들어간다. 이 판정은 읽을 때마다 SfM 레코드에서
+      다시 계산하므로, 정합 레코드만 고친 파일은 거부된다. dataset 이 그 사유를 manifest 에 복사하고 `judge` 가
+      읽으므로, 정합에 기대는 기존 claim 이 모두 함께 막힌다 **[ran]** (`calib_gate`).
+    * 비교 표. Phase 10 의 정합은 언제나 `claim_allowed: false` 라서 (AD-17) 위의 규칙만으로는 비교 표를 막지 못한다.
+      그래서 triangulate 가 같은 값을 태그 레코드의 `preconditions.lens` 에도 적고, AD-9 의 정합 검사 라이브러리는 그
+      key 가 있는 센서에서 값이 `lens_calibration:checkerboard` 가 아니면 exit 2 로 거부한다. 이 kind 의 태그 레코드에는
+      그 key 가 반드시 있고 `preconditions.360` 의 사유가 `dual_fisheye` 다. 둘 가운데 하나만 있는 레코드는 읽을 때
+      거부한다 (exit 2). 그러지 않으면 key 를 적지 않은 레코드가 위의 거부를 지나간다. 이 라이브러리는 센서의 태그
+      레코드를 언제나 읽고 (`:2160`), `site register-check`, `eval compare-sensors`, `site check-photos`,
+      `eval compare-views` 가 모두 이것을 부르므로 (`:1074-1077`) 다른 길이 없다. 그 센서를 site.yaml 의 `exclude` 로
+      빼면 나머지 행은 나온다 (P10-30). 이 거부는 M1b 와 이 PR 가운데 나중에 merge 되는 PR 이 넣는다.
+    * 남는 것. frame set, SfM, `free_ba`, 태그 검출과 삼각측량, 정합의 잔차, dataset, 학습, 깊이 감사,
+      `eval geometry --diagnostic` 은 그대로 돈다. 이것이 개발과 진단이다. 그래서 자체 보정 파일에서도 진단용 미터
+      숫자는 나온다. dataset 을 읽고 미터 숫자를 찍는 평가 명령 (`eval geometry`, `eval sections`, `eval volume`,
+      `eval compare-paths`, `eval compare-runs`, `eval depth-audit`) 은 그때마다 고정 사유를 화면에 한 줄로 찍는다. 그
+      줄은 함수 하나가 만든다. `eval depth-audit` 의 줄은 M3-a 와 이 PR 가운데 나중에 merge 되는 PR 이 넣는다.
+    * 현장 감사 (AC-14 (b)). 그 레코드는 센서끼리 견주는 숫자의 일부다 (`:4734`). 그래서 이중 어안 센서는 체커보드 보정
+      파일로 만든 run 만 거기에 넣고, 자체 보정 파일로 만든 run 의 감사는 개발용이다. 레코드만 보아도 구별되도록 M3-a 의
+      `depth_audit.json` 은 dataset manifest 의 `registration.claim_refusals` 를 `run.claim_refusals` 에 그대로 옮겨
+      적는다.
+* 한계.
+  * 틀린 보정 파일은 모든 검사를 통과한다. 합성 장면에 틀린 파일 둘을 넣어 보았다. 하나는 렌즈 사이 회전을 1° 틀리게
+    적은 파일이다. 다른 하나는 초점거리를 3 % 틀리게 적고, 왜곡을 0 으로, 중심을 화상 가운데로 둔 파일이다. 둘 다 모든
+    이미지가 등록되고 `unchanged` 가 나왔지만, 카메라 중심은 9 mm 와 27 mm (rms) 어긋났다. 바른 파일은 0.4 mm 였다
+    **[ran]** (`lens_fisheye`). 앞의 파일은 `free_ba` 가 1.0° 로 보여 준다 **[ran]** (`lens_free_ba`). 뒤의 파일은
+    드러나지 않을 수 있다. `free_ba` 가 K 를 고정하기 때문이다 **[inferred]** (이 파일로 관계만 푼 BA 를 돌려 보지는
+    않았다).
+  * 앞 렌즈만 쓰면 단서가 더 적다. 위의 둘째 틀린 값으로 앞 렌즈의 화상만 돌린 실행도 모두 등록됐는데 카메라 중심은 97
+    mm (rms) 어긋났다 **[ran]** (`lens_front`). `free_ba` 도 없으므로, 남는 단서는 태그의 재투영 잔차와 검사 태그의
+    오차다.
+  * minegs 는 보정 파일이 이 영상을 찍은 바로 그 카메라의 것인지, `method` 가 사실인지, `front` 의 값이 정말 앞 렌즈를
+    잰 것인지 확인하지 못한다. 견주는 것은 영상 크기와 앞 렌즈의 자리와 돌린 각뿐이다. 그래서 AC-18 이 파일을 언제
+    어떻게 만들었는지 적게 한다.
+  * 마스크가 정합이나 표면을 바꾸는 크기는 주장하지 않는다. 합성 장면의 incremental 실행은 마스크 없이도 모든 이미지를
+    등록했다 **[ran]** (`lens_fisheye`). ⑥ 의 근거는 90° 한계다.
+  * 촬영자의 화소는 학습에 들어간다. 고정한 trainer 가 pinhole 이미지의 mask 를 읽지 않기 때문이다
+    (`docs/PHASE9_CONTRACT.md:180`) **[read]**. 촬영자가 늘 보이는 방향은 `--lens-yaws-deg` 에서 빼서 그 crop 을 만들지
+    않을 수 있다.
+  * 실제 이중 어안 파일에서 확인된 것은 ② 의 증거 판독뿐이다. 그 파일로 SfM, 마스크, crop 을 돌려 본 적은 없다. 합성
+    장면은 방 하나, 프레임 14 장이고 흐림, 잡음, rolling shutter, 두 렌즈의 노출 차이가 없다. 보정 파일의 자리나 각이
+    틀리면 crop 이 눕거나 다른 렌즈를 본다. 그래서 frame set 을 만드는 명령이 렌즈마다의 자리, 각, 초점거리를 화면에
+    찍고, 사용자는 `crops/` 의 이미지가 바로 서 있는지 눈으로 확인한다.
+* 코드 (이 결정의 단계 PR). 줄 목록은 §14.1 의 RD40 에 있다. 새 모듈은 둘 (보정 파일, crop) 이다. `video360` 의 증거
+  함수와 crop 의 rig 설정은 고치지 않는다. crop 과 파노라마의 옵션은 지금 기본값이 숫자로 정해져 있어
+  (`minegs/cli/ingest.py:491-502`) 사용자가 주지 않은 것을 알아낼 수 없다. 그래서 기본값을 None 으로 바꾸고 `video360`
+  에서는 지금의 수로 채운다. 이렇게 바꾼 사본에서 기존 테스트는 그대로 통과했다 **[ran]** (`lens_compat`).
+* 테스트. 새 것은 Phase 3 T66–T78, P10-T149, P10-T150, Phase 9 V-T77 이다. 이름 있는 변경은 아래 **이름 있는 테스트
+  변경** 목록에 있다. 지킴: `tests/test_phase3_video360_evidence.py` 의 T51 (① 의 바이트 그대로),
+  `tests/test_phase10_triangulate.py:487` (모르는 kind 의 거부), P10-T22, 정합의 claim 을 보는
+  `tests/test_phase3_gate.py` (⑯ 의 claim 거부를 흉내 낸 사본에서 그대로 통과 **[ran]** `calib_gate`).
+* 단계. 문장은 이 PR 이고, 코드는 자기 단계 PR (`claude/phase10-v1fu-fisheye`) 이다. 그 PR 은 V1 후속 2 가 merge 된 뒤에
+  시작하고, 그 밖에는 아무것도 기다리지 않는다. 보정 파일에 담을 것을 PO 가 정했고, 테스트는 만든 값의 파일을 쓰기
+  때문이다. 실제 체커보드 파일은 그 영상으로 재기 전에 있어야 한다 (AC-18). 그 파일의 값은 코드, 문서, 테스트에 넣지
+  않는다.
+
+**P10-38.** PO 문구: "360+휴대폰 조합은 보류한다. 초점거리 진단만 남긴다." 이 문구 밖의 세부는 기본값이다 (PO 확인 Q64,
+Q65).
+
+P10-32 (§13.6, `:4298-4358`) 의 결정 문구는 세 문장이다. 첫째는 360 파노라마 폴더와 영상을 한 복원으로 받는 것, 둘째는
+비교 표의 "360+휴대폰" 행, 셋째는 카메라별 초점거리의 진단이다. 이 결정은 첫째와 둘째를 멈추고 셋째만 남긴다.
+
+* frozen 줄. 고치지 않고 보류로 읽는다. 대상은 P10-32 의 문단과 결정 표의 행 (`:4228`), 그 결정을 가리키는 §14.1 의 행
+  (RD41), Phase 3 §17.9 의 RD16·RD18, Phase 9 §12.8 의 RD21 이다. 표시는 Phase 3 §17.13 과 Phase 9 §12.10 이다.
+* 규칙.
+  * ① 보류의 뜻. 취소가 아니다. P10-32 의 규칙과 2026-12-22 에 답한 Q6–Q14·Q47 의 기본값은 적힌 대로 남는다. PO 가 다시
+    열 때까지 어느 단계 PR 도 그것을 구현하지 않는다. 아직 쓰지 않은 테스트 P10-T141–P10-T143, P10-T145, P10-T146 과
+    P10-T127 의 둘째 문장도 보류한다. 그 번호를 다른 테스트에 쓰지 않는다.
+  * ② 남는 것. 초점 진단이다. 필드와 식과 status 는 §13.6 의 "초점 진단" (`:4317-4323`) 과 Q15 그대로이고,
+    임계값·거부·exit code 의 영향이 없다는 것도 그대로다. 적용 대상은 지금 있는 모든 kind 다. 영상 원본의 35 mm 환산값은
+    frame set 을 만들 때 읽어 FrameSetRecord 1.2 의 `camera_metadata` 에 적는다. 레코드가 원본의 이름만 갖고 경로를 갖지
+    않아 (`minegs/ingest/video/models.py:201`) SfM 단계가 영상을 다시 열 수 없기 때문이다. P10-37 의 fisheye 카메라에는
+    status `not_applicable_fisheye` 를 더한다. 35 mm 환산은 pinhole 카메라의 초점거리에만 맞는 식이다.
+  * ③ 이미 merge 된 코드. site.yaml 의 `combined []` 목록과 그 구조 검사, `site validate` 의 출력, 그 테스트는 그대로
+    둔다 (`minegs/site/load.py:498-504`, `:584-613`; P10-T127 의 첫 문장, P10-T128).
+  * ④ 비교 명령의 거부. site.yaml 의 `combined` 가 비어 있지 않으면 M3-b 의 `site surfaces`·`eval compare-sensors` 와 M4
+    의 `eval compare-views` 는 exit 2 로 거부하고, 메시지가 P10-38 과 `combined` 키를 짚는다. 받고 무시하면 PO 가
+    site.yaml 에 적은 행이 표에서 말없이 빠지기 때문이다.
+  * ⑤ 태그 명령의 거부. `ingest tags detect` 와 `ingest tags triangulate --sfm` 이 kind `combined` 의 frame set 을
+    거부하는 것 (Q47, `minegs/tags/detect.py:199-203`, `minegs/tags/tagset.py:172-177`) 은 보류가 풀릴 때까지의 규칙이
+    된다. `tags triangulate` 의 메시지는 아직 "M3-b" 를 가리키지만, 그런 frame set 을 만드는 길이 없으므로
+    (`minegs/ingest/video/models.py:50`) 지금 고치지 않는다.
+  * ⑥ 남은 글의 읽기. §13.6 의 "센서·조합" 은 센서로 읽는다. GPU 학습 run 은 넷 (`:4588`) 이 아니라 셋 (Matterport,
+    Theta, iPhone) 이다. AC-13 (`:4533-4535`) 의 "모든 센서와 조합" 도 모든 센서다. S10 (`:4613`) 은 "보류" 이고, 그
+    COLMAP probe 를 어느 PR 도 하지 않아도 된다. P10-32 의 incremental mapper 옵션은 P10-36 의 근거로 쓰지 않는다.
+* 코드 (V1 후속 2). `minegs/ingest/common/` 의 새 모듈이 QuickTime 의 35 mm key 를 읽는다. 상자를 걷는 함수는 #41 이
+  이미 옮겨 둔 것 (`minegs/ingest/common/projection_evidence.py:232-290`) 을 쓴다. `minegs/ingest/video/build.py`,
+  `minegs/ingest/video/models.py`, `minegs/ingest/video/sfm/run.py`, `minegs/ingest/video/sfm/models.py` 가 기록을
+  맡는다. ④ 는 M3-b 와 M4 다.
+* 테스트. 새 것은 Phase 3 T64·T65 (V1 후속 2), P10-T178 (M3-b), P10-T194 (M4) 다. §13.6 이 이름 지은 새 파일 가운데
+  `tests/test_phase3_focal_diagnostic.py` 만 남고, `tests/test_phase3_combined.py` 와 `tests/test_visual_combined.py` 는
+  보류다. §13.6 S6 행의 V1 후속 2 몫 (`docs/PHASE10_CONTRACT.md:4610`) 도 보류다. 초점 진단은 FrameSetRecord 의 판을
+  올리므로 판을 글자로 단언하는 테스트만 바뀐다. 그 자리는 아래 **이름 있는 테스트 변경** 목록에 있다.
+* 단계. V1 후속 2 가 초점 진단과 P10-36 을 함께 낸다. 둘 다 `minegs/ingest/video/sfm/` 와 SfmRecord 를 고치므로 레코드
+  번호를 한 번만 올린다. 브랜치 이름은 `claude/phase10-v1fu-rig` 다. §13.6 의 `claude/phase10-v1fu-combined` 는 내용이
+  맞지 않아 쓰지 않는다. AC-16 은 그대로 V1 후속 2 의 문서와 M6 이다.
+
+**P10-39.** PO 문구: "M2 (K2) 를 M3 앞으로 당긴다. map.las 는 LAS 1.2, 점 형식 3, 지역 좌표 (m) 다. P10-12 의 조건이
+채워졌으니 numpy<2 dry-run 뒤 k2 extra 를 더한다." PO 는 2026-12-26 에 단위, 시작 조건, 파일 목록, 축척 진단, merge 전의
+실행을 답했다 (§13.10 의 답 1). 그 답이 정한 규칙에는 "PO 답 2026-12-26" 이라고 적는다. 나머지 세부는 기본값이다 (PO
+확인 Q63, Q69, Q70, Q88, Q89).
+* frozen 줄 (순서). §1.5 의 M3 행 (`:190`) 은 선행 조건에 M2 를 적지 않고, 권장 순서 (`:210-211`) 와 §13.6 의 단계 PR 표
+  (`:4576`) 는 M2 를 M3·M4 뒤에 둔다 **[read]**. 권장 순서는 PO 가 정한다고 frozen 본문이 적었으므로 (`:211-212`), 이
+  결정은 그 권한으로 순서를 바꾼 것이다. 새 순서는 아래 **단계 PR** 표다.
+* frozen 줄 (시작 조건). P10-9 는 K2 에서 가져올 범위를 파일 목록 (A7) 뒤에 정하고 "그 전에는 M2 코드가 없다" 고 적었다
+  (`:4021`; §1.5 의 M2 행 `:189` 도 같은 선행을 적는다) **[read]**. PO 가 목록을 주고 범위를 P10-9 의 (a) 점군으로
+  정했으므로 이 조건은 채워졌다 (PO 답 2026-12-26). M2 는 합성 LAS 로 시작한다.
+* 파일 목록이 정하는 것 (목록은 §13.10 의 답 1).
+  * 점군은 `map.las` 하나다. 그래서 STOP S3 의 조건 (K2 파일이 독자 포맷뿐, `:4064`) 은 성립하지 않는다. `.xbin` 은 독자
+    포맷으로 보고 읽지 않는다 **[inferred]**.
+  * 표준 3DGS PLY 가 없으므로 P10-9 의 (b) 로 열 것이 없다. 모든 3DGS PLY 는 exit 2 이고, K2 센서의 `view_model` 은
+    `none` 이다. (c) K2 사진으로 학습하는 일은 frozen 대로 Phase 11 이다 (`:4021`).
+  * M2 는 frozen §2.7 (`:760-770`) 의 감사 문서 `docs/PHASE10_K2_AUDIT.md` 로 시작하고, 이 목록과 `poses.csv` 의 꼴을
+    거기에 적는다. M2 의 코드가 여는 파일은 명령에 준 LAS 하나뿐이다.
+* 받는 형식. LAS 1.2, 점 형식 3, 기록 길이 34 B 인 파일과 그것을 압축한 LAZ 다. 그 밖의 파일은 찾은 값을 적으며 exit 2
+  로 거부하고, 필요하면 시험을 붙여 하나씩 연다. 폴더를 주어도 exit 2 다. 폴더에 LAS 나 LAZ 가 있으면 그 파일을
+  지정하라고 안내하고, 없으면 S3 의 메시지를 낸다.
+* 단위 (PO 답 2026-12-26). LAS 는 좌표의 단위를 헤더에 딸린 좌표계 기록에만 적는다. PO 가 적은 특징 (VLR 0) 대로면 실제
+  두 파일에는 그 기록이 없다. 그래서 `ingest k2 cloud` 에 옵션 `--unit` 을 두고 아래처럼 읽는다. 기본값은 없고 받는 값은
+  `m` 하나다. 다른 값은 언제나 exit 2 다.
+
+| 헤더의 단위 기록 | `--unit` 이 없음 | `--unit m` |
+|---|---|---|
+| 없음 | exit 2 (frozen 그대로) | 받음. `unit_evidence.kind` 는 `declared_by_human` |
+| 미터 | 받음. `las_geokey` | 받음. `las_geokey` |
+| 미터가 아님 | exit 2 (frozen 그대로) | exit 2 |
+| 있지만 단위를 읽을 수 없음 | exit 2 | exit 2 |
+
+* 단위의 읽기.
+  * "없음" 은 헤더에 좌표계 기록 (`LASF_Projection`) 이 하나도 없는 것이다. "미터" 는 GeoKey 3076 이 9001 이고, 수직
+    단위 4099 가 있으면 그것도 9001 인 것이다. 둘 가운데 하나라도 다른 단위의 번호면 "미터가 아님" 이다. WKT 로만
+    적었거나, 3076 이 없거나, 값이 사용자 정의이거나, 기록이 깨졌으면 "읽을 수 없음" 이다. frozen P10-9 는 WKT 의 단위도
+    증거로 센다 (`:4021`). M2 가 받는 LAS 1.2 는 좌표계를 GeoKey 로 적는 판이므로 **[inferred]**, M2 는 WKT 를 읽지 않고
+    거부한다 (기본값, PO 확인 Q89). frozen 보다 덜 받는 읽기이고, 거부를 푸는 것이 아니다.
+  * PO 문구: "헤더에 단위가 있으면 헤더를 따르고, --unit 과 다르면 거부한다." 이 문구를 미터가 아닌 좌표를 미터로
+    바꾸라는 뜻으로 읽지 않는다. frozen §7.1 (`:2162`) 과 P10-T63 (`:2381`) 이 그런 파일을 거부하므로 거부를 그대로 둔다
+    (기본값, PO 확인 Q89).
+  * 받은 선언은 레코드에 `unit_evidence {kind: "declared_by_human", value: "m", note: "사람이 선언한 단위"}` 로 남기고,
+    화면에도 "사람이 선언한 단위" 라고 찍는다. 정합 레코드가 이 블록을 옮겨 적으므로 M3 의 비교 레코드까지 따라간다.
+  * 이 표가 푸는 frozen 거부 (P10-9, §8.5 `:2252`, P10-T63) 는 첫 줄의 `--unit m` 한 칸뿐이다. STOP S2 에 닿는 변경이고
+    PO 가 승인했다. 단위 없는 PLY 점군의 거부는 풀지 않는다.
+* 축척 진단. PO 문구: "M3 의 기준으로 쓰기 전에 태그나 실측 거리로 잰 축척 진단 (|s_sim3 - 1| <= 0.10, P10-9) 이 있어야
+  한다."
+  * 태그의 길. `ingest k2 register` 가 통제 태그로 스케일을 재어 1 과의 차가 0.10 을 넘으면 거부하고 (TH20, `:1583`),
+    통과할 때만 레코드와 TLS_GLOBAL 점군을 쓴다. K2 가 TLS_GLOBAL 로 가는 문은 이것 하나다 (`:1948`). M3-a, M3-s, M3-b
+    는 TLS_GLOBAL 의 K2 만 받으므로, M3 가 K2 를 어디에 쓰든 이 진단이 먼저 있다.
+  * 실측 거리 (PO 확인 Q88). 거리만으로는 좌표를 TLS_GLOBAL 로 옮길 수 없다. 그래서 거리로 진단하는 명령은 두지 않고,
+    통제 태그가 없는 K2 는 M3 에 쓰지 않는다. `distances.csv` 의 쌍은 M3-b 가 K2 행의 `tape` 에 오차로 낸다.
+  * 깊이 감사의 기준. 감사는 site.yaml 을 읽지 않고 PLY 하나를 기준으로 받는다 (`:4724`). frozen 본문은 import 레코드
+    없는 K2 점군과 손으로 붙인 frame comment 를 거부하고 (`:2264`, `:1869`), 감사 레코드에 기준을 만든 레코드의 sha256
+    을 적게 한다 (`:4720`) **[read]**. 그래서 M3-a 는 기준 PLY 와 같은 디렉터리에 그것을 만든 레코드 (`reference.json`
+    이나 `metric_registration.json`) 가 있고 레코드의 sha256 이 PLY 와 맞을 때만 잰다. 아니면 exit 2 다 (P10-T165).
+  * 거부의 순서. 스케일을 먼저 보고 TH14 의 대각 검사를 그 뒤에 본다. 단위가 틀리면 태그의 대각도 함께 틀려 TH14 에도
+    걸리는데, TH14 가 먼저 끝나면 원인이 단위라는 말이 메시지에 나오지 않기 때문이다.
+  * 합성 태그 14 장에서 ft, inch, cm, mm 파일을 미터로 선언하면 |s_sim3 − 1| 이 0.695, 0.975, 0.990, 0.999 라 모두
+    거부되고, 1 % 틀린 파일은 0.0099 로 통과한다 **[ran]** (`scale_ways`). 새 임계값은 없다.
+* `k2` extra (PO 확인 Q69). PO 문구의 "numpy<2" 는 minegs 가 아니라 gsplat 학습 환경의 조건이다
+  (`docs/PHASE9_CONTRACT.md:1734-1737`). minegs 는 `numpy>=1.26` 만 요구한다 (`pyproject.toml:24`) **[read]**.
+  `laspy[lazrs]>=2.7,<2.8` 과 `numpy<2` 를 함께 걸고 extras `k2` 와 `dev,e57,export,tags,k2` 를 Python 3.10 과 3.12 에서
+  pip dry-run 하면, 네 경우 모두 laspy 2.7.0, lazrs 0.8.2, numpy 1.26.4 로 풀린다 **[ran]** (`k2_dry_run`, 2026-12-25).
+  PO 도 이 판들로 읽기, 쓰기, 나눠 읽기가 된다고 답했다 (PO 답 2026-12-26). M2 PR 이 `k2 = ["laspy[lazrs]>=2.7,<2.8"]`
+  를 `pyproject.toml` 에 더하고 `all` 에도 넣는다. 패키지 색인은 날마다 바뀌므로 더하기 직전에 dry-run 을 다시 돌려
+  결과를 §12 에 적는다. laspy 는 `ingest k2 cloud` 안에서만 import 하고, 없으면 frozen §7.1 의 표대로 `minegs[k2]` 를
+  짚는 exit 4 다.
+* 나눠 읽기. PO 문구: "실제 파일은 약 5천만 점, 1.6-1.8 GB 라 나눠 읽어야 한다." `ingest k2 cloud` 와
+  `ingest k2 register` 는 점을 1,000,000 개씩 읽어 곧바로 쓰고, 점군 전체를 메모리에 올리지 않는다. sha256 도 쓰면서
+  계산한다.
+  * 근거. 합성 5천만 점 (LAS 1.70 GB) 을 나눠 가져오면 메모리 최대 0.23 GB 로 12 s 가 걸렸다. 점군 전체를 올려 지금의
+    `write_ply` 와 `publish_set` 으로 쓰면 7.8 GB 가 들었다 **[ran]** (`k2_perf`).
+  * `publish_set` 은 구성 파일을 메모리의 bytes 로만 받는다 (`minegs/core/publish.py:236`, `:261`) **[read]**. 그래서 M2
+    는 큰 파일을 조각으로 쓰는 길을 더한다. write-once 의 규칙 (AD-14) 은 그대로다: 임시 파일에 쓰고, 입력을 다시 해시한
+    뒤에 이름을 붙이고, 레코드를 마지막에 내고, 실패하면 자기가 쓴 것을 모두 지운다.
+  * M3-a 의 몫. 지금의 단면 함수는 점군 전체를 한꺼번에 centerline 에 투영한다 (`minegs/core/centerline.py:107-136`)
+    **[read]**. 합성 5천만 점은 메모리 한도 11 GB 에서 끝나지 않았다. 나눠 투영하면 메모리가 늘지 않고 값은 비트 단위로
+    같았다 **[ran]** (`k2_perf`). 그래서 M3-a 가 이 투영을 나눠 한다.
+* 파일을 읽을 때 막을 것 (PO 확인 Q89). laspy 2.7.0 은 손상된 파일 일부를 오류 없이 읽고, 나눠 읽을 때도 같다 **[ran]**
+  (`las_rt`, `laz_cut`, `las_chunks`). M2 는 아래처럼 막는다. 거부는 모두 exit 2 이고, traceback 도 쓰다 만 파일도 남지
+  않는다.
+
+| 입력 | 지금 일어나는 일 | M2 의 규칙 |
+|---|---|---|
+| 점 기록의 경계에서 잘린 `.las`, 헤더의 점 수가 틀린 `.las`, 끝에 다른 바이트가 붙은 `.las` | 있는 점이나 헤더에 적힌 수만큼만 돌려주고 오류가 없다 | 읽기 전에 거부: 파일 크기가 (점 자료의 시작 자리 + 점 수 × 34) 와 정확히 같아야 한다 |
+| 점 기록의 가운데에서 잘린 `.las` | 앞 조각들은 돌려주고 마지막 조각에서 `ValueError` 가 난다 | 같은 크기 규칙이 먼저 거부 |
+| 읽은 점 수가 헤더와 다름 | 판독 코드가 조각을 빠뜨려도 드러나지 않는다 | 다 읽은 뒤 두 수를 견주어 거부 |
+| 잘린 `.laz` | `LazrsError` 가 난다 | 잘린 파일이라는 메시지로 거부 |
+| 헤더의 점 수를 줄인 `.laz` | 줄인 수만큼만 돌려주고 오류가 없다 | 찾지 못한다. 한계로 적고 읽은 점 수를 화면에 찍는다 |
+| 축척이 유한한 양수가 아니거나 offset 이 유한하지 않은 헤더 | 좌표가 NaN 이거나 한 값이거나 뒤집힌다 | 거부 |
+| 16 비트 칸의 색 | 0–255 의 값을 16 비트 색으로 보고 줄이면 모두 0 이 된다 | 값을 그대로 8 비트 색으로 쓴다. 255 를 넘는 값이 하나라도 있으면 거부 |
+| GPS 시각 | PLY 의 추가 열은 float32 로 바뀌어 (`minegs/core/pointcloud.py:174-178` **[read]**) 값이 바뀐다 | PLY 에 쓰지 않는다. 시각이 정렬되어 있지 않아도 점의 순서를 바꾸지 않는다 |
+
+* 좌표와 색. 좌표는 파일의 축척을 그대로 곱해 얻는다. PO 가 준 축척 0.0010000000474974513 을 0.001 로 반올림하면 원본의
+  좌표와 비트 단위로 같지 않다. PLY 에는 float64 의 xyz 와 8 비트 색만 담는다.
+* 옮기지 않는 것. 좌표, offset, 경계 값은 화면에도 레코드에도 적지 않는다. LAS 헤더의 system identifier 와 generating
+  software 의 글자도 옮기지 않는다. 기기 일련번호가 들어 있을 수 있기 때문이다 **[inferred]**. 화면에는 점 수, 형식,
+  단위의 근거, 출력 자리만 찍는다. 레코드에는 frozen §6.0 대로 준 경로가 남으므로 (`:1635`), 실데이터의 레코드는 commit
+  하지 않는다.
+* 태그와 정합 (PO 확인 Q70). K2 frame 의 태그 레코드를 만드는 명령은 없고 (`:2156`) **[read]**, 내보내기의 이미지 파일은
+  미리보기 사진 하나뿐이라 태그를 검출할 이미지도 없다. 그래서 `ingest k2 register` 는 사람이 K2 점군에서 찍은 CSV
+  (`--picked`) 만 받고, frozen 명령 줄 (`:2163`) 의 `--tags` 는 두지 않는다. frozen §6.7 (`:1843-1846`) 은 이 CSV 의
+  결속을 어디에 적을지 M2 에 맡겼다. 그 자리는 site.yaml 에서 K2 센서의
+  `artifacts.tags.picked {file, sha256, picked_in_sha256, tool, operator}` 다. E57 쪽의 `datum.e57_tags.picked`
+  (`:1667`) 와 같은 꼴이고, kind `xgrids_k2` 의 센서에만 받는다.
+* TLS_GLOBAL 로 옮긴 점군. frozen §6.11 (`:1936-1944`) 은 변환 행렬만 적는다. 그런데 깊이 감사, M3-b, P10-40 은 모두
+  TLS_GLOBAL 로 옮긴 K2 점군을 읽어야 한다. 그래서 `ingest k2 register` 는 측정한 SE3 를 한 번 적용한 점군
+  `k2_TLS_GLOBAL.ply` (float64) 를 레코드와 함께 내고, 레코드가 그 sha256 과 import 레코드의 sha256 을 적는다.
+* 핀 순서 (`:1725-1736`). 4 단계 뒤에 K2 의 단계가 들어간다. `ingest k2 cloud` 가 만든 세트를 `k2_import` 로 핀하고,
+  사람이 그 점군에서 태그를 찍고, `ingest k2 register` 가 만든 세트를 `k2_registration` 으로 핀한다.
+* 한계.
+  * site.yaml 은 tag36h11 만 받는다 (`minegs/site/load.py:303-308`) **[read]**. 그래서 3차 촬영의 K2 는 가져올 수는
+    있어도 정합과 M3 에는 쓰지 못한다.
+  * Phase 10 밖의 기존 명령은 지금도 SOURCE 점군을 기준으로 받는다. `eval register` (`:780-781`) 는 claim 까지 허용하고,
+    `eval geometry --diagnostic` 은 주의 문구만 적는다 (`minegs/eval/geometry/evaluate.py:203-228`) **[read]**. AD-26 이
+    기존 명령을 더 조이지 않기로 했으므로 (`docs/PHASE10_CONTRACT.md:1397-1398`), 축척을 재지 않은 K2 점군을 거기에 직접
+    넣는 일은 막지 못한다. 그 결과는 Phase 10 의 비교에 들어오지 않는다.
+  * TH20 은 단위가 틀린 파일을 막는 검사이고 정확도 검사가 아니다. 9 % 틀린 K2 나 야드로 쓴 파일 (|s_sim3 − 1| 0.086) 은
+    TH20 을 지난다. 사람이 찍은 자리에 잡음이 있으면 TH14 의 대각 검사가 그런 파일을 거부하기도 하지만 언제나 그렇지는
+    않다. 잡음이 5 mm 인 합성 태그에서 야드 파일의 67 %, 9 % 틀린 파일의 41–48 % 가 TH14 에 걸렸다 **[ran]**
+    (`scale_ways`). 거부되지 않은 파일은 그 값이 레코드에 남을 뿐이다. 0.10 은 옮기지 않는다.
+* 코드 (M2). 새 명령 둘과 레코드 모델 둘, `minegs/site/load.py` 의 판과 핀, `minegs/core/publish.py`, `pyproject.toml`,
+  CI 설치 줄 둘 (`.github/workflows/ci.yml:32`, `:561`) 이다. SE3 정합은 M1a 의 `minegs/site/fit.py` 를 쓴다. CI 설치
+  줄이 바뀌면 Phase 8 의 문장 (`docs/PHASE8_CONTRACT.md:612`) 도 달라지므로, M2 가 Phase 8 §12 에 표시 소절을 넣는다
+  (M1a 의 §12.9 와 같은 꼴). 줄 목록은 §14.1 이다.
+* 테스트. 새 것은 P10-T151–P10-T160 (M2) 와 P10-T165 (M3-a) 다. 시험의 합성 LAS 는 PO 가 준 특징을 모두 갖고, 판독기와
+  시험이 같은 실수를 하지 않도록 laspy 를 쓰지 않는 코드가 만든다. P10-T64–P10-T68 (`:2382-2386`) 은 번호와 내용이
+  그대로다. P10-T63 (`:2381`) 은 첫 경우 "CRS 선형 단위 없는 LAS: exit 2" 를 `--unit` 을 주지 않은 때로 좁혀 읽는다.
+  P10-T64 는 모든 3DGS PLY 의 거부로 통과하므로, 3DGS 로더를 시험한 것으로 세지 않는다. 이름 있는 변경은 아래 **이름
+  있는 테스트 변경** 목록에 있다.
+* 단계. 문장은 이 PR, 코드는 M2 `claude/phase10-m2` 다. M2 의 코드와 합성 시험이 기대는 앞 단계의 코드는 M1a 뿐이라, M2
+  와 M1b 는 나란히 진행할 수 있다 (PO 확인 Q63). 실데이터에서 `ingest k2 register` 를 끝내려면 DatumRecord 가 있어야
+  하고, DatumRecord 에는 M1b 의 입력이 필요하다 (`:220-224`) **[read]**. M2 의 merge 앞에는 AC-19 가 있어야 한다 (PO 답
+  2026-12-26).
+
+**P10-34 의 자리.** PO 문구: "P10-34 의 깊이 감사 (M3-a) 는 M2 다음 첫 작업으로 둔다." 감사의 설계 (§13.7) 와 Q25–Q32 의
+답은 바뀌지 않는다.
+* frozen 줄. 단계 PR 표의 M3-a 행 (`:4572`) 은 선행으로 M1a, M1b, #40 을 적는다. 이 결정으로 M2 가 더해지고, M2 뒤에
+  여는 단계 PR 가운데 M3-a 가 처음이다.
+* 기다리는 것이 하나 더 있다. frozen §1.5 는 M3 앞에 M1b 를 둔다 (`:190`, `:218-219`). M1b 는 E57 경로를 고정하기 전에
+  PO 가 실제 Matterport E57 에 `ingest e57 inventory` 와 `ingest e57 pano-map` 을 돌리기를 기다린다 (AC-9, `:2680-2682`)
+  **[read]**. 그래서 AC-9 가 늦어지면 M2 가 끝나도 M3-a 는 시작하지 못한다.
+* 순서가 앞당겨져도 그대로인 것 (기본값, PO 확인 Q71). M2 가 먼저 오면 현장 감사의 기준으로 Matterport 뿐 아니라 K2
+  점군도 쓸 수 있다 (`:4710-4711`). 그러나 현장 감사 (AC-14 (b)) 는 4차 촬영으로 학습한 metric 모델이 있어야 하므로,
+  깊이 방식을 정하는 시기는 바뀌지 않는다 **[inferred]**. Q26 의 기본값 (a) 를 그대로 둔다.
+* 코드와 테스트. §13.7 과 P10-T130–P10-T136 에 네 가지가 더해진다. 감사가 내는 표면 지표는 M3 표면 편차와 같은 지표라서
+  (`:4715`) 부분별 값도 낸다. 부분을 나누는 함수는 M3-a 가 만들고 M3-b 가 다시 쓴다 (P10-T161–P10-T164). 기준 PLY 를
+  만든 레코드가 있어야 재고 (P10-T165), centerline 투영을 나눠 한다. 이 둘은 "P10-39" 문단의 규칙이다. 감사 레코드에
+  데이터셋의 claim 거부 사유를 옮겨 적는다 (P10-37 ⑯). 기준의 레코드가 있어야 하므로 AC-14 (a) 의 합성 기준도
+  `site reference-cloud` 로 만든다 **[inferred]**.
+* 단계: M3-a `claude/phase10-m3a`.
+
+**P10-40.** PO 문구: "360·영상 데이터셋에 스캐너 점군 깊이 감독을 쓰는 경로. image-only 경로의 거부
+(build_tls_projection) 는 그대로 두고, "스캐너 보조" 로 구분되는 별도 source 로 설계한다. 감독에 쓴 스캔과 평가 기준
+스캔은 달라야 하고, 같으면 거부한다." 설계와 규칙은 모두 §13.11 에 있고, PO 문구가 정하지 않은 세부는 기본값이다 (PO
+확인 Q72–Q79).
+* 뜻. 깊이 감독은 학습 중에 렌더한 깊이를 미리 만든 깊이 표본과 견주는 손실이다. 지금 영상·360 데이터셋에는 SfM 점의
+  깊이 (`sfm_tracks`) 만 붙일 수 있고, 스캐너 점군의 깊이 (`tls_projection`) 는 만들 때와 검증할 때 모두 거부된다
+  (`minegs/train/supervision/build.py:383-387`, `minegs/train/supervision/depth.py:565-571`) **[read]**. 이 결정은 그 두
+  거부를 그대로 두고, 이름이 다른 새 출처 `scanner_assisted` ("스캐너 보조") 를 더한다.
+* frozen 줄. P10-35 의 같은 profile 규칙 (`:4461-4466`) 은 센서 행에 그대로 적용되고, 스캐너 보조 행은 따로 목록을
+  갖는다 (§13.11 의 "비교 표의 자리"). Phase 4 의 AD-3 규칙 7 은 "TLS depth 는 image-only dataset 에 붙일 수 없다" 고
+  넓게 적었다 (`docs/PHASE4_CONTRACT.md:308-309`). 이 결정은 그 문장에 예외를 하나 두는 개정이고, Phase 4 §14.6 이
+  표시한다.
+* 결과로 알아 둘 것. 이 site 에서 감독에 쓸 수 있는 스캔은 K2 점군뿐이다. 평가 기준이 Matterport E57 의 모든 sweep 을
+  합친 점군이기 때문이다 (P10-6, `:4018`; PO 확인 Q86). K2 의 정합에는 tag36h11 이 필요하므로 이 경로에 쓸 자료는 4차
+  촬영부터 생긴다 **[inferred]**. 깊이 감독이 표면 편차를 어떻게 바꾸는지는 아직 재지 않았고, 이 계약은 어떤 결과도
+  예상하지 않는다.
+* 코드와 테스트. 새 모듈과 고치는 자리는 §14.1 에 있다. 새 테스트는 P10-T166–P10-T177 (M3-s), P10-T179–P10-T181 (M3-b),
+  P10-T195 (M4) 다. 지킴: `tests/test_phase4_depth.py:392-401` (기존 거부) 은 고치지 않고 통과해야 한다.
+* 단계. 문장은 이 PR, 코드는 새 단계 PR M3-s `claude/phase10-m3s` 이고 M3-a 뒤, M3-b 앞이다 (기본값, PO 확인 Q79). 비교
+  표의 행은 M3-b 와 M4 가 만든다.
+
+**P10-41.** PO 문구: "M3 표면 편차를 바닥·벽·천장과 어두운 영역으로 나눠 낸다. 전체 값만 내지 않는다." 어두운 영역의
+정의는 PO 가 2026-12-26 에 답했다 (§13.10 의 답 3). 바닥, 벽, 천장의 정의와 그 답이 정하지 않은 세부는 기본값이다 (PO
+확인 Q81, Q82, Q90, Q86).
+* 왜 나누는가. 합성 70 m 갱도 (폭 5 m, 높이 4 m) 에서 바닥만 50 mm 낮춘 표면과 300 mm 낮춘 표면을 재면, 센서에서
+  reference 로 잰 거리의 전체 중앙값은 22.4 mm 와 22.5 mm 로 구별되지 않는다. 바닥만 따로 재면 52.5 mm 와 296.5 mm 다.
+  바닥과 천장이 함께 50 mm 올라간 표면에서는 단면의 부호 있는 평균이 전체로 −6 mm 이고, 바닥은 −62 mm, 천장은 +55 mm 다
+  **[ran]** (`parts_exp3`).
+* frozen 줄. AD-18 의 지표, 공통 영역, 0.5 하한 (`:1239-1246`) 과 TH21–TH23, TH26, TH28 의 값은 그대로다. §6.14 의
+  `sections`·`surface`·`repeat_pairs` (`:2013-2021`), §13.6 의 step 별 값 (`:4467-4468`), §13.7 의 감사 지표
+  (`:4715-4721`) 에 부분별 값이 더해진다. 어두운 영역의 값은 이 지표들에 섞지 않고 따로 낸다. TH28 의 표면 편차는 ED
+  깊이로 만든 표면의 점을 재고, 어두운 영역의 값은 중앙 깊이로 만든 점을 재기 때문이다.
+* 바닥·벽·천장의 정의. 부분의 이름은 reference 점군만 보고 정한다. 센서의 표면으로 정하면 틀린 표면이 자기 부분을 바꿀
+  수 있기 때문이다. 이름은 비교마다 한 번 계산하고, 모든 센서와 두 step 과 두 영역 (공통, 센서 자기 영역) 에 같은 것을
+  쓴다.
+  1. reference 의 정합용 부분표본 (AD-32, `:1472-1477`) 을 0.05 m voxel 로 솎는다. 감사의 기준이 K2 점군일 때처럼 그
+     파일이 없으면 같은 방법 (최대 2,000,000 점, seed 0) 으로 뽑는다. 남은 점마다 0.3 m 안의 이웃으로 평면을 맞춰 법선을
+     얻는다. 이웃이 6 개보다 적은 점은 `unclassified` (미분류) 다.
+  2. 법선과 그 자리 단면 frame 의 위쪽 축 (`minegs/core/centerline.py:79-89`) 사이의 각을 0°–90° 로 잰다. 이 각이 45° 를
+     넘으면 `wall` (벽) 이다.
+  3. 나머지 점은 같은 1 m 구간의 중간 높이보다 낮으면 `floor` (바닥), 높으면 `ceiling` (천장) 이다. 중간 높이는 그 구간
+     점 높이의 5 백분위와 95 백분위의 가운데다.
+  4. reference 의 모든 점은 가장 가까운 솎은 점의 이름을 받는다. reference 에서 센서로 잰 거리는 출발한 reference 점의
+     부분에 넣는다. 센서에서 reference 로 잰 거리는 그 센서 점에서 가장 가까운 reference 점의 부분에 넣는다. 그 거리가
+     TH28 의 1.0 m 를 넘어도 그 점을 버리지 않고 같은 방법으로 부분을 정한다.
+  5. 단면의 각도 칸은 그 칸의 reference 점 절반 넘게 가진 이름을 받고, 그런 이름이 없으면 `unclassified` 다.
+  6. centerline 이 거의 연직인 자리 (`minegs/core/centerline.py:83` 의 0.99 규칙) 는 모두 `unclassified` 다.
+* 정의의 근거. 상자, 아치, 작업대가 있는 아치, 원의 합성 단면에서 이 규칙은 면의 실제 기울기로 정한 이름과 99.1–99.6 %
+  일치했다. 앞의 셋은 centerline 을 바닥 위 0.3 m, 1.5 m, 3.0 m 에 두어도 결과가 같았다 **[ran]** (`parts_exp8`). 45° 는
+  벽과 바닥 사이를 똑같이 가르는 값으로 고른 계약 상수다. 0.05 m, 0.3 m, 이웃 6 개, 5·95 백분위는 처리 상수다 (TH29 의 q
+  와 같은 분류, `:1463-1465`). 모두 합격선이 아니고 TH 행이 아니다. site.yaml 이나 CLI 로 바꿀 수 없고, 4차 촬영 전에
+  고정하며, 레코드와 출력 id 의 매개변수에 들어간다.
+* 정의의 한계. 부분은 면의 방향이지 물건의 이름이 아니다. 장비와 작업대의 윗면은 바닥으로, 옆면은 벽으로 센다. 아치
+  천장은 45° 보다 가파른 아랫부분이 벽으로 센다: 합성 아치를 50 mm 올리면 천장은 52.6 mm, 벽은 45.4 mm 로 나온다
+  **[ran]** (`parts_exp3`). 바닥을 300 mm 높게 만든 표면에서는 바닥 점의 12 % 가 벽 쪽으로 센다 **[ran]**
+  (`parts_exp3`). reference 에서 센서로 잰 거리 (completeness) 는 reference 점에서 출발하므로 이렇게 섞이지 않는다.
+  그래서 두 방향을 모두 낸다.
+* 어두운 영역의 정의 (PO 답 2026-12-26). PO 문구: "실험의 정의를 쓴다. 구간을 적는 방식은 쓰지 않는다. 조명이 카메라와
+  함께 움직여 같은 벽이 장면에 따라 어둡기도 밝기도 하다". 그래서 갱도의 어느 구간이 아니라 장면마다 어두운 화소를
+  정한다. 장면은 기준 촬영의 사진 한 장이다. 아래 순서로 계산한다. 따옴표 안이 PO 문구이고, 나머지 세부는 기본값이다 (PO
+  확인 Q90, Q86).
+  1. 장면. "기준 촬영" 은 평가 기준 점군이 나온 촬영, 곧 `datum.e57_dataset` 의 Matterport E57 사진으로 읽는다. "기준
+     스캔" 은 그 점군이고 아래에서 reference 라고 적는다. 학습용과 시험용 사진을 모두 쓴다. "밝기를 처리하지 않은 원본
+     사진" 은 E57 에서 꺼낸 파일의 바이트 그대로이고 (`minegs/ingest/e57/extract.py:98-103` **[read]**), 파일에 저장된
+     화소 배열을 그대로 읽는다.
+  2. 크기. "기준 크기는 640x640, f 320 이다. 다른 크기는 이 크기로 맞춘 뒤 계산한다." 새 크기는 가로가 원래의 320/fx 배,
+     세로가 320/fy 배에 가장 가까운 정수다. K 는 새 크기와 원래 크기의 비로 바꾼다. 화각이 90° 인 정사각형 사진은 언제나
+     640×640 이 되고, 화각이 다른 사진도 f 가 320 이라 화소 하나가 보는 각이 같다. 새 화소의 값은 그 화소가 덮는 원래
+     화소들의 평균이다. 덮은 넓이를 무게로 쓰고 반올림하지 않는다.
+  3. 어두움. 크기를 맞춘 사진에서 "Y = 0.299R + 0.587G + 0.114B (8비트 값 그대로) 의 9x9 평균 < 40" 인 화소다. 색 공간을
+     바꾸거나 감마를 풀지 않는다. 9×9 평균을 원래 크기에서 내거나 40 과 먼저 견주면 다른 영역이 된다: 4096 px 합성
+     사진에서 겹침 비율 (교집합/합집합) 이 0.60 과 0.84 였다 **[ran]** (`dark_resize`).
+  4. 쓰는 화소. "사용 마스크를 11x11 로 깎은 안쪽" 이다. 사용 마스크는 그 데이터셋의
+     `masks/<확장자까지 쓴 이미지 이름>.png` 이고 (0 은 쓰지 않는 화소), 없으면 사진 전체다. 사용 마스크의 크기도 같게
+     맞추고, 쓰지 않는 화소를 조금이라도 덮는 새 화소는 쓰지 않는다. 사진의 바깥도 쓰지 않는 곳이다. 그래서 가장자리에서
+     5 화소가 빠지고, 4 화소까지만 보는 9×9 평균에는 쓰지 않는 화소가 섞이지 않는다.
+  5. 깊이. "기준 스캔까지 깊이 10 m 안" 의 깊이는 카메라 앞 방향으로 잰 거리다. reference 의 모든 점을 2 에서 정한
+     크기와 K 로 투영하고, 그 크기의 4×4 화소 칸마다 가장 가까운 점의 깊이를 남긴다. 그 깊이가 둘레 3×3 칸의 가장 작은
+     깊이보다 15 % 넘게 크면 앞면의 틈으로 보인 뒷면이므로 그 칸을 버린다. 0.1 m 보다 가까운 점은 쓰지 않는다. 이 가림
+     규칙만 `build_tls_projection` 과 같고 (`minegs/train/supervision/build.py:361-364`, `:439-455` **[read]**), 그
+     함수의 hold-out 제외와 표본 상한은 쓰지 않는다. 한 칸의 화소는 모두 그 칸의 깊이를 갖는다. 깊이가 없는 칸은 10 m
+     안인지 알 수 없으므로 뺀다. 4 와 5 를 모두 지난 화소 가운데 3 에 드는 것이 어두운 화소이고, 나머지가 어둡지 않은
+     화소다.
+  6. 모델의 점. "중앙 깊이로 만든 점" 이다. run 의 step 마다 §13.7 의 중앙 깊이를 그 장면의 자세와 2 의 K 로 렌더하고,
+     화소의 중심에서 TLS_GLOBAL 의 점으로 되돌린다 (`minegs/eval/surface/depth.py:41-57` 의 규약 **[read]**). 중앙
+     깊이가 없는 화소 (누적 불투명도 0.5 미만) 에는 값이 없다.
+  7. 오차. 그 점에서 "기준 스캔까지의 거리 (10 cm 안이면 면까지의 거리)" 다. 먼저 reference 의 모든 점 가운데 가장
+     가까운 점까지의 거리를 잰다. 0.10 m 를 넘으면 그 거리가 오차이고 상한은 없다. 0.10 m 이하면 면까지의 거리가 오차다.
+     면은 reference 의 점들에 맞춘 평면이다. 모든 점을 0.05 m voxel 로 솎아 voxel 마다 파일에서 가장 먼저 나온 점을
+     남기고 (`minegs/core/pointcloud.py:143-149` **[read]**), 남은 점마다 그 둘레 0.10 m 안의 reference 점 모두에 평면을
+     맞춘다. 평면은 점에서 수직으로 잰 거리의 제곱합이 가장 작은 것이다. 화소의 점에서 가장 가까운 reference 점을 찾고,
+     거기서 가장 가까운 솎은 점의 평면을 쓴다. 0.10 m 안에 점이 6 개보다 적으면 평면이 없고, 오차는 점까지의 거리다.
+  8. 집계. "장면별 중앙값을 평균한다. 장면에 표본 50개 미만이면 뺀다." 표본은 어두운 화소 가운데 값이 있는 화소다.
+     화소를 건너뛰지 않고 모두 센다. 평균은 장면마다 무게가 같은 산술 평균이다.
+  9. "덮은 비율을 함께 낸다." 어두운 화소 가운데 값이 있는 화소의 비율이고, 뺀 장면까지 모든 장면을 합쳐 낸다.
+  10. 8 과 9 를 같은 장면의 어둡지 않은 화소에도 따로 한다. 어두운 쪽의 값만으로는 그 크기가 어두움 때문인지 견줄 데가
+      없기 때문이다.
+* 면을 이렇게 정한 이유. 가장 가까운 점 하나를 지나는 평면을 쓰면 오차가 작게 읽힌다. 조밀하고 잡음이 있는 점군에서 가장
+  가까운 점은 잡음이 모델 쪽으로 튄 점이기 때문이다. 1 m² 에 20,000 점인 합성 점군에서 아는 오차 30 mm 가 점 잡음 5 mm
+  와 10 mm 일 때 21.3 mm 와 12.3 mm 로 읽혔고, 위의 평면으로는 30.0 mm 와 29.9 mm 였다. 정합용 부분표본 (AD-32) 에
+  평면을 맞추지도 않는다. 그 점 수는 2,000,000 개로 정해져 있어 현장이 길수록 성기고, 같은 오차가 현장 길이에 따라
+  다르게 읽히기 때문이다. 둘레 18 m 인 갱도의 밀도를 흉내 내면 30 mm 가 길이 70 m 에서는 30.0 mm, 600 m 에서는 26.7 mm
+  로 읽혔다 **[ran]** (`dark_plane`).
+* 마스크는 하나다. PO 문구: "마스크는 기준 촬영의 원본 사진으로 한 번 만들고, 비교하는 모든 모델에 같은 것을 쓴다.
+  센서마다 자기 사진으로 만들지 않는다 (자동 노출이 다르다)." 합성에서 기준 사진의 어두운 곳에 60 mm, 나머지에 15 mm 의
+  오차를 준 모델은 기준 마스크로 60.0 mm 로 읽힌다. 센서의 사진으로 마스크를 만들면 노출이 한 단계 어두운 사진에서는
+  29.4 mm, 고정 투광등만 쓴 사진에서는 40.2 mm 로 읽혔다 **[ran]** (`dark_exposure`).
+  * 새 명령 `minegs site dark-masks DATASET_DIR --reference REF_DIR --out-root DIR` (CPU) 가 `dark_<id>/` 에 장면마다
+    PNG 하나 (0 은 영역 밖, 128 은 어둡지 않음, 255 는 어두움) 와 `dark_masks.json` 을 쓴다. site.yaml 과 모델은 읽지
+    않는다. Phase 9 §15.1 의 런처 허용 목록에는 넣지 않는다. 화면에 장면 수, 어두운 화소의 비율, 어두운 화소가 50 개
+    이상인 장면 수를 찍는다.
+  * site.yaml 의 선택 key `dark_masks: {path, record_sha256}` 로 핀한다. 핀 순서 (`:1725-1736`) 에서 2 단계 뒤면 언제든
+    된다. DatumRecord 는 이것에 묶이지 않으므로 앞 레코드가 무효가 되지 않는다.
+  * 거부 (exit 2): DATASET_DIR 이 0C `e57_pinhole` 데이터셋이 아님, REF_DIR 의 레코드가 검증되지 않거나 다른 데이터셋의
+    것임, 사진의 sha256 이 그 데이터셋 manifest 의 `source_assets` 에 없음, 8 비트 RGB 나 회색이 아닌 사진, PINHOLE 과
+    SIMPLE_PINHOLE 밖의 카메라 모델, 사진이나 사용 마스크의 크기가 카메라와 다름, out 이 이미 있음.
+* 장면의 깊이. `site surfaces` (`:4477-4478`) 가 두 step 의 표면을 만들 때 같은 checkpoint 로 모든 장면의 중앙 깊이도
+  렌더한다. 렌더러는 M3-a 의 것이다. 장면의 자세는 float64 로 TLS_GLOBAL 을 거쳐 그 run 의 LOCAL_METRIC 으로 옮긴다. 그
+  사진들로 학습한 run 에는 아래처럼 값을 내지 않으므로 렌더하지도 않는다. 결과는 표면 디렉터리의 `scene_depth/` 에 두고
+  `surface.json` 의 선택 필드 `scene_depth` 가 sha256 으로 묶는다. 장면은 학습에 쓴 화면이 아니므로 깊이가 하나도 없는
+  장면도 거부하지 않고 덮지 않은 화소로 센다. 이 렌더러의 이름은 `known_renderer_names` 밖이라 이 깊이가 표면이 될 수
+  없다 (P10-T134). 어두운 영역이 중앙 깊이를 쓰는 것은 P10-34 의 깊이 방식을 정한 것이 아니다.
+* 값이 있는 행. minegs 로 학습한 센서 행과 스캐너 보조 행이고, 두 step 을 모두 낸다. 공통 영역 (TH23) 으로 자르지
+  않는다. PO 문구가 영역을 장면과 화소로 정했기 때문이다. 아래에서는 값이 null 이고 사유를 적는다.
+
+| 사유 | 언제 |
+|---|---|
+| `dark_masks_not_pinned` | site.yaml 에 `dark_masks` 핀이 없음. md 에 "어두운 영역: 마스크 없음 (site dark-masks 를 먼저 돌린다)" 이라는 줄이 나온다 |
+| `no_trained_model` | K2 점군의 행. 중앙 깊이를 낼 모델이 없다 |
+| `trained_on_reference_capture` | 마스크를 만든 데이터셋으로 학습한 run (Matterport 의 모델). 행의 이름이 아니라 run 의 데이터셋으로 판정한다 |
+| `too_few_pixels` | 어두운 (또는 어둡지 않은) 화소가 50 개 이상인 장면이 하나도 없음. 모든 행에 같다. 사진의 노출이 이미 고르게 맞춰져 있으면 이렇게 될 수 있다. 이때도 40 을 옮기지 않는다 |
+| `too_few_samples` | 그런 장면은 있으나, 이 모델의 값이 50 개 이상인 장면이 없음 |
+
+* Matterport 모델에 값을 내지 않는 이유. 그 모델은 바로 이 사진들로 학습했고 초기 점도 평가 기준과 같은 스캔에서 왔다
+  (`minegs/dataset/materialize.py:756-762` **[read]**). 그래서 작은 오차가 잘 복원한 결과인지 기준을 물려받은 결과인지
+  가릴 수 없다. frozen §8.6 도 reference 행의 단면과 표면을 재지 않는다 (`docs/PHASE10_CONTRACT.md:2273`).
+* 결속 (`eval compare-sensors`, exit 2): 마스크의 데이터셋이나 reference 가 `datum` 의 것과 다름, 마스크를 만든 뒤 그
+  데이터셋의 사용 마스크가 바뀜 (`scenes[].usage_mask_sha256` 이 지금의 `masks/` 파일과 다르거나 한쪽에만 있음), 장면
+  깊이의 카메라가 마스크의 장면과 다름, 마스크를 핀했는데 값을 내야 하는 행에 장면 깊이가 없음, 행마다 중앙 깊이
+  렌더러의 이름이나 판이 다름.
+* 값 옆에 언제나 적는 것. 쓴 장면 수, 화소가 모자라 뺀 장면 수, 모델에 깊이가 모자라 뺀 장면 수, 덮은 비율이다. 덮은
+  비율만으로는 빠진 장면이 보이지 않는다. 합성에서 네 장면의 중앙값이 10, 12, 15, 100 mm 인 모델의 값은 34.3 mm 인데,
+  화소가 적은 마지막 장면에 깊이가 없으면 12.3 mm 로 읽히고 덮은 비율은 0.993 이었다 **[ran]** (`dark_sampling`).
+  신뢰구간은 내지 않는다. 한 자리에서 찍은 여섯 장이 서로 따로 얻은 표본이 아니기 때문이다.
+* 읽는 법과 한계. md 의 어두운 영역 표 아래에 고정 문장 셋을 언제나 적는다: "기준 촬영의 사진이 어두운 곳이다. 그 행의
+  센서 사진이 어두운 곳이 아니다.", "이 값은 표면 편차와 다른 점, 다른 거리, 다른 집계로 냈다. 두 값을 견주지 않는다.",
+  "40, 9×9, 10 m 는 2026-12-21 자료로 한 실험의 값이다. 그 자료에 적용한 결과는 탐색이다."
+  * 등이 카메라와 함께 움직이면 어두운 화소는 먼 화소이기도 하다. 합성 장면에서 깊이의 중앙값이 어두운 화소는 4.4 m,
+    어둡지 않은 화소는 2.5 m 였다 **[ran]** (`dark_exposure`). 그래서 두 값의 차이가 어두움 때문이라고 읽지 않는다.
+  * 10 cm 에서 거리의 정의가 바뀌므로 그 근처의 값에는 턱이 있다. 점 잡음 2 mm 에서는 2 mm 쯤, 10 mm 에서는 20 mm
+    쯤이었다. 0.4 m 마다 굽이치는 30 mm 요철에서는 오차가 없어도 4 mm 쯤으로 읽혔다 **[ran]** (`dark_plane`).
+  * E57 에 이런 사진이 없으면 `e57_pinhole` 데이터셋도 DatumRecord 도 만들 수 없어 (`minegs/site/consume.py:124-128`
+    **[read]**) 비교 표 자체가 없다. 사진이 있는지는 AC-9 에서 안다.
+  * E57 을 만든 쪽이 사진의 밝기를 이미 바꿨는지 minegs 는 알 수 없다. E57 안에 따로 든 사진 마스크도 읽지 않는다.
+* 고정과 탐색. PO 문구: "40, 9x9, 10 m 는 이번 계약에서 고정한다. 12-21 자료로 만든 실험의 값이므로 12-21 자료에 적용한
+  결과는 탐색으로만 적는다." 그래서 이 수와 위의 다른 상수에는 CLI 와 site.yaml 의 옵션이 없고, 4차 촬영의 자료를 본
+  뒤에도 바꾸지 않는다. 12-21 자료 (3차 촬영) 의 태그는 tagStandard41h12 라 DatumRecord 와 비교 표를 만들 수 없다. 그
+  자료로 minegs 가 낼 수 있는 것은 마스크와 어두운 화소의 비율까지이고, 어느 문서에서나 "탐색 (12-21 자료)" 이라는 제목
+  아래에만 적는다.
+* 값을 내는 규칙. md, csv, console 은 바닥, 벽, 천장, 미분류, 전체를 언제나 이 순서로 함께 내고, 바로 뒤에 어두운 영역의
+  표를 낸다. 어두운 영역의 값이 없으면 사유를 적은 줄이 그 자리에 나온다. 전체 값만 있는 표나 줄은 없다. json 에서도
+  부분별 값과 `dark_region` 이 필수 항목이라, 그것이 없는 레코드는 검증을 통과하지 못한다. 표면 거리와 단면의 dr 을 모두
+  부분별로 낸다. 면적 오차는 닫힌 단면 전체의 양이라 나누지 않고, 전체 값이라고 적는다. status 가 undecidable 이면
+  부분별 값과 어두운 영역의 값도 `diagnostic` 아래에 둔다 (`:2029`).
+* 점이 적은 부분. 부분의 점이 20 개 (TH22 의 수) 보다 적으면 값은 0 이 아니라 null 이고, 사유와 점 수를 적는다. 부분마다
+  reference 의 점 간격 중앙값도 적는다. 거리가 점과 점 사이의 거리라서, 오차가 전혀 없어도 점이 성기면 중앙값이 커지기
+  때문이다: 1 m² 에 1,587 점이면 11.8 mm, 400 점이면 23.3 mm 다 **[ran]** (`parts_exp4`). 단면에는 부분마다 관측한 각도
+  칸의 비율을 적는다. 유효한 단면도 180 칸 가운데 18 칸까지 비어 있을 수 있고 (TH22), 그 칸이 모두 바닥일 수 있다.
+* 레코드의 블록. SensorComparisonRecord 와 DepthAuditRecord 의 부분별 값은 아래의 같은 꼴이다. 어두운 영역의 필드
+  (`dark_region`, `dark_masks`, `scene_depth`, DarkMaskRecord) 는 **레코드 버전** 표 아래의 필드 목록에 있다.
+
+  ```text
+  surface_parts       비교나 감사 하나에 한 번 (by_step 과 per_mode 의 밖)
+    definition        {source_sha256, voxel_m, normal_radius_m, min_neighbours, boundary_deg, up, side}
+    reference         floor, wall, ceiling, unclassified 마다 {share, n_points, spacing_p50_m}
+
+  parts               floor, wall, ceiling, unclassified 마다
+    surface 에서      {accuracy, completeness, n_points {accuracy, completeness}, ci}
+    sections 에서     {median_abs_dr_m, p95_abs_dr_m, mean_signed_dr_m, n_stations, n_bins,
+                       bins_observed_fraction, ci}
+  ```
+
+  * `parts` 는 표면과 단면의 영역 (`common`, `own_domain`) 마다 전체 값 옆에 있다. 단면의 `per_station[]` 과
+    `repeat_pairs[]` 의 `metrics`, `sections_between` 에도 있다. 감사에서는 깊이 방식 (`per_mode`) 마다 있다.
+  * `share` 는 솎은 점 가운데 그 부분의 비율이다. `parts` 의 `n_points` 는 그 방향의 통계에 들어간 점의 수이고,
+    `reference` 의 `n_points` 는 그 부분에 든 reference 점의 수다.
+  * `parts` 는 위에 적은 자리에서 빠질 수 없다. 값을 낼 수 없으면 null 이고 사유를 적는다. 사유는 `no_reference_points`,
+    `no_sensor_points`, `too_few_points` (1–19 점), `centerline_vertical` 이다. 구간 (`ci`) 만 낼 수 없으면
+    `fewer_stations_than_block` 이다 (station 이 TH26 의 블록 5 보다 적음).
+* 부호와 크기. dr 은 바깥쪽이 + 이므로 바닥의 + 는 바닥이 너무 낮다는 뜻이고 천장의 + 는 너무 높다는 뜻이다. dr 은
+  centerline 에서 잰 반경의 차라서 바닥을 50 mm 내리면 평균 61 mm 로 읽힌다 **[ran]** (`parts_exp3`). md 의 머리에 두
+  가지를 적는다.
+* G1-M3 의 S_noise (`:2538-2539`). 센서와 reference 의 점을 따로 뽑으면 TH28 의 점 수 한도에서 점 간격이 값에 섞여,
+  요구한 6.7 ± 1.0 mm 대신 15.4 mm 가 나온다. 점 수를 한도 안에 두고 reference 의 점 자체에 잡음을 더한 표면이면 6.75 mm
+  다 **[ran]** (`parts_exp4`, `s_noise`). frozen 값은 둘 다 그대로 두고 M3-b 가 조건을 지키는 장면을 고른다.
+* 코드. M3-a 가 부분 이름과 부분별 통계의 순수 함수를 만들고 깊이 감사가 그것을 쓴다. M3-b 가 `eval compare-sensors`
+  에서 다시 쓴다. `compare_clouds` 는 가장 가까운 점의 번호를 돌려주지 않으므로
+  (`minegs/eval/geometry/metrics.py:36-42`, `:82-112`) **[read]**, 그것을 고치지 않고 같은 seed 로 같은 부분표본을 뽑는
+  함수를 새로 둔다. 전체 값은 `compare_clouds` 의 값과 정확히 같아야 한다. `eval geometry` 와 GeometryReport 는 바뀌지
+  않는다. 마스크와 어두운 영역의 값은 M3-b 가 CPU 코드로 만든다.
+* 깊이 감사의 어두운 영역. `eval depth-audit` 는 site.yaml 을 읽지 않고 (`:4724`) 그 run 의 학습 화면만 렌더하므로
+  어두운 영역의 값을 내지 않는다. 레코드의 `dark_region` 은 null 이고 사유는 `site_yaml_not_read` 이며, 화면에도 "어두운
+  영역: 감사는 site.yaml 을 읽지 않음" 이라는 줄이 나온다.
+* 테스트. 새 것은 P10-T161–P10-T164 (M3-a), P10-T182–P10-T193 (M3-b), P10-T196 (공통) 이다. 어두운 영역의 시험은
+  P10-T187 과 P10-T189–P10-T193 이다. P10-T187 과 P10-T189–P10-T192 의 값과 변이는 합성 장면에서 확인했다 **[ran]**
+  (`dark_tests`, `dark_plane`). M3-a 의 합성기나 M3-b 의 명령이 있어야 하는 셋은 돌려 보지 않았다: P10-T189 의 PNG 를
+  다시 만드는 비교, P10-T191 의 부유물과 ED 의 경우, P10-T193.
+* 단계. 문장은 이 PR, 부분의 함수와 감사와 중앙 깊이 렌더러는 M3-a, `site dark-masks` 와 장면 깊이와 비교 표는 M3-b 다.
+  site.yaml 의 key `dark_masks` 의 구조는 M2 (SiteRecord 1.1) 가 넣는다. M3-b 전에는 이 핀을 검증할 코드가 없으므로
+  거부한다.
+
+**P10-42.** PO 문구: "사진 밝기 전처리는 보류한다. 조명 맞춤 실험이 끝난 뒤 정한다."
+* 뜻 (기본값, PO 확인 Q83). 여기서 사진 밝기 전처리는 원본 파일의 화소를 SfM, 태그 검출, 학습, 깊이 감독이 읽기 전에
+  밝기, 대비, 감마, 색을 바꾸는 일이다. PO 가 이 결정을 다시 열 때까지 어느 단계 PR 도 그런 코드나 옵션을 더하지 않는다.
+  기본이 꺼짐인 옵션도 더하지 않는다. 모든 센서, 측정 경로와 시각용 경로에 같다.
+* 지금의 코드. minegs 에는 사진의 밝기를 일부러 바꾸는 단계가 없다.
+  `grep -rnE 'equalizeHist|createCLAHE|autocontrast|ImageEnhance|ImageOps|match_histograms' minegs` 는 비어 있고
+  **[ran]**, 두 밝기로 된 합성 사진은 360 crop 과 절반 축소를 지난 뒤에도 회색 값 1 안에서 그대로였다 **[ran]**
+  (`parts_exp9`).
+* 바뀌지 않는 것. P10-41 의 마스크를 만들려고 밝기를 재는 일은 전처리가 아니다. 학습, SfM, 태그 검출이 읽는 사진을
+  바꾸지 않기 때문이다. 렌더한 뒤 지표만 보정하는 `*_cc` (P10-7, `:4019`), 검사 사진의 색 공간 변환 (P10-24, `:4044`),
+  촬영 때 노출을 고정하는 지침 (AC-7, `:2674`), 학습 중에 이미지마다 색을 맞추는 모형
+  (`docs/PHASE4_CONTRACT.md:377-382`) 은 전처리가 아니고 그대로다. "지하 조명 변동은 백엔드 capability 로 처리"
+  (`docs/ARCHITECTURE.md:266`) 라는 문장도 그대로다.
+* 다시 여는 방법. PO 가 실험이 끝났다고 말하고 새 계약 개정이 있어야 한다. 그 개정이 대상 센서, 방법과 고정 값, 기록할
+  자리를 적는다. PO 의 실험은 K2 사진을 썼는데 minegs 는 K2 사진으로 학습하지 않으므로 (P10-9 (c), `:4021`), 어느 센서에
+  적용할지도 그때 정한다.
+* 알 수 없는 것. minegs 밖에서 밝기를 바꾼 사진은 minegs 가 알아볼 수 없다. 기록하는 sha256 은 받은 파일의 것이기
+  때문이다.
+* frozen 줄, 코드, 테스트, 단계: 없다. 기록만 하는 결정이다.
+
+**추가 negative test (planned).** 표는 계획이고 각 단계 PR 이 쓴다. Phase 10 의 번호는 §13.6 의 P10-T147 (`:4523`) 을,
+Phase 3 은 T55 를, Phase 9 는 V-T75 를 잇는다. 번호는 단계 순서 (V1 후속 2, P10-37 의 단계 PR, M2, M3-a, M3-s, M3-b, M4,
+공통) 로 매겼다. §9 머리의 규칙 (`:2309-2315`) 이 그대로 적용된다: 기대 종료 코드를 단언하고, traceback 이 없어야 하고,
+"규칙을 끄면" 의 변이에서 실패해야 한다. Phase 3 과 Phase 9 의 테스트는 id 앞에 계약 이름을 적는다.
+
+| id | 단계 | 결정 | 테스트 | 규칙을 끄면 |
+|---|---|---|---|---|
+| Phase 3 T56 | V1 후속 2 | P10-36 ② | global 경로의 명령 목록: rig 설정이 있으면 `COLMAPGlobal.commands` 가 ② 의 아홉 명령을 그 순서와 옵션으로 내고, 5 번에 필수 인자 `--database_path` 가 있다. rig 설정이 없으면 지금의 목록과 같다 | 6 번 `bundle_adjuster` 를 빼면 실패 (⑪ 대로 ⑥ 의 검사는 이 변이를 잡지 못한다). 5 번 `rig_configurator` 나 그 `--database_path` 를 빼거나, rig 설정이 없는 입력에도 5 번을 더하면 실패 |
+| Phase 3 T57 | V1 후속 2 | P10-36 ⑤ | incremental 경로: rig 설정이 있을 때만 `mapper` 에 `--Mapper.ba_refine_sensor_from_rig 0` 이 있고, 진단 명령 둘이 끝에 붙는다 | 옵션을 빼면 실패 |
+| Phase 3 T58 | V1 후속 2 | P10-36 ③·⑩ | `--BundleAdjustment.refine_*` 의 K 옵션 셋은 6 번에서 `fix_intrinsics` 일 때만, 8 번에서는 언제나 0 이다 | 6 번에서 빼면 마지막 BA 가 K 를 바꾸고 (TH7), 8 번에서 빼면 진단이 관계와 K 를 섞는다. 둘 다 실패 |
+| Phase 3 T59 | V1 후속 2 | P10-36 ⑥–⑧ | 검사 함수 (순수 함수): 설정값대로 만든 모델은 17 자리 텍스트를 거쳐도 두 허용치 아래다. crop 하나를 1e-5° 돌리거나 중심을 간격의 1e-5 배 옮기면 위다. pitch 가 두 줄인 ring, 첫 crop 이 등록되지 않은 파노라마, 상대 위치가 0 이 아닌 설정값에서도 맞다 | 설정값을 자기 자신과 비교하거나, 중심을 보지 않거나, pitch 를 무시하거나, 기준 crop 을 첫 등록 crop 이 아니라 첫 crop 으로 두면 실패 |
+| Phase 3 T60 | V1 후속 2 | P10-36 ④·⑦·⑨ | 실제 실행이라고 보고하는 backend (테스트가 `get_sfm_backend` 를 바꿔 넣음) 가 낸 모델: crop 하나를 0.1° 돌린 것, 중심 하나를 옮긴 것, 등록 파노라마가 하나뿐인 것, global 실행이 `mapper/1` 을 함께 남긴 것, incremental 실행이 binary 만 든 `sparse/1` 을 함께 남긴 것 (뒤의 둘은 `--component 0` 을 주어도). 각각 exit 2 이고 `sfm.json` 이 없으며, 앞 둘의 메시지에 두 최댓값, crop 이름, 허용치가 있다 | 검사를 빼면 exit 0. 허용치를 TH10 의 0.5° 로 두면 0.1° 가 exit 0. `mapper/` 를 보지 않거나 TXT 파일이 있는 디렉터리만 세면 뒤의 둘이 exit 0 |
+| Phase 3 T61 | V1 후속 2 | P10-36 ⑨ | 대체 실행 (`executor=`) 이 낸, crop 하나를 0.1° 돌린 모델: 레코드를 쓰고 verdict 는 `not_judged`, 잰 회전은 0.1°, `free_ba` 는 null 이다. 등록 파노라마가 하나뿐인 대체 모델도 레코드를 쓰고, `max_translation_over_step` 은 null 이며 사유는 `fewer_than_two_registered_parents` 다 | 대체 실행도 거부하면 실패 (P10-T125 의 0.45° 도 실패한다). 잴 수 있는 값을 null 로 두거나, 잴 수 없는 값을 사유 없이 두어도 실패 |
+| Phase 3 T62 | V1 후속 2 | P10-36 ⑭ | SfmRecord 1.0 파일이 1.1 로 읽히고 `rig_relation` 은 null 이다. video 와 image_set 의 새 레코드도 null 이고 `options` 에 `rig_relation` 키가 없다 | migration 을 빼면 1.0 파일을 읽지 못해 실패. 모든 kind 에 키를 쓰면 실패 |
+| Phase 3 T63 | V1 후속 2 | P10-36 코드 | `ingest video sfm --dry-run` 이 360 frame set 에서 찍는 명령이 실행 때의 목록과 같고 OUT 을 만들지 않는다 | rig 설정을 채우지 않으면 rig 명령이 빠져 실패 (지금의 동작) |
+| P10-T148 | V1 후속 2 | P10-36 ⑬ | `tags triangulate --sfm`: `real_sfm_execution: true` 인 360 SfM 의 `rig_relation` 이 null 이거나 `not_judged` 면 exit 2, 태그 레코드 없음, 메시지가 `ingest video sfm` 을 짚음. 그 앞에 TH7–TH10 의 한 줄이 나온다. 대체 실행은 지금처럼 exit 0 | 거부를 빼면 exit 0. 거부를 그 한 줄보다 앞에 두면 한 줄이 없어 실패 |
+| Phase 9 V-T76 | V1 후속 2 | P10-36 ⑭ | `visual run` 재개: `options.rig_relation` 이 없는 video360 SfM 은 "differs" (exit 2, 바이트 그대로), 새로 만든 것은 건너뜀. 그 키가 없는 video·image_set SfM 도 건너뜀 | 비교를 빼면 옛 video360 이 건너뛰어짐. 모든 kind 에 비교하면 video·image_set 이 "differs". 둘 다 실패 |
+| G1-M1a-360-real (번호 그대로, 단언 추가) | V1 후속 2 | P10-36 ②·⑥·⑩ | 실제 COLMAP 4.0.4: `rig_relation.verdict` 가 `unchanged`, `commands` 에서 `global_mapper` 뒤에 `rig_configurator` 와 `bundle_adjuster` 가 있음, `free_ba` 의 두 값이 기록됨 (판정하지 않음). 기존 단언은 그대로다 | 5 번을 빼면 verdict 가 나오지 않아 실패. 옵션을 무시하는 COLMAP 판에서도 실패 |
+| Phase 3 T64 | V1 후속 2 | P10-38 ② | `tests/test_phase3_focal_diagnostic.py`: 테스트가 만든 MOV 와 EXIF 사진으로 status 넷 (`compared`, `no_35mm_value`, `synthetic_crop_K`, `mixed_35mm`). 비율이 1 에서 크게 벗어나도 exit code 와 거부가 달라지지 않는다 | 비율을 거부로 쓰면 실패. 값이 섞인 폴더를 `compared` 로 적으면 실패 |
+| Phase 3 T65 | V1 후속 2 | P10-38 ② | FrameSetRecord 1.2: 35 mm key 가 있는 합성 MOV 의 frame set 은 `camera_metadata` 에 값과 key 를 갖고, key 가 없는 영상과 사진 폴더는 null 이다. 1.0 과 1.1 의 frame set 이 그대로 읽힌다 | key 를 읽지 않거나 migration 을 빼면 실패 |
+| Phase 3 T66 | P10-37 의 단계 PR | P10-37 ②·③·④ | `--kind dual_fisheye`: 테스트가 만든 MP4 의 Image Type 2 는 받음. 1, 3, 4, 5, 6, 문서에 없는 값, stitched XML, 읽을 수 없는 RMKN, 증거 없음, MP4 가 아닌 파일, 영상 스트림 둘, 디렉터리, `--lens-calibration` 없음: 각각 exit 2, 아무것도 쓰지 않음, `--overwrite` 도 옛 frame set 을 지우지 않음 | 증거 없는 파일이나 3 을 받거나, 보정 파일 없이 진행하면 exit 0 |
+| Phase 3 T67 | P10-37 의 단계 PR | P10-37 ④·⑤ | 보정 파일의 ⑤ 거부를 하나씩 (`front` 없음, 왼쪽 절반에 있는 `front`, `rotation_ccw_deg` 가 270 인 `front`, `rear` 만 있고 `rear_from_front` 없음과 그 반대, 겹친 자리, 프레임 밖, 화상 밖의 중심, 1920 × 960 영상에 3840 × 1920 의 파일, 최대 각 90°, 늘어나지 않는 곡선, 0 인 이동, 길이가 1.001 인 quaternion, 45° 의 `rotation_ccw_deg`, 없거나 낯선 `method`·`pixel_center`, 다른 카메라 모델, 낯선 key): 각각 exit 2. `--scale-width` 를 주면 줄인 크기가 보정 파일과 맞아도 exit 2. 앞 렌즈만 있는 파일과, quaternion 을 소수 다섯 자리로 적은 파일은 받음. 받은 파일은 복사본과 sha256 이 frame set 에 남음 | 거부 하나를 빼면 그 경우가 exit 0. 줄인 프레임의 크기와 견주면 `--scale-width` 의 경우가 exit 0 |
+| Phase 3 T68 | P10-37 의 단계 PR | P10-37 ⑥ | 모든 이미지에 마스크가 있고, 0 인 화소는 테스트가 따로 계산한 "각이 최대 각을 넘음" 과 같다. `--lens-mask` 의 PNG 를 주면 두 마스크가 모두 쓰라고 한 화소만 남고, 다른 렌즈의 마스크는 바뀌지 않는다. 한쪽에만 구멍이 있는 PNG 가 돌린 화상의 같은 자리를 가린다. 크기가 다르거나, 값 128 이 있거나, 없는 렌즈의 마스크이거나, 남는 화소가 없으면 exit 2. 렌즈마다 남은 비율이 레코드와 화면에 있다. 마스크 하나를 지우면 `check_frameset` 이 거부한다 | PO 의 마스크로 각의 마스크를 갈아 끼우거나, 0 과 255 를 뒤집어 읽거나, 돌리기 전의 화상에 걸면 실패. 지금처럼 마스크에서 이미지 쪽만 검사하면 지운 경우를 받아 실패 |
+| Phase 3 T69 | P10-37 의 단계 PR | P10-37 ⑧ | 창 방식이 프레임 하나에 점수 하나를 매기고, 고른 프레임마다 두 렌즈의 화상이 모두 있다. 이름이 `<lens>/<lens>_<stem>.png` 라 rig frame 의 크기가 2 다. 뒤 렌즈를 뺀 보정 파일로도 고른 프레임이 같다. `--fps`·`--blur`·`--hamming` 은 exit 2 | 렌즈마다 따로 고르거나, 쓰는 렌즈의 화상으로만 점수를 재면 고른 프레임이 달라져 실패 |
+| Phase 3 T70 | P10-37 의 단계 PR | P10-37 ④·⑫ | 방향마다 색이 다른 합성 프레임에서 crop 화소의 색이 (렌즈, yaw, pitch, K) 가 가리키는 방향의 색이다. 앞 렌즈는 프레임의 오른쪽 절반에 90° 돌아 있고, 중심 cx, cy 는 화상 가운데가 아니다. 뒤 렌즈의 네 `rotation_ccw_deg` 와 두 `pixel_center` 에서 모두 맞고, 같은 렌즈를 두 규약으로 적은 두 파일은 같은 K 를 낸다. `--size` 가 없으면 초점거리 600 px 인 렌즈의 crop 은 1006 px 이고, `--size 1200` 은 exit 2. 가장 먼 화소가 최대 각을 넘거나 렌즈 화상 밖에 떨어지는 crop 은 exit 2. `--n-yaw` 나 `--pano-source` 를 주면 exit 2 | 시계 방향으로 돌리거나, 중심을 돌리기 전의 화상에서 재거나, `pixel_center` 를 무시하면 색이나 K 가 어긋나 실패. 크기나 각의 한계를 빼면 exit 0 |
+| Phase 3 T71 | P10-37 의 단계 PR | P10-37 ⑨·⑩ | 렌즈 둘: `rig_config.json` 에 카메라 둘, 저마다의 값, 파일의 회전, 길이 1 인 이동이 있다. 명령에 `--Mapper.ba_refine_*` 의 0 넷과 `--ImageReader.camera_params` 가 있다. 이동의 길이만 다른 두 파일은 같은 `rig_config.json` 을 낸다. 앞 렌즈만: `rig_config.json` 과 `rig_configurator` 가 없고, `--ImageReader.camera_params` 가 파일의 값이며, K 를 고정하는 0 셋이 있다 | 옵션 하나를 빼거나, 이동을 파일의 길이 그대로 적거나, 앞 렌즈만 쓸 때 `--ImageReader.camera_params` 를 빼면 실패 |
+| Phase 3 T72 | P10-37 의 단계 PR | P10-37 ⑨ | 이 kind 에서 `--mapper` 없음, `--mapper global`, `--fix-intrinsics` 없음: 렌즈가 하나든 둘이든 각각 COLMAP 을 부르기 전에 exit 2 이고, 메시지가 두 옵션을 적는다 | 조용히 incremental 로 바꾸거나 global 로 돌리면 실패 |
+| Phase 3 T73 | P10-37 의 단계 PR | P10-37 ⑪ | 실제 실행이라고 보고하는 backend 의 모델에서 한 프레임의 뒤 렌즈를 0.08° 돌리거나 상대 위치의 방향을 1° 돌리면 (길이는 그대로) exit 2. 같은 변경을 `rigs.txt` 에만 하면 판정이 그대로다. 둘째 재구성이 binary 로 `sparse/1` 에 남아도 exit 2 (앞 렌즈만 쓸 때도). 앞 렌즈만 쓴 실행은 `rig_relation` 이 null 이고 frame set 에 사유 `single_lens` 가 있으며, 어느 출력에도 `unchanged` 가 없다 | 렌즈 간격의 길이만 비교하거나 `rigs.txt` 를 읽으면 실패. TXT 파일이 있는 디렉터리만 세면 둘째 재구성의 경우가 exit 0. 앞 렌즈만 쓴 실행을 `unchanged` 로 적으면 실패 |
+| Phase 3 T74 | P10-37 의 단계 PR | P10-37 ⑭ | `dataset from-sfm`: `sparse/0` 의 카메라가 모두 PINHOLE, 자세가 렌즈 자세와 crop 회전의 곱, 한 프레임의 crop 이 group 하나 (렌즈가 하나든 둘이든), source `video360`, 보정 파일과 렌즈마다의 마스크가 `provenance/phase3/` 에 있음. OPENCV_FISHEYE 가 남은 모델은 `dataset from-sfm` 과 image-only Golden Gate 가 exit 2. 이 dataset 의 `dataset depth-supervision --source sfm_tracks` 는 표본을 하나 이상 내고 검증을 통과하며, 렌즈 화상의 관측 하나는 crop 하나에만 있다 | kind 를 열거하지 않으면 source 가 `video` 가 되어 실패. 카메라 모델 검사를 빼면 왜곡을 버린 채 exit 0. 관측을 crop 으로 옮기지 않으면 표본이 0 개라 실패. 겹친 crop 둘에 모두 넣어도 실패 |
+| Phase 3 T75 | P10-37 의 단계 PR | P10-37 ⑩ | 이 kind 의 레코드, 화면, 도움말 어디에도 모델 길이에 렌즈 간격을 곱한 값이나 metric 이라는 말이 없고, `metric_state` 는 `arbitrary_scale` 이다 | 렌즈 간격을 곱한 길이를 찍으면 실패 |
+| Phase 3 T76 | P10-37 의 단계 PR (실제 COLMAP 4.0.4, CPU job) | P10-37 ⑨·⑪ | 작은 합성 이중 어안 clip: 모든 프레임이 크기 2 인 rig frame, verdict `unchanged`, 카메라 값이 보정 파일과 같음. 같은 clip 을 앞 렌즈만 담은 보정 파일로 돌려도 모두 등록되고 카메라 값이 파일과 같음. Sim(3) 잔차의 한계는 Phase 9 §12.2 의 규칙으로 그 장면에서 정한다 (새 허용치 없음) | `--Mapper.ba_refine_sensor_from_rig 0` 을 빼거나 global mapper 로 바꾸면 관계가 움직여 실패 |
+| Phase 3 T77 | P10-37 의 단계 PR | P10-37 ⑯ | 같은 합성 자료에서 `method` 만 다른 두 보정 파일. `checkerboard`: 임계값을 모두 통과한 정합이 `claim_allowed: true` 다. `sfm_self_calibration`: 같은 숫자로도 false 이고, 고정 사유가 정합 레코드, manifest, `judge` 의 거부에 있으며, `eval geometry` 는 `--diagnostic` 없이 exit 3 이다. 정합 레코드의 `claim_allowed` 를 true 로, `claim_refusals` 를 빈 목록으로 고치면 `dataset from-sfm` 이 exit 2. `sfm.json` 의 `intrinsics_source` 만 `lens_calibration:checkerboard` 나 기본값으로 고치고 정합을 다시 만들어도 `dataset from-sfm` 이 exit 2 | 사유를 적기만 하고 읽을 때 다시 계산하지 않으면 고친 정합 레코드가 exit 0. `method` 를 SfmRecord 로 옮기지 않으면 두 파일의 결과가 같아 실패. frame set 과 견주지 않으면 고친 `sfm.json` 이 exit 0 |
+| Phase 3 T78 | P10-37 의 단계 PR (`eval depth-audit` 은 M3-a 와 이 PR 가운데 나중) | P10-37 ⑯ | `sfm_self_calibration` 으로 만든 dataset 에서 ⑯ 이 이름 지은 평가 명령마다 (진단으로 돌림) 고정 사유가 화면에 한 줄 있고 exit 0 이다. `depth_audit.json` 의 `run.claim_refusals` 에도 그 사유가 있다. 다른 kind 와 `checkerboard` 의 dataset 에서는 출력이 바이트 그대로다 | 한 명령에서 줄을 빼거나, 감사 레코드에 사유를 옮기지 않으면 실패. 모든 dataset 에 찍으면 기존 출력이 바뀌어 실패 |
+| P10-T149 | P10-37 의 단계 PR | P10-37 ⑪·⑬·⑯ | `tags detect`·`tags triangulate --sfm` 의 `dual_fisheye`: 두 프레임 × 두 렌즈는 광학 중심 둘로 세어 TH2 (셋 이상) 에 못 미친다. 프레임 사이를 0.15 m 씩 움직이고 두 렌즈의 중심이 26 mm 떨어진 정확한 모델은 TH9 를 통과한다. 거기서 한 프레임의 뒤 렌즈 중심을 프레임 사이 거리의 0.12 배만큼 더 옮기면 퍼짐이 그 절반인 0.06 이 되어 exit 2. 렌즈 값을 1e-5 바꾼 `cameras.txt` 는 TH7 로 exit 2. 앞 렌즈만 쓴 실제 실행의 SfM 은 `rig_relation` 이 null 이어도 받고, `preconditions.lens` 의 TH8–TH10 값이 null 과 `single_lens` 다. 렌즈가 둘인 실제 실행의 `rig_relation` 이 null 이면 exit 2. `intrinsics_source` 가 frame set 의 `method` 와 다른 SfM 은 exit 2 | 렌즈마다 중심으로 세면 TH2 를 통과해 실패. 상대 위치를 빼지 않으면 정확한 모델이 TH9 에 걸려 실패. TH7 을 crop 에만 걸면 바꾼 렌즈 값을 받아 실패. `rig_relation` 이 null 이면 언제나 받거나 언제나 거부하면 두 경우 가운데 하나가 실패. frame set 과 견주지 않으면 마지막 경우가 exit 0 |
+| P10-T150 | P10-37 의 단계 PR 과 M1b 가운데 나중 | P10-37 ⑯ | 다른 것은 모두 통과하는 합성 site 에서 한 센서의 태그 레코드의 `preconditions.lens.intrinsics_source` 가 `lens_calibration:sfm_self_calibration` 이면 `site register-check` 가 exit 2 이고 센서와 고정 사유를 적는다. `lens_calibration:` 뒤가 모르는 낱말이어도 exit 2, `checkerboard` 는 exit 0. `preconditions.360` 의 사유는 `dual_fisheye` 인데 `lens` 를 지운 태그 레코드도 exit 2 | 정합 레코드의 `claim_allowed` 만 보면 Phase 10 의 정합은 언제나 false 라 (AD-17) 앞의 세 경우를 가르지 못해 실패. `lens` 가 있을 때만 보면 지운 경우가 exit 0 |
+| Phase 9 V-T77 | P10-37 의 단계 PR | P10-37 ⑮ | `visual run --kind dual_fisheye` 는 exit 2 이고 WORKDIR 을 만들지 않는다. `VisualKind` 의 선택지, e2e `Phase3Inputs.kind`, VisualRunRecord 의 `source.kind` 는 지금의 셋이다 | 새 kind 를 그 목록에 더하거나, 시각용 레코드가 Phase 3 의 kind 목록을 계속 쓰면 실패 |
+| P10-T151 | M2 | P10-39 | PO 가 준 특징을 모두 가진 합성 LAS (2,500 점, 나눔 크기는 시험이 1,000 으로 바꿈) 에 `--unit m`: exit 0. xyz 가 시험이 따로 둔 이진 판독기의 `X·scale + offset` 과 비트 단위로 같고, 색과 순서도 같고, frame 은 SOURCE 이고, 화면과 레코드의 점 수가 2,500. `laspy.read` 는 부르면 실패하게 바꿔 둠 | float32 로 쓰거나, 축척을 0.001 로 반올림하거나, X 를 부호 없는 수로 읽거나, 시각으로 정렬하면 비교가 실패. 마지막 조각을 빠뜨리면 exit 2. 파일을 통째로 읽으면 실패. 점 수를 나눔 크기의 배수로 두면 마지막 조각의 실수를 잡지 못함 |
+| P10-T152 | M2 | P10-39 | 점 기록의 경계에서 잘린 LAS (조각의 경계와 조각의 안), 점 기록의 가운데에서 잘린 LAS, 헤더의 점 수를 하나 줄인 LAS, 하나 늘린 LAS, 0 으로 바꾼 LAS, 끝에 34 바이트를 붙인 LAS, 축척이 NaN·0·음수인 LAS, 가운데에서 잘린 LAZ, 마지막 조각을 돌려주지 않는 대체 판독기: 각각 exit 2, 출력 디렉터리 없음, traceback 없음 | 크기 검사를 빼면 점 수를 하나 줄인 LAS 가 exit 0. 점 수 검사를 빼면 대체 판독기가 exit 0. 읽기 오류를 거부로 바꾸지 않으면 잘린 LAZ 가 traceback. 쓰다 만 파일을 지우지 않으면 출력이 남음 |
+| P10-T153 | M2 | P10-39 | §13.9 의 단위 표 여덟 칸. 미터가 아닌 경우는 ft, US survey foot, 수평은 미터인데 수직이 ft 인 기록. 읽을 수 없는 경우는 WKT 만 있는 기록, 3076 이 없는 기록, 잘린 기록. `--unit ft`: exit 2. 선언을 받은 레코드에 `declared_by_human` 과 "사람이 선언한 단위", 화면에 같은 말 | 선언이 헤더를 덮으면 셋째와 넷째 줄이 exit 0. `m` 을 기본값으로 두면 P10-T63 이 실패. 헤더가 미터일 때 선언으로 적으면 `las_geokey` 단언이 실패 |
+| P10-T154 | M2 | P10-39 | 16 비트 칸에 0–255 의 색을 쓴 LAS: PLY 의 색이 같은 값. 마지막 점 하나의 색만 256 인 LAS: exit 2 | 색을 8 비트 줄이면 모두 0 이라 실패. 첫 조각의 색만 보면 둘째가 exit 0 이고 256 이 0 으로 쓰임 |
+| P10-T155 | M2 | P10-39 | ft, mm, cm 로 쓴 LAS 를 `--unit m` 으로 선언: 가져오기는 되고 `ingest k2 register` 가 exit 2, 메시지에 \|s−1\| 과 단위라는 말, TLS_GLOBAL 점군 없음. 미터이지만 12 % 틀린 LAS 를 잡음 없이 찍음 (TH14 는 지남): exit 2 | TH14 의 거부가 먼저 끝나면 단위라는 말이 없어 실패. 선언이 있을 때 스케일 검사를 건너뛰면 12 % 의 경우가 exit 0 |
+| P10-T156 | M2 | P10-39 | `k2_TLS_GLOBAL.ply` 는 SOURCE 점군에 레코드의 `T` 를 한 번 적용한 것과 1e-9 m 안에서 같고, 정합 레코드의 `k2_import` 는 import 레코드의 뿌리 파일 sha256 과 `unit_evidence` 를 그대로 가짐. 두 점군이나 import 레코드 가운데 하나를 고친 뒤 `site validate`: exit 2. 정합 레코드의 `sim3_diag.scale` 을 0.3048 로 고치고 site.yaml 의 핀도 고친 레코드의 sha256 으로 바꾼 뒤 `site validate`: exit 2 이고 메시지가 스케일을 짚음. 점군 전체를 읽는 `read_ply` 는 부르면 실패하게 바꿔 둠 | sha256 결속을 빼거나 레코드를 읽을 때 TH20 을 다시 보지 않으면 exit 0. 선언이라는 표시를 옮기지 않으면 실패 |
+| P10-T157 | M2 | P10-39 | LAS 1.4 점 형식 7, LAS 1.2 점 형식 2, 표준 3DGS PLY, `.xbin`: 각각 찾은 형식을 적으며 exit 2. LAS 가 든 폴더: 파일을 지정하라는 exit 2 | 판과 점 형식 검사를 빼면 앞의 둘이 exit 0. 폴더에서 LAS 를 골라 읽으면 마지막이 exit 0 |
+| P10-T158 | M2 | P10-39 | laspy 가 없으면 `ingest k2 cloud` 가 `minegs[k2]` 를 짚어 exit 4 이고, `minegs --help` 와 `site validate` 는 laspy 없이 돎 | 모듈 머리에서 laspy 를 import 하면 뒤의 둘이 실패 |
+| P10-T159 | M2 | P10-39, P10-40, P10-41 | SiteRecord 1.1: K2 센서의 `k2_import`·`k2_registration` 핀을 검증함. K2 가 아닌 센서의 K2 핀과 `tags.picked`: exit 2. 1.0 의 site.yaml 은 그대로 읽히고, 1.0 이라고 적은 파일에 1.1 의 새 key 가 있으면 exit 2. `scanner_assisted` 의 모르는 `base`·`supervised_by`, `dark_masks` 의 모르는 key, M3-b 전의 `dark_masks` 핀: 각각 exit 2 | 핀 검증을 빼면 고친 레코드가 exit 0. 1.0 을 읽지 않으면 옛 파일이 exit 2 가 되어 실패. `dark_masks` 핀을 검증 없이 받으면 exit 0 |
+| P10-T160 | M2 | P10-39 | 헤더의 system identifier 와 software, 그리고 같은 폴더의 `project.json`·`poses.csv`·`gnss.csv` 에 표식 글자를 넣고, offset 을 눈에 띄는 합성 값으로 둠: 화면과 `k2_import.json` 에 표식, offset, 좌표의 최솟값과 최댓값이 없음 | 헤더의 글자나 경계 상자를 레코드에 옮기거나 폴더의 다른 파일을 읽어 적으면 실패 |
+| P10-T161 | M3-a | P10-41 | 합성 상자, 아치, 작업대가 있는 아치에서 부분의 이름이 면의 실제 기울기로 정한 이름과 98 % 이상 일치하고, centerline 을 바닥 위 0.3 m 와 3.0 m 에 두어도 이름이 같음 | centerline 둘레의 각도로 나누면 상자 바닥의 일부만 바닥이 되어 실패 (0.3 m 에서 12 %) |
+| P10-T162 | M3-a | P10-41 | centerline 이 바닥 위 0.5 m 일 때도 높이 1.0 m 인 장비의 윗면이 바닥. 바닥 아래에 거울상 점이 3 % 있어도 실제 면의 이름이 99 % 이상 맞음 | 바닥과 천장을 centerline 의 위아래로 가르면 윗면이 천장이 되어 실패. 1·99 백분위를 쓰면 98.3 % 라 실패 |
+| P10-T163 | M3-a | P10-41 | 부분별 점 수의 합이 전체 점 수와 같고, 부분을 합친 거리의 통계가 `compare_clouds` 의 값과 같음. 1.2 m 어긋난 바닥의 점도 한 부분에 들어감 | 1.0 m 보다 먼 점을 버리면 합이 모자라 실패 |
+| P10-T164 | M3-a | P10-41, P10-34, P10-37 ⑯ | `depth_audit.json` 의 두 깊이 방식 모두에 부분별 값이 있고, `dark_region` 은 null 이고 사유는 `site_yaml_not_read`. `run.claim_refusals` 는 manifest 의 값과 같음. 화면에서 전체 값이 부분의 줄 없이 나오지 않고, 어두운 영역의 줄이 있음 | 전체 값만 쓰면 실패. 어두운 영역의 줄이나 사유를 빼도, claim 거부 사유를 옮기지 않아도 실패 |
+| P10-T165 | M3-a | P10-39, P10-34 | `eval depth-audit` 의 기준: `k2reg_<id>/k2_TLS_GLOBAL.ply` 는 받고 그 레코드의 sha256 이 `depth_audit.json` 에 있음. 레코드가 없는 곳에 복사한 같은 PLY, frame comment 만 TLS_GLOBAL 로 고친 `k2_SOURCE.ply`, 레코드의 sha256 과 다른 PLY: 각각 exit 2 | frame comment 만 읽으면 셋 다 exit 0 |
+| P10-T166 | M3-s | P10-40 | `video`·`video360` 데이터셋에 `--source tls_projection`: exit 2 이고 메시지가 바이트 그대로. E57 데이터셋에 `--source scanner_assisted`: exit 2. `--source sensor_depth`: exit 2 | 새 출처를 더하면서 기존 source 검사를 풀면 첫째가 exit 0, 새 builder 의 source 검사를 빼면 둘째가 exit 0 |
+| P10-T167 | M3-s | P10-40 | 합성 K2 로 `video` 와 `video360` 데이터셋의 깊이 표본을 만듦: 검증을 통과하고, `depth_supervision.json`, run.json, surface.json 에 모두 `scanner_assisted` 와 `scanner` 블록. 1.0 의 깊이 감독 레코드는 그대로 읽히고 artifact 의 sha256 이 같음 | 이름표를 표면에 옮기지 않으면 surface.json 단언이 실패. 읽을 때 옛 파일을 고쳐 쓰면 sha256 이 달라 실패 |
+| P10-T168 | M3-s | P10-40 | 손으로 만든 K2ImportRecord 의 `files[].sha256` 을 reference 의 E57 과 같게 적고 점군만 바꾼 네 경우 (같은 점군, voxel 평균이나 잘라내기로 만든 사본, 같은 파일의 다른 sweep, 그 sweep 을 포함해 합친 reference): 각각 exit 3, 쓴 파일 없음. 지금 받는 형식에서는 이런 레코드가 저절로 생기지 않아 손으로 만든다 | 뿌리 파일을 보지 않고 점군의 sha256 만 견주면 뒤의 셋이 exit 3 이 아니어서 실패한다: 점이 reference 안에 있으면 내용 대조의 exit 2, voxel 평균 사본이면 exit 0 이 된다 |
+| P10-T169 | M3-s | P10-40 | 뿌리 파일의 sha256 이 다른 사본 (float32, LAS 축척 1 mm, 5 mm 옮김): "다른 스캔임을 보일 수 없다" 로 exit 2. 여러 sweep 을 합친 합성 reference 에 대한 다른 스캔: 받고 두 비율을 기록. voxel 평균 사본: 받되 레코드에 한계 문장이 있음 | 내용 대조를 빼면 사본이 exit 0. 강체 맞춤을 빼면 5 mm 옮긴 사본이 exit 0 |
+| P10-T170 | M3-s | P10-40 | K2ImportRecord 가 없는 점군, 뿌리 파일의 sha256 이 없는 레코드, TLS_GLOBAL 이라는 comment 만 있는 PLY: 각각 exit 2 이고 exit 3 이 아님 | 모름을 다름으로 읽으면 exit 0, 모름을 같음으로 읽으면 exit 3 이 되어 실패 |
+| P10-T171 | M3-s | P10-40 | 판정은 "다름" 인데 `scanner` 블록의 두 뿌리 sha256 이 같은 artifact: 검증기가 exit 3. `scanner` 블록이 없거나 필드 하나가 빠진 artifact: exit 2. 블록에 적힌 내용 대조의 비율이 0.95 인 artifact 와 비율이 없는 artifact: 각각 exit 2 | 레코드에 적힌 판정을 읽으면 첫째가 exit 0. 블록의 두 비율로 다시 판정하지 않으면 뒤의 둘이 exit 0 |
+| P10-T172 | M3-s | P10-40 | 통제 LOO 최대가 0.39 m 인 K2 정합과 \|s−1\| 이 0.02 인 K2 정합: 각각 exit 2. 같은 두 정합을 `ingest k2 register` 는 받음 (P10-T67) | TH20 만 보면 exit 0. TH16 을 register 에 걸면 뒤 문장이 실패 |
+| P10-T173 | M3-s | P10-40 | 다른 datum 에 묶인 K2 정합, ICP 를 쓴 바탕 센서의 정합, site.yaml 의 `dataset` 핀이 아닌 DATASET_DIR: 각각 exit 2 | 그 결속을 하나 빼면 그 경우가 exit 0 |
+| P10-T174 | M3-s | P10-40 | 스캐너 보조 표면을 `eval geometry` (`--diagnostic` 포함) 와 `eval sections` 에 줌. 스캐너 보조 run 을 `eval compare-runs` 에 줌: 이때 단면 레코드는 시험이 라이브러리로 직접 만들어 함께 주고, 다른 입력은 모두 유효하다. e2e 설정의 `depth_supervision` 에 스캐너 보조 표본을 적음: 학습 전에 멈춘다. 모두 exit 2 이고 메시지가 스캐너 보조를 짚는다. 같은 데이터셋의 감독 없는 run 은 지금처럼 돎 | 명령마다 자기 검사를 빼면 `eval` 명령은 exit 0 이고 e2e 는 학습을 시작해 실패 |
+| P10-T175 | M3-s | P10-40 | 스캐너 보조 run 의 `eval depth-audit`: 기준이 감독에 쓴 K2 점군이면 exit 3, 같은 K2 파일을 한 번 더 가져와 정합한 점군이어도 exit 3. 레코드에 적힌 reference 면 재고, `depth_audit.json` 과 화면에 스캐너 보조라는 이름표가 있음. 생산 레코드가 없거나 다른 기준이면 exit 2 | 만들 때만 검사하면 K2 기준의 감사가 거부되지 않아 실패. 점군의 sha256 만 견주면 둘째가 exit 2 가 되어 실패. 이름표를 옮기지 않아도 실패 |
+| P10-T176 | M3-s | P10-40 | 스캔이 달라도 holdout 안의 점과 holdout 을 지나는 광선의 표본은 빠지고, 그런 표본을 넣은 artifact 는 거부됨. 마스크가 가린 화소에는 표본이 없고 `masked_pixel` 의 수가 기록됨. 이중 어안 입력에서는 렌즈 마스크가 가린 방향에 표본이 없음 (M3-s 와 P10-37 의 단계 PR 가운데 나중에 merge 되는 PR 이 이 경우를 넣음) | 스캔이 다르다는 이유로 holdout 규칙을 건너뛰거나 마스크 규칙을 빼면 실패 |
+| P10-T177 | M3-s | P10-40 | Phase 9 의 시각용 결과 폴더를 DATASET_DIR 로 줌: exit 2, traceback 없음 | manifest 없는 입력을 받는 길을 만들면 exit 0 |
+| P10-T178 | M3-b | P10-38 ④ | site.yaml 의 `combined` 에 행이 하나 있으면 `site surfaces` 와 `eval compare-sensors` 는 exit 2, 출력 없음, 메시지에 P10-38 과 `combined`. 빈 목록은 이 까닭으로 거부되지 않는다 | 목록을 무시하면 exit 0 이고 행이 말없이 빠짐 |
+| P10-T179 | M3-b | P10-40, P10-35 | 스캐너 보조 run 을 `sensors []` 에 핀함: exit 2 이고 메시지가 그 행과 스캐너 보조를 짚음 (profile 이 다르다는 메시지가 아님). `sfm_tracks` 로 감독한 `heavy-depth` run 을 `scanner_assisted []` 에 핀함: exit 2 | run.json 의 `source_kind` 를 보지 않으면 첫째는 메시지 단언이 실패하고 둘째는 exit 0 |
+| P10-T180 | M3-b | P10-40 | 표면에 10 m 구멍이 있는 스캐너 보조 행을 더해도 공통 영역과 센서 행의 숫자가 바뀌지 않음. md 에 "스캐너 보조" 구획, `supervised_by` 열, 고정 문장. csv 의 모든 행에 `supervision`. 순위 문구 없음. `site surfaces` 의 `--sensor` 가 이 행의 `row_id` 를 받음 | 이 행을 공통 영역 계산에 넣거나 `row_id` 를 거부하면 실패 |
+| P10-T181 | M3-b | P10-40, P10-35 | 바탕 센서 행과 `dataset_hash` 가 다른 run, `heavy-depth` 라는 이름에 `sh_degree` 가 다른 profile, 비교의 reference 가 깊이 표본의 레코드에 적힌 것과 다른 site, 감독 스캔 센서만 `exclude` 인 site: 각각 exit 2 | 그 검사를 하나 빼면 그 경우가 exit 0 |
+| P10-T182 | M3-b | P10-41 | 바닥만 50 mm 낮춘 센서: 바닥 p50 ≥ 45 mm, 벽과 천장은 오차 없는 표면의 값에서 1 mm 안, 전체 p50 < 30 mm | 전체 값을 부분에 베끼거나 부분의 이름을 서로 바꾸면 실패 |
+| P10-T183 | M3-b | P10-41 | 바닥과 천장이 함께 50 mm 올라간 센서: 단면의 부호 있는 평균이 전체는 0 에서 10 mm 안, 바닥은 −50 mm 아래, 천장은 +45 mm 위 | 부분의 값을 부호 없이 내면 실패 |
+| P10-T184 | M3-b | P10-41 | 오차가 다른 두 센서와 두 step 에서 `surface_parts` 와 부분별 reference 점 수가 모두 같음 | 센서의 표면으로 부분을 정하면 실패 |
+| P10-T185 | M3-b | P10-41 | 부분의 점이 0 개와 19 개면 null, 사유, 점 수. 20 개면 값. 빈 부분에 `0.0` 이나 NaN 이 없음 | 빈 부분을 0 이나 NaN 으로 쓰면 실패 |
+| P10-T186 | M3-b | P10-41 | `parts` 나 `dark_region` 항목이 없는 레코드와, null 인데 사유가 없는 레코드는 검증을 통과하지 못함. md, csv, console 에서 전체 값이 나오는 표마다 부분의 줄이 있고, 그 뒤에 어두운 영역의 표나 사유의 줄이 있음 | 출력에서 부분의 줄이나 어두운 영역의 줄을 빼거나 항목을 선택 필드로 두면 실패 |
+| P10-T187 | M3-b | P10-41 | 어두운 화소: 1280 px 합성 사진의 어두운 사각형 (기준 크기에서 200 × 120 화소, 회색 20, 바탕은 회색 120) 에서 어두운 화소가 정확히 22,112 개. 회색 39 는 어둡고 41 은 아니며, 초록 60 과 빨강 120 은 어두움. 검게 칠한 쓰지 않는 자리 (100 × 60, 바탕은 회색 60) 가 있는 사진에서 쓰는 화소가 정확히 389,200 개이고 어두운 화소는 0 개 | 9×9 평균을 빼거나, 원래 크기에서 내거나, 40 과 먼저 견주면 실패. 식의 계수나 40 을 바꾸면 실패. 사용 마스크를 읽지 않거나 9×9 로 깎으면 실패 |
+| P10-T188 | M3-b | P10-41 | 40 m 구멍으로 undecidable 인 비교: 부분별 값과 어두운 영역의 값도 `diagnostic` 아래에만 있음 | 그 값을 밖에 두면 실패 |
+| P10-T189 | M3-b | P10-41 | 영역: 갱도를 따라 본 장면에서 영역 안 참 깊이의 최댓값이 10.8 m 아래. reference 에 뚫은 1.5 m 구멍 안에는 영역의 화소가 0 개. `site dark-masks` 를 다시 돌려 얻은 PNG 의 화소가 같음 | 10 m 를 빼거나 reference 가 없는 화소를 10 m 안으로 세면 실패 |
+| P10-T190 | M3-b | P10-41 | 거리: 아는 오차 0, 30, 90, 200 mm 가 0.5 mm 아래, 30 ± 0.5, 90 ± 0.5, 200 ± 3 mm. 점 잡음 5 mm 이고 1 m² 에 20,000 점인 reference 에서 30 ± 1 mm. reference 구멍의 가장자리에서 0.75 m 안쪽인 참 벽 위의 점은 750 ± 40 mm | 언제나 점까지 재거나, 가장 가까운 점 하나를 지나는 평면을 쓰거나, 10 cm 밖에서도 평면을 쓰면 실패. 평면을 1 m² 에 100 점인 부분표본에 맞추면 둘째가 실패 |
+| P10-T191 | M3-b | P10-41 | 전체 경로: 어두운 화소에 60 mm, 나머지에 15 mm 를 준 모델에서 60 ± 1 과 15 ± 1 mm, 화소의 4 분의 1 이 비면 덮은 비율 0.75 ± 0.01. run 의 LOCAL_METRIC 원점이 datum 데이터셋과 달라도 같음. 모든 행의 장면별 영역 화소 수가 같음. 앞에 불투명도 0.5 미만의 부유물이 있어도 값이 같음 | 센서의 사진으로 마스크를 만들거나, LOCAL_METRIC 자세를 TLS_GLOBAL 로 읽거나, 화소 중심을 반 화소 옮기거나, 중앙 깊이를 ED 로 바꾸면 실패 |
+| P10-T192 | M3-b | P10-41 | 집계: 장면 중앙값 10, 12, 15, 100 mm 에서 34.25 ± 0.1 mm. 표본 49 개인 장면은 빠지고 50 개면 들어감. 깊이가 없는 장면은 `too_few_samples` 로 세고, 그 화소는 덮은 비율의 분모에 남음 | 화소를 모두 모아 중앙값을 내거나, 뺀 장면을 덮은 비율에서도 빼면 실패 |
+| P10-T193 | M3-b | P10-41 | 사유와 결속: K2 점군, 마스크를 만든 데이터셋의 run, 핀이 없는 site, 어두운 화소가 없는 사진에서 각자의 사유로 null 이고 md 에 그 줄이 있음. 어두운 영역의 표 아래에 고정 문장 셋이 있음. `site dark-masks` 에 바이트를 바꾼 사진, 16 비트 PNG 로 처음부터 만든 데이터셋 (사진의 sha256 은 `source_assets` 와 맞음), 다른 데이터셋의 REF_DIR: 각각 exit 2. `eval compare-sensors` 에 다른 reference 의 마스크, 마스크를 만든 뒤 `masks/` 에 파일을 더한 데이터셋, 다른 카메라의 장면 깊이, 장면 깊이가 없는 행: 각각 exit 2 | 결속 하나를 빼면 그 경우가 exit 0. 사유 없이 null 을 두거나 줄을 빼면 실패 |
+| P10-T194 | M4 | P10-38 ④ | 같은 site.yaml 로 `eval compare-views` 도 exit 2, 같은 메시지 | 목록을 무시하면 exit 0 |
+| P10-T195 | M4 | P10-40 | 화면 일부가 비는 스캐너 보조 행을 더해도 공통 마스크와 센서 행의 숫자가 바뀌지 않고, 이 행은 따로 둔 구획에 나옴 | 이 행의 alpha 나 τ_mis 를 공통 마스크에 넣으면 `common_fraction` 이 바뀌어 실패 |
+| P10-T196 | 공통 (M3-a·M3-b) | P10-41 | `eval depth-audit`, `eval compare-sensors`, `site surfaces`, `site dark-masks` 의 `--help` 에 부분의 각도나 반경, 어두움의 기준 (크기, 40, 9×9, 11×11, 10 m, 10 cm, 50 개) 을 바꾸는 옵션이 없음 | 그런 옵션을 더하면 실패 |
+
+* 어느 merge 순서에서도 변이가 잡히는지 확인했다 **[inferred]**. 각 테스트는 자기 규칙을 넣는 PR 안에 있고, 그 앞의 PR
+  에만 기댄다. M5 가 P10-37 의 단계 PR 보다 먼저 merge 되면 FrameSetRecord 의 번호만 바뀐다. 그래서 두 PR 의 새 테스트는
+  판 번호를 글자로 적지 않고 `FrameSetRecord.SCHEMA_VERSION` 을 읽는다.
+* 순위 문구 검사 P10-T120 (`:2438`) 은 그 행이 이름 지은 명령에 더해, 새 명령 `site dark-masks` 의 모든 출력,
+  `dataset depth-supervision --source scanner_assisted` 의 출력, 그리고 이 개정이 감사와 비교 명령에 더하는 줄에도 건다.
+
+**추가 ACCEPTANCE 항목.** §13.6 의 AC-16 다음 번호다. 각 항목은 괄호에 적은 단계 PR 이 `docs/PHASE10_ACCEPTANCE.md` 에
+옮긴다. PO 문구 "실데이터·좌표를 commit 하지 않는다" 가 이 기록에도 적용된다. AC-13 의 "조합" 은 P10-38 ⑥ 으로, AC-15 를
+돌리는 때는 P10-36 ⑫ 로 읽는다. AC-16 은 그대로다. AC-18 과 AC-21 에는 촬영 날에 할 일이 있고, 촬영이 지나면 되돌릴 수
+없다. 그래서 runbook 이 아직 없으면 아래 글이 4차 촬영의 지침이다.
+* **AC-17** (P10-36; V1 후속 2 의 문서와 M6; 기본값, PO 확인 Q55) 실제 360 SfM 의 관계 기록. V1 후속 2 뒤에 실제 360
+  자료로 `ingest video sfm` 을 돌리면 `sfm.json` 의 `rig_relation` 에서 verdict, 두 최댓값, `free_ba` 의 두 값을 H1 에
+  사실로만 적는다. `free_ba` 에는 합격 기준이 없고, 이 값을 보고 기준을 만들지도 않는다. 값이 크면 파노라마의 스티칭이나
+  렌즈 보정을 의심할 단서로만 읽는다.
+* **AC-18** (P10-37; P10-37 의 단계 PR 의 문서와 M6; 체커보드 파일은 PO 문구, 적을 것은 기본값) 이중 어안의 보정 파일과
+  자료.
+  * 재기 전. PO 문구: "측정에는 체커보드 보정 파일을 쓴다." PO 가 그 카메라와 그 영상 해상도의 체커보드 보정 파일을
+    준다. 파일은 해상도마다 하나라서 1920 × 960 자료로 개발할 때의 파일과 3840 × 1920 의 파일은 따로다. 4차 촬영의
+    영상은 3840 × 1920 이므로 그 크기의 파일이 있어야 한다. 앞 렌즈만 담아도 된다. 두 렌즈를 다 써서 재려면 두 렌즈
+    사이의 관계도 체커보드로 얻어야 한다. 관계만 SfM 에서 얻은 파일은 자체 보정으로 세므로 (기본값, PO 확인 Q87), 그때는
+    앞 렌즈만 담은 파일로 잰다. 기본 crop 을 그대로 쓰려면 파일의 쓸 수 있는 최대 각이 85.8° 이상이어야 한다. 그보다
+    작으면 `--lens-yaws-deg` 로 crop 을 안쪽으로 옮긴다: yaw 가 ±40° 이면 81.6°, ±35° 이면 77.4° 이상이면 된다 (P10-37
+    ⑫).
+  * 촬영 날. 보정 영상과 같은 해상도와 설정으로 찍고, 뒤 렌즈도 쓴다면 두 렌즈의 셔터와 노출을 같게 고정한다. 카메라가
+    만든 합치지 않은 원본 MP4 를 그대로 보관한다. ACCEPTANCE 의 AC-7 이 요구하는 스티칭된 내보내기는 `--kind video360`
+    의 입력이고 이 항목과 따로다.
+  * 돌린 뒤 적을 것. 카메라 이름과 영상 설정, `ffprobe` 가 보인 영상 스트림 수와 프레임 크기,
+    `ingest video frameset --kind dual_fisheye` 의 exit code, 보정 파일의 `method`·`pixel_center`·쓸 수 있는 최대 각과
+    만든 날과 방법, 뒤 렌즈를 썼는지, 렌즈마다 남은 화소의 비율이다. 영상, 보정 파일, 좌표, 기기의 일련번호는 commit
+    하지 않는다.
+* **AC-19** (P10-39; M2 의 merge 전; 두 파일로 돌리는 것, 기대 점 수, `project.json` 을 commit 하지 않는 것은 PO 답
+  2026-12-26, 나머지는 기본값) 실제 K2 파일 둘의 가져오기. M2 의 브랜치에서 `minegs[k2]` 를 설치하고, 스캔마다 한 번
+  `minegs ingest k2 cloud <LAS 파일> --unit m --out-root <폴더>` 를 돌려 exit code 와 화면에 찍힌 점 수를 준다. 기대하는
+  것은 둘 다 exit 0 이고 점 수가 PO 가 준 값 52,356,958 과 48,051,576 인 것이다. 하나라도 다르면 M2 를 merge 하지 않고
+  까닭을 찾아 보고한다. 파일에 맞추려고 검사를 빼지 않는다. §12 에는 exit code 와 점 수만 적고 경로, 좌표, 레코드는
+  옮기지 않는다. K2 내보내기의 파일과 이 명령이 만든 점군과 레코드는 하나도 commit 하지 않는다. `project.json` 에는 기기
+  일련번호가 있고 (PO 가 준 사실), `gnss.csv`, `poses.csv`, `data.ulg`, `preview_photo.jpg` 에는 좌표나 현장 사진이 들어
+  있을 수 있다 **[inferred]**. 출력에는 스캔마다 약 1.4 GB 의 자리가 필요하다.
+* **AC-20** (P10-41; M3-b 의 runbook, M6; 기본값, PO 확인 Q86) 어두운 영역의 마스크. 촬영 날에 할 일은 없다.
+  * 첫 비교를 돌리기 전에 `site dark-masks` 를 한 번 돌려 site.yaml 에 핀하고, exit code, 장면 수, 어두운 화소의 비율,
+    어두운 화소가 50 개 이상인 장면 수를 사실로 적는다. 그 비율을 보고 40, 9×9, 10 m 를 바꾸지 않는다.
+  * 마스크 그림을 눈으로 본다. 촬영 장비가 비친 자리나 검게 채운 자리가 어두운 화소로 잡혔으면 그 사진의 사용 마스크를
+    데이터셋의 `masks/` 에 넣고 다시 만든다. `masks/` 는 `dataset_hash` 에 들어가므로
+    (`minegs/train/runner/base.py:33-44` **[read]**) Matterport 모델을 학습하기 전에 한다. AC-14 (b) 의 현장 감사도 그
+    모델을 쓰므로 이 뒤에 돌린다. 이미 학습한 모델이 있는데 `masks/` 를 고쳤으면 다시 학습한다. 비교 명령이
+    `dataset_hash` 를 다시 계산해 옛 run 을 거부하기 때문이다 (`docs/PHASE10_CONTRACT.md:2260`).
+  * 2026-12-21 자료로 낸 값은 "탐색 (12-21 자료)" 이라는 제목 아래에만 적는다.
+* **AC-21** (P10-40; 촬영 날의 몫은 M2 의 runbook, 학습의 몫은 M3-s 의 runbook, M6; 기본값, PO 확인 Q73) 스캐너 보조에
+  쓸 자료.
+  * 촬영 날: K2 와 Matterport 를 같은 현장 상태에서 찍고, 두 촬영 사이에 장비, 태그, 적치물을 옮기지 않았는지 날짜와
+    함께 적는다. K2 의 원본 파일은 편집하거나 다시 내보내지 않고 그대로 보관한다.
+  * 학습: 스캐너 보조 행마다 30,000 steps 학습이 하나 더 필요하고 `--profile heavy-depth` 를 명시한다.
+
+**레코드 버전.** 번호는 merge 순서대로 하나씩 올린다 (Q17 의 답, `:4636`). 그래서 M5 가 P10-37 의 단계 PR 보다 먼저
+merge 되면 FrameSetRecord 의 1.3 은 M5 의 것이 되고 P10-37 은 그 다음 번호를 쓴다. §13.6 의 표 (`:4547-4557`) 에서
+아래와 다른 행은 아래 표로 읽는다. 아래에 없는 레코드는 그 표 그대로다. 각 migration 은 no-op 이고, 옛 판의 파일은 고쳐
+쓰지 않고 읽는다.
+
+| 레코드 | 지금 | 바뀜 | 단계 |
+|---|---|---|---|
+| FrameSetRecord | 1.1 (`minegs/ingest/video/models.py:190`) | 1.2 = 초점 진단의 `camera_metadata` (P10-38 ②). 1.3 = 이중 어안 (P10-37). `parts[2]` 는 P10-38 로 보류 | V1 후속 2 / P10-37 의 단계 PR |
+| SfmRecord | 1.0 (`minegs/ingest/video/sfm/models.py:69`) | 1.1 한 번에: `rig_relation` (P10-36 ⑭) 과 `focal_diagnostics[]` (P10-38 ②). P10-37 은 같은 필드를 쓰고 번호를 올리지 않는다. 이미 있는 `intrinsics_source` 에 보정 파일의 `method` 를 적는다 (P10-37 ⑯) | V1 후속 2 |
+| LensCalibration | 없음 | 1.0 (새, P10-37 ④). PO 가 카메라와 해상도마다 하나씩 주는 입력 파일이고 minegs 가 만들지 않는다 | P10-37 의 단계 PR |
+| VisualRunRecord | 1.0 (`minegs/visual/records.py:388`) | 1.0 그대로. §13.6 의 1.1 (`source.parts[2]`) 은 P10-38 로 보류 | — |
+| TagDetectionRecord, TagSetRecord | 1.0 | 1.0 그대로. `dual_fisheye` 의 이미지는 crop 이고 `centre_group` 은 영상 프레임이다. TagSetRecord 의 `preconditions.360` 은 파노라마의 규약과 crop 의 값을 반드시 요구해 이 kind 를 담지 못한다 (`minegs/site/records.py:638-665` **[read]**). 그래서 이 kind 에서만 쓰는 선택 key `preconditions.lens` 를 더한다. 해당할 때만 쓰는 key 라 (`minegs/site/records.py:159-160`) 기존 레코드의 바이트는 그대로이고 **[ran]** (`lens_compat`), 앞 판의 minegs 는 이 key 가 든 레코드를 거부한다 | P10-37 의 단계 PR |
+| RegistrationRecord | 1.0 (`minegs/eval/register/models.py:104-137`) | 1.0 그대로 (AD-10). `claim_refusals` 에 고정 사유 하나가 더 나올 수 있다 (P10-37 ⑯) | P10-37 의 단계 PR |
+| SiteRecord | 1.0 (`minegs/site/load.py:60`) | 1.1: K2 센서의 `artifacts.tags.picked` (P10-39), 목록 `scanner_assisted []` (P10-40), `dark_masks {path, record_sha256}` (P10-41). 뒤의 둘은 구조만 검사하고 M3-s·M3-b 가 쓴다. `dark_masks` 핀은 M3-b 전에는 거부한다. 1.0 은 그대로 읽고, 1.0 이라고 적은 파일에 1.1 의 key 가 있으면 거부한다. 판을 올리지 않고 key 를 더할 수 없는 것은 로더가 판을 글자 그대로 견주기 때문이다 (`:526`, `:751` **[read]**) | M2 |
+| K2ImportRecord | 계약만 (§6.12) | 1.0 으로 M2 가 처음 쓴다. 필드는 아래 목록에 있다. 명령이 LAS 하나만 열기 때문에 궤적과 파노라마의 유무는 null 이다. 좌표, offset, 경계 상자는 담지 않는다 (P10-39) | M2 |
+| MetricRegistrationRecord | 계약만 (§6.11) | 1.0 으로 M2 가 처음 쓴다. `k2_import` 와 TLS_GLOBAL 로 옮긴 점군의 sha256 을 더한다 (아래 필드 목록). 읽을 때마다 `sim3_diag.scale` 로 TH20 을 다시 본다. 뿌리 파일의 sha256 을 옮겨 적는 것은 정합 레코드만 읽는 명령도 같은 스캔인지 볼 수 있게 하기 위해서다 (§13.11 의 "언제 보는가") | M2 |
+| ReferenceCloudRecord | 1.0 (모델만, `minegs/site/records.py:874-891`) | 그대로 (§13.11 의 "같은 스캔인가") | M1b |
+| DepthAuditRecord | 계약만 (§13.7) | 1.0 을 개정한 꼴: `surface_parts` 하나, 깊이 방식마다 `parts`, 언제나 null 인 `dark_region` (P10-41). `reference.producer_record_sha256` 은 null 일 수 없다 (P10-39). `run.claim_refusals` 는 dataset manifest 의 값을 옮긴 것이고, 정합이 없는 데이터셋이면 null 과 사유다 (P10-37 ⑯). 1.1 = 선택 필드 `run.supervision` (P10-40, §13.11 의 "기록과 이름표") | M3-a / M3-s |
+| DepthSupervisionRecord | 1.0 (`minegs/train/supervision/depth.py:128`), MIGRATIONS 없음 | 1.1: `source_kind` 의 `scanner_assisted` 와 그때만 필수인 `scanner` 블록 (P10-40). 첫 MIGRATIONS 는 no-op 이다 | M3-s |
+| SurfaceRecord | 1.0 (`minegs/eval/surface/models.py:60`) | 1.1 = P10-35 (M3-a, §13.6 그대로), 1.2 = 선택 필드 `supervision` (P10-40), 1.3 = 선택 필드 `scene_depth` (P10-41) | M3-a / M3-s / M3-b |
+| SensorComparisonRecord | 계약만 (§6.14) | §13.6 의 개정한 1.0 에 `surface_parts` 하나, `by_step.<step>` 의 `sections`·`surface` 에 `parts`, `repeat_pairs[]` 에 `parts`, 비교마다 `dark_masks`, 행과 step 마다 `dark_region` (P10-41), 목록 `scanner_assisted []` 와 행마다 `geometry_source.supervision` (P10-40) 을 더한다 | M3-b |
+| DarkMaskRecord | 없음 | 1.0 (새, P10-41) | M3-b |
+| ViewComparisonRecord | 계약만 (§6.17) | §13.6 의 개정한 1.0 에 목록 `scanner_assisted []` (P10-40) | M4 |
+
+이 개정이 레코드에 더하는 필드는 아래와 같다. `parts` 와 `surface_parts` 는 P10-41 문단에, `scanner` 는 §13.11 에 있다.
+
+```text
+FrameSetRecord 1.2
+  camera_metadata      {focal_35mm, source, key} 또는 null
+
+FrameSetRecord 1.3 (이중 어안)
+  kind                 dual_fisheye 가 더해진다
+  projection_evidence  읽은 투영 증거 (P10-37 ②)
+  lens_rig             {calibration {file, sha256, camera, method}, lenses[], rear_from_front, null_reasons}
+    lenses[]           {name, region, rotation_ccw_deg, width, height, params, valid_half_angle_deg,
+                        mask {file, sha256, user_sha256, used_fraction}}
+                       width, height, params 는 돌린 화상의 값이고, cx 와 cy 는 half 규약으로 바꾼 뒤의 값
+    rear_from_front    {rotation_wxyz, translation (길이 1)}. 앞 렌즈만 쓰면 null, 사유 single_lens
+  lens_crops[]         {name, parent_frame, lens, view, yaw_deg, pitch_deg, width, height,
+                        fx, fy, cx, cy, max_lens_angle_deg, sha256}
+  masks[].method       lens 가 더해진다 (각의 마스크와 PO 가 준 마스크를 합친 것)
+
+SfmRecord 1.1
+  rig_relation         아래의 필드. rig 가 없는 SfM (앞 렌즈만 쓴 dual_fisheye 도) 과 1.0 레코드에서는 null
+    method             global_rerig_ba | incremental_fixed | substituted
+    n_parents, n_pairs
+    max_rotation_deg, max_translation_over_step
+    worst              {rotation, translation}      가장 크게 어긋난 crop 의 이름
+    tolerance          {rotation_deg, translation_step}
+    free_ba            {max_rotation_deg, max_translation_over_step} 또는 null
+    verdict            unchanged | not_judged
+    null_reasons       null 인 값의 이름과 사유 (P10-36 ⑨)
+  focal_diagnostics[]  §13.6 의 "초점 진단" 의 필드 (`:4317-4323`)
+  options.rig_relation "fixed". rig 설정이 있을 때만
+  intrinsics_source    이미 있는 필드. dual_fisheye 에서만 lens_calibration:checkerboard 나
+                       lens_calibration:sfm_self_calibration (P10-37 ⑯)
+
+LensCalibration 1.0 (PO 가 주는 JSON)
+  schema_version       "1.0"
+  camera               카메라 모델의 이름. 일련번호는 적지 않는다
+  frame                {width, height}. 영상 스트림의 크기와 같아야 한다
+  method               checkerboard | sfm_self_calibration
+  pixel_center         integer | half
+  lenses               {front} 또는 {front, rear}. 렌즈마다
+    region             [x0, y0, w, h]. 프레임의 화소, 정수. front 는 프레임의 오른쪽 절반 안
+    rotation_ccw_deg   0 | 90 | 180 | 270. front 는 90
+    model              "OPENCV_FISHEYE"
+    params             [fx, fy, cx, cy, k1, k2, k3, k4]. 돌린 화상의 값
+    valid_half_angle_deg  렌즈 축에서 잰 쓸 수 있는 최대 각
+  rear_from_front      {rotation_wxyz, translation}. rear 가 있을 때만, 그때는 반드시. translation 은 방향만 쓴다
+  note                 선택. 언제 어떻게 만들었는지
+
+TagSetRecord 1.0, preconditions 의 선택 key. dual_fisheye 에서만 쓰고, 그때는 반드시 있어야 한다
+  lens                 {intrinsics_source, k_check[], completeness, spread, rot_disagreement_deg,
+                        unregistered_parents, verdict, null_reasons}
+    intrinsics_source  SfmRecord 의 값 그대로 (P10-37 ⑯)
+    k_check[]          {lens, fx, fy, cx, cy, k1, k2, k3, k4}. TH7 의 차이
+    completeness, spread, rot_disagreement_deg   TH8, TH9, TH10. 앞 렌즈만 쓰면 null 과 사유 single_lens
+  360                  null, 사유 dual_fisheye
+
+K2ImportRecord 1.0 (§6.12 가 A7 뒤로 미룬 값)
+  files[]              {path, sha256, format: "las" | "laz"}. 명령에 준 파일 하나
+  n_points             헤더의 점 수. 읽은 점 수와 같을 때만 레코드를 쓴다
+  unit_evidence        {kind: "las_geokey" | "declared_by_human", value: "m", note}
+  point_attributes     파일에 있는 속성의 이름만
+  is_3dgs_standard     false
+  sh_degree            null 과 사유
+  has_panoramas, has_trajectory   null 과 사유 export_folder_not_read. 답은 감사 문서에 있다
+  members              k2_SOURCE.ply {sha256}
+
+MetricRegistrationRecord 1.0 (§6.11 의 필드에 더함)
+  k2_import            {record_sha256, cloud_sha256, files[] {sha256, format}, unit_evidence}
+  members              k2_TLS_GLOBAL.ply {sha256}
+
+DarkMaskRecord 1.0 (dark_<id>/dark_masks.json)
+  e57_dataset          {dataset_id, manifest_sha256, build_config_sha256, capture_epoch}
+  reference            {record_sha256, full_sha256}
+  definition           {focal_px, luma, window_px, level, erode_px, max_depth_m, cell_px,
+                        occlusion_kernel_cells, occlusion_rel_tol, min_depth_m}
+  scenes[]             {image, photo_sha256, usage_mask_sha256, width, height, K, T_tls_from_cam,
+                        mask_sha256, n_dark, n_not_dark}
+
+SurfaceRecord 1.3
+  scene_depth          {manifest_sha256, n_scenes} 또는 없음. scene_depth/scene_depth.json 을 가리킨다
+
+scene_depth/scene_depth.json
+  renderer             {name, version, min_alpha}
+  checkpoint           {file, sha256, step}
+  cameras              {dataset_id, manifest_sha256, focal_px}
+  maps[]               {image, file, sha256, valid_ratio}
+
+SensorComparisonRecord 1.0 의 어두운 영역
+  dark_masks           비교 하나에 한 번. {record_sha256, n_scenes, n_dark, n_not_dark, min_samples,
+                        plane {within_m, radius_m, voxel_m, min_neighbours}} 또는 null
+  dark_region          행과 step 마다 (by_step 의 안). null 이면 사유
+    renderer           {name, version, min_alpha}
+    dark, not_dark     저마다 {mean_of_scene_medians_m, covered_share, n_samples, n_no_plane,
+                        scenes {used, too_few_pixels, too_few_samples}}
+    scenes[]           {image, dark {n_region, n_samples, median_m}, not_dark {같은 꼴}}
+```
+
+**단계 PR.** 이 표는 §13.6 의 단계 PR 표 (`:4564-4577`) 가운데 아직 열지 않은 행 1″, 2, 3, 3′, 4, 5, 6 의 순서와 내용을
+대신한다. 그 표의 0, 1, 1′ 행은 끝난 일이고, 1‴ (Phase 9 V3) 과 7 (깊이 방식 전환 개정) 은 그대로다. PO 문구가 정한
+순서는 M2 가 M3 앞이고 M3-a 가 M2 다음이라는 것이다. 나머지 순서와 브랜치 이름은 기본값이다 (PO 확인 Q63, Q65, Q79). PO
+의 2026-12-26 답으로 M2 와 P10-37 의 단계 PR 은 더 기다리는 답이 없다. 이 PR 이 merge 되면 V1 후속 2, M1b, M2 를 바로
+시작할 수 있다. 브랜치 이름은 frozen 규칙 (`:179-180`) 을 따른다. 순서 번호는 이 표에서 새로 매긴 것이고 §13.6 의 번호와
+다르다. "시작 전" 은 그 PR 의 구현을 시작하기 전에, "merge 전" 은 그 PR 을 merge 하기 전에 있어야 하는 것이다. 번호는 이
+표의 순서 번호다.
+
+| 순서 | PR (브랜치) | 내용 | 시작 전 | merge 전 |
+|---|---|---|---|---|
+| 0 | 이 PR `claude/contract-realdata-2` (문서만, PO 문구의 이름) | §13.9–§13.11, §12.6·§12.7·§14.1·§14.3 의 2026-12-25 글, §14.5, Phase 3 §17.13, Phase 4 §14.6, Phase 9 §12.10, ARCHITECTURE §14 항목, `docs/PHASE10_ACCEPTANCE.md` 의 촬영 번호 문단, `docs/ROADMAP.md:36` 의 두 구절 | #42 의 merge (`13d5a63`) | PO 의 검토 |
+| 0′ | (PO) AC-15: TH10 의 재측정 | P10-36 ⑫. 이 PR 의 merge 를 기다리지 않아도 된다 | #42 의 merge | — |
+| 1 | V1 후속 2 `claude/phase10-v1fu-rig` | P10-36 (crop 사이의 관계), P10-38 의 초점 진단, FrameSetRecord 1.2, SfmRecord 1.1, AC-16·AC-17 의 문서, `minegs/tags/idlist.py` 의 촬영 번호 메시지 | 0 | 0′ (Q53) |
+| 1′ | M1b `claude/phase10-m1b` (1, 2 와 나란히 가능) | frozen §1.5 (`:188`) 그대로. 1″ 뒤에 merge 되면 정합 검사 라이브러리에 P10-37 ⑯ 의 거부와 P10-T150 을 넣는다 | M1a (#42) | PO 의 AC-9 (`ingest e57 inventory` 와 `ingest e57 pano-map`). E57 경로를 고정하기 전에 있어야 한다 |
+| 1″ | P10-37 의 단계 PR `claude/phase10-v1fu-fisheye` (2–6 과 나란히 가능. 한 번에 하나씩 한다면 3 뒤) | P10-37, 렌즈 사이의 rig 관계 (P10-36), FrameSetRecord 1.3, 자체 보정의 claim 거부 (⑯), AC-18 의 문서. 1′ 뒤에 merge 되면 정합 검사 라이브러리의 거부와 P10-T150 도, 3 뒤에 merge 되면 `eval depth-audit` 의 한 줄도, 4 뒤에 merge 되면 스캐너 보조 표본에 렌즈 마스크를 쓰는 규칙 (P10-T176) 도 | 1. PO 의 답이나 파일은 더 기다리지 않는다 | —. 체커보드 보정 파일은 이 PR 이 아니라 4차 자료의 측정 전에 있어야 한다 (AC-18) |
+| 2 | M2 `claude/phase10-m2` | `docs/PHASE10_K2_AUDIT.md` 로 시작한다. 이어 P10-39 의 두 명령과 `k2` extra, SiteRecord 1.1 (P10-40 과 P10-41 의 key 는 구조만), AC-19 의 문서와 AC-21 의 촬영 날 항목 | 0, M1a (#42). PO 의 답은 왔다 (§13.10) | AC-19: PO 가 실제 K2 파일 둘로 `ingest k2 cloud` 를 돌린 exit code 와 점 수 |
+| 3 | M3-a `claude/phase10-m3a` | §13.7 의 깊이 감사와 §13.6 이 준 몫 (`:4572`) 그대로. 부분을 나누는 함수 (P10-41) 가 더해진다. 기준 점군의 생산 레코드를 요구하고 centerline 투영을 나눠 하며 (P10-39), 감사 레코드에 `run.claim_refusals` 를 적는다 (P10-37 ⑯). 1″ 뒤에 merge 되면 `eval depth-audit` 에 P10-37 ⑯ 의 한 줄을 넣는다 | 2, 1′ | — |
+| 3′ | (PO) AC-14 (a): 합성 모델의 GPU 감사 | 레코드의 사실을 §12 에 적는다 | 3 | — |
+| 4 | M3-s `claude/phase10-m3s` (새) | P10-40 (§13.11): 깊이 표본, 이름표, 기존 평가 명령의 거부, 감사의 같은 스캔 검사와 이름표, AC-21 의 학습 항목. 1″ 뒤에 merge 되면 이중 어안의 표본에 렌즈 마스크를 쓰는 규칙 (P10-T176) 도 | 3 | — |
+| 5 | M3-b `claude/phase10-m3` | 원래의 M3 와 §13.6 의 P10-34·P10-35 몫, 부분별 표와 어두운 영역 (`site dark-masks`, 장면 깊이, 값; P10-41), AC-20 의 문서, 스캐너 보조 목록 (P10-40), `combined` 의 거부 (P10-38). 조합 행은 없다 | 4 | 3′. 실제 360 자료를 넣으려면 1 |
+| 6 | M4 `claude/phase10-m4` | 원래의 M4 와 §13.6 의 P10-35 몫, 스캐너 보조 행, `combined` 의 거부. 조합 행은 없다 | 5 | frozen §1.5 (`:191`) 그대로 |
+| 7 | M5, M6 | M5: `image360_set` (FrameSetRecord 는 그때의 다음 번호). M6: 현장 체크리스트 (AC-12–AC-21), 성숙도 | frozen §1.5 대로 | frozen §1.5 대로 |
+
+**PO 가 직접 하는 일.** 이 개정이 바꾸거나 더한 것과, 그것을 기다리는 PR 이다. 앞 개정의 현장 항목 (AC-12 등) 은
+그대로다.
+* 지금 할 수 있는 것.
+  * AC-15 의 재측정 (1차와 2차의 360 스틸). V1 후속 2 의 merge 가 기다린다. P10-37 의 단계 PR 은 그 merge 뒤에
+    시작하므로 함께 기다린다.
+  * AC-9: 실제 Matterport E57 에 `ingest e57 inventory` 와 `ingest e57 pano-map` 을 돌린다. M1b 의 merge 가 기다리고,
+    그래서 M3-a 도 기다린다. 이 명령은 태그를 읽지 않으므로 3차 촬영의 E57 로 돌려도 된다. 비교에 쓸 어두운 영역의
+    마스크는 4차 촬영의 Matterport E57 에 든 사진으로 만든다 (P10-41). 3차의 E57 로 돌리면, 같은 방법으로 내보낸 E57 에
+    사진이 들어 있는지를 4차 촬영 전에 미리 안다. 사진이 없다고 나오면 멈추고 보고한다. 그때는 `e57_pinhole` 데이터셋을
+    만들 수 없고 DatumRecord 가 그 데이터셋을 요구하므로 (`:1880-1881`), 어두운 영역만이 아니라 비교 표 전체를 만들 수
+    없다. frozen AC-9 의 "없으면 E57 쪽은 picked_by_human 이다" 는 태그 좌표만 대신한다.
+  * 체커보드로 만든 3840 × 1920 의 렌즈 보정 파일 (AC-18). 4차 자료의 이중 어안 영상으로 재기 전에 있어야 하고, 구현은
+    이 파일을 기다리지 않는다. 앞 렌즈만 담아도 된다. 두 렌즈를 다 써서 재려면 파일을 만들기 전에 Q87 을 본다. 이미 있는
+    1920 × 960 자료로는 비교 표를 만들지 못하고 개발과 진단만 하므로, 그 해상도의 파일은 SfM 자체 보정이어도 된다.
+  * THETA 앱에서 합친 MP4 가 생기면 #41 PQ4 의 명령 (`:3807-3811`) 을 그 파일로 한 번 돌린다. 어느 PR 도 이것을 기다리지
+    않는다.
+* V1 후속 2 뒤에 할 것. AC-17: 실제 360 자료로 `ingest video sfm` 을 돌려 `rig_relation` 의 값을 H1 에 적는다. 어느 PR
+  도 기다리지 않는다.
+* M2 의 브랜치가 나온 뒤에 할 것. AC-19: 실제 K2 파일 둘로 `ingest k2 cloud` 를 한 번씩 돌려 exit code 와 점 수를 준다.
+  M2 의 merge 가 기다린다.
+* 4차 촬영 날에 할 것. 그날 하지 않으면 되돌릴 수 없다.
+  * tag36h11 판을 붙이고 41h12 판을 모두 뗀다 (AC-12). 그러지 않으면 4차 자료도 3차 자료처럼 태그 경로에 들어오지
+    못하고, 센서 비교를 할 수 없다.
+  * AC-21: K2 와 Matterport 를 같은 현장 상태에서 찍고, K2 의 원본 파일을 그대로 둔다. 지키지 못하면 스캐너 보조 학습에
+    쓸 자료가 없다.
+  * AC-18: 이중 어안 영상은 3840 × 1920 으로 찍고 합치지 않은 원본을 보관한다. 뒤 렌즈도 쓴다면 두 렌즈의 셔터와 노출을
+    같게 고정한다.
+  * 조명은 고정 투광등이고, 네 센서를 찍는 동안 배치를 바꾸지 않는다 (frozen `:2641`; 기본값, PO 확인 Q91). 3차처럼
+    카메라와 함께 움직이는 조명으로 찍으려면 촬영 전에 이 지침을 고쳐야 한다.
+  * 어두운 영역을 위해 따로 적을 것은 없다. 마스크는 나중에 기준 촬영의 사진으로 만든다. 사진이 든 Matterport E57 의
+    원본을 그대로 보관한다.
+* M3-a 뒤에 할 것. AC-14 (a) 의 GPU 감사다. M3-b 의 merge 가 기다린다.
+* M3-s 뒤에 할 것. 스캐너 보조 행을 낸다면 AC-21 의 학습이다: 행마다 `--profile heavy-depth` 로 30,000 steps 를 한 번 더
+  학습한다. 어느 PR 도 기다리지 않는다.
+* M3-b 뒤, 첫 비교 전에 할 것. 먼저 AC-20: `site dark-masks` 를 한 번 돌리고 마스크 그림을 본다. 그 다음에 Matterport
+  모델을 학습하고, 그 모델도 쓰는 현장 감사 AC-14 (b) 를 돌린다. 모델을 먼저 학습해 두었는데 그 뒤에 사용 마스크를
+  더하면 그 모델은 다시 학습해야 한다.
+
+**비용과 실행 자리.** 실행 자리는 §13.6 (`:4584-4587`) 그대로다: CI 는 CPU 만 쓰고, GPU 실행은 PO 의 데스크톱이
+기본이며, RunPod 은 PO 가 그 실행을 따로 승인할 때만 쓴다. 아래에 **[ran]** 이 없는 시간과 메모리는 재지 않았다.
+* GPU 학습. 센서 행의 run 은 셋 (Matterport, Theta, iPhone) 이고 저마다 30,000 steps 다 (P10-38 ⑥). 스캐너 보조 행
+  (P10-40) 하나마다 30,000 steps 의 run 이 하나 더 든다.
+* GPU 렌더와 감사. §13.6 의 렌더 수와 AC-14 (b) 의 run 수에서 조합이 빠진다. 스캐너 보조 행이 있으면 그 수만큼 더해진다
+  **[inferred]**.
+* CPU, 360 SfM (P10-36). mapper 뒤에 BA 가 두 번 더 돈다. 400 px crop 240 장의 합성 장면에서 관계를 고정한 BA 까지 13–30
+  s, 진단에 18 s 가 더 걸렸다 (2 thread) **[ran]** (`rig_fix`, `rig_free_ba`).
+* CPU, CI. V1 후속 2 는 지금의 `m1a-360-real` job 에 단언을 더한다. P10-37 의 단계 PR 은 실제 COLMAP 4.0.4 로 작은 합성
+  clip 을 도는 CPU job 이 필요하다. M2 는 core job 에 `k2` extra 를 더한다.
+* CPU, K2 (P10-39). 합성 5천만 점의 가져오기는 12 s, 정합한 점군을 쓰는 것은 7 s 였다 (1 thread) **[ran]** (`k2_perf`).
+* 어두운 영역 (P10-41). 값을 내는 행마다 두 step 의 장면 깊이 렌더 (GPU) 가 더해진다. 기준 촬영의 사진이 문서에 적힌
+  대로 121 자리 × 6 장이면 (`:385`, 실파일로 확인되지 않음) 행과 step 마다 640×640 렌더 726 장, 깊이 파일 약 1.2 GB, CPU
+  의 최근접 계산 약 9 분이다 (1 thread) **[inferred]**. 평면 맞춤은 비교마다 한 번이고 70 m 갱도에서 약 8 분이다
+  **[inferred]**.
+* CPU, 내용 대조 (P10-40). reference 전체 점군의 KD-tree 를 만든다. 실제 크기의 시간과 메모리는 AC-11 과 함께 PO 의
+  기계에서 잰다 **[inferred]**.
+
+**STOP (2026-12-25 추가).** §13.3 (`:4059-4069`) 의 표는 frozen 이고, 아래는 이 개정에 대한 상태다. S1–S10 은 §13.3 과
+§13.6 의 번호이고 S11–S13 은 이 개정이 더한 번호다. 여기 없는 S0 과 S8 은 바뀌지 않는다. 상태의 낱말은 §13.6 과 같고
+(닿음, 위험, 닿지 않음, 대기, 닫힘) **보류** 를 더한다. 이 개정은 §5 의 TH 값을 하나도 바꾸지 않는다. 그래서
+`thresholds_id` 는 `phase10-m0` 그대로다 **[read]**.
+
+| S | 조건 | 상태 | 사실과 처리 |
+|---|---|---|---|
+| S1 | metric 이 아닌 입력이 m 단위 숫자에 닿는 경로가 생긴다 | 위험 | 닿을 수 있는 길이 셋이고 설계로 막았다. (1) 단위를 사람이 선언한 K2 점군 (P10-39): SOURCE frame 에 머물고, TH20 을 지난 정합이 있어야 TLS_GLOBAL 이 된다. M3-a 의 감사는 그 정합 레코드가 없는 기준을 거부한다 (P10-T165). 그래서 축척 진단이 없는 K2 는 M3 가 읽지 못한다. (2) 렌즈 사이의 간격 (P10-37 ⑩, 뒤 렌즈도 쓸 때): 길이 1 로 적어서 모델의 길이를 미터로 읽을 수 없고 Phase 3 T75 가 본다. (3) 스캐너 점군의 깊이 (P10-40): 그 정합을 거친 점군만 받고, frame comment 만 있는 PLY 는 거부한다 (P10-T170) |
+| S2 | 기존 거부를 약하게 해야 한다 | 닿음 (P10-39), PO 가 승인 (2026-12-26) | 푸는 거부는 하나다. 단위 기록이 없는 LAS 를 `--unit m` 으로 받는 것은 frozen P10-9·§8.5·P10-T63 의 거부를 약하게 하고, PO 가 그렇게 하라고 답했다 (§13.10 의 Q66). 기본값이 없어서, 적지 않으면 지금처럼 exit 2 다. 헤더가 미터가 아닌 파일의 거부는 그대로이고, 단위를 읽을 수 없는 파일 (WKT 로만 적은 것도) 은 `--unit m` 을 적어도 거부한다. "그 전에는 M2 코드가 없다" (`:4021`) 는 풀지 않는다. K2 파일 목록 (A7) 이 와서 그 조건이 채워졌기 때문이다. P10-40: Phase 4 AD-3 규칙 7 의 예외는 PO 결정이 만든 개정이고, 코드의 두 거부는 바이트 그대로다. P10-36, P10-37, P10-38, P10-41 은 거부와 명령을 더할 뿐이다. 이중 어안은 새 kind 로만 받고 `--kind video360` 의 거부는 바이트 그대로다. 3차 자료의 태그 (tagStandard41h12) 를 받으려고 family 의 거부를 풀지도 않는다 |
+| S3 | K2 파일이 독자 포맷뿐이다 | 닿지 않음 (PO 답 2026-12-26) | 두 스캔의 내보내기에 모두 LAS 1.2, 점 형식 3 의 파일이 있다. 표준 3DGS PLY 와 E57 은 없다. M2 는 그 LAS 만 읽고, 목록의 나머지 파일은 열지 않는다. `.xbin` 은 독자 포맷이라 읽지 않는다 **[inferred]**. 헤더가 PO 의 답과 다르면 (다른 판이나 점 형식, m 가 아닌 단위) exit 2 로 거부하고 보고한다. 실제 파일이 M2 의 검사에 걸려도 (AC-19) 판독기를 말없이 넓히지 않는다 |
+| S4 | PO 의 태그가 OpenCV 가 지원하지 않는 family 다 | 닫힘 그대로. 3차 촬영도 이 경우였다 | 3차 촬영 (2026-12-21) 의 태그도 tagStandard41h12 였다. 2차와 같게 다룬다: 그 태그는 minegs 가 읽지 않는다. 닫는 문구의 "3차부터 tag36h11" 은 4차부터로 읽는다 (위 "촬영 번호"). 4차 촬영의 태그도 tag36h11 이 아니면 이 STOP 이 다시 열린다 |
+| S5 | 임계값을 현장 데이터를 봐야만 정할 수 있다 | 닿음 (P10-41, PO 가 고정함). 나머지는 위험 | P10-41 의 어두운 영역이 이 조건에 닿는다. 밝기 40, 9×9 평균, 깊이 10 m 는 PO 가 2026-12-21 자료로 한 minegs 밖 실험의 값이고 합성 근거가 없다. 함께 온 수 (기준 크기 640×640 과 f 320, 11×11, 10 cm, 표본 50 개) 도 똑같이 다룬다 (기본값). PO 가 이번 계약에서 고정했으므로 (§13.10) 멈추지 않는다. 대신 4차 자료를 보고 이 수를 바꾸지 않고, 12-21 자료에 적용한 결과는 탐색으로만 적는다. 어두운 화소가 적어 값이 비면 발견으로 기록하고 수를 옮기지 않는다. 면을 맞추는 반경 0.10 m 는 PO 의 10 cm 를, 이웃 6 개와 0.05 m 는 바닥·벽·천장 규칙의 수를, 4×4 칸과 15 % 는 이미 있는 투영 규칙의 수를 다시 쓴 것이다. 그 밖의 새 수는 모두 현장 자료 없이 정했고 4차 촬영 전에 고정하며 TH 행이 아니다. P10-36 의 1e-6 둘과 P10-37 ⑬ 이 렌즈의 왜곡 계수에 쓰는 절대 1e-6 은 텍스트 저장의 반올림에서, P10-37 ⑤ 의 1e-5 는 소수 다섯 자리의 반올림에서, P10-40 의 1 mm 와 0.90 은 합성과 산술에서, P10-41 의 45° 는 벽과 바닥을 똑같이 가르는 값에서 왔다. 부분을 비우는 점 수 20 은 TH22 의 수를 그대로 쓴다. 나머지는 판정에 쓰지 않는 처리 상수다: P10-41 의 0.05 m, 0.3 m, 이웃 6 개, 5·95 백분위, P10-37 의 crop 각도 (크기는 보정 파일의 초점거리에서 나온다), P10-39 의 나눔 크기 1,000,000. P10-40 의 강체 맞춤 값 (점 8,000 개, 반경 50 mm 에서 2 mm, 40 번) 도 처리 상수이지만 0.90 과 견주는 비율에 영향을 준다. 그래서 합성 probe 에서 쓴 값으로 정해 두고 4차 촬영 전에 고정한다. `free_ba` 에는 한계가 없다. K2 에서 태그를 TH14 안으로 찍지 못하거나 reference 에 바닥 점이 없으면 발견으로 기록하고 값을 옮기지 않는다 |
+| S6 | 기존 테스트가 깨지고 계약이 그 변경을 적지 않았다 | 위험 | 이름 있는 변경은 이 표 아래의 목록뿐이다. 그 밖의 기존 테스트를 고쳐야 하면 STOP 이다. 특히 `tests/test_phase10_rig360.py` 나 `tests/test_phase3_gate.py` 가 깨지면 P10-36 ⑨ 의 대체 실행 규칙이 지켜지지 않은 신호다 |
+| S7 | G1 테스트에 GPU 가 필요하다 | 닿지 않음 | 새 G1 은 모두 CPU 다. 실제 COLMAP 의 확인은 지금의 `m1a-360-real` job 과 P10-37 의 CPU job 이 한다. 깊이 표본, 스캔의 정체, 부분의 이름은 numpy 와 합성 점군으로, 학습은 기존 대체 학습기로 시험한다. 어두운 영역의 계산은 M3-a 의 numpy 기준 합성기가 만든 중앙 깊이와 합성 사진으로 시험한다. 실제 학습과 GPU 렌더는 PO 의 기계에서 한다 (AC-21) |
+| S9 | P10-34 의 GPU 자기 검사가 실패한다 | 대기 (AC-14). 막는 것이 하나 늘었다 | 어두운 영역의 값은 중앙 깊이로 잰다 (PO 답 2026-12-26). 감사의 자기 검사가 실패하면 그 중앙 깊이를 믿을 수 없으므로, 감사 레코드뿐 아니라 어두운 영역의 값도 내지 않고 멈춰 PO 에게 보고한다. ED 깊이로 대신하지 않는다. M3-b 의 merge 는 AC-14 (a) 를 기다리므로 (단계 PR 3′) 이 확인이 먼저 온다 |
+| S10 | P10-32 의 COLMAP 4.0.4 probe 가 crop K 정확과 휴대폰 초점 추정을 함께 보이지 못한다 | 보류 (P10-38) | §13.6 의 "대기 (V1 후속 2)" 를 보류로 읽는다. 그 probe 를 어느 PR 도 하지 않아도 된다. 보류가 풀리면 다시 대기다 |
+| S11 (새) | V1 후속 2 의 CI 에서 실제 COLMAP 4.0.4 가 P10-36 ② 의 경로로 `unchanged` 를 내지 못한다 | 대기 (V1 후속 2) | 멈추고 PO 에게 보고한다. 1e-6 을 넓히지 않고, mapper 를 바꾸지 않고, 검사를 기록만으로 낮추지 않는다. 합성 장면 넷에서는 언제나 `unchanged` 였다 **[ran]** (`rig_fix`, `rig_parallax`) |
+| S12 (새) | P10-37 의 CI clip 에서 incremental mapper 가 렌즈 관계를 지키지 못한다 | 대기 (P10-37 의 단계 PR). 두 렌즈를 함께 쓸 때만 | 멈추고 보고한다. 허용치를 넓히거나 global mapper 로 바꾸지 않는다. 합성 장면에서는 2e-14° 로 지켰다 **[ran]** (`lens_fisheye`) |
+| S13 (새) | P10-40 에서 스캔의 정체를 가릴 수 없다 | 대기 (M3-s) | 두 경우다. (1) M2 의 레코드가 K2 원본 파일의 sha256 을 주지 못하거나, 핀한 데이터셋 manifest 에서 reference 의 E57 을 읽을 수 없어 모든 site 에서 결과가 "모름" 이다. (2) 여러 sweep 을 합친 합성 reference 에서 다른 스캔의 1 mm 비율이 0.90 에 닿는다. M3-s 는 멈추고 보고한다. 점군의 sha256 만 견주는 방식으로 물러서거나 0.90 을 옮기지 않는다 |
+
+**이름 있는 테스트 변경.** 위 S6 의 목록이다. 단언의 뜻은 그대로 두고 아래만 고친다. 줄은 base `13d5a63` 에서 읽었다
+**[read]**. V1 후속 2 와 P10-37 의 단계 PR 의 몫은 base 의 사본에 흉내 낸 변경을 넣고 테스트를 돌려 찾았다 **[ran]**
+(`s6_probe`).
+* V1 후속 2 의 P10-36 몫.
+  * `tests/test_visual_run_tools.py:341-348`: video360 이 부른 COLMAP 명령의 목록이 다섯에서 아홉으로 바뀐다.
+    `model_converter` 앞에 `rig_configurator` 와 `bundle_adjuster` 가, 뒤에 `bundle_adjuster` 와 `model_converter` 가
+    들어간다. image_set 의 목록 (`:349-355`) 은 그대로다.
+  * `tests/test_visual_run_tools.py:356`: mapper 를 뒤에서 둘째 (`cmds[-2]`) 로 집던 것을 이름 `global_mapper` 로
+    찾는다. 이어지는 옵션 단언 (`:363-374`) 은 그대로다.
+  * `tests/visual_fakes.py:1809-1817`: 대체 COLMAP 이 아는 명령 목록에 `bundle_adjuster` 를 더한다. 도우미의 확장이고
+    단언의 변경이 아니다. 더하지 않으면 대체 COLMAP 이 exit 1 로 끝나 `tests/test_visual_run_tools.py:336-338` 이 다른
+    메시지로 실패한다.
+  * `tests/test_phase10_360_real.py:264-287`: 단언을 더하기만 한다. 기존 단언은 바뀌지 않는다.
+* V1 후속 2 의 초점 진단 (P10-38) 몫. FrameSetRecord 가 1.2 가 되어 판을 글자로 적은 단언이 바뀐다. 새 레코드와 옮긴
+  레코드가 지금의 판이고 더 새 판은 거부된다는 뜻은 그대로다.
+  * `tests/test_phase3_interval_select.py:709`: 지금의 판 "1.1" 을 "1.2" 로 바꾼다. `:711`, `:721`, `:732`, `:1067` 은
+    글자 대신 `FrameSetRecord.SCHEMA_VERSION` 을 읽게 한다. `:740` 의 "더 새 판" 은 "1.2" 에서 그 다음 판으로 바꾼다.
+  * `tests/test_visual_run.py:1902-1906`, `:1958`: "1.1" 대신 `FrameSetRecord.SCHEMA_VERSION` 을 읽게 한다.
+  * SfmRecord 의 판이 1.1 이 되는 것은 어느 테스트도 깨지 않는다 **[ran]** (`s6_probe`).
+* V1 후속 2 의 촬영 번호 메시지 (RD71). `minegs/tags/idlist.py` 의 메시지를 고쳐도 깨지는 테스트가 없다. P10-T2 의
+  테스트는 family 이름, "cv2.aruco 에 사전이 없음", P10-31 만 단언한다 **[ran]** (`doc_and_message`).
+* P10-37 의 단계 PR 과 M5. 둘 다 FrameSetRecord 의 판과 kind 를 더하므로 아래 둘이 걸린다. M5 의 몫은 §13.6 이 적지
+  않았던 것이다.
+  * `tests/test_phase3_interval_select.py:709`, `:740`: 판의 글자를 그 PR 의 번호로 바꾼다.
+  * `tests/test_visual_profiles.py:182`: `set(DATA_FACTORS) == set(FrameSetKind.__args__)` 는 Phase 3 의 kind 가 넷이
+    되면 깨진다. 비교 대상을 시각용 레코드의 kind 셋으로 바꾼다. 시각용 kind 마다 data_factor 가 있다는 뜻은 그대로다.
+    두 PR 가운데 먼저 merge 되는 PR 이 이 단언을 바꾼다. 시각용 레코드의 kind 를 셋으로 제한하는 변경 (P10-37 ⑮) 도 그
+    PR 이 넣는다.
+* M2 의 몫.
+  * `tests/test_phase10_site.py:440-446` (`test_k2_pins_are_refused_until_m2`): §12.6
+    (`docs/PHASE10_CONTRACT.md:3907-3908`) 이 예고한 대로, K2 핀의 검증을 단언하는 테스트로 바꾼다.
+  * `.github/workflows/ci.yml:32`, `:561`: CI 설치 줄 둘에 `k2` 를 더한다.
+  * `tests/test_phase10_site.py:241-246` 은 SiteRecord 1.1 뒤에도 바뀌지 않는다. 판을 거부하는 메시지는 지금 문구로
+    시작하고 뒤에 "1.1" 을 더한다.
+* M3-b 의 P10-41 몫. M2 가 P10-T159 로 넣은 `dark_masks` 핀의 거부를, K2 핀 때처럼 핀 검증의 단언으로 바꾼다. base 에
+  있는 테스트의 변경은 아니다.
+* M3-a, M3-s, M4 의 몫과 M3-b 의 나머지 몫 (P10-34, P10-38, P10-40, P10-41) 에는 이름 있는 변경이 없다.
+  `tests/test_phase4_depth.py:238-244`, `:392-401` 도 고치지 않는다.
+* 보류되는 몫. §13.6 S6 행 (`docs/PHASE10_CONTRACT.md:4610`) 의 V1 후속 2 몫 (`tests/test_visual_profiles.py:179-182`,
+  `tests/test_visual_cli_surface.py:58-90`, `tests/test_visual_records.py:118`, `tests/visual_fakes.py:1806-1814`) 과
+  M3-b 몫 (P10-T127 의 둘째 문장) 은 조합의 것이라 P10-38 로 보류다. 이 줄 번호는 §13.6 의 base `aff7e5f` 의 것이다.
+
+**먼저 볼 질문.** 아직 열린 질문 가운데 PO 가 먼저 보아야 하는 넷이다. 넷 다 답이 없으면 기본값으로 진행하고, PO 가
+나중에 답하면 그 답을 따른다. 다만 1 은 기본값대로 하려면 PO 가 AC-15 를 직접 돌려야 한다.
+1. AC-15 를 돌리는 때 (Q53; V1 후속 2 를 merge 하기 전). AC-15 는 이미 있는 1차와 2차의 360 스틸에서, 한 파노라마에서
+   자른 crop 들의 회전이 서로 얼마나 어긋나는지 (TH10, 한계 0.5°) 를 다시 재는 일이다. V1 후속 2 는 P10-36 대로 그
+   회전을 고정하는 PR 이다. 그것이 들어가면 TH10 의 값은 언제나 0 근처가 되어 재는 뜻이 없어진다. PO 가 지금의 main 에서
+   AC-15 를 먼저 돌려 주겠는가? 기본값은 예다. 명령은 `docs/PHASE10_ACCEPTANCE.md` §4 (`:242-255`) 에 있고, 돌린 commit
+   을 함께 적는다. 4차 촬영을 기다리지 않아도 된다.
+2. 평가 기준과 기준 촬영, K2 의 축척 (Q86, Q88; M3-s 를 시작하기 전). PO 의 답에는 "M3 의 기준", "기준 스캔", "기준
+   촬영" 이라는 말이 있고, 어느 스캔인지는 적혀 있지 않다. frozen P10-6 의 평가 기준은 Matterport E57 이다. 그래서
+   기본값은 "기준 스캔" 을 Matterport E57 의 점군으로, "기준 촬영의 원본 사진" 을 같은 E57 에 든 사진으로 읽는다. 그
+   사진으로 학습한 Matterport 모델에는 어두운 영역의 값을 내지 않는다. K2 는 비교하는 센서, 감독 스캔, 깊이 감사의
+   기준으로만 쓴다. PO 의 답은 K2 의 축척을 태그나 실측 거리로 재라고 했는데, 기본값은 태그만 쓴다. 거리만으로는 K2 를
+   기준 좌표로 옮길 수 없기 때문이다. 그래서 태그가 tagStandard41h12 인 3차의 K2 는 M3 에 쓰지 못한다. 두 읽기가 맞는가?
+3. 어두운 영역의 "면" (Q90; M3-b 를 시작하기 전). PO 의 답은 10 cm 안에서 "면까지의 거리" 를 오차로 쓰라고 했고,
+   실험에서 그 면을 어떻게 구했는지는 PO 만 안다. 기본값은 둘레 0.10 m 안의 기준 점 모두에 맞춘 평면이다. 가장 가까운 점
+   하나를 지나는 평면을 쓰면, 합성 점군에서 아는 오차 30 mm 가 점군의 잡음에 따라 12–28 mm 로 작게 읽혔다 **[ran]**
+   (`dark_plane`). 실험은 어느 쪽이었는가?
+4. 스캐너 보조 학습 (Q72, Q73, Q74; M3-s 를 시작하기 전). 영상으로 만든 데이터셋을 스캐너 점군의 깊이로 감독하는 학습
+   (P10-40) 의 기본값 셋이다. 첫째, 결과를 센서 행과 다른 목록에 둔다. P10-35 는 모든 센서를 같은 profile 로 학습하라고
+   하는데, 깊이 감독에는 다른 profile 이 필요하기 때문이다. 둘째, 감독에는 K2 만 쓴다. 평가 기준이 Matterport E57
+   전체이기 때문이다. 셋째, 감독에 쓰는 K2 는 비교만 하는 K2 보다 엄격하게 본다. 모든 통제 태그의 LOO 잔차 (그 태그를
+   빼고 맞춘 정합에서 잰 어긋남) 가 0.10 m 미만이고, 축척이 1 에서 0.01 안이어야 한다 (TH16 의 지금 값). 이 셋에
+   동의하는가?
+
+**PO 확인 (열린 질문).** 결정도 2026-12-26 의 답도 정하지 않은 것이다. PO 가 이미 답한 Q57, Q58, Q66, Q67, Q68, Q80 은
+§13.10 의 표에 있어서 아래 표에는 그 번호가 없다. "기본값" 열이 단계 PR 이 따르는 읽기다. "M3-s 시작 전" 처럼 때를 적은
+질문은 그때까지 답하면 다시 만드는 일이 없다는 뜻이고, 답이 없으면 기본값으로 진행한다. 때가 없는 질문도 답이 없으면
+기본값이다. 고른 이유는 그 칸의 끝이나 그 결정의 문단에 있다. 원 안의 번호 (②, ③ …) 는 그 결정의 문단에 있는 규칙의
+번호다.
+
+| Q | 결정 | 물음 | 기본값 | 다른 선택지 |
+|---|---|---|---|---|
+| Q52 | P10-36 | COLMAP 4.0.4 의 global mapper 에는 관계를 지키는 옵션이 없다. 어떻게 고정하는가 | (a) global mapper 는 그대로 두고, 그 뒤에 설정값을 모델에 되돌린 다음 관계를 고정한 BA 를 한 번 더 돌린다 (②). 이유: mapper 와 COLMAP 판의 고정 (Phase 9 §5.4, #10) 을 건드리지 않는다 | (b) 모든 360 입력을 incremental mapper 로 (Phase 9 §5.4 의 mapper 규칙 개정; 합성 장면의 시간은 비슷했음); (c) COLMAP 을 4.1 이상으로 올려 global mapper 의 새 옵션을 씀 (4.0.4 고정의 개정, 돌려 보지 않음) |
+| Q53 | P10-36, TH10 | V1 후속 2 의 merge 전. 이 결정 뒤에는 실제 실행의 TH10 이 0 근처가 되어 AC-15 가 재는 것이 없어진다. AC-15 를 언제 돌리는가 | (a) PO 가 #42 뒤의 main 에서, V1 후속 2 가 merge 되기 전에 돌리고 commit 을 적는다 (⑫). 이유: "M1a 에서 minegs 설정으로 다시 재서 H1 에 기록한다" (`:4201`) 를 뜻대로 지키는 마지막 때다. V1 후속 2 의 구현은 이 답을 기다리지 않고, merge 만 기다린다 | (b) V1 후속 2 뒤에 옛 commit 을 checkout 해 돌린다; (c) AC-15 를 하지 않고 AC-17 의 `free_ba` 만 적는다 |
+| Q54 | P10-36 | 검사의 자리와 허용치 | (a) Phase 3 의 `run_sfm` 이 `images.txt` 로 검사하고 1e-6°·간격의 1e-6 배를 넘으면 exit 2, 대체 실행은 `not_judged` (⑥–⑨). 재구성이 둘 이상이면 `--component` 를 주어도 거부한다 (④). 이유: 잘못된 SfM 이 레코드를 갖기 전에 멈추고, 수는 텍스트 저장의 반올림에서 나온다 | (b) Phase 10 의 triangulate 에서만 검사 (Phase 3 만 쓰는 길은 검사받지 않음); (c) 거부하지 않고 기록만 |
+| Q55 | P10-36 | PO 문구에 없는 추가: 관계를 푼 BA 를 한 번 더 돌려 `free_ba` 를 기록하는가 | (a) 예, 기록만 (⑩). 이유: 고정한 뒤에는 스티칭 시차나 틀린 렌즈 보정을 보여 주는 값이 이것뿐이다. 시간이 더 든다 (합성 240 crop 에서 18 s) | (b) 아니오 |
+| Q56 | P10-36 | 이 결정 앞에 만든 360 SfM 을 어떻게 하는가 | (a) `tags triangulate` 는 거부하고, Phase 3 의 `eval register`·`dataset from-sfm` 은 지금처럼 받는다 (⑬, 한계). 이유: 미터로 가는 Phase 10 의 길을 막으면서 이미 있는 Phase 3 결과를 쓰지 못하게 만들지 않는다 | (b) Phase 3 의 두 명령도 거부 (옛 360 결과는 모두 다시 돌려야 함); (c) 어디서도 거부하지 않음 |
+| Q59 | P10-37 | 태그 검출과 학습이 fisheye 화상을 직접 쓰는가. crop 의 크기 | (a) 아니오. 렌즈마다 자른 pinhole crop 을 쓴다: 기본은 yaw −45°·0°·+45°, 화각 80° 이고 옵션으로 바꿀 수 있다. crop 의 초점거리는 렌즈의 초점거리를 넘지 못하고, 기본 크기는 거기서 나온다 (⑫). 이유: triangulate, 깊이 renderer, 고정한 trainer 설정이 모두 pinhole 만 다루고, 늘린 crop 은 TH5 의 20 px 이 뜻하는 것을 바꾼다. PO 가 준 렌즈 마스크로도 촬영자의 화소는 학습에서 가려지지 않는다 (⑥) | (b) 늘린 crop 도 받음. 작은 태그를 더 많이 찾지만, TH5 를 렌즈의 화소로 다시 정해야 함; (c) crop 의 기본 수·화각·pitch 를 다르게 함; (d) fisheye 화상으로 학습 (Phase 4 의 renderer 와 trainer 계약 개정) |
+| Q60 | P10-37 | SfM 의 mapper 와 렌즈 간격의 단위 | (a) incremental 만, 사용자가 `--mapper incremental --fix-intrinsics` 를 적음. 앞 렌즈만 쓸 때도 같다. 렌즈 간격은 길이 1 로 적음 (⑨·⑩). 이유: global mapper 는 관계와 축척을 지키지 못하고, 미터로 적으면 정합 없는 모델이 미터처럼 보인다 | (b) 이 kind 의 CLI 기본값을 incremental 로 (옵션 없이 mapper 가 달라짐); (c) 앞 렌즈만 쓸 때는 global 도 받음 (합성 장면에서 두 mapper 모두 돌았음 **[ran]** `lens_front`); (d) 렌즈 간격을 미터로 적음 (S1 에 닿음) |
+| Q61 | P10-37 | TH2, TH7–TH10 을 이 입력에 어떻게 읽는가 | (a) ⑬ 의 읽기, 값은 그대로. 앞 렌즈만 쓰면 TH8–TH10 은 null 과 사유. 이유: 읽지 않으면 바른 모델이 TH9 에 걸리고 중심 수는 두 배로 부풀며, 렌즈 하나의 0 을 적으면 재지 않은 것이 통과로 보인다 | (b) `dual_fisheye` 의 triangulate 를 이 읽기의 합성 근거를 따로 낼 때까지 거부 |
+| Q62 | P10-37 | 프레임 고르기와 쓰는 곳 | (a) P10-33 의 창 방식 (0.5 s), `visual run`·런처·e2e 는 받지 않음 (⑧·⑮). 이유: 영상 파일이고 새 수가 생기지 않으며, PO 의 2026-12-22 문구가 측정 경로를 말했다 | (b) `video360` 의 규칙 (`--fps`, blur 60, dHash 6); (c) `visual run` 도 받음 (Phase 9 non-goal 의 개정) |
+| Q63 | P10-37, P10-39 | PO 문구가 정하지 않은 순서: 이중 어안의 단계 PR 을 여는 때와, M2 와 M1b 의 앞뒤 | (a) 이중 어안의 단계 PR 은 V1 후속 2 의 merge 뒤에 시작하고 M2 부터 M4 까지와 나란히 간다. M2 와 M1b 는 나란히 가고 둘 다 M3-a 앞에 merge 한다. 작업을 한 번에 하나씩 한다면 M2 다음은 M3-a 이고 이중 어안은 그 뒤다. 브랜치는 `claude/phase10-v1fu-fisheye`. 이유: 이중 어안은 P10-36 의 검사와 명령을 그대로 쓰고, M2 의 코드는 M1b 에 기대지 않는다 | (b) 이중 어안을 M3-b 앞에 merge 하도록 고정 (그 자료를 비교 표의 Theta 행으로 쓸 때); (c) M1b 를 M2 보다 먼저 끝냄 |
+| Q64 | P10-38 | 보류 동안 site.yaml 의 `combined` 와 이미 merge 된 코드 | (a) 코드와 테스트는 그대로 두고, M3-b 와 M4 의 비교 명령이 비어 있지 않은 목록을 거부한다 (③·④). 이유: 읽는 곳이 없는 검사를 지울 까닭이 없고, 무시하면 적은 행이 말없이 빠진다 | (b) `site validate` 부터 거부 (merge 된 코드와 테스트를 고침); (c) 무시하고 경고만 |
+| Q65 | P10-38, P10-36 | 초점 진단과 P10-36 을 한 PR 로 내는가, 그 브랜치 이름 | (a) 한 PR, `claude/phase10-v1fu-rig`. 이유: 같은 폴더와 같은 레코드를 고쳐 SfmRecord 를 한 번만 올린다 | (b) PR 둘 (SfmRecord 1.1 과 1.2) |
+| Q69 | P10-39 | `k2` extra 를 어느 PR 이 더하는가. 판 범위와 `all` | (a) M2 PR 이 더한다. 이 PR 은 문서만 고치기 때문이다. 범위는 `laspy[lazrs]>=2.7,<2.8` 이고 `all` 에도 넣음 (dry-run 과 읽기 시험을 한 판이 2.7.0 이고, PO 도 laspy 2.7.0 과 lazrs 0.8.2 가 numpy 1.26.4 에서 읽고 쓰고 나눠 읽는 것을 확인했다) | (b) 이 PR 바로 뒤의 작은 별도 PR 이 더함; (c) `all` 에는 넣지 않음; (d) 상한을 <3 으로 (2.8 이상은 읽기 시험을 하지 않음) |
+| Q70 | P10-39 | K2 의 태그를 받는 방법과 그 결속의 자리 | (a) 사람이 찍은 CSV 만 받고 site.yaml 의 `artifacts.tags.picked` 에 핀. `--tags` 는 두지 않음: 내보내기의 파일 목록에 태그를 검출할 사진이 없다 (§13.10) | (b) 결속을 `ingest k2 register` 의 입력으로만 받고 site.yaml 에 두지 않음 |
+| Q71 | P10-34 | K2 가 먼저 오므로 깊이 방식을 M3-b 앞에서 정하는가 (Q26) | (a) 아니오. Q26 (a) 그대로: 현장 감사의 레코드를 보고 정함 | (b) AC-14 (a) 의 합성 감사만 보고 M3-b 앞에서 정함 (Q26 의 (a′)) |
+| Q72 | P10-40 | M3-s 시작 전. "모든 센서를 같은 profile 로" (P10-35) 와 깊이 감독이 부딪히는 것 | (a) 스캐너 보조 run 을 따로 둔 목록에 놓음. 센서 행은 모두 `heavy-base`, 이 목록은 모두 `heavy-depth` | (b) 모든 센서를 깊이 감독 profile 로 학습 (Matterport 와 iPhone 의 감독 출처가 서로 다름); (c) 스캐너 보조 run 을 비교 표에 넣지 않음 |
+| Q73 | P10-40 | M3-s 시작 전. 같은 Matterport E57 의 다른 sweep 으로 감독해도 되는가 | (a) 아니오. 측량 파일 하나를 스캔 하나로 센다. 그래서 이 site 의 감독 스캔은 K2 뿐 | (b) 예. 그러면 평가 기준에서 그 sweep 을 빼야 하고 P10-6 을 고쳐야 함 |
+| Q74 | P10-40 | M3-s 시작 전. 감독에 쓰는 K2 의 정합이 TH16 의 값 (LOO < 0.10 m, \|s−1\| ≤ 0.01) 도 만족해야 하는가 | (a) 예. 못 미치는 K2 는 비교만 되고 감독은 안 됨 | (b) 아니오. TH20 만 (스케일이 1 % 틀린 K2 도 학습 목표가 됨) |
+| Q75 | P10-40 | 파일이 달라도 점이 거의 같은 두 점군을 거부하는가 | (a) 예. 1 mm 안의 비율이 0.90 이상이면 exit 2 "다른 스캔임을 보일 수 없다". 비율은 언제나 기록. 이유: Matterport E57 의 점을 LAS 로 다시 내보낸 사본은 파일의 sha256 이 다르므로, PO 문구의 "같으면 거부한다" 를 그런 사본에 대해 지키는 것은 이 대조뿐이다. 평균을 낸 사본은 찾지 못한다 (§13.11) | (b) 기록만 하고 거부하지 않음 |
+| Q76 | P10-40 | 기존 평가 명령 (`eval geometry`, `eval sections`, `eval compare-runs`, e2e) 이 스캐너 보조 결과를 받는가 | (a) 거부. 이 명령들은 기준이 어느 스캔인지 기록하지 않음 | (b) 기준의 생산 레코드를 함께 주면 받음 (네 명령의 입력을 고침) |
+| Q77 | P10-40 | 초기 점과 마스크 | (a) 초기 점은 SfM 의 점 그대로. 마스크가 가린 화소의 깊이 표본은 버리고 셈 | (b) 초기 점도 스캐너에서 (image-only 데이터셋의 검사를 고쳐야 함); (c) 마스크를 보지 않음 (`tls_projection` 과 같음) |
+| Q78 | P10-40 | 검사 사진 비교 (M4) 에도 스캐너 보조 행을 두는가 | (a) 예. 공통 마스크를 정하는 데는 넣지 않음 | (b) M3-b 의 기하 비교에만 |
+| Q79 | P10-40 | 구현하는 PR | (a) 새 단계 PR M3-s `claude/phase10-m3s`, M3-a 뒤이고 M3-b 앞 | (b) M3-b 안에서 함께 (비교 도구와 새 학습 경로가 한 PR 이 됨) |
+| Q81 | P10-41 | 4차 자료 처리 전. 벽과 바닥·천장의 경계, 장비와 작업대 | (a) 45°. 부분은 면의 방향이고 장비의 윗면은 바닥, 옆면은 벽으로 셈. 한계로 적음 | (b) 아치의 스프링라인 높이를 경계로 (site 마다 높이를 적어야 함); (c) 장비 구간을 빼는 mask |
+| Q82 | P10-41 | "표면 편차" 에 단면의 dr 도 드는가, 부분을 비우는 점 수 | (a) 표면 거리와 단면 dr 을 모두 부분별로. 점 20 개 미만은 null. 면적 오차는 나누지 않음 | (b) 표면 거리만 |
+| Q83 | P10-42 | 보류의 범위 | (a) 모든 센서와 두 경로 (측정, 시각용). 다시 여는 것은 새 계약 개정 | (b) K2 사진에만 |
+| Q84 | §13.10 | #41·#42 의 번호 없는 "PO 확인" 표시 | (a) 답을 받은 것으로 세지 않음. 구현은 지금 그대로 | (b) 모두 기본값으로 닫음 |
+| Q85 | 문서 | `docs/ROADMAP.md:36` 의 "다음 순서" 와 "M2 (K2) 는 파일 목록 대기" 를 이 PR 이 고치고, `docs/PHASE10_ACCEPTANCE.md` 에 촬영 번호를 읽는 법을 더하는가 | (a) 예, 그 두 구절과 문단 하나만. ACCEPTANCE 의 기존 줄은 고치지 않는다. 이유: 이 PR 이 merge 되면 두 구절이 사실과 달라진다. PO 는 그 행을 "다음 단계 PR 에서 고친다" 고 했고 (`docs/PHASE10_CONTRACT.md:4770`), 이 PR 은 단계 PR 이 아니므로 묻는다. ACCEPTANCE 는 PO 가 4차 촬영에 들고 갈 문서인데 "3차" 라고 적혀 있다 | (b) 고치지 않고 다음 단계 PR 에 맡김 |
+| Q86 | P10-6, P10-39, P10-41 | M3-s 시작 전. PO 답 (2026-12-26) 의 "M3 의 기준", "기준 스캔", "기준 촬영" 은 어느 촬영인가 | (a) 평가 기준은 frozen P10-6 (`:4018`) 그대로 Matterport E57 이다. "기준 스캔" 은 그 점군이고 "기준 촬영의 원본 사진" 은 같은 E57 에 든 사진이다. 그 사진으로 학습한 Matterport 모델에는 어두운 영역의 값을 내지 않는다 (P10-41). K2 는 비교하는 센서, 감독 스캔, 깊이 감사의 기준 (`:4710-4711`) 으로만 쓰고, 셋 다 축척 진단 뒤에만 쓴다. 이유: P10-40 은 감독 스캔과 평가 기준이 달라야 한다고 정했고, 이 site 에서 감독에 쓸 수 있는 스캔은 K2 뿐이다 | (b) K2 점군을 M3 의 평가 기준으로 쓴다. P10-6 을 고쳐야 하고, K2 로 감독하는 스캐너 보조 행을 만들 수 없게 된다. K2 의 파일 목록에는 마스크를 만들 사진이 없다. 축척 한계 0.10 도 평가 기준에는 모자란다: 반폭 2.5 m 의 갱도에서 250 mm 까지 어긋난다 (산술); (c) M4 의 검사 사진으로 마스크를 만듦 (어느 모델도 보지 않았으나 태그가 있는 자리만 덮음) |
+| Q87 | P10-37 | SfM 자체 보정 파일로 만든 결과를 어디서 막는가. 두 렌즈 사이의 관계만 SfM 에서 얻은 파일은 어느 쪽인가 | (a) 정합은 되지만 claim 이 언제나 거부되고, Phase 10 의 비교 명령이 그 센서를 거부한다 (⑯). 학습과 진단용 평가는 사유가 찍힌 채 돈다. 관계만 SfM 에서 온 파일도 자체 보정으로 센다. 이유: PO 문구는 그 파일을 개발과 진단에 쓰게 했고, 정합이 없으면 학습까지 가지 못한다. 관계가 틀려도 검사는 통과한다 (한계) | (b) `eval register` 부터 거부: 미터 숫자가 하나도 나오지 않지만 학습은 못 함; (c) 관계의 만든 방법을 따로 적고, 렌즈 값이 체커보드이면 측정에도 받음. 두 렌즈는 등을 맞대어 한 체커보드를 함께 보기 어려우므로 두 렌즈로 재려면 이것이 필요할 수 있다 **[inferred]** |
+| Q88 | P10-39 | 축척 진단의 두 길 가운데 실측 거리를 어떻게 쓰는가 | (a) M3 에 들어가는 K2 는 언제나 통제 태그로 진단한다. 거리만 있고 태그가 없는 K2 는 M3 에 쓰지 않는다. 거리의 오차는 M3-b 의 `tape` 에 나온다. 이유: 거리만으로는 TLS_GLOBAL 로 옮길 수 없고, 합성에서 두 길은 같은 파일을 거부했다 **[ran]** (`scale_ways`) | (b) (a) 에 더해 `ingest k2 register` 가 `distances.csv` 도 읽어 비를 적고, 1 에서 0.10 넘게 벗어나면 거부 (M3-b 의 판독기와 P10-T69 를 M2 로 당겨야 함) |
+| Q89 | P10-39 | 형식이 어긋난 LAS 를 어디까지 거부하는가 | (a) 넷을 모두 거부: 헤더의 단위가 미터가 아닌 파일, 단위 기록이 있는데 읽을 수 없는 파일 (WKT 로만 적은 것도), 크기가 헤더와 정확히 맞지 않는 파일, 색이 255 를 넘는 점이 있는 파일. 이유: 첫째는 frozen 의 거부 (`:2162`, P10-T63) 이다. WKT 는 LAS 1.2 가 좌표계를 적는 꼴이 아니고 **[inferred]**, 나머지는 추측해야 받을 수 있다. PO 가 준 특징의 파일은 어느 것에도 걸리지 않는다 | (b) 색은 파일 전체의 최댓값으로 8 비트인지 16 비트인지 정해 받음; (c) 헤더보다 긴 파일은 받음; (d) 헤더의 단위로 환산해 받음 (P10-T63 을 고쳐야 함); (e) WKT 의 단위도 읽음 |
+| Q90 | P10-41 | M3-b 시작 전. PO 의 실험에서 "면" 은 어떻게 구했는가. PO 의 답이 적지 않은 세부는 어떻게 하는가 | (a) 면은 둘레 0.10 m 안의 기준 점 모두에 맞춘 평면. 표본은 모든 화소. 뺄 장면은 모델마다 정하고 뺀 수를 함께 적음. 덮은 비율은 모든 장면을 합친 화소의 비율. 어둡지 않은 화소의 값도 냄 | (b) 가장 가까운 점을 지나고 그 둘레의 법선을 쓰는 평면 (실험과 같다면 이것을 쓰되, 잡음이 있는 조밀한 점군에서 오차가 작게 읽힘); (c) 모든 모델이 표본 50 개 이상을 가진 장면만으로 평균 |
+| Q91 | §13.10, P10-41 | 4차 촬영 전. 4차에도 고정 투광등을 쓰는가 | (a) 예. frozen 지침 (`:2641`) 그대로. 이유: PO 의 답은 조명이 카메라와 함께 움직인 촬영을 말했지만, 이 지침을 바꾼다고 하지는 않았다 | (b) 조명이 카메라와 함께 움직임. `:2641` 을 고쳐야 함. 어두운 영역의 정의는 어느 쪽에서도 쓸 수 있음 |
+
+### 13.10 PO 확인 답: #41·#42 의 PQ (2026-12-25) 와 이 개정의 질문 (2026-12-26)
+
+PO 는 두 번 답했다. 2026-12-25 에는 #41 을 merge 한 뒤 (main `5db13e0`) #41 과 #42 가 남긴 PO 확인 질문 (PQ) 에,
+2026-12-26 에는 이 개정이 먼저 물은 질문 셋에 답하고 #41 PQ4 의 결과와 촬영 번호를 함께 주었다. 이 소절은 그 답과 읽기의
+기록이고 결정을 더하지 않는다. 답에서 온 규칙은 §13.9 의 결정별 문단에 있다. #41 과 #42 는 질문 번호를 따로 매겼으므로
+여기서는 언제나 "#41 PQn", "#42 PQn" 으로 적는다. 줄 번호는 base `13d5a63` 의 줄이다.
+
+**#41·#42 의 PQ.** PO 문구 (2026-12-25): "#41·#42 의 PQ 는 기본값으로 한다. #41 의 PQ4 는 내가 따로 돌려 결과를 준다."
+
+| 질문 | 자리 | 답 | 상태 |
+|---|---|---|---|
+| #41 PQ1 | `:3790-3793` | 기본값. Phase 3 은 `--kind video360` 에 준 **폴더** (JPEG 파노라마) 의 투영 증거를 읽지 않는다 | 닫힘 |
+| #41 PQ2 | `:3794-3796` | 기본값. 투영 증거가 없는 `--kind video360` 영상 파일은 거부하지 않고 진행한다. 증거를 잃은 이중 어안 파일도 지나가며, 이것은 알려진 구멍으로 남는다 | 닫힘 |
+| #41 PQ3 | `:3797-3799` | 기본값. 관찰로만 남긴다. 이웃 창에 되풀이된 장을 지우지 않고, 창 간격의 하한을 두지 않는다 | 닫힘 |
+| #41 PQ4 | `:3800-3819` | PO 의 실행 결과 (2026-12-26). 1차, 2차, 3차 촬영의 THETA Z1 원본 MP4 셋이 모두 exit 2 이고, 메시지는 Image Type 2 (DualFisheye) 다. `:3815-3816` 이 적은 기대값과 같다. 합친 MP4 는 아직 없어 돌리지 못했다 | 이중 어안 쪽은 닫힘. 합친 파일 쪽은 대기 |
+| #42 PQ1 | `:3923-3924` | 기본값. Phase 9 의 잠금 파일을 담은 조상 디렉터리도 `phase9_visual_workdir` 로 거부한다 | 닫힘 |
+| #42 PQ2 | `:3924-3926` | 기본값. `site tag-sheet` 에 `--page` 를 주지 않으면 쪽 크기를 태그에 맞춘다 | 닫힘 |
+| #42 PQ3 | `:3926-3928` | 기본값. `ingest tags triangulate` 는 검출 레코드의 `path_as_given` 으로 frame set 을 찾는다. runbook 은 절대 경로를 권한다 | 닫힘 |
+| #42 PQ4 | `:3928-3930` | 기본값. SfM 좌표의 태그 레코드는 `side_lengths_m`·`ctr_sigma_pred_mm` 이라는 frozen 이름을 그대로 쓴다. 값은 SfM 단위이고 미터가 아니며, 레코드의 `frame` 이 그 사실을 적는다 | 닫힘 |
+| #42 PQ5 | `:3930` | 기본값. P10-T46 의 배치를 TH15 규칙으로 다시 만든 것은 보고로 끝난다 | 닫힘 |
+
+PQ 의 읽기.
+* 두 PR 은 이미 기본값으로 구현되어 있다. 그래서 이 답으로 바뀌는 코드와 테스트는 없다 **[read]** (§12.6 의 두 목록).
+  코드 주석의 "PO 확인 PQn" 도 그대로 둔다.
+* #41 PQ4 의 결과는 실제 Z1 원본에서 투영 증거를 읽는 자리가 맞았다는 것을 보여 준다. P10-37 ② 는 이 판독에 기댄다. 같은
+  증거 (Image Type 2) 를 요구해도 이 파일들은 지나간다. 합친 MP4 에서 값이 1 로 읽히는지는 아직 모른다. 그 파일이
+  거부되면 규칙을 풀지 않고 보고한다 (`:3813-3819`). 어느 단계 PR 도 이것을 기다리지 않는다.
+* §12.2 와 §12.6 에는 번호가 없는 **PO 확인** 표시도 있다 (예: `:3125`, `:3832`, `:3899`). PO 문구는 번호가 붙은 PQ 를
+  말하므로, 번호 없는 표시는 답을 받은 것으로 세지 않는다. 구현은 지금 그대로 둔다 (기본값, PO 확인 Q84).
+
+**이 개정의 질문.** PO 의 말 (2026-12-26, 메시지의 문구 그대로, 처음부터 끝까지).
+
+```text
+질문 셋의 답이다. 수치는 실제 파일에서 잰 값이다.
+
+1. K2: 둘 다 예.
+- 단위 정보가 없는 LAS 는 --unit m 을 적은 경우에만 받는다. 기본값은 없고, 없으면 지금처럼 exit 2 다.
+  허용 값은 m 하나다. 헤더에 단위가 있으면 헤더를 따르고, --unit 과 다르면 거부한다.
+  레코드에 "사람이 선언한 단위" 로 남긴다. M3 의 기준으로 쓰기 전에 태그나 실측 거리로 잰
+  축척 진단 (|s_sim3 - 1| <= 0.10, P10-9) 이 있어야 한다.
+- 합성 LAS 로 M2 를 시작한다. 파일 목록 (A7) 은 지금 준다. 두 스캔의 구성이 같다:
+  map.las, <날짜시각>.xbin, project_data/{control_points.csv (0 B), gnss.csv, poses.csv,
+  preview_photo.jpg, log/{data.ulg, lixel.zip, project.json},
+  model/{hierarchy.bin, octree.bin, metadata.json, log.txt}}.
+  표준 3DGS PLY, E57, .lcc 는 없다. 범위는 P10-9 (a) 점군이다.
+- 합성 LAS 가 따라야 할 특징: LAS 1.2, 점 형식 3, 레코드 34 B, 헤더 227 B, VLR 0, global_encoding 0,
+  scale 0.0010000000474974513, offset 0, 음수 좌표, 16비트 칸의 RGB 가 0-255, gps_time 은 정렬 안 됨.
+  실제 파일은 약 5천만 점, 1.6-1.8 GB 라 나눠 읽어야 한다.
+- poses.csv: 헤더 줄 없음, 시각 + 위치 3 + 사원수 (x y z w), 10 Hz.
+- laspy 2.7.0 + lazrs 0.8.2 는 numpy 1.26.4 에서 읽기·쓰기·나눠 읽기가 된다.
+- merge 전에 실제 두 파일로 ingest k2 cloud 를 한 번 돌려 exit code 와 점 수를 준다.
+  기대 점 수: 52,356,958 / 48,051,576. project.json 에는 기기 일련번호가 있으니 commit 하지 않는다.
+
+2. 이중 어안: RICOH THETA Z1 의 합치지 않은 원본 MP4 (지금 1920x960, 다음 촬영부터 3840x1920).
+- 보정 파일은 PO 가 준다. minegs 는 측정 경로에서 자체 보정하지 않는다. 파일이 없으면 거부한다.
+- 보정 파일은 촬영마다가 아니라 (카메라, 해상도) 마다 하나다. 해상도가 다르면 거부한다.
+  근거: 같은 카메라의 자체 보정값이 촬영 사이에 최대 0.48도 달랐다.
+- 담을 것: 카메라 모델, 영상 해상도, 렌즈별 화면 위치와 회전, OPENCV_FISHEYE 8개 값, 쓸 수 있는 최대 각,
+  두 렌즈 사이의 고정 관계, 만든 방법 (체커보드 / SfM 자체 보정), 화소 중심 규약.
+- 앞 렌즈는 화면 오른쪽 절반이고 반시계 방향으로 90도 돌린 영상 기준이다.
+  앞 렌즈는 필수, 뒤 렌즈는 선택이다. 뒤 렌즈가 없으면 앞 렌즈만 쓴다. 렌즈별 마스크도 입력으로 받는다.
+- SfM 자체 보정으로 만든 파일은 개발과 진단에만 쓴다. 측정에는 체커보드 보정 파일을 쓴다.
+
+3. 어두운 영역: 실험의 정의를 쓴다. 구간을 적는 방식은 쓰지 않는다. 조명이 카메라와 함께 움직여
+같은 벽이 장면에 따라 어둡기도 밝기도 하다 (장면 3개 이상에서 본 25 cm 조각의 76 %).
+- 단위는 (장면, 화소) 다. 밝기를 처리하지 않은 원본 사진에서 Y = 0.299R + 0.587G + 0.114B
+  (8비트 값 그대로) 의 9x9 평균 < 40. 기준 크기는 640x640, f 320 이다.
+  다른 크기는 이 크기로 맞춘 뒤 계산한다.
+- 사용 마스크를 11x11 로 깎은 안쪽, 기준 스캔까지 깊이 10 m 안.
+- 오차는 중앙 깊이로 만든 점에서 기준 스캔까지의 거리 (10 cm 안이면 면까지의 거리) 다.
+  장면별 중앙값을 평균한다. 장면에 표본 50개 미만이면 뺀다. 덮은 비율을 함께 낸다.
+- 마스크는 기준 촬영의 원본 사진으로 한 번 만들고, 비교하는 모든 모델에 같은 것을 쓴다.
+  센서마다 자기 사진으로 만들지 않는다 (자동 노출이 다르다).
+- 40, 9x9, 10 m 는 이번 계약에서 고정한다. 12-21 자료로 만든 실험의 값이므로 12-21 자료에
+  적용한 결과는 탐색으로만 적는다.
+
+촬영 번호: 실제 3차 촬영은 2026-12-21 에 끝났고 태그는 tagStandard41h12 였다.
+계약의 "3차 촬영 (tag36h11)" 은 다음 촬영, 즉 4차로 읽고 이번 개정에 적어라.
+
+#41 PQ4 결과: 1-3차 THETA Z1 원본 MP4 세 개 모두 exit 2, Image Type 2 (DualFisheye) 로 거부됐다.
+THETA 앱에서 합친 MP4 는 아직 없어 확인하지 못했다.
+```
+
+이 답이 닫은 질문이다. 질문 번호는 §13.9 의 **PO 확인** 표와 같은 순서의 번호이고, 거기서는 빠져 있다.
+
+| Q | 결정 | 물음 | PO 의 답 | 규칙이 있는 곳 |
+|---|---|---|---|---|
+| Q57 | P10-37 | 이중 어안 자료는 어느 카메라의 어떤 파일인가 | RICOH THETA Z1 의 합치지 않은 원본 MP4. 지금은 1920x960, 4차 촬영부터 3840x1920 | §13.9 의 "P10-37" |
+| Q58 | P10-37 | 렌즈 보정값은 누가 만들고, minegs 가 고쳐도 되는가 | PO 가 (카메라, 해상도) 마다 하나씩 준다. minegs 는 측정 경로에서 자체 보정하지 않고, 파일이 없거나 해상도가 다르면 거부한다. 측정에는 체커보드로 만든 파일만 쓴다 | §13.9 의 "P10-37", AC-18 |
+| Q66 | P10-39 | 단위 기록이 없는 LAS 를 받는가 | `--unit m` 을 적은 경우에만. 기본값은 없고 허용 값은 `m` 하나다 | §13.9 의 "P10-39", 단위 표 |
+| Q67 | P10-39 | K2 에서 가져올 범위 | P10-9 (a) 점군. 표준 3DGS PLY 는 내보내기에 없다 | §13.9 의 "P10-39" |
+| Q68 | P10-39 | M2 를 언제 시작하는가 | 합성 LAS 로 지금 시작한다. 파일 목록 (A7) 도 함께 왔다. merge 전에 PO 가 실제 파일 둘로 한 번 돌린다 | §13.9 의 "P10-39", AC-19 |
+| Q80 | P10-41 | "어두운 영역" 을 무엇으로 정하는가 | (장면, 화소) 마다 원본 사진의 밝기로 정한다. 구간을 적는 방식은 쓰지 않는다 | §13.9 의 "P10-41", AC-20 |
+
+답의 읽기.
+* 촬영 번호. "3차 촬영 (tag36h11)" 을 4차로 읽는 법과, 3차 자료로 할 수 있는 것은 §13.9 의 "촬영 번호" 에 있다.
+* "M3 의 기준으로 쓰기 전에". 이 말은 K2 를 M3 의 어디에 쓰든 그 전에 축척 진단이 있어야 한다는 뜻으로 읽는다. frozen
+  계약에서 K2 가 실제로 "기준" 이 되는 곳은 깊이 감사 (M3-a, `:4710-4711`) 하나다. 비교 표의 평가 기준을 Matterport E57
+  로 둔 P10-6 (`:4018`) 은 바꾸지 않는다. "기준 스캔" 과 "기준 촬영" 도 Matterport E57 로 읽는다 (기본값, PO 확인 Q86).
+* 축척 진단의 길. PO 의 답은 태그나 실측 거리 가운데 하나를 요구한다. M3 에 들어가는 K2 는 언제나 태그로 잰다
+  (`ingest k2 register`, TH20). 그 길에는 DatumRecord 가 있어야 하고 DatumRecord 는 tag36h11 현장에서만 만들 수
+  있으므로, 3차 촬영의 K2 는 가져오기까지만 되고 M3 에는 쓰지 못한다 **[inferred]**. 실측 거리만으로는 좌표를 TLS_GLOBAL
+  로 옮길 수 없어서 거리로 진단하는 명령은 두지 않는다 (기본값, PO 확인 Q88).
+* 조명. frozen 지침은 네 센서를 찍는 동안 고정 투광등의 배치를 바꾸지 않는 것이다 (`:2641`). PO 의 답은 조명이 카메라와
+  함께 움직인 촬영을 말하지만, 이 지침을 바꾼다고 하지는 않았다. 그래서 4차 촬영의 지침은 그대로다 (기본값, PO 확인
+  Q91). 어두운 영역의 정의는 (장면, 화소) 마다 정해지므로 조명이 고정이든 움직이든 쓸 수 있다.
+* 답하지 않은 질문. PO 의 답이 말하지 않은 세부는 답을 받은 것으로 세지 않는다. 그것은 §13.9 의 **PO 확인** 표에
+  기본값으로 남아 있다.
+* 인용 안의 수. 0.48도, 76 %, 점 수, 파일 크기는 PO 가 준 값이고 이 저장소에서 확인 불가다. 이 문구에는 좌표, 기기
+  일련번호, 현장 이름, 렌즈 보정값이 없고, 날짜가 든 파일 이름은 PO 가 가려서 적었다. 그래서 그대로 옮겨도 PO 문구
+  "실데이터·좌표를 commit 하지 않는다" 에 어긋나지 않는다 **[read]**.
+
+### 13.11 P10-40 스캐너 보조 깊이 감독 설계
+
+§13.9 의 P10-40 기본값 (PO 확인 Q72–Q79) 의 설계다. P10-40 의 규칙은 이 소절에만 두고 다른 표는 여기를 가리킨다. 줄
+번호는 base `13d5a63` 의 줄이다.
+
+**용어.**
+* 스캐너 보조 (`scanner_assisted`) 는 카메라 자세와 초기 점은 영상의 SfM 에서 오고, 학습 중의 깊이 목표만 스캐너
+  점군에서 오는 학습이다. 이 이름 하나를 깊이 감독 레코드의 `source_kind`, CLI 의 `--source`, site.yaml 과 비교 레코드의
+  목록 이름, 화면의 낱말에 똑같이 쓴다. 지금 저장소에는 이 이름이 없다 **[ran]** (grep).
+* 이미 있는 말 "TLS-assisted" 는 다른 뜻이다. 그 말은 카메라와 초기 점까지 스캐너에서 온 E57 데이터셋의 학습을 가리킨다
+  (`docs/PHASE3_CONTRACT.md:236-238`) **[read]**. 두 말을 섞지 않는다.
+* 감독 스캔은 깊이 목표를 만든 점군이다. 평가 기준은 비교가 참값으로 쓰는 reference cloud 다 (§6.8). 뿌리 파일은 어느
+  점군이 처음 나온 측량 파일이다: K2 는 `ingest k2 cloud` 에 준 원본 파일, reference 는 0B 가 읽은 E57 파일이다.
+* "image-only" 는 데이터셋이 아니라 run 의 성질로 읽는다. 스캐너 보조로 학습해도 데이터셋에는 스캐너의 점이 들어가지
+  않으므로, 데이터셋은 image-only 그대로이고 run 이 image-only 가 아니다.
+
+**바꾸지 않는 것.**
+* `build_tls_projection` 과 검증기가 영상·360 데이터셋의 `tls_projection` 을 거부하는 코드와 메시지는 바이트 그대로다
+  (`minegs/train/supervision/build.py:383-387`, `minegs/train/supervision/depth.py:565-571`) **[read]**. 새 출처는 이
+  문을 여는 것이 아니라 다른 이름의 문이다.
+* 예약된 이름 `sensor_depth` 는 계속 거부된다 (`docs/PHASE4_CONTRACT.md:494-497`). P10-40 은 그 이름을 쓰지 않는다.
+* 데이터셋 manifest 에 새 source 값을 만들지 않는다. `video`, `video360` 이라는 값으로 거부하는 자리가 여럿이고, 새 값을
+  한 자리에라도 빠뜨리면 기존 거부가 풀리기 때문이다 (AD-24 와 같은 이유, `:1358-1361`). manifest 가 그대로라서 감독
+  없이 학습한 run 과 `dataset_hash` 도 같다.
+* 초기 점은 SfM 의 점 그대로다 (PO 확인 Q77). K2 표면에서 학습을 시작하는 것은 다른 실험이고, 지금 코드가 거부한다
+  (`minegs/dataset/from_sfm.py:505-530`) **[read]**. PO 문구는 깊이 감독만 말한다.
+
+**감독에 쓸 수 있는 스캔 (PO 확인 Q73).**
+* 이 site 에서는 K2 점군 하나뿐이다. 평가 기준은 Matterport E57 의 모든 sweep 을 합친 점군이고 (P10-6, `:4018`;
+  `per_scan[]`, `:1861`), 아래 규칙에서 같은 E57 의 다른 sweep 도 같은 스캔이기 때문이다.
+* K2 점군은 M2 의 K2ImportRecord 와 이 site 의 datum 에 묶인 MetricRegistrationRecord 를 거친 것만 받는다. frame comment
+  만 TLS_GLOBAL 인 PLY 는 받지 않는다. 그런 파일을 받으면 측정하지 않은 좌표가 미터 깊이가 된다 (S1).
+* 그래서 M2 앞에는 이 경로의 입력이 없다.
+
+**깊이 표본을 만드는 명령.** 기존 명령에 `--source` 값 하나와 옵션 셋을 더한다. `--cloud` 는 이 source 에서 거부하고, 새
+옵션 셋은 다른 source 에서 거부한다. 출력 자리는 이 명령의 지금 규칙 그대로다 (`<dataset>/supervision/depth/<id>`, 또는
+`--out`; `minegs/cli/dataset.py:533`). 모든 Phase 10 쓰기 명령이 `--out-root` 를 받는다는 §7.1 의 규칙
+(`docs/PHASE10_CONTRACT.md:2148-2150`) 은 이미 있던 이 명령에 걸지 않는다.
+
+```text
+minegs dataset depth-supervision DATASET_DIR --source scanner_assisted \
+  --site SITE.yaml --sensor BASE_ID --scan-sensor K2_ID
+```
+
+순서는 아래와 같다. 1–9 가운데 하나라도 실패하면 아무것도 쓰지 않는다.
+1. site.yaml 과 쓰는 핀을 검증한다. 쓰는 핀은 datum, reference cloud, K2 센서의 `k2_import` 와 `k2_registration`,
+   BASE_ID 센서의 `dataset`, `registration`, `tags` 다. DATASET_DIR 은 BASE_ID 센서의 `dataset` 핀과 같아야 한다.
+2. 데이터셋의 source 가 `video` 나 `video360` 이고 `check_image_only_dataset` 을 통과하는지 본다. E57 데이터셋은
+   거부한다. 그쪽에는 `tls_projection` 이 있다.
+3. BASE_ID 센서의 정합을 register-check 라이브러리와 AD-11 의 결속 (`:1108-1119`) 으로 확인한다. ICP 를 쓴 정합은
+   거부된다 (P10-25).
+4. K2 정합의 `datum_record_sha256` 이 이 site 의 datum 이고, 아래 "감독 스캔의 자격" 을 만족하는지 본다.
+5. 감독 스캔과 평가 기준이 같은 스캔인지 본다 (아래 "같은 스캔인가"). 점을 투영하기 전이다.
+6. TLS_GLOBAL 로 옮긴 K2 점군을 데이터셋의 LOCAL_METRIC 으로 옮긴다.
+7. `build_tls_projection` 과 같은 계산과 같은 고정값으로 점을 학습 이미지에 투영하고 가려진 점을 버린다
+   (`minegs/train/supervision/build.py:361-369`). 계산은 두 builder 가 함께 부르는 함수로 옮기고, `build_tls_projection`
+   의 거부는 그 함수를 부르기 전의 첫 검사로 남는다.
+8. Phase 4 AD-3 의 holdout 규칙 1–6 을 그대로 적용한다. 스캔이 다르다는 사실은 holdout 을 대신하지 않는다.
+9. frame set 이 학습 이미지에 마스크를 두었으면, 그 마스크가 가린 화소 (예: 촬영자) 에 떨어진 표본은 버리고
+   `masked_pixel` 로 센다 (PO 확인 Q77). 그 화소에는 표본이 말하는 면이 찍히지 않았기 때문이다. `tls_projection` 에는 이
+   규칙이 없고, 그것은 바꾸지 않는다.
+10. artifact 를 쓰고 곧바로 검증기로 다시 읽는다.
+
+검증기는 이 source 에 대해 규칙을 더한다. 데이터셋은 `video` 나 `video360` 이어야 하고, 아래 `scanner` 블록이 빠짐없이
+있어야 한다. 같은 스캔인지의 판정은 레코드에 적힌 결론을 읽지 않고 블록의 값으로 다시 계산한다. `source_assets` 의
+역할은 `scan_cloud`, `scan_import`, `scan_registration`, `reference_record` 가 하나씩이어야 한다. `scan_cloud` 는
+`k2_TLS_GLOBAL.ply` 다. 지금의 검증기도 출처마다 정해 둔 역할의 목록을 정확히 견준다
+(`minegs/train/supervision/depth.py:86-90`, `:352-371`) **[read]**. K2 점군은 RunPod 에 올라가지 않으므로
+(`docs/PHASE6_CONTRACT.md:43`, `:84`) 블록만으로 검증할 수 있어야 한다.
+
+**같은 스캔인가.** PO 문구 "감독에 쓴 스캔과 평가 기준 스캔은 달라야 하고, 같으면 거부한다" 를 라이브러리 함수 하나로
+구현한다. builder, 검증기, 스캔을 기준으로 재는 모든 Phase 10 명령이 이 함수를 부른다. 위에서부터 차례로 보고, 5 를 누가
+보는지는 표 아래에 적는다.
+
+| 보는 것 | 견주는 값 | 결과 |
+|---|---|---|
+| 1. 점군 파일 | 감독 점군의 sha256 이 reference 의 전체 점군이나 정합용 부분표본의 sha256 과 같음 | 같은 스캔: exit 3 |
+| 2. 뿌리 파일 | K2ImportRecord 의 `files[].sha256` 이 reference 를 만든 E57 의 sha256 과 같음 | 같은 스캔: exit 3 |
+| 3. E57 의 GUID | 두 쪽 레코드에 모두 GUID 가 있고 같음 | 같은 스캔: exit 3 |
+| 4. 증거 | 뿌리 파일의 sha256 을 어느 한쪽에서 알 수 없음 | 다른 스캔임을 보일 수 없음: exit 2 |
+| 5. 내용 대조 | 감독 점 가운데 reference 점에서 1 mm 안에 있는 비율이 0.90 이상 | 다른 스캔임을 보일 수 없음: exit 2 |
+
+* 단위는 측량 파일이다 (PO 확인 Q73). 같은 파일에서 나온 점군은 사본이든, 잘라낸 것이든, 다른 sweep 이든, 여러 sweep 을
+  합친 것이든 모두 같은 스캔으로 센다. 같은 파일의 sweep 들은 기기와 정합을 함께 쓰므로 서로 다른 스캔이라고 부르지
+  않는다.
+* 1–3 이 실제로 걸리는 때. 깊이 표본을 만들 때와 센서를 비교할 때는, 지금 받는 형식에서 1–3 이 맞는 일이 없다. K2 의
+  뿌리 파일은 언제나 LAS 나 LAZ 이고 (P10-39), reference 의 뿌리 파일은 E57 이기 때문이다. 이때 1–3 은 레코드가 잘못
+  묶인 경우와, 나중에 K2 로 E57 을 받게 될 경우를 막는다. 1 과 2 가 지금 실제로 걸리는 것은 깊이 감사의 기준으로 K2 점군
+  자신을 준 경우다 (아래 "언제 보는가").
+* 그래서 다시 내보낸 사본을 막는 것은 5 다. Matterport E57 의 점을 LAS 로 다시 내보내 K2 라고 준 파일은 뿌리 파일의
+  sha256 이 달라 1–4 를 모두 지난다. 점의 자리가 그대로면 5 가 exit 2 로 거부한다. 5 가 찾지 못하는 사본은 "내용 대조"
+  에 적는다.
+* 5 를 보는 쪽. 점군으로 비율을 재는 것은 깊이 표본을 만들 때 한 번이다. 검증기는 1–4 를 블록의 값으로 다시 계산하고, 5
+  는 블록에 적힌 두 비율로 다시 판정한다. 비율이 없거나 큰 쪽이 0.90 이상이면 exit 2 다. `eval compare-sensors` 와
+  `eval depth-audit` 는 점군을 다시 견주지 않는다. 대신 자기가 여는 기준이 깊이 표본의 레코드에 적힌 reference 와
+  같은지를 본다.
+* exit 3 인 이유. 평가 기준을 학습에 쓰는 것은 검사 태그가 정합에 들어가는 것과 같은 누수다 (AD-15, `:1183-1185`; §7.2,
+  `:2178`). frozen P10-T75 (`:2393`) 는 그대로 exit 2 다. 그것은 site.yaml 에 센서의 기하와 reference 를 같은 파일로
+  적은 잘못된 입력이고, 학습에 관한 규칙이 아니다.
+* exit 2 인 이유. 4 와 5 는 같은 스캔이라는 증거가 아니라 다르다는 증거가 모자란 경우다. 메시지는 "다른 스캔임을 보일 수
+  없다" 이고 누수라고 적지 않는다. 우회 옵션은 없다 (§8.1).
+* reference 의 뿌리 파일을 아는 방법. ReferenceCloudRecord 는 E57 의 sha256 을 적지 않는다
+  (`minegs/site/records.py:874-891`) **[read]**. 그 레코드는 데이터셋 manifest 의 sha256 을 적고 (`manifest_sha256`),
+  site.yaml 은 같은 manifest 를 `datum.e57_dataset` 으로 핀하며, manifest 의 source 목록 첫 항목이 E57 의 sha256 이다
+  (`minegs/dataset/materialize.py:837-838`) **[read]**. 그래서 M1b 가 만드는 레코드의 스키마는 바뀌지 않는다. sha256
+  없이 추출한 E57 은 0C 의 코드 (`minegs/dataset/staging_input.py:269-275`) 와 `site reference-cloud` 의 frozen 거부
+  (`docs/PHASE10_CONTRACT.md:2158`) 가 막으므로 **[read]** 이 사슬은 정상 경로에서 끊기지 않는다.
+* GUID 는 지금 쓰이지 않는다. ReferenceCloudRecord 에 GUID 가 없기 때문이다.
+
+**내용 대조 (PO 확인 Q75).** 파일을 다시 내보내면 sha256 이 달라지므로 1–3 만으로는 사본을 찾지 못한다. 그래서 점의
+자리를 견준다.
+* 방법. 감독 점에서 TH28 의 수 (최대 2,000,000 점, seed 0) 로 표본을 뽑아 reference 의 전체 점군에서 1 mm 안에 점이 있는
+  비율을 잰다. K2 점군은 태그로 정합하면서 몇 mm 움직이므로 사본도 제자리에 있지 않다. 그래서 작은 강체 맞춤 (ICP) 을 한
+  번 한 뒤에도 재고, 두 비율 가운데 큰 값을 쓴다. 이 맞춤은 사본을 찾는 데만 쓰고, 그 변환은 저장하거나 정합에 쓰지
+  않는다 (P10-25 그대로). 맞춤의 값은 probe 에서 쓴 것을 기본값으로 한다: 점 8,000 개, 짝을 찾는 반경은 50 mm 에서 2 mm
+  까지 줄임, 40 번 반복.
+* 언제나 하는 일. 두 비율, 1 mm, 표본 수를 레코드에 적고 화면에 찍는다. 1 mm 는 축척 1 mm 로 다시 내보낸 LAS 의 반올림
+  (대각선의 절반 0.87 mm) 을 덮는 값이다 **[inferred]** (산술).
+* 0.90 의 근거는 합성 값뿐이다.
+
+| 감독 점군 (합성, 폭 5 m · 높이 4 m 갱도 또는 평면) | 1 mm 안의 비율 |
+|---|---|
+| reference 의 사본: 순서를 바꿈, float32, LAS 축척 0.1 mm 와 1 mm, 10 점마다 하나 | 1.000 |
+| 5 mm, 0.5 mrad 움직인 사본 | 맞추기 전 0.001–0.113, 맞춘 뒤 1.000 |
+| 다른 스캔, 점 간격 2–10 mm 의 sweep 하나가 reference | 0.179 이하 (두 스캔의 잡음이 2 mm 이상이면 0.144 이하) |
+| 다른 스캔, 점 간격 1 mm 의 sweep 하나가 reference | 0.554 이하 |
+| 다른 스캔, 겹친 sweep 넷 또는 열이 reference | 0.568 이하 |
+| 2 cm voxel 평균으로 솎은 사본 | 0.109–0.199 (찾지 못함) |
+
+* 표의 값은 모두 **[ran]** 이다 (`probe_same_scan`, `probe_merged`). 움직인 사본을 맞춘 값은 점 간격 3, 5, 10 mm 의
+  것이고 2 mm 는 끝나지 않았다. 겹친 sweep 의 값은 맞추기 전의 것이다.
+* 찾지 못하는 사본이 있다. 평균을 낸 사본 (voxel 중심) 과 1 mm 보다 거칠게 반올림한 사본은 이 대조에 걸리지 않는다. 뿌리
+  파일까지 다르면 도구는 그것을 다른 스캔으로 받는다. 그래서 AC-21 이 K2 의 원본 파일을 그대로 두라고 적고, 레코드가 이
+  한계를 고정 문장으로 담는다.
+* M3-s 는 여러 sweep 을 합친 합성 reference 에서 맞춤 뒤의 비율까지 다시 잰다. 다른 스캔의 비율이 0.90 에 닿으면 수를
+  옮기지 않고 멈춘다 (S13). 0.90 은 4차 촬영 전에 고정하는 계약 상수이고 TH 행이 아니다.
+
+**언제 보는가.**
+* 만들 때: site 의 reference 와 견준다.
+* 잴 때: 스캔을 기준으로 재는 명령이 자기가 실제로 여는 기준과 다시 견준다. M3-b 의 `eval compare-sensors` 와 M3-a 의
+  `eval depth-audit` 가 그렇다.
+* `eval compare-sensors` 는 site.yaml 에서 양쪽의 뿌리 파일을 안다. 같은 스캔이면 exit 3 이다. 기준이 깊이 표본의
+  레코드에 적힌 reference 와 다르면 exit 2 이고 깊이 표본을 다시 만들어야 한다.
+* `eval depth-audit` 는 site.yaml 을 읽지 않으므로 (`:4724`) 기준 PLY 옆의 생산 레코드를 읽는다. 기준이 K2 점군이면 그
+  레코드는 MetricRegistrationRecord 이고, 거기 옮겨 적은 뿌리 파일의 sha256 (`k2_import.files[]`) 을 감독 스캔의 것과
+  견준다. 같으면 exit 3 이다. 그래서 같은 K2 파일을 두 번 가져와 점군의 sha256 이 달라진 경우도 걸린다. 기준이 깊이
+  표본의 레코드에 적힌 그 reference 면 잰다. 그 밖의 기준은 뿌리 파일을 알 수 없으므로 exit 2 다. 기준 PLY 의 생산
+  레코드를 요구하는 것은 M3-a 가 먼저 넣고 (§13.9 의 "P10-39"), 뿌리 파일을 견주는 이 검사는 M3-s 가 넣는다.
+
+**감독 스캔의 자격 (PO 확인 Q74).** 감독에 쓰는 K2 는 정합이 TH16 의 기존 값도 만족해야 한다: 모든 통제 태그의 LOO 잔차
+< 0.10 m, |s_sim3 − 1| ≤ 0.01 (`:1579`). 못 미치면 exit 2 다.
+* P10-29 (b) 와 TH20 (`:1583`, `:4049`) 은 그대로다. 그 느슨한 gate 는 오차가 있는 K2 를 거부하지 않고 재기 위한 것이다
+  (`:1277-1279`). 재는 대상일 때는 맞는 이유지만, 학습의 목표로 쓰면 그 오차가 모델에 들어간다. 예를 들어 스케일이 1 %
+  틀린 합성 K2 는 통제 LOO 최대가 393 mm 인데 (`:1277`) **[read]**, 비교 표에는 들어가지만 감독에는 쓰지 못한다.
+* 그래서 비교는 되고 감독은 안 되는 K2 가 있을 수 있다. 새 수는 없다.
+
+**정합 오차와 가림.** 카메라는 Sim(3) 로, K2 는 SE3 로 같은 통제 태그에 맞춘다. 두 정합의 오차가 겹치면 물체의 윤곽에서
+표본이 틀린 면의 깊이를 가질 수 있다. 20 mm 어긋남은 2 m 거리, 초점 600 px 에서 6 px 이다 **[inferred]** (산술). 가림
+계산은 같은 점군의 점끼리만 견주므로 이 어긋남을 보지 못한다. 가림의 고정값이 실제 스캔 밀도에 맞는지는 Phase 4 의 열린
+질문이고 (`docs/PHASE4_CONTRACT.md:614`), 현장 자료로 바꾸지 않는다 (S5). 대신 데이터셋의 SfM 점에서 가장 가까운 K2
+점까지의 거리 p50 과 p90 을 진단으로 적는다. 거부 기준은 아니다. 합성 벽에서 p90 은 어긋남 0, 20, 50, 100 mm 에 11, 16,
+40, 86 mm 로 늘었고 p50 은 8–12 mm 에 머물렀다 **[ran]** (`probe_consistency`).
+
+**기록과 이름표.** 이름표와 아래의 거부는 표본을 만드는 코드와 같은 PR 에 넣는다. 표본만 먼저 들어가면 기존 평가 명령이
+이 run 의 표면을 image-only 로 받아 스캐너의 흔적 없이 숫자를 내기 때문이다 **[read]** (`minegs/eval/geometry`,
+`minegs/eval/sections`, `minegs/eval/surface` 에 supervision 이라는 낱말이 없다 **[ran]**).
+
+| 자리 | 적는 것 |
+|---|---|
+| `depth_supervision.json` (DepthSupervisionRecord 1.1) | `source_kind: scanner_assisted` 와 필수 블록 `scanner` |
+| `run.json` | 이미 있는 `depth_supervision` 요약에 같은 `scanner` 블록. RunRecord 의 판은 그대로다 (`minegs/train/runner/base.py:257`) |
+| `surface.json` (SurfaceRecord 1.2) | 선택 필드 `supervision {source_kind, artifact_sha256, scanner}`. run.json 에서 옮겨 적는다 |
+| `depth_audit.json` (DepthAuditRecord 1.1) | 선택 필드 `run.supervision {source_kind, artifact_sha256, scanner}`. run.json 에서 옮겨 적는다. M3-b 앞에서 이 표면의 숫자를 낼 수 있는 명령은 감사뿐이라 여기에도 이름표가 있어야 한다 |
+| site.yaml (SiteRecord 1.1), 비교 레코드 | 목록 `scanner_assisted []` (아래) |
+| 화면 | 표본을 만들 때, 검증할 때, 학습을 시작할 때, 표면을 만들 때, 감사할 때, 비교할 때 스캐너 보조라는 것과 감독 스캔, 평가 기준을 적은 한 줄 |
+
+* `scanner` 블록의 필드는 아래와 같고, 모두 있어야 한다.
+
+  ```text
+  scanner
+    sensor_id, kind: "xgrids_k2"
+    root_files[]         {sha256, format, guid}      ingest k2 cloud 에 준 원본 파일
+    cloud_sha256         깊이 표본을 만든 k2_TLS_GLOBAL.ply 의 sha256 (가져온 SOURCE 점군이 아니다)
+    import_record_sha256, registration_record_sha256
+    T_tls_from_scan
+    registration         {control_loo_max_m, sim3_scale}
+    datum_record_sha256, base_registration_record_sha256
+    reference            {record_sha256, full_sha256, reg_sha256, root_files[] {sha256, format, guid}}
+    same_scan            {verdict, matched}           verdict: different
+    content_check        {radius_m, n_queried, share_before_fit, share_after_fit}
+    consistency          {n, p50_m, p90_m}            위 "정합 오차와 가림" 의 진단
+    limits[]             찾지 못하는 사본에 대한 고정 문장
+  ```
+
+  `guid` 와 `matched` 는 없으면 null 이고 사유를 적는다.
+* 판이 올라도 옛 파일은 고쳐 쓰지 않는다. 1.0 의 깊이 감독 레코드는 그대로 읽히고 artifact 의 sha256 도 바뀌지 않는다.
+
+**비교 표의 자리 (PO 확인 Q72, Q78).** P10-35 는 모든 센서를 같은 profile 로 학습하라고 하고, 기본값은 `heavy-base` 다
+(Q34, `:4653`). `heavy-base` 는 깊이 손실을 끄고 (`minegs/train/profiles/heavy-base.yaml:13`), 깊이 손실을 끈 profile 에
+깊이 표본을 주면 학습이 거부된다 (`minegs/train/runner/base.py:386-391`) **[read]**. 그래서 스캐너 보조 run 은 센서 행이
+될 수 없다. 두 결정을 함께 지키는 기본값은 목록을 나누는 것이다.
+
+```yaml
+scanner_assisted:
+  - row_id: theta_k2depth        # sensors, combined 와 겹치지 않는 id
+    base: theta360_a             # 바탕 센서: kind theta360 또는 iphone, role measured
+    supervised_by: k2_a          # 감독 스캔: kind xgrids_k2
+    exclude: null
+    artifacts: {run: ..., surfaces: {"15000": ..., "30000": ...}}
+    geometry: minegs_surface
+    view_model: minegs_run_ply
+```
+
+* 센서 행의 규칙은 바뀌지 않는다. `sensors []` 의 run 은 모두 `heavy-base` 이고, 스캐너 보조 run 은 `sensors []` 와
+  `combined []` 에 들어갈 수 없다.
+* 이 목록 안에도 같은 profile 규칙이 있다. 모든 행이 `heavy-depth` 하나를 쓴다. 두 profile 은 이름, 설명,
+  `requests.depth_loss`, `backend_args.depth_lambda` 에서만 다르고 **[read]**, 그 밖의 차이는 exit 2 다. 15,000 과
+  30,000 의 두 step 도 똑같이 낸다.
+* 행의 run 은 바탕 센서 행의 run 과 `dataset_id`, `dataset_hash` 가 같아야 한다. 그래야 두 행이 깊이 감독만 다르다.
+* 이 행의 두 표면 (15,000 과 30,000 step) 은 `site surfaces SITE.yaml --sensor <row_id>` 로 만든다. `--sensor` 는
+  `sensors []` 의 id 와 `scanner_assisted []` 의 `row_id` 를 모두 받는다 (M3-b).
+* 어느 목록에 속하는지는 site.yaml 의 자리가 아니라 핀한 run.json 의 `depth_supervision` 으로 다시 판정한다. 목록과 맞지
+  않으면 exit 2 다.
+* 이 행들은 공통 영역 (TH23) 과 M4 의 공통 마스크 (TH30, TH31) 를 정하는 데 들어가지 않는다. 들어가면 스캐너를 쓴 모델이
+  센서 행의 숫자를 바꾼다. 조합 행에 정한 규칙 (`:4336`) 과 같다.
+* md 와 csv 에서는 센서 행 뒤의 "스캐너 보조" 구획에 `base` 와 `supervised_by` 열과 함께 나온다. 값으로 정렬하거나
+  강조하지 않는다. 모든 행의 `geometry_source` 에 `supervision` (`none` 또는 `scanner_assisted`) 이 있어서 csv 만 보는
+  사람도 구별할 수 있다.
+* 각 행에 고정 문장을 단다: "이 행의 표면은 <supervised_by> 점군의 깊이로 감독했다. <supervised_by> 행과 따로 얻은
+  결과가 아니다."
+* 검사 태그와 줄자 지표는 정합의 값이라 바탕 센서와 같다. 이 행에는 null 과 사유 `same_registration_as_base` 를 적는다.
+* 감독 스캔 센서에 `exclude` (P10-30) 가 있으면 그 스캔을 쓴 행에도 `exclude` 가 있어야 한다. 없으면 exit 2 다.
+* `combined` 를 바탕으로 쓰는 것은 P10-38 의 보류가 풀릴 때까지 거부한다.
+* P10-41 의 부분과 어두운 영역의 마스크는 이 행들에도 같은 것을 쓴다. 이 행의 모델도 장면의 중앙 깊이를 렌더하므로
+  어두운 영역의 값이 나온다.
+
+**기존 평가 명령 (PO 확인 Q76).** 스캐너 보조 run 의 표면은 Phase 10 명령으로만 잰다. `eval geometry`, `eval sections`,
+`eval compare-runs`, e2e 는 이 입력을 exit 2 로 거부하고, `--diagnostic` 을 주어도 거부한다. 이 명령들의 기준은 경로
+하나로 받는 PLY 라서 어느 스캔인지 기록이 없고 (`minegs/eval/geometry/evaluate.py:203`,
+`minegs/eval/geometry/metrics.py:24-33`) **[read]**, PO 문구의 "같으면 거부한다" 를 지킬 수 없기 때문이다.
+* `eval compare-paths` 는 `eval sections` 의 출력을 받으므로 따로 고치지 않아도 이 표면이 들어갈 수 없다. e2e 는 학습
+  전에 거부한다.
+* 지금까지 이런 입력이 없었으므로 기존 입력의 동작은 바뀌지 않는다.
+* 한계. 표면 레코드 없이 PLY 만 넘기면 이름표가 없다. 그런 입력은 지금도 `--diagnostic` 에서만 받는다
+  (`minegs/eval/geometry/evaluate.py:144-151`) **[read]**.
+
+**다른 단계와의 관계.**
+* P10-36 뒤에 SfM 을 다시 하면 카메라 자세가 바뀌고, 옛 깊이 표본은 지금 코드가 거부한다
+  (`minegs/train/supervision/depth.py:609-623`) **[read]**. 표본을 다시 만든다.
+* P10-37 의 이중 어안 입력은 pinhole crop 으로만 이 경로에 들어온다. 깊이 표본은 pinhole 카메라에서만 정의되기 때문이다
+  (`minegs/train/supervision/depth.py:644-651`) **[read]**. 이 입력의 렌즈 마스크는 crop 이 아니라 렌즈 화상의 것이고,
+  dataset 의 `provenance/phase3/` 에 있다 (P10-37 ⑭). 그래서 표본의 방향이 가리키는 렌즈 화소의 마스크를 본다. 이 규칙은
+  M3-s 와 P10-37 의 단계 PR 가운데 나중에 merge 되는 PR 이 넣는다 (P10-T176).
+* Phase 9 의 시각용 결과는 이 경로를 쓸 수 없다. 그 모델의 단위는 미터가 아니다. 지금도 manifest 가 없어 거부된다
+  (`docs/PHASE9_CONTRACT.md:252`) **[read]**. 명시적 비변경이다.
+
+**보장하는 것과 보장하지 못하는 것.**
+* 레코드로 보장하는 것: 감독 스캔과 평가 기준의 뿌리 파일이 다르다. K2 점군과 영상 모델은 태그로만 옮겼고, 평가 기준의
+  면에 맞춰 옮기지 않았다 (ICP 없음). 무엇으로 감독했는지가 표까지 따라간다.
+* 보장하지 못하는 것: 두 스캔은 같은 통제 태그로 이어진다. reference 의 E57 이 TLS_GLOBAL 을 정하고, K2 와 영상 모델은
+  그 안의 통제 태그에 맞춰 놓인다. 태그 좌표의 공통 오차는 이 비교에 나타나지 않는다 (`:1996`). basis 가 e57 이면 통제
+  좌표를 평가 기준과 같은 E57 에서 읽으므로 더 그렇다. 평균을 낸 사본은 찾지 못한다. 두 촬영 사이에 현장이 바뀌었는지도
+  알 수 없다 (AC-21).
+* 그래서 계약과 화면은 평가 기준을 "다른 스캔" 이라고만 부른다. 스캐너 보조 행의 값은 K2 와 Matterport 가 서로 맞는
+  정도에도 달려 있으므로, 읽는 사람은 같은 표의 K2 행을 함께 보아야 한다 **[inferred]**.
+
+**비용.** 스캐너 보조 행 하나마다 30,000 steps 학습이 하나 늘어난다 (PO 의 GPU). 깊이 표본을 만들 때는 감독 점군 전체를
+메모리에 올리고 이미지마다 모두 투영한다. 합성 5천만 점에서 이미지 한 장에 4.4 s, 메모리 최대 3.8 GB 가 들었다 (1
+thread) **[ran]** (`k2_perf`). CI 는 합성 점군과 기존 stand-in 학습기로 돌고 GPU 가 필요 없다. 내용 대조는 reference
+전체 점군의 KD-tree 를 만든다. 실제 크기의 메모리는 재지 않았다 (AC-11 과 같은 문제).
+
 ## 14. 기존 계약 개정 목록
 
 ### 14.1 개정 표
@@ -4870,6 +6687,47 @@ PO 의 말 (2026-12-22, 실행자에게 보낸 메시지의 문구 그대로. "#
 | RD29. `minegs/train/profiles/heavy.yaml:27-29`, `minegs/train/profiles/heavy-base.yaml:23-25`, `minegs/train/profiles/heavy-appearance.yaml:23-25`, `minegs/train/profiles/heavy-depth.yaml:24-26` | `ply_steps` 없음 (PLY 6999·29999 **[ran]**, `steps_argv`) | 네 profile 에 같은 `ply_steps: [15000, 30000]` (§13.6 의 "P10-35", P10-T129). Phase 4 표시 소절 없음 (Q40, §14.3 의 끝 목록) | M1a |
 | RD30. `minegs/eval/surface/render.py:87-196`, `:272-280` | ED 렌더러 하나 | 고치지 않는다. 감사는 새 모듈이고 그 이름은 `known_renderer_names` 밖이다 (§13.7) | M3-a |
 | RD31. `:1322` (AD-22), `:1594` (TH31); `docs/PHASE7_CONTRACT.md:420-427`, `:815-816`; `docs/PHASE4_CONTRACT.md:219-221`; `docs/ROADMAP.md:493`; `README.md:400`; `docs/ARCHITECTURE.md:375-401` | ED 깊이 전제 | 이 개정에서 고치지 않는다. 깊이 방식 전환 개정이 한꺼번에 고친다 (§13.7 의 끝 목록) | 나중 개정 |
+| **2026-12-25 실데이터 개정 2 (P10-36–P10-42). 아래 행의 인용은 base `13d5a63`** | 효력은 PO 가 `claude/contract-realdata-2` 를 merge 한 때부터다. "지금" 열은 "대상" 열의 줄을 base `13d5a63` 에서 읽은 것이다 **[read]** | 규칙은 §13.9 의 결정별 문단과 §13.11 에 있고 이 행들은 가리키기만 한다. 행 번호는 RD32 부터 잇는다. 2026-12-20 구분 행은 RD 를 그 개정의 행이라 했고, 이 행부터 RD 는 두 실데이터 개정의 행이다 (Phase 9 §14 의 R1–R20 과 다른 번호다) | 단계 이름은 §13.9 의 **단계 PR** 표 |
+| RD32. `:1572-1573` (TH9, TH10), `:1792-1793` (§6.4), `:4269-4296` (§13.6 의 "TH10"), `:4539-4540` (AC-15), `:4624` (Q5), `:4670` (Q51) | 값과 식, H1 재측정 | 값·식·메시지 그대로. 실제 실행의 값이 0 근처가 되는 까닭과 AC-15 를 돌리는 때는 §13.9 의 P10-36 ⑫ | 이 PR (문장) / V1 후속 2 |
+| RD33. `:1801-1804` (§6.4 규칙), `:2213-2215` (§8.2) | TH7–TH10 의 거부만 | 실제 실행의 360 SfM 이 `rig_relation` 의 `unchanged` 를 갖지 않으면 거부가 더해진다: §13.9 의 P10-36 ⑬, P10-T148. `rigs.txt`·`rig_config.json` 을 읽지 않는 것은 그대로 (`sfm.json` 만 더 본다) | V1 후속 2 |
+| RD34. `docs/PHASE3_CONTRACT.md:371-372`, `:382`, `:415-418`, `:425-426`, `:634-666` | rig 를 쓰지만 결과를 검사하지 않음. "여러 개면 거부" 가 실제 COLMAP 의 둘째 재구성을 보지 못함 (Phase 9 O-11) | §13.9 의 P10-36 ①–⑭. 표시는 Phase 3 §17.13 | V1 후속 2 |
+| RD35. `docs/PHASE9_CONTRACT.md:1019-1026`, `:1039-1040` (§5.4), `:1321-1324` (§6 재개) | video360 의 옵션, mapper 는 global, 비교하는 옵션 | mapper 와 그 옵션은 그대로. 그 뒤의 명령과 재개 비교의 키가 더해진다: §13.9 의 P10-36 ②·⑭. 표시는 Phase 9 §12.10 | V1 후속 2 |
+| RD36. `minegs/ingest/video/sfm/colmap_global.py:15-52`; `minegs/ingest/video/sfm/colmap_incremental.py:56-93`; `minegs/ingest/video/sfm/base.py:81-112`; `minegs/ingest/video/sfm/run.py:136-226`; `minegs/ingest/video/sfm/models.py:66-95`; `minegs/ingest/video/rig.py:68-130`; `minegs/tags/tagset.py:329-341`; `minegs/visual/run.py:197-207`; `minegs/cli/ingest.py:666-675` | mapper 뒤에 변환만, 검사 없음, `--dry-run` 이 rig 명령을 보이지 않음 | §13.9 의 P10-36 문단 | V1 후속 2 |
+| RD37. `:99` (§1.1 의 Theta 행), `:1565` (TH2), `:1570-1573` (TH7–TH10), `:1070-1091` (AD-9), `:1779-1804` (§6.4), `:2211-2215` (§8.2), `:2240-2248` (§8.4), §13.6 의 Q2 (`:4621`)·Q19 (`:4638`) | Theta 는 스티칭된 파노라마, crop 은 중심 하나. 정합 검사는 렌즈 보정을 묻지 않음 | 새 kind `dual_fisheye` 의 읽기는 §13.9 의 P10-37 ⑧·⑫·⑬, 정합 검사에 더하는 거부는 ⑯. 값과 스티칭 입력의 규칙은 그대로. AD-10·AD-17 과 `image360_set` (`:1346-1364`, `:2426`, `:4043`) 도 그대로 | 이 PR (문장) / P10-37 의 단계 PR, M1b |
+| RD38. `docs/PHASE3_CONTRACT.md:359`, `:371-372`, `:382`, `:394`, `:398-399`, `:403-404`, `:433-478`, `:501`, `:522-524`, `:634-666` | kind 셋, 카메라 하나, 중심 하나, mask 는 이미지가 있으면 됨. 정합의 claim 은 렌즈 보정을 묻지 않음 | 새 kind 에서만 §13.9 의 P10-37 문단. §17.10 의 거부는 바이트 그대로. 표시는 Phase 3 §17.13 | P10-37 의 단계 PR |
+| RD39. `docs/PHASE9_CONTRACT.md:129-130`, `:3282`; `docs/PHASE4_CONTRACT.md:141`, `:475-481` | 시각용 경로는 스티칭 전 원본을 받지 않음, 런처의 kind 셋, renderer 는 pinhole, `sfm_tracks` 는 관측 이미지에 재투영 | 고치지 않는다. Phase 9 §12.10 이 적는다. Phase 4 는 pinhole crop 을 받으므로 표시가 없다. 이 입력에서 §5.1 의 "관측 이미지" 는 그 관측이 옮겨 간 crop 이다: §13.9 의 P10-37 ⑭ | 명시적 비변경 |
+| RD40. `minegs/ingest/video/models.py:50`, `:57`, `:373-402`, `:538-570`; `minegs/ingest/video/build.py:690-736`; `minegs/ingest/common/projection_evidence.py`; `minegs/ingest/video/rig.py`; `minegs/ingest/video/sfm/run.py:136-226`; `minegs/ingest/video/sfm/colmap_incremental.py:8-28`; `minegs/tags/detect.py:185-202`; `minegs/tags/tagset.py:165-182`, `:298-341`, `:424-444`; `minegs/tags/rig360.py`; `minegs/site/records.py:638-683`; `minegs/eval/register/models.py:178-226`, `:293-343`; `minegs/eval/register/run.py:215-222`, `:255`; `minegs/eval/geometry/evaluate.py:169-181`; `minegs/dataset/from_sfm.py:193-204`, `:227-238`, `:562`; `minegs/dataset/golden_gate_sfm.py:64`, `:119`; `minegs/train/supervision/build.py:231-262`; `minegs/train/supervision/depth.py:435-451`; `minegs/cli/ingest.py:468`, `:473`, `:491-505`, `:528-531`; `minegs/cli/eval_cmd.py:243-286`, `:315-373`, `:405-583`, `:923-1020`, `:1023-1100`; `minegs/visual/records.py:121`, `minegs/visual/trainer_input.py:197` (kind 를 지금의 셋으로 묶음) | kind 셋, 모르는 kind 를 `from-sfm` 이 `video` 로 읽음, pinhole 이 아닌 카메라의 왜곡을 버림, 이미지가 없는 마스크만 거부, `intrinsics_source` 는 언제나 기본값 | §13.9 의 P10-37 문단 | P10-37 의 단계 PR |
+| RD41. `:4228` (결정 표의 P10-32), `:4298-4358` (P10-32 문단), `:4503` 의 둘째 문장 (P10-T127), `:4517-4519` (P10-T141–P10-T143), `:4521-4522` (P10-T145·P10-T146), `:4571` (단계 표의 V1 후속 2), `:4613` (S10), RD3 의 `combined []`, RD4, RD5, RD6·RD7 의 `combined []`, RD16, RD18, RD21, RD27 의 조합 몫, RD28 | 조합을 V1 후속 2, M3-b, M4 가 구현 | 보류. 규칙과 번호는 남고 어느 PR 도 구현하지 않는다: §13.9 의 P10-38 ①·⑥ | 이 PR (문장) |
+| RD42. `docs/PHASE3_CONTRACT.md:998`, `:1018-1038` (§17.9 의 RD16–RD18) | V1 후속 2 가 구현 | RD16·RD18 보류, RD17 은 초점 진단만. 표시는 Phase 3 §17.13 | 이 PR (문장) / V1 후속 2 |
+| RD43. `docs/PHASE9_CONTRACT.md:2812-2828` (§12.8 의 RD21) | V1 후속 2 가 구현 | 보류. 표시는 Phase 9 §12.10 | 이 PR (문장) |
+| RD44. `:2164`, `:2167` (§7.1), `:1977-2031` (§6.14), `:2088-2127` (§6.17) | `combined` 를 표의 행으로 냄 (RD6, RD7) | 비어 있지 않은 `combined` 는 exit 2: §13.9 의 P10-38 ④, P10-T178, P10-T194 | M3-b / M4 |
+| RD45. `:190` (§1.5 M3 행), `:210-211` (권장 순서), `:4572`, `:4576` (§13.6 단계 PR 표), `:4660` (Q41) | M2 는 M3·M4 뒤. M3 와 M3-a 의 선행에 M2 가 없음 | M2 를 M3 앞에 두고, M3-a 는 M2 뒤의 첫 단계 PR 이다: §13.9 의 "P10-39"·"P10-34 의 자리" 문단과 **단계 PR** 표 | 이 PR (문장) |
+| RD46. `:101`, `:125`, `:171` (§1), `:189` (§1.5 M2 행), `:758-770` (§2.7), `:4064` (S3), `:4083-4084`, `:4127` (§13.4), `:4021` (P10-9 의 "그 전에는 M2 코드가 없다") | K2 파일 목록을 기다림. 목록 전에는 M2 코드가 없음. S3 대기 | 목록이 왔다 (PO 답 2026-12-26, §13.10). 그래서 M2 를 시작하는 frozen 조건이 채워졌고, §13.4 의 K2 항목은 닫는다. 범위는 P10-9 (a) 점군이다. S3 의 조건은 성립하지 않는다. 감사 문서는 M2 가 이 답으로 쓴다: §13.9 의 "P10-39" 문단, AC-19 | 이 PR (문장) / M2 |
+| RD47. `:762-763` (§2.7), `:2162` (§7.1), `:2252` (§8.5), `:2381` (P10-T63), `:4021` (P10-9) | LAS 의 단위는 헤더 증거로만. 단위 없는 LAS 는 exit 2 | 헤더에 단위 기록이 없을 때만 사용자의 `--unit m` 을 받는다. frozen 거부를 약하게 하는 변경이고 (S2) PO 가 승인했다: §13.9 의 "P10-39" 문단의 단위 표 (PO 답 2026-12-26). 단위를 WKT 로만 적은 LAS 는 받지 않는다 (Q89) | M2 |
+| RD48. `:774-775` (§2.7), `:4024` (P10-12), `:4126` (§13.4); `pyproject.toml:33-65`; `.github/workflows/ci.yml:32`, `:561`; `docs/PHASE8_CONTRACT.md:612` | A7 이 LAS 를 보일 때까지 `k2` extra 를 더하지 않음. laspy dry-run 미실행 | 조건이 채워졌고 dry-run 을 돌렸다. M2 가 extra 와 CI 설치 줄을 더한다: §13.9 의 "P10-39" 문단 (Q69). Phase 8 의 표시 소절은 M2 가 넣는다 | M2 |
+| RD49. `:1697-1698`, `:1725-1736` (§6.1), `:1843-1846` (§6.7), `:1936-1944` (§6.11), `:1954-1960` (§6.12), `:2163` (§7.1) | K2 의 picked 결속 자리 미정. 정합 레코드는 `T` 만 적음. A7 에 달린 필드는 미정. 핀 순서에 K2 단계 없음 | `artifacts.tags.picked`, `unit_evidence` 의 값, A7 에 달린 필드, TLS_GLOBAL 로 옮긴 점군, 핀 순서의 K2 단계, `--tags` 를 두지 않음: §13.9 의 "P10-39" 문단과 필드 목록 (Q70) | M2 |
+| RD50. `minegs/site/load.py:60`, `:83`, `:428`, `:433-434`, `:526`, `:751`, `:798-802` | SiteRecord 1.0 만 읽음. K2 핀은 M2 전까지 거부 | SiteRecord 1.1, 1.0 도 읽음: §13.9 의 "레코드 버전". 이름 있는 변경은 같은 절의 **이름 있는 테스트 변경** 목록 | M2 |
+| RD51. `:2459`, `:2513-2516` (G1-M2), `:2521-2522` (G1-M3 장면) | G1-M2 는 A7·P10-9 뒤에만 쓴다. M3 의 K2 레코드는 M2 코드 없이 만든다 | M2 가 G1-M2 의 LAS 부분을 쓴다. 허용치는 그대로다. PLY 부분은 쓰지 않는다. PLY 점군에는 단위를 적을 자리가 없어 언제나 거부되기 때문이다 (P10-T63). M3-b 의 장면은 M2 의 명령으로 K2 레코드를 만들 수 있다 | M2 / M3-b |
+| RD52. `minegs/core/publish.py:236`, `:261`; `minegs/core/pointcloud.py:155-195`; `minegs/core/centerline.py:107-136`; `minegs/eval/sections/sections.py:88` | 구성 파일은 메모리의 bytes. PLY 쓰기와 centerline 투영은 점군 전체를 메모리에 둠 | 큰 파일을 조각으로 쓰는 길을 더한다 (M2). centerline 투영을 나눠 한다 (M3-a). `write_ply` 와 `read_ply` 는 고치지 않는다: §13.9 의 "P10-39" 문단의 나눠 읽기 | M2 / M3-a |
+| RD53. `:4437-4440` (§13.6 P10-34 의 순서), `:4645` (Q26), `:4715-4721` (§13.7) | 감사는 M3 의 첫 PR. 표면 지표는 전체 값 | M2 뒤의 첫 단계 PR 이고, 감사의 지표를 부분별로도 낸다. Q26 (a) 는 그대로다: §13.9 의 "P10-34 의 자리"·"P10-41" 문단 | M3-a |
+| RD54. `docs/PHASE4_CONTRACT.md:308-309` (AD-3 규칙 7), `:451` (§4), `:485` (§5.2), `:545` (§7) | TLS depth 는 image-only dataset 에 붙일 수 없다 | `tls_projection` 의 거부는 그대로 두고 `scanner_assisted` 하나를 예외로 둔다: §13.11. 표시는 Phase 4 §14.6 | M3-s |
+| RD55. `:1183-1185` (AD-15), `:2178` (§7.2), `:2266` (§8.6), `:2393` (P10-T75) | 누수의 예에 스캔이 없음. reference 와 센서 기하가 같은 파일이면 exit 2 | 평가 기준과 같은 스캔으로 감독하면 exit 3 을 더한다. P10-T75 의 exit 2 는 그대로다: §13.11 의 "같은 스캔인가" | M3-s / M3-b |
+| RD56. `:1579` (TH16), `:1583` (TH20), `:4049` (P10-29) | K2 의 정합 gate 는 TH20 | 값과 gate 는 그대로다. 감독에 쓰는 K2 에만 TH16 의 두 값을 더 본다: §13.11 의 "감독 스캔의 자격" (Q74) | M3-s |
+| RD57. `:4461-4466` (P10-35 의 같은 profile), `:4653` (Q34), `:4513` (P10-T137) | 모든 센서가 `heavy-base` 하나 | 센서 행의 규칙은 그대로다. 스캐너 보조 행은 따로 둔 목록에서 `heavy-depth` 하나를 쓴다: §13.11 의 "비교 표의 자리" (Q72) | M3-b / M4 |
+| RD58. `:1244-1246` (AD-18), `:1586` (TH23), `:1593-1594` (TH30, TH31), `:1997-2019` (§6.14), `:2103-2117` (§6.17), `:1681-1700` (§6.1) | 센서 행과 조합 행만 | 목록 `scanner_assisted []`. 이 행은 공통 영역과 공통 마스크를 정하지 않는다: §13.11 의 "비교 표의 자리" (Q72, Q78) | M2 (구조) / M3-b / M4 |
+| RD59. `:1859-1870` (§6.8), `:2158` (§7.1 의 `site reference-cloud`) | ReferenceCloudRecord 에 E57 의 sha256 이 없음. `--no-hash` staging 은 거부 | 고치지 않는다. 뿌리 파일은 핀한 데이터셋 manifest 에서 읽는다 (§13.11). `--no-hash` 거부에 P10-40 이 기대므로 M1b 는 이 거부를 frozen 대로 구현한다 | 명시적 비변경 (M1b) |
+| RD60. `:4724-4725` (§13.7 의 명령), `:4720` | 기준은 TLS_GLOBAL 이기만 하면 됨 | M3-a 부터 기준 PLY 를 만든 레코드가 같은 디렉터리에 있어야 한다: §13.9 의 "P10-39" 문단의 축척 진단, P10-T165. 스캐너 보조 run 이면 그 레코드로 같은 스캔을 거부한다: §13.11 의 "언제 보는가" | M3-a / M3-s |
+| RD61. `minegs/train/supervision/depth.py:82-90`, `:125-152`, `:257-276`, `:345-370`, `:539-571`; `minegs/train/supervision/build.py:356-493`; `minegs/cli/dataset.py:526-568`; `minegs/eval/surface/models.py:57-88`; `minegs/eval/surface/depth.py:395-417`; `minegs/eval/geometry/evaluate.py:98-151`; `minegs/eval/compare/runs.py:368-375`; `minegs/e2e/runner.py:117-118` | 깊이 감독의 출처 둘. 표면과 평가 명령은 감독을 모름 | 새 출처와 `scanner` 블록, 함께 쓰는 투영 함수, 표면의 이름표, 기존 평가 명령의 거부, 새 모듈 (스캔의 정체): §13.11. builder 와 검증기의 `tls_projection` 거부 두 곳은 바이트 그대로다 | M3-s |
+| RD62. `:1239-1246` (AD-18), `:1591` (TH28), `:2013-2021` (§6.14), `:4467-4468` (§13.6 의 `by_step`), `:2164` (§7.1) | 단면과 표면 편차는 영역마다 값 하나 | 값과 영역은 그대로 두고 부분별 값을 함께 낸다. 전체 값만 내지 않는다: §13.9 의 "P10-41" 문단 | M3-a / M3-b |
+| RD63. `:1646-1736` (§6.1 과 핀 순서), `:2164` (§7.1), `:4477-4478` (`site surfaces`) | 어두운 영역을 적을 자리가 없음 | 새 명령 `site dark-masks DATASET_DIR --reference REF_DIR --out-root DIR`, 핀 `dark_masks`, 표면의 `scene_depth`, 비교 표의 값과 그 거부: §13.9 의 "P10-41" 문단 (PO 답 2026-12-26) | M2 (구조) / M3-b |
+| RD64. `:2538-2539` (G1-M3 S_noise), `:1591` (TH28) | 표면 accuracy p50 6.7 ± 1.0 mm, 점 수 한도 2,000,000 | 두 값 모두 고치지 않는다. 장면을 고르는 조건은 §13.9 의 "P10-41" 문단 | M3-b |
+| RD65. `:4019` (P10-7), `:4044` (P10-24); `docs/PHASE4_CONTRACT.md:377-382`; `docs/ARCHITECTURE.md:266` | 지표의 색 보정, 검사 사진의 색 공간 변환, 이미지별 색 모형. 조명 변동은 backend 가 처리 | 고치지 않는다. 사진 밝기 전처리는 보류다: §13.9 의 "P10-42" 문단 | 명시적 비변경 |
+| RD66. `:2307-2443` (§9), `:4493-4526` (§13.6 의 계획한 테스트) | P10-T147, Phase 3 T55, Phase 9 V-T75 까지 | 새 번호는 §13.9 의 "추가 negative test (planned)" 표 | 이 PR (정의) / 각 단계 PR (테스트) |
+| RD67. `:2616-2692` (§10.4), `:4528-4542` (§13.6 의 추가 ACCEPTANCE 항목) | AC-16 까지. AC-13 은 조합도 학습 | AC-17–AC-21 과 AC-13·AC-15 의 읽기는 §13.9 의 "추가 ACCEPTANCE 항목" | 이 PR (정의) / V1 후속 2·P10-37 의 단계 PR·M2·M3-s·M3-b·M6 (ACCEPTANCE 문서) |
+| RD68. `:4059-4069` (§13.3), `:4601-4613` (§13.6 의 STOP) | S0–S10 | 상태가 바뀐 행과 새 S11–S13 은 §13.9 의 "STOP (2026-12-25 추가)" 표 | 이 PR |
+| RD69. `:4547-4557` (§13.6 의 레코드 버전), `:4636` (Q17) | FrameSetRecord 1.2 = P10-32, 1.3 = M5; VisualRunRecord 1.1 = P10-32 | 1.2 는 초점 진단, 1.3 은 P10-37, M5 는 그 다음 번호. 번호를 merge 순서대로 올리는 규칙은 그대로: §13.9 의 "레코드 버전" 표 | 이 PR (문장) / 각 단계 PR |
+| RD70. `:4584-4599` (§13.6 의 비용) | GPU 학습 run 4 개, 조합의 SfM 과 렌더 | 센서 run 3 개, 스캐너 보조 행마다 하나 더: §13.9 의 "비용과 실행 자리" | 이 PR (문장) |
+| RD71. `:3798`, `:3801-3802`, `:4194-4195`, `:4227`, `:4237`, `:4244`, `:4249`, `:4260`, `:4267`, `:4396`, `:4437`, `:4464`, `:4532`, `:4537`, `:4592`, `:4608-4609`, `:4615-4616`, `:4620-4621`, `:4623-4624`, `:4637-4643`, `:4646`, `:4653`, `:4656`, `:4664-4665`, `:4669`, `:4709-4710`, `:4779`, `:4970`; `docs/ARCHITECTURE.md:557-558`; `docs/PHASE10_ACCEPTANCE.md:51`, `:73`, `:82`; `minegs/tags/idlist.py:10-11`, `:36-38` | 아직 하지 않은 다음 촬영을 "3차" ("3rd capture") 라고 부름 | 4차로 읽는다. 실제 3차 촬영은 2026-12-21 에 끝났고 태그는 tagStandard41h12 였다: §13.9 의 "촬영 번호". 계약과 ARCHITECTURE 의 글은 고치지 않는다. ACCEPTANCE 에는 읽는 법 한 문단을 더한다. `idlist.py` 의 거부 메시지와 docstring 은 V1 후속 2 가 "2차와 3차는 tagStandard41h12, 4차부터 tag36h11" 로 고친다. exit code 와 거부는 그대로다 | 이 PR (문장) / V1 후속 2 (메시지) |
 
 ### 14.2 이 PR 이 다른 문서에 넣는 곳
 
@@ -4906,6 +6764,10 @@ M0 PR 이 이 문서 밖에서 바꾸는 곳은 둘이다 (지시서 §3, §10).
 | **2026-12-20 실데이터 개정 (P10-31–P10-35). 아래 행의 인용은 base `aff7e5f`** | 아래 두 소절은 개정 PR 이 넣는다 (이유는 §14.4) | §14.1 의 2026-12-20 행 번호 | 구현 사실은 단계 PR 이 그 계약의 구현 기록에 적는다 |
 | Phase 3 (`docs/PHASE3_CONTRACT.md`) | §17 구현 기록, §17.8 뒤의 새 §17.9 (파일 끝 `:992` 뒤) | RD15–RD18 (P10-33, P10-32) | `claude/contract-realdata` (이 PR) |
 | Phase 9 (`docs/PHASE9_CONTRACT.md`) | §12 구현 기록, §12.7 뒤의 새 §12.8 (빈 `:2783` 뒤, §13 `:2784` 앞) | RD19–RD23 (P10-33, P10-32, 런처 줄, 인용, 명시적 비변경) | `claude/contract-realdata` (이 PR) |
+| **2026-12-25 실데이터 개정 2 (P10-36–P10-42). 아래 행의 인용은 base `13d5a63`** | 아래 세 소절은 개정 PR 이 넣는다 (이유는 §14.5) | §14.1 의 2026-12-25 행 번호 | 구현 사실은 단계 PR 이 그 계약의 구현 기록에 적는다 |
+| Phase 3 (`docs/PHASE3_CONTRACT.md`) | §17 구현 기록, §17.12 뒤의 새 §17.13 (파일 끝 `:1303` 뒤) | RD34, RD38, RD42 (P10-36, P10-37, P10-38) | `claude/contract-realdata-2` (이 PR) |
+| Phase 4 (`docs/PHASE4_CONTRACT.md`) | §14 구현 기록, §14.5 뒤의 새 §14.6 (파일 끝 `:754` 뒤) | RD54 (P10-40) | `claude/contract-realdata-2` (이 PR) |
+| Phase 9 (`docs/PHASE9_CONTRACT.md`) | §12 구현 기록, §12.9 뒤의 새 §12.10 (빈 `:2971` 뒤, §13 `:2972` 앞) | RD35, RD39, RD43 (P10-36, P10-37 의 명시적 비변경, P10-38) | `claude/contract-realdata-2` (이 PR) |
 
 표시 소절이 없는 §14.1 행.
 * 코드·테스트·설정 행 (`minegs/…`, `tests/…`, `pyproject.toml`, `.github/workflows/ci.yml`) 은 계약 문장이 아니다. 그
@@ -4926,6 +6788,15 @@ M0 PR 이 이 문서 밖에서 바꾸는 곳은 둘이다 (지시서 §3, §10).
   Phase 4 §14.5 뒤 (파일 끝 `docs/PHASE4_CONTRACT.md:754`) 에 표시한다 (§13.7; 기본값, PO 확인 Q31).
 * 행이 아닌 `docs/ARCHITECTURE.md:250-264` (§6.2, 영상·360 입력) 는 계약이 아니다. ARCHITECTURE §14 의 2026-12-20
   항목이 적고 그 줄은 고치지 않는다. 같은 파일의 §11 (`:375-401`) 은 RD31 의 행이고 위 RD31 항목을 따른다.
+
+표시 소절이 없는 2026-12-25 행.
+* 이 문서의 절: RD32, RD33, RD37, RD41, RD44, RD45–RD47, RD49, RD51, RD53, RD55–RD60, RD62–RD64, RD66–RD71. 읽기와
+  정의는 §13.9 와 §13.11 에 있고 다른 계약의 표시 소절은 없다.
+* 코드 행: RD36, RD40, RD50, RD52, RD61, 그리고 RD71 의 `minegs/tags/idlist.py` 몫. 그 단계 PR 이 구현 기록 (이 문서의
+  §12, Phase 3 §17, Phase 4 §14, Phase 9 §12) 에 적는다.
+* RD48 의 Phase 8 문장 (`docs/PHASE8_CONTRACT.md:612`) 은 CI 설치 줄이 실제로 바뀌는 M2 가 Phase 8 §12 에 표시한다. M1a
+  의 Phase 8 §12.9 와 같은 방식이다. `docs/ARCHITECTURE.md:105-119` 의 표시도 위 표의 행대로 M2 의 몫이다.
+* 고치지 않는 행: RD65, RD39 의 Phase 4 줄 (`docs/PHASE4_CONTRACT.md:141`), RD59.
 
 ### 14.4 실데이터 개정 PR 이 넣는 곳
 
@@ -4992,6 +6863,148 @@ CPU 기대값과 GPU 자기 검사 한계) 는 TH 행이 아니라 PO 상수이�
   (heavy 계열 PLY 6999·29999) — base `aff7e5f` 와 같은 트리의 minegs.
 * 소스 읽기 (실행 아님): pin 된 gsplat 1.5.3 wheel (§13.7), COLMAP 4.0.0 소스 (`colmap:` 접두사), COLMAP 4.0.4 소스
   (`CMakeLists.txt` 의 판 문자열 4.0.4).
+
+### 14.5 2026-12-25 개정 PR 이 넣는 곳
+
+2026-12-25 개정 PR (`claude/contract-realdata-2`, 문서만) 이 바꾸는 곳이다. 계약 문서에는 base `13d5a63` 의 어느 줄
+**뒤**에 줄을 더하기만 하고, 지우거나 고치는 줄은 없다 (`git diff -U0 13d5a63 -- docs` 의 hunk 가 `docs/ROADMAP.md`
+하나를 빼고 모두 `-N,0` 이다) **[ran]**. 넣은 문장은 그 자리에 있고 여기 다시 적지 않는다.
+
+| 파일 | 자리 (base `13d5a63`) | 줄 수 | 내용 |
+|---|---|---|---|
+| 이 문서 §12.6 | `:3931` 뒤, "### 12.7" 앞 | 6 | 문단 하나: PQ 의 답은 §13.10, 보류와 M2 의 순서는 §13.9 |
+| 이 문서 §12.7 | 표의 끝 `:3945` 뒤 | 3 | 행 셋: Phase 3 §17.13, Phase 4 §14.6, Phase 9 §12.10 |
+| 이 문서 §12.7 | `:3976` 뒤, "## 13." 앞 | 8 | 문단 하나: 이 PR 의 줄 밀림 |
+| 이 문서 §13 | §13.8 끝 `:4798` 뒤, "## 14." 앞 | 1800 | 새 §13.9 "실데이터 결정 P10-36–P10-42 (PO 2026-12-25)", §13.10 "PO 확인 답: #41·#42 의 PQ (2026-12-25) 와 이 개정의 질문 (2026-12-26)", §13.11 "P10-40 스캐너 보조 깊이 감독 설계" |
+| 이 문서 §14.1 | 표의 끝 `:4872` 뒤 | 41 | 날짜 구분 행과 RD32–RD71 |
+| 이 문서 §14.3 | 표의 끝 `:4908` 뒤 | 4 | 날짜 구분 행과 Phase 3·Phase 4·Phase 9 의 행 |
+| 이 문서 §14.3 | `:4929` 뒤, "### 14.4" 앞 | 9 | 목록 "표시 소절이 없는 2026-12-25 행" |
+| 이 문서 §14.4 뒤 | `:4995` 뒤, "## 15." 앞 | 142 | 이 §14.5 |
+| `docs/PHASE3_CONTRACT.md` | 파일 끝 `:1303` 뒤 | 62 | §17.13 (RD34, RD38, RD42 의 표시) |
+| `docs/PHASE4_CONTRACT.md` | 파일 끝 `:754` 뒤 | 30 | §14.6 (RD54 의 표시) |
+| `docs/PHASE9_CONTRACT.md` | §12.9 끝의 빈 `:2971` 뒤, "## 13." 앞 | 42 | §12.10 (RD35, RD39, RD43 의 표시) |
+| `docs/ARCHITECTURE.md` | §14, `:571` (2026-12-20 항목의 끝) 뒤, "보류 — GLUEMAP" 앞 | 22 | 항목 하나 |
+| `docs/PHASE10_ACCEPTANCE.md` | 머리말 끝 `:21` 뒤, "## 0. 환경" 앞 | 5 | 문단 하나: "3차" 를 4차 촬영으로 읽는 법 |
+| `docs/ROADMAP.md` | Phase 10 행 `:36` | 0 (한 줄을 고침) | "다음 순서" 와 "M2 (K2)" 두 구절 |
+
+그래서 이 PR 의 merge 뒤에는 이 문서의 base `:3932` 부터 6 줄, `:3946` 부터 9 줄, `:3977` (§13) 부터 17 줄, `:4799`
+(§14) 부터 1817 줄, `:4873` 부터 1858 줄, `:4909` 부터 1862 줄, `:4930` (§14.4) 부터 1871 줄, `:4996` (§15) 부터 2013
+줄이 밀린다. §15 는 7009 행이 된다. Phase 9 는 `docs/PHASE9_CONTRACT.md:2972` 부터 42 줄, ARCHITECTURE 는
+`docs/ARCHITECTURE.md:572` 부터 22 줄, ACCEPTANCE 는 `docs/PHASE10_ACCEPTANCE.md:22` 부터 5 줄 밀린다. Phase 3, Phase 4,
+ROADMAP 은 밀리는 줄이 없다 **[ran]**.
+
+**표시 소절을 이 PR 이 넣는 이유.** §14.4 와 같다. 표시 소절은 결정 문구와 바뀐 계약 줄을 적으므로, 문서만 고치는 개정
+PR 이 넣는다 (Q16 의 답). 구현 사실은 단계 PR 이 그 계약의 구현 기록에 적는다.
+
+**이 PR 이 표시 소절을 넣지 않는 곳.**
+* Phase 5 는 명시적 비변경이다. chunk 학습은 전체 데이터셋에서 검증한 깊이 artifact 를 바이트 그대로 받아 Phase 4 와
+  같은 검증기로 다시 본다 (`docs/PHASE5_CONTRACT.md:123-127`) **[read]**. 스캐너 보조 artifact 도 그 길로 간다.
+* Phase 2, Phase 6, Phase 7 에는 이 개정이 바꾸는 문장이 없다. Phase 8 의 문장 하나는 M2 가 바꾼다 (RD48).
+* Phase 4 의 자리. §13.7 (`:4749-4750`) 과 §14.3 (`:4925-4926`) 은 나중의 깊이 방식 전환 개정이 Phase 4 의 "§14.5 뒤" 에
+  표시한다고 적었다. 이 PR 이 §14.6 을 쓰므로 그 표시는 §14.7 이 된다.
+
+**`docs/ROADMAP.md`.** 이 PR 이 줄을 고치는 유일한 파일이고, 계약 문서가 아니다. Phase 10 행 (`:36`) 의 두 구절이 이 PR
+의 merge 와 함께 사실과 달라지기 때문이다 (기본값, PO 확인 Q85). "다음 순서" 는 §13.9 의 단계 PR 표를 따르게 고치고, 그
+가운데 PO 가 정한 순서와 기본값을 나눠 적었다. "M2 (K2) 는 파일 목록 대기" 는 목록이 왔고 M2 의 merge 전에 PO 가 실제
+파일로 한 번 돌리는 것을 반영하게 고쳤다. 상태를 적은 "M1b–M6 NOT IMPLEMENTED" 는 그대로 참이라 두었다.
+`docs/ROADMAP.md:35` (Phase 9 행) 의 낡은 상태는 §12.6 (`docs/PHASE10_CONTRACT.md:3921`) 이 보고한 대로 남아 있다.
+
+**`docs/PHASE10_ACCEPTANCE.md`.** 이 PR 은 머리말 끝에 "촬영 번호" 문단 하나만 더하고 기존 줄은 고치지 않는다 (기본값,
+PO 확인 Q85). 그 문서는 PO 가 다음 촬영에 쓰는 지침인데 "3차 촬영부터 tag36h11" 이라고 적혀 있기 때문이다. 이 파일을
+읽는 테스트는 없다 **[ran]** (`doc_and_message`). 나머지는 단계 PR 과 PO 가 쓴다. 단계 PR 이 고칠 곳은 이렇다. V1 후속
+2: AC-15 를 돌리는 때와 AC-17 (`docs/PHASE10_ACCEPTANCE.md:242-255`), "모든 센서와 조합" 이라는 말 (`:259`), 다른 단계의
+항목 목록에서 AC-16 옆에 적을 AC-17 (`:275`). P10-37 의 단계 PR: AC-18 (`:157-173` 뒤의 새 소절). M2: K2 의 줄
+(`:208-209`, `:235`), AC-19, AC-21 의 촬영 날 항목. M3-b: AC-20. M3-s: AC-21 의 학습 항목. M6: 현장 체크리스트의 범위
+"AC-12–AC-16" (`:277`).
+
+**임계값.** 이 개정은 §5 의 TH 값을 하나도 바꾸지 않고 TH 행을 더하지 않는다. `thresholds_id` 는 `phase10-m0` 그대로다
+(site.yaml 의 Literal, `minegs/site/load.py:529`) **[read]**. 더한 수와 그 근거는 §13.9 STOP 표의 S5 행에 있다. 어두운
+영역의 값은 PO 가 2026-12-21 자료의 실험에서 정했고, 나머지는 현장 자료 없이 정했다. 모두 4차 촬영 전에 고정하고 현장
+자료를 본 뒤 바꾸지 않는다 (PO 문구: "현장 자료를 보고 임계값을 바꾸지 않는다.").
+
+**근거 probe (2026-12-25, 2026-12-26).** frozen §15 에 덧붙이지 않고 여기 둔다. 꼴은 §15 와 같다 (이름 — 잰 것 — 환경).
+저장소 밖 scratch 에서 돌렸고 commit 하지 않으며, 장면과 파일은 모두 합성이다. "COLMAP CPU" 는 COLMAP 4.0.4 를 CPU 로
+돌렸다는 뜻이다.
+* `rig_stages` — global mapper 를 회전 평균, 전역 위치 추정, BA 뒤에서 멈춰 가며 설정값과의 회전 차이를 잼 (파노라마 30
+  × crop 8 의 장면은 어느 단계에서도 0.156°; 파노라마 10 × crop 8 의 장면은 회전 평균 뒤, 끝,
+  `ba_refine_sensor_from_rig 0` 을 적은 끝이 모두 0.364°) — COLMAP CPU.
+* `rig_fix` — 시차가 없는 장면 셋 (파노라마 30, 12, 10 × crop 8 × 400 px) 에서 지금의 global, 관계만 되돌림, 되돌리고
+  BA, 지금의 incremental, 옵션 0 의 incremental 의 관계 차이, 참 위치에 맞춘 카메라 중심 오차, 시간 — COLMAP CPU, 2
+  thread.
+* `rig_parallax` — 파노라마 12 장의 앞뒤 절반을 렌즈 간격 4 cm 로 그린 장면과 시차를 뺀 같은 장면의 비교 — COLMAP CPU.
+* `rig_free_ba` — 고정한 결과에서 관계만 푼 BA 가 옮긴 회전과 위치 (시차 없는 장면 둘 0.011–0.016°, 4 cm 장면 0.14°) —
+  COLMAP CPU.
+* `rig_roundtrip` — 정확한 관계를 COLMAP 의 17 자리 텍스트로 적고 다시 읽은 차이 (최대 1.2e-13°, 간격의 1.3e-10 배) —
+  numpy.
+* `lens_scale` — 렌즈 간격 4 cm 를 정확히 적은 두 렌즈 crop rig (장소 8) 에서 모델 단위 하나의 참 길이 (global 0.40 m,
+  관계를 되돌린 뒤 0.39 m, incremental 1.11 m) — COLMAP CPU.
+* `lens_fisheye` — 1000 × 1000 px 의 합성 fisheye 렌즈 둘, 프레임 14 장의 합성 갱도 방에서 mapper, 마스크, 보정값의
+  오류, `--ImageReader.camera_params` 를 바꾼 실행 — COLMAP CPU.
+* `lens_free_ba` — 위 장면에서 관계만 푼 BA (바른 파일 0.003°, 1° 틀린 파일 0.999°) — COLMAP CPU.
+* `lens_turn` — 7 × 16 화소 배열에서 자른 6 × 5 화소 자리를 네 각으로 돌려, P10-37 ④ 의 표를 모든 화소에서 numpy 의
+  `rot90` 과 견줌 (어긋난 화소 0) — numpy, PIL.
+* `lens_front` — `lens_fisheye` 의 장면에서 앞 렌즈의 화상 14 장만 쓴 SfM 넷: 바른 값의 incremental (카메라 중심 0.67 mm
+  rms) 과 global (0.48 mm), 렌즈 하나를 적은 `rig_config.json` 을 준 incremental (0.67 mm), 틀린 값의 incremental (97
+  mm). 넷 모두 14 장이 등록되고 exit 0 — COLMAP CPU.
+* `tag_crop_scale` — 합성 tag36h11 을 초점거리 300·600 px 의 fisheye 화상에 그리고 (렌즈 화상에서 짧은 변 8–40 px;
+  이상적 조건, 그리고 흐림 0.7 px·잡음 4 DN·JPEG q60; 칸마다 40 장), 렌즈의 초점거리와 715 px 로 자른 crop 에서 minegs
+  의 검출기로 찾음. 본문의 비율은 뒤 조건의 값이다. 틀린 id 는 없었다 — OpenCV 4.11.0.
+* `calib_gate` — base 의 사본에 P10-37 ⑯ 의 claim 거부를 흉내 내어 넣고 Phase 3 의 합성 gate 장면을 돌림. 자체 보정은
+  같은 임계값에서 claim 이 거부되고 checkerboard 는 허용됐다. 거기서 `sfm.json` 의 `intrinsics_source` 만 checkerboard
+  나 기본값으로 고치면 새 정합의 claim 판정이 허용으로 나왔다. frame set 과 견주는 검사는 이 사본에 넣지 않았다. 기존
+  테스트 파일 다섯 (`tests/test_phase3_gate.py`, `tests/test_phase10_register_frame.py`, `tests/test_phase10_g1.py`,
+  `tests/test_phase10_triangulate.py`, `tests/test_visual_reference.py`) 은 고치지 않고 통과했다 — Python 3.11, OpenCV
+  4.11.0, CPU.
+* `lens_compat` — base 의 사본에 선택 key `preconditions.lens` 와, crop·파노라마 옵션의 기본값을 None 으로 바꾸고
+  `video360` 에서 지금의 수로 채우는 변경을 넣고, Phase 10 의 테스트 (`tests/test_phase10_g1.py` 와
+  `tests/test_phase10_360_real.py` 는 빼고) 와 Phase 3 의 테스트 파일 넷, `tests/test_cli.py` 를 돌림. 결과는 base 와
+  같았다 (두 쪽 모두 741 항목 통과) — Python 3.11, OpenCV 4.11.0, CPU.
+* `lens_fov` — COLMAP 의 fisheye 모델 일곱에 90° 안팎의 방향과 픽셀을 넣음 — pycolmap 4.0.4.
+* `lens_model_fit` — 제조사가 공개한 설계 곡선 셋에 카메라 모델을 맞춘 잔차 — numpy. 제조사의 값 자체는 어디에도 적지
+  않는다.
+* `mask_missing` — 이미지 4 장에 mask 3 장을 준 feature extraction (database 에 3 장, exit 0) — COLMAP CPU.
+* `s6_probe` — base 의 사본에 FrameSetRecord 1.2, SfmRecord 1.1, P10-36 의 명령 목록·재개 키·triangulate 거부를 흉내 낸
+  변경을 넣고 Phase 3·Phase 9·Phase 10 의 테스트와
+  `tests/test_cli.py`·`tests/test_e2e.py`·`tests/test_train_ingest_viz.py` 를 돌림. 변경 때문에 깨진 것은 §13.9 의 V1
+  후속 2 몫뿐이고, 그 몫을 고치면 통과했다. 이 환경에 OpenCV 가 없어 태그 검출 항목 79 개는 돌지 않았다. kind
+  `dual_fisheye` 까지 더한 둘째 사본에서는 `tests/test_visual_profiles.py` 의 한 항목이 더 깨졌다 (시각용 테스트 파일
+  일곱과 `tests/test_phase10_triangulate.py` 만 돌림) — Python 3.11, CPU.
+* `k2_dry_run` — `laspy[lazrs]>=2.7,<2.8` 을 더한 `pyproject.toml` 사본의 pip dry-run (`k2`, `dev,e57,export,tags,k2`;
+  `numpy<2` 함께; 네 경우 모두 성공) — Python 3.10·3.12, 2026-12-25 의 PyPI 색인.
+* `las_rt`, `rgb16` — 합성 LAS 1.2 점 형식 3 (5,000 점) 의 왕복, 잘린 파일, NaN·0 축척, 단위 기록의 유무, 16 bit 색, GPS
+  시각 — laspy 2.7.0, lazrs 0.8.2, numpy 1.26.4 와 2.x, Python 3.10–3.12.
+* `laz_cut` — 위의 LAS 를 압축한 LAZ 를 여러 자리에서 자르거나 헤더의 점 수를 줄여 읽음 (자르면 언제나 `LazrsError`, 점
+  수를 줄이면 오류 없이 그 수만큼) — laspy 2.7.0, lazrs 0.8.2, numpy 2.4.6, Python 3.11.
+* `las_chunks` — PO 가 준 특징을 가진 합성 LAS 1.2 점 형식 3 을 laspy 없이 만들어 바이트마다 확인하고, 한 번에 읽은 값과
+  여섯 가지 나눔 크기로 읽은 값, 잘리거나 헤더가 틀린 파일들, 일부러 틀린 판독기 다섯, 단위 표의 여덟 칸을 견줌 — laspy
+  2.7.0, lazrs 0.8.2, numpy 1.26.4, Python 3.11.
+* `k2_perf` — 합성 1천만 점과 5천만 점의 나눠 가져오기, 전체를 올리는 가져오기, 정합한 점군 쓰기, `read_ply`, 표면 지표,
+  단면, 나눠 한 centerline 투영, 한 이미지의 투영에 든 시간과 메모리 최대 — 1 thread, Python 3.11.
+* `scale_ways` — 합성 70 m 갱도의 태그 14 장에서 단위와 스케일을 틀리게 한 K2 의 |s_sim3 − 1|, 실측 거리 다섯 쌍의 비,
+  TH14 에 걸리는 수 (야드와 9 % 의 파일은 찍은 자리의 잡음마다 300 번) — base `13d5a63` 와 같은 트리의 minegs.
+* `probe_same_scan`, `probe_merged` — 사본과 다른 스캔의 1 mm 안 비율 (reference 가 sweep 하나일 때와 겹친 sweep 넷·열일
+  때), 강체 맞춤 앞뒤 — numpy, scipy.
+* `probe_consistency` — SfM 점에서 어긋난 점군까지의 거리 p50·p90 — numpy, scipy.
+* `parts_exp1`–`parts_exp4`, `parts_exp6`, `parts_exp8`, `parts_exp9`, `s_noise` — 합성 상자·아치·원 단면에서 부분의
+  이름, 아는 오차의 부분별 값, 점 간격과 점 수의 영향, 두 밝기 사진의 왕복, G1-M3 S_noise 의 값 — base `13d5a63` 와 같은
+  트리의 minegs.
+* `dark_resize` — 합성 사진에서 크기를 맞추는 방법과 계산 순서가 어두운 화소를 바꾸는 정도, 화각이 다른 사진의 크기 —
+  numpy, scipy, Pillow.
+* `dark_exposure` — 카메라와 함께 움직이는 등과 고정 투광등으로 만든 합성 사진에서 센서마다 만든 마스크와 기준 마스크의
+  겹침, 읽힌 오차, 어두운 화소의 깊이 — numpy, scipy.
+* `dark_sampling` — 장면별 중앙값의 평균, 표본 50 개의 규칙, 장면 하나가 빠졌을 때의 값과 덮은 비율 — numpy.
+* `dark_plane` — 아는 오차 0, 30, 60 mm 를 맞춘 평면과 가장 가까운 점을 지나는 평면으로 읽은 값 (점 밀도, 잡음, 요철,
+  현장 길이에 따른 부분표본의 밀도), 10 cm 에서 생기는 턱 — numpy, scipy.
+* `dark_tests` — P10-T187 과 P10-T189–P10-T192 의 값과 변이 (P10-T189 의 PNG 를 다시 만드는 비교와 P10-T191 의 부유물과
+  ED 의 경우는 빼고), 글로 적은 절차를 따로 한 번 더 구현해 견준 결과 (다른 화소 0 개, 값의 차 0.001 mm 아래) — base
+  `13d5a63` 와 같은 트리의 minegs.
+* `family_41h12` — `site tag-sheet` 와 `ingest tags detect` 에 `--family tagStandard41h12` 를, `site validate` 에 그
+  family 를 적은 site.yaml 을 줌 (셋 다 exit 2) — base `13d5a63` 와 같은 트리의 minegs.
+* `doc_and_message` — base 의 사본에 ACCEPTANCE 의 "촬영 번호" 문단과 `idlist.py` 의 고친 메시지를 넣고, 문서를 읽는
+  테스트 파일 셋과 태그·site·종료 코드의 테스트 파일 넷을 돌림. 넣기 전과 실패 목록이 같다. 이 환경에 OpenCV 가 없어
+  그것이 필요한 항목 76 개는 두 쪽 모두 돌지 않았다 — Python 3.11, CPU.
+* 소스와 도움말 읽기 (실행 아님): COLMAP 4.0.4 소스 (commit `9c23f69`), 4.0.0·4.1.0·4.2.1 의 `option_manager.cc` 와 변경
+  기록 (옵션 이름만).
 
 ## 15. 근거 probe (scratch, commit 하지 않음)
 

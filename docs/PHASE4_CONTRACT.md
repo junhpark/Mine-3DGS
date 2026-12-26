@@ -752,3 +752,33 @@ HEAD (+ 커밋 전 C4 문서) 에 대해 돌렸다. 7 개가 반증되었고 S6 
 * `tls_cloud` 는 dataset 밖의 materialised 증거라 검증 시 재해시하지 않는다 (해시는 record 에
   기록되고 artifact identity 에 포함되며, init 바이트와의 동일성은 검사한다).
 * 표본 ray 규칙은 0.1 m 보다 짧은 holdout 통과 (bend 이등분선) 를 볼 수 없다.
+
+### 14.6 Phase 10 계약의 개정 표시: 스캐너 보조 깊이 감독 (P10-40, 2026-12-25)
+
+Phase 10 계약 (`docs/PHASE10_CONTRACT.md` §13.9, §13.11, §14.1, §14.3) 이 이 계약에 대해 적은 개정이다. §1–§13 의 본문은
+고치지 않았다 (Phase 9 #21 선례). 효력: PO 결정 2026-12-25, PO 가 `claude/contract-realdata-2` (문서만) 를 merge 한
+때부터다. 이 소절은 그 PR 이 넣었고 (이유는 Phase 10 §14.5), 구현은 Phase 10 의 단계 PR M3-s (`claude/phase10-m3s`) 다.
+「PO 문구:」 뒤의 따옴표 안이 PO 의 결정 문구이고, 줄 번호와 함께 쓴 따옴표 안은 그 frozen 줄의 문구다. PO 문구가 정하지
+않은 세부는 기본값이고 Phase 10 §13.9 의 PO 확인 항목 (Q72–Q79) 이다. RD54 는 Phase 10 §14.1 의 2026-12-25 행 번호다.
+아래 `:N` 은 base `13d5a63` 에서 이 파일의 줄이다. 이 소절은 파일 끝에 붙어 밀리는 줄이 없다.
+
+* RD54 (P10-40; `:308-309`, `:451`, `:485`, `:545`). PO 문구: "360·영상 데이터셋에 스캐너 점군 깊이 감독을 쓰는 경로.
+  image-only 경로의 거부 (build_tls_projection) 는 그대로 두고, "스캐너 보조" 로 구분되는 별도 source 로 설계한다.
+  감독에 쓴 스캔과 평가 기준 스캔은 달라야 하고, 같으면 거부한다."
+* 바뀌는 문장: AD-3 규칙 7 (`:308-309`). 그 줄은 "TLS depth 는 image-only dataset 에 붙일 수 없다" 고 모든 스캐너 깊이에
+  대해 말한다. 이 개정부터 그 금지는 `tls_projection` 에 대한 것으로 읽고, 이름이 다른 출처 `scanner_assisted` 하나를
+  예외로 둔다. 기존 규칙에 예외를 만드는 개정이며, 같은 뜻의 다른 표현이 아니다. 예외의 조건은 Phase 10 §13.11 에 있다.
+* 규칙 7 의 이유는 그대로 지킨다. 그 줄은 스캐너 깊이를 붙이는 "그 순간 image-only 경로가 TLS-assisted 가 된다" 고
+  적었다. 새 출처로 학습한 run 은 image-only 라고 부르지 않는다. 깊이 감독 레코드, run.json, 표면 레코드, 비교 표가 모두
+  스캐너 보조라고 적고, image-only 행과 다른 목록에 둔다.
+* 레코드 (§4, `:447-461`). `source_kind` (`:451`) 에 `scanner_assisted` 가 더해지고, 이 값일 때만 필수인 `scanner`
+  블록이 생긴다. DepthSupervisionRecord 는 1.1 이 되고, 1.0 파일은 고쳐 쓰지 않고 그대로 읽는다.
+* 그대로인 것. §5.2 의 "TLS dataset 전용 (image-only 거부)" (`:485`) 과 §7 의 "image-only dataset 에 `tls_projection`"
+  거부 (`:545`) 는 `tls_projection` 에 대해 바뀌지 않는다. 코드와 메시지도 바이트 그대로다
+  (`minegs/train/supervision/build.py:383-387`, `minegs/train/supervision/depth.py:565-571`) **[read]**. §5.3 의
+  `sensor_depth` (`docs/PHASE4_CONTRACT.md:494-497`, `:544`) 는 계속 예약된 이름이고 거부된다. AD-3 의 규칙 1–6, 초기
+  점과 깊이 증거를 나누는 규칙, §5.2 의 투영과 가림의 고정값은 새 출처에도 같게 적용된다.
+* 더해지는 거부. 평가 기준과 같은 스캔으로 감독하면 `ProtocolViolation` 이고, 다른 스캔임을 보일 수 없으면
+  `ContractError` 다. §7 의 목록에 더해지는 행이고 기존 행은 그대로다. 규칙은 Phase 10 §13.11 의 "같은 스캔인가" 다.
+* 테스트. 기존 거부의 테스트 (`tests/test_phase4_depth.py:392-401`) 는 고치지 않고 통과해야 한다. 새 테스트는 Phase 10
+  §13.9 의 P10-T166–P10-T177 이다. 구현 사실은 M3-s 가 이 §14 에 적는다.
