@@ -622,11 +622,11 @@ def test_t119_an_input_changed_before_publication_is_refused(tmp_path, monkeypat
 
 
 def test_triangulate_cli_surface_help_and_no_cv2(tmp_path, monkeypatch):
-    """§7.1: the options are exactly DET_DIR, --sfm and --out-root (no --overwrite, --no-hash,
-    --diagnostic or threshold override, no frame option); the help passes AD-25; the command needs
-    no OpenCV (never exit 4) and importing it imports none."""
+    """§7.1: the options are exactly DET_DIR, --sfm, --e57-dataset and --out-root (no --overwrite,
+    --no-hash, --diagnostic or threshold override, no frame option); the help passes AD-25; the
+    command needs no OpenCV (never exit 4) and importing it imports none."""
     cmd = typer.main.get_command(app).commands["ingest"].commands["tags"].commands["triangulate"]
-    assert sorted(p.name for p in cmd.params) == ["det_dir", "out_root", "sfm"]
+    assert sorted(p.name for p in cmd.params) == ["det_dir", "e57_dataset", "out_root", "sfm"]
     for argv in (("ingest", "tags", "--help"), ("ingest", "tags", "triangulate", "--help")):
         res, text = run(*argv)
         assert res.exit_code == 0, text

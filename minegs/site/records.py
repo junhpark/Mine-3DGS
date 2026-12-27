@@ -1,4 +1,5 @@
-"""Phase 10 record models of stage M1a (docs/PHASE10_CONTRACT.md §6.0, §6.2–§6.4, §6.8, §6.9).
+"""Phase 10 record models of stages M1a and M1b (docs/PHASE10_CONTRACT.md §6.0, §6.2–§6.4,
+§6.8–§6.10).
 
 Every record is a ``VersionedModel`` with ``extra="forbid"`` and the §6.0 common fields. Rules
 that hold for every model here:
@@ -1101,6 +1102,21 @@ class DatumFit(Block):
         return self
 
 
+def _require_th15(n_control: int, layout: Layout | SupportLayout) -> None:
+    th = DATUM_THRESHOLDS
+    s1, s2, s3 = layout.sigma_m
+    if not s1 >= s2 >= s3:
+        raise ValueError("layout.sigma_m is in descending order")
+    if (
+        n_control < th["min_control"]
+        or layout.coverage < th["min_coverage"]
+        or layout.s2_s1 < th["min_s2_s1"]
+        or layout.s3_s1 < th["min_s3_s1"]
+        or s3 < th["min_sigma3_m"]
+    ):
+        raise ValueError("a passing record's layout meets every TH15 rule")
+
+
 class Layout(Block):
     n_control: Count
     sigma_m: tuple[NonNegative, NonNegative, NonNegative]
@@ -1114,18 +1130,8 @@ class Layout(Block):
 
     @model_validator(mode="after")
     def _passes(self) -> Layout:
-        th = DATUM_THRESHOLDS
-        s1, s2, s3 = self.sigma_m
-        if not s1 >= s2 >= s3:
-            raise ValueError("layout.sigma_m is in descending order")
-        if (
-            self.reasons
-            or self.n_control < th["min_control"]
-            or self.coverage < th["min_coverage"]
-            or self.s2_s1 < th["min_s2_s1"]
-            or self.s3_s1 < th["min_s3_s1"]
-            or s3 < th["min_sigma3_m"]
-        ):
+        _require_th15(self.n_control, self)
+        if self.reasons:
             raise ValueError("a passing record's layout meets every TH15 rule")
         if set(self.chainage_m) != set(self.lateral_m) or len(self.chainage_m) != self.n_control:
             raise ValueError("layout: chainage_m and lateral_m name the control tags")
@@ -1269,6 +1275,164 @@ class DatumRecord(Phase10Record):
         return self
 
 
+# ---------------------------------------------------------------- §6.10 TagRegistrationCheckRecord
+
+#: TH17: the one tolerance of register-check, on every tag point (AD-9).
+MAX_REDERIVE_DIFF_M = 1e-9
+
+
+def _ctr_id(v: str) -> str:
+    try:
+        _, suffix = ids.point_parts(v)
+    except ContractError as e:
+        raise ValueError(str(e)) from None
+    if suffix != ids.CTR:
+        raise ValueError(f"{v!r} is not a tag centre T<n>.ctr")
+    return v
+
+
+CtrId = Annotated[str, Field(strict=True), AfterValidator(_ctr_id)]
+#: The side of the centerline a tag is on, seen towards increasing chainage (PO 확인).
+WallSide = Literal["left", "right"]
+
+
+class InitialSupport(Block):
+    sha256: Sha256
+    n_points: Count
+    ranges_m: list[tuple[Finite, Finite]] | None
+
+
+class CheckedRegistration(Block):
+    """What ``registration.json`` says. The claim fields are copied and never required (AD-17)."""
+
+    record_sha256: Sha256
+    registration_id: Text
+    basis: Literal["known_target", "sim3_to_tls"]
+    sfm_id: Text
+    sfm_model_sha256: Sha256
+    initial_support: InitialSupport
+    icp_used: Literal[False]
+    ransac_fallback_used: Literal[False]
+    reference_sha256: Sha256
+    claim_allowed: bool
+    claim_refusals: list[str]
+
+
+class RegisterBindings(Block):
+    datum_record_sha256: Sha256
+    split_sha256: Sha256
+    tags_json_sha256: Sha256
+    sfm_csv_sha256: Sha256
+    control_csv_sha256: Sha256
+
+
+class Rederive(Block):
+    max_point_diff_m: Annotated[NonNegative, Field(le=MAX_REDERIVE_DIFF_M)]
+    inlier_mask: dict[CtrId, bool]
+    fell_back: Literal[False]
+
+
+class ExcludedTag(Block):
+    id: CtrId
+    residual_m: NonNegative
+    chainage_m: Finite
+    wall_side: WallSide
+
+
+class SupportLayout(Block):
+    sigma_m: tuple[NonNegative, NonNegative, NonNegative]
+    s2_s1: NonNegative
+    s3_s1: NonNegative
+    coverage: NonNegative
+    verdict: Literal["pass"]
+
+
+class RegisterSupport(Block):
+    """The control tags of the split, those the fit used and those RANSAC dropped (P10-18). A tag
+    in neither list was not in the sensor's tag set."""
+
+    declared: list[CtrId]
+    used: list[CtrId]
+    excluded_by_ransac: list[ExcludedTag]
+    layout: SupportLayout
+
+    @model_validator(mode="after")
+    def _passes(self) -> RegisterSupport:
+        _require_th15(len(self.used), self.layout)
+        return self
+
+
+class ControlResidual(Block):
+    id: CtrId
+    residual_m: NonNegative
+    xyz: XYZ
+    chainage_m: Finite
+    wall_side: WallSide
+
+
+class CheckResidual(Block):
+    id: CtrId
+    error_m: NonNegative
+    error_xyz_m: XYZ
+    xyz: XYZ
+    chainage_m: Finite
+    wall_side: WallSide
+
+
+class RegisterResiduals(Block):
+    control: list[ControlResidual]
+    control_loo_m: dict[CtrId, NonNegative]
+    check: list[CheckResidual]
+
+
+class RegisterCheck(Block):
+    """§6.10: a registration that passed register-check. M3 and M4 put the same block into their
+    records (AD-9)."""
+
+    sensor_id: Text
+    registration: CheckedRegistration
+    bindings: RegisterBindings
+    rederive: Rederive
+    support: RegisterSupport
+    reflection_test: ReflectionTest
+    residuals: RegisterResiduals
+    scale: Positive
+    status: Literal["ok"]
+
+    @model_validator(mode="after")
+    def _one_support(self) -> RegisterCheck:
+        used = self.support.used
+        excluded = [t.id for t in self.support.excluded_by_ransac]
+        mask = self.rederive.inlier_mask
+        if mask != {**dict.fromkeys(used, True), **dict.fromkeys(excluded, False)} or len(
+            mask
+        ) != len(used) + len(excluded):
+            raise ValueError("inlier_mask names each used and each excluded tag once")
+        if not set(mask) <= set(self.support.declared):
+            raise ValueError("the support is made of declared control tags")
+        res = self.residuals
+        if [t.id for t in res.control] != used or set(res.control_loo_m) != set(used):
+            raise ValueError("residuals.control and control_loo_m name the used tags")
+        if {t.id for t in res.check} & set(self.support.declared):
+            raise ValueError("a control tag, used or excluded, is never a check tag (P10-18)")
+        return self
+
+
+class TagRegistrationCheckRecord(RegisterCheck, Phase10Record):
+    """§6.10. It binds the datum record, the tag set, the registration and the two CSVs the fit was
+    made from, never ``site_yaml_sha256`` (§6.1 pin order)."""
+
+    RECORD_FILE: ClassVar[str] = "register_check.json"
+    PREFIX: ClassVar[str] = "regchk"
+    ID_FIELD: ClassVar[str] = "regchk_id"
+    #: The ids and the claim sentences are registration.json's words.
+    VERBATIM_KEYS: ClassVar[frozenset[str]] = frozenset(
+        {"path_as_given", "registration_id", "sfm_id", "claim_refusals"}
+    )
+
+    regchk_id: OutputId
+
+
 # ---------------------------------------------------------------- write and read
 
 R = TypeVar("R", bound=Phase10Record)
@@ -1376,6 +1540,10 @@ def load_datum(directory: str | Path) -> LoadedSet[DatumRecord]:
     return load_set(directory, DatumRecord)
 
 
+def load_register_check(directory: str | Path) -> LoadedSet[TagRegistrationCheckRecord]:
+    return load_set(directory, TagRegistrationCheckRecord)
+
+
 #: Every Phase 10 record model of M1a (the T122/T123 tests walk them all).
 RECORD_MODELS: tuple[type[Phase10Record], ...] = (
     TagDetectionRecord,
@@ -1388,6 +1556,7 @@ RECORD_MODELS: tuple[type[Phase10Record], ...] = (
 __all__ = [
     "DATUM_THRESHOLDS",
     "DETECTION_REASONS",
+    "MAX_REDERIVE_DIFF_M",
     "RECORD_MODELS",
     "TAGSET_THRESHOLDS",
     "Block",
@@ -1400,13 +1569,16 @@ __all__ = [
     "Phase10Provenance",
     "Phase10Record",
     "ReferenceCloudRecord",
+    "RegisterCheck",
     "TagDetectionRecord",
+    "TagRegistrationCheckRecord",
     "TagSetRecord",
     "TagSheetRecord",
     "current_provenance",
     "load_datum",
     "load_detections",
     "load_reference_cloud",
+    "load_register_check",
     "load_set",
     "load_tag_sheet",
     "load_tagset",

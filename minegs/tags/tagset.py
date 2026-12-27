@@ -37,6 +37,9 @@ are known, before any input is parsed or anything is computed):
    and exits 0 (§7.1 "받은 태그 ≥ 1 일 때"; D9: Q51's "0 검출 … 로 뒤에서 exit 2 가 되어도" is
    conditional and does not change §7.1, and the 360 line is printed before either way).
 
+The E57 pose source (``--e57-dataset``, M1b) is :mod:`minegs.tags.e57pose`; it shares steps 7 and 8
+with this module.
+
 The frame is SFM_INTERNAL, from the pose source only (§6.4); no option sets it. Only accepted
 detections in registered images are observations; a tag with accepted detections but no
 registered image stays in ``tags[]`` with ``n_centres 0``.
@@ -62,6 +65,7 @@ from minegs.site.guard import require_clean
 from minegs.site.paths import refuse_phase9_workdir, refuse_visual_tree
 from minegs.site.records import (
     InputRef,
+    Phase10Provenance,
     TagDetectionRecord,
     TagSetRecord,
     current_provenance,
@@ -69,7 +73,7 @@ from minegs.site.records import (
     record_bytes,
     record_path,
 )
-from minegs.tags.colmap_text import k_matrix, read_text_model, require_pinhole
+from minegs.tags.colmap_text import TextModel, k_matrix, read_text_model, require_pinhole
 from minegs.tags.rig360 import Preconditions360, rig_preconditions
 from minegs.tags.triangulate import (
     MAX_RMS_MRAD,
@@ -341,20 +345,7 @@ def _triangulate(
             raise ContractError(pre.refusal_message())
 
     # ---- image size = camera size (P10-T23)
-    mismatched = []
-    for name, im in by_name.items():
-        cam = model.cameras[im.camera_id]
-        d = det_images[name]
-        if (d.width, d.height) != (cam.width, cam.height):
-            mismatched.append(
-                f"{name} {d.width}x{d.height} (camera {cam.id} {cam.width}x{cam.height})"
-            )
-    if mismatched:
-        raise ContractError(
-            f"{len(mismatched)} registered image(s) differ in size from their camera in "
-            f"cameras.txt: {', '.join(mismatched[:5])}; corners measured in one image size "
-            "cannot be projected with another's K (docs/PHASE10_CONTRACT.md §8.2, P10-T23)"
-        )
+    require_image_sizes(model, det.record)
 
     # ---- detections → observations → tags
     if pre is not None:
@@ -365,9 +356,90 @@ def _triangulate(
     else:
         positions = {n: im.center for n, im in by_name.items()}
         pano_frames = None
+    tags, n_obs = triangulate_detections(det.record, model, positions, pano_frames)
+    null_reasons = {"e57": "pose_source_colmap_sfm"}
+    if pre is None:
+        null_reasons["360"] = "not_360"
+    inputs = [
+        InputRef(role="detections", path_as_given=det_given, sha256=det_sha),
+        InputRef(role="sfm", path_as_given=sfm_given, sha256=sfm_sha),
+        InputRef(
+            role="sfm_model",
+            path_as_given=os.path.join(sfm_given, sfm_rec.model_dir),
+            sha256=sfm_rec.model_sha256,
+        ),
+        InputRef(role="frameset", path_as_given=fs_given, sha256=src.record_sha256),
+    ]
+    image_root = rec_fs.image_root(fs_path)
+    rehash = [
+        Rehash(det_file, det_sha, "detection record"),
+        Rehash(sfm_file, sfm_sha, "SfM record"),
+        Rehash(fs_file, src.record_sha256, "frame set record"),
+        Rehash(model_dir, sfm_rec.model_sha256, "SfM model", digest=model_digest),
+        *(Rehash(image_root / e.name, e.sha256, "frame set image") for e in rec_fs.images),
+    ]
+    published, record = write_tagset(
+        out_root,
+        tags_id,
+        frame=FRAME,
+        pose_source={
+            "kind": "colmap_sfm",
+            "sfm_id": sfm_rec.sfm_id,
+            "model_sha256": sfm_rec.model_sha256,
+            "frameset_id": rec_fs.frameset_id,
+        },
+        detection={"detection_id": det.record.detection_id, "record_sha256": det_sha},
+        preconditions={
+            "camera_model": {"models": models_used, "verdict": "pass"},
+            "image_size": {"n_images": len(by_name), "verdict": "pass"},
+            "360": None if pre is None else pre.record_block(),
+            "e57": None,
+            "null_reasons": null_reasons,
+        },
+        tags=tags,
+        inputs=inputs,
+        rehash=rehash,
+        provenance=provenance,
+    )
+    pose = _line("pose", sfm_id=sfm_rec.sfm_id, frameset_id=rec_fs.frameset_id, kind=rec_fs.kind)
+    lines = summary_lines(published, record, [pose], n_obs, len(by_name), len(fs_sha))
+    return TriangulateResult(published, record, line, lines)
+
+
+# ---------------------------------------------------------------- shared by both pose sources
+
+
+def require_image_sizes(model: TextModel, det: TagDetectionRecord) -> None:
+    """P10-T23: each image of *model* has the size of its camera, as it was detected."""
+    size_of = {im.name: (im.width, im.height) for im in det.images}
+    mismatched = []
+    for name, im in model.by_name().items():
+        cam = model.cameras[im.camera_id]
+        w, h = size_of[name]
+        if (w, h) != (cam.width, cam.height):
+            mismatched.append(f"{name} {w}x{h} (camera {cam.id} {cam.width}x{cam.height})")
+    if mismatched:
+        raise ContractError(
+            f"{len(mismatched)} registered image(s) differ in size from their camera in "
+            f"cameras.txt: {', '.join(mismatched[:5])}; corners measured in one image size "
+            "cannot be projected with another's K (docs/PHASE10_CONTRACT.md §8.2, P10-T23)"
+        )
+
+
+def triangulate_detections(
+    det: TagDetectionRecord,
+    model: TextModel,
+    centre_positions: dict[str, np.ndarray],
+    pano_frames: dict[str, np.ndarray] | None,
+) -> tuple[list[dict[str, Any]], int]:
+    """The ``tags[]`` entries, in the frame of *model*, and the number of observations used.
+
+    *centre_positions* maps each optical centre (``centre_group``, TH2) to its position.
+    """
+    by_name = model.by_name()
+    centre_of = {im.name: im.centre_group for im in det.images}
     observations: dict[str, list[Observation]] = {}
-    n_obs = 0
-    for d in det.record.detections:
+    for d in det.detections:
         if d.status != "accepted":
             continue
         observations.setdefault(d.tag_id, [])
@@ -385,28 +457,44 @@ def _triangulate(
                 uv=np.asarray(d.corners_uv, dtype=float),
             )
         )
-        n_obs += 1
     tags = [
-        triangulate_tag(t, observations[t], positions, pano_frames)
+        triangulate_tag(t, observations[t], centre_positions, pano_frames)
         for t in site_ids.sorted_tag_ids(observations)
     ]
+    return tags, sum(len(o) for o in observations.values())
+
+
+def write_tagset(
+    out_root: str | Path,
+    tags_id: str,
+    *,
+    frame: str,
+    pose_source: dict[str, Any],
+    detection: dict[str, Any],
+    preconditions: dict[str, Any],
+    tags: list[dict[str, Any]],
+    inputs: list[InputRef],
+    rehash: list[Rehash],
+    provenance: Phase10Provenance,
+) -> tuple[Published, TagSetRecord]:
+    """Publish ``tags_<id>/``: the two CSVs when a tag is accepted (§6.5), then ``tags.json``."""
     accepted = [t for t in tags if t["status"] == "accepted"]
     members: list[tuple[str, bytes]] = []
     if accepted:
         members = [
             (
-                f"targets_{FRAME}.csv",
-                points_csv_bytes({f"{t['tag_id']}.ctr": t["ctr"] for t in accepted}, FRAME, "ctr"),
+                f"targets_{frame}.csv",
+                points_csv_bytes({f"{t['tag_id']}.ctr": t["ctr"] for t in accepted}, frame, "ctr"),
             ),
             (
-                f"corners_{FRAME}.csv",
+                f"corners_{frame}.csv",
                 points_csv_bytes(
                     {
                         f"{t['tag_id']}.{c}": t["corners"][c]
                         for t in accepted
                         for c in site_ids.CORNERS
                     },
-                    FRAME,
+                    frame,
                     "corner",
                 ),
             ),
@@ -415,43 +503,11 @@ def _triangulate(
         {
             "file": name,
             "sha256": site_ids.sha256_hex(data),
-            "frame": FRAME,
+            "frame": frame,
             "point_kind": "ctr" if name.startswith("targets_") else "corner",
             "n_rows": data.count(b"\n") - 1,
         }
         for name, data in members
-    ]
-    null_reasons = {"e57": "pose_source_colmap_sfm"}
-    if pre is None:
-        null_reasons["360"] = "not_360"
-    body: dict[str, Any] = {
-        "frame": FRAME,
-        "pose_source": {
-            "kind": "colmap_sfm",
-            "sfm_id": sfm_rec.sfm_id,
-            "model_sha256": sfm_rec.model_sha256,
-            "frameset_id": rec_fs.frameset_id,
-        },
-        "detection": {"detection_id": det.record.detection_id, "record_sha256": det_sha},
-        "preconditions": {
-            "camera_model": {"models": models_used, "verdict": "pass"},
-            "image_size": {"n_images": len(by_name), "verdict": "pass"},
-            "360": None if pre is None else pre.record_block(),
-            "e57": None,
-            "null_reasons": null_reasons,
-        },
-        "tags": tags,
-        "outputs": outputs,
-    }
-    inputs = [
-        InputRef(role="detections", path_as_given=det_given, sha256=det_sha),
-        InputRef(role="sfm", path_as_given=sfm_given, sha256=sfm_sha),
-        InputRef(
-            role="sfm_model",
-            path_as_given=os.path.join(sfm_given, sfm_rec.model_dir),
-            sha256=sfm_rec.model_sha256,
-        ),
-        InputRef(role="frameset", path_as_given=fs_given, sha256=src.record_sha256),
     ]
     created_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
 
@@ -464,23 +520,20 @@ def _triangulate(
                 "members": [{"name": n, "sha256": s} for n, s in published],
                 "publish_method": method,
                 "provenance": provenance.model_dump(mode="json"),
-                **body,
+                "frame": frame,
+                "pose_source": pose_source,
+                "detection": detection,
+                "preconditions": preconditions,
+                "tags": tags,
+                "outputs": outputs,
             }
         )
         return record_bytes(record)
 
-    image_root = rec_fs.image_root(fs_path)
-    rehash = [
-        Rehash(det_file, det_sha, "detection record"),
-        Rehash(sfm_file, sfm_sha, "SfM record"),
-        Rehash(fs_file, src.record_sha256, "frame set record"),
-        Rehash(model_dir, sfm_rec.model_sha256, "SfM model", digest=model_digest),
-        *(Rehash(image_root / e.name, e.sha256, "frame set image") for e in rec_fs.images),
-    ]
     published = publish_set(out_root, PREFIX, tags_id, members, RECORD_FILE, make, rehash)
-    record = TagSetRecord.model_validate_json((published.directory / RECORD_FILE).read_bytes())
-    lines = _summary(published, record, rec_fs.kind, n_obs, len(by_name), len(fs_sha))
-    return TriangulateResult(published, record, line, lines)
+    return published, TagSetRecord.model_validate_json(
+        (published.directory / RECORD_FILE).read_bytes()
+    )
 
 
 def _reason_text(tag: Any, reason: str) -> str:
@@ -491,15 +544,19 @@ def _reason_text(tag: Any, reason: str) -> str:
     return _line(reason, rms=tag.rms_mrad, limit=MAX_RMS_MRAD)
 
 
-def _summary(
-    published: Published, rec: TagSetRecord, kind: str, n_obs: int, n_reg: int, n_images: int
+def summary_lines(
+    published: Published,
+    rec: TagSetRecord,
+    pose_lines: list[str],
+    n_obs: int,
+    n_reg: int,
+    n_images: int,
 ) -> list[str]:
     acc = [t.tag_id for t in rec.tags if t.status == "accepted"]
     rejected = [t for t in rec.tags if t.status == "rejected"]
-    pose = rec.pose_source
     lines = [
         _line("wrote", directory=published.directory),
-        _line("pose", sfm_id=pose.sfm_id, frameset_id=pose.frameset_id, kind=kind),
+        *pose_lines,
         _line(
             "detections",
             detection_id=rec.detection.detection_id,
@@ -527,5 +584,9 @@ __all__ = [
     "TEMPLATES",
     "TriangulateResult",
     "centre_rule",
+    "require_image_sizes",
+    "summary_lines",
+    "triangulate_detections",
     "triangulate_tags",
+    "write_tagset",
 ]

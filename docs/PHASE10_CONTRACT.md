@@ -2744,6 +2744,7 @@ thresholds_id: "phase10-m0"}` 참조만 있다 (AD-28, P10-T123). 주입한 렌�
 | crop-rig (`claude/phase3-crop-rig`, PO 결정 2026-12-17) | P10-14 (b). `cut_ring_crops` 의 crop 이름 `<view>/<view>_<stem>.png` (`minegs/ingest/video/build.py:287`). `rig_config_from_crops` (`minegs/ingest/video/rig.py:90`) 와 legacy `rig_config_json` 의 기본값 (`rig.py:34`) 의 `image_prefix` `<view>/<view>_`. `rig_config_from_crops` 의 옛 이름 거부와, 그 거부를 출력 디렉터리를 건드리기 전에 내는 `run_sfm` 의 호출 (`minegs/ingest/video/sfm/run.py:103` 뒤) 과 `ingest video sfm --dry-run` 의 호출 (`minegs/cli/ingest.py:635` 뒤) (§12.2 1). docstring·주석 (`build.py:269-271`, `:282-286`, `rig.py:31-32`, `:62-69`, `minegs/ingest/common/equirect.py:1-6`). 이름 있는 테스트 변경 둘 (`tests/video_survey.py:186-188`, `tests/test_phase3_gate.py:433`) | P10-T21 (§12.3): 새 `tests/test_phase3_crop_rig.py` 의 다섯과 다시 쓴 T3 | Phase 3 §17.8, Phase 9 §12.7, 이 §12 |
 | V1 후속 1 (`claude/phase10-v1fu-select`, PO 결정 2026-12-20 P10-33, PO 확인 답 2026-12-22 Q48 (b)·관찰 답 2) | P10-33 을 Q48 (b) 로 (§12.2 의 "V1 후속 1"). 10 fps 표본 decoder (`minegs/ingest/video/frames.py` 의 `sample_command`·`iter_samples`·`open_samples`), 창 선택기 (`minegs/ingest/video/dedup_blur.py` 의 `select_by_interval`), FrameSetRecord 1.1 과 재도출 (`minegs/ingest/video/models.py` 의 `_check_window_choice`, MIGRATIONS 1.0→1.1), Phase 3 resolver 와 창 방식의 build (`minegs/ingest/video/build.py` 의 `resolve_selection`·`extract_select_interval`), `ingest video frameset --interval-s`, e2e 의 `Phase3Inputs.interval_s` 와 지문, visual run 의 kind video `--fps` 거부와 재개 비교 (`minegs/visual/run.py`), `--fps` 도움말 (`minegs/cli/visual.py`). video360 영상 파일의 투영 증거 거부 (`build_frameset`) 와 그 판독기의 이동 (`minegs/ingest/common/projection_evidence.py`, `minegs/visual/theta.py` 는 재수출). S6 의 이름 있는 테스트 변경 (Phase 9 §12.9) | T39–T55 (`tests/test_phase3_interval_select.py`, `tests/test_phase3_video360_evidence.py`; Phase 3 §17.10–§17.11), V-T64–V-T69 (`tests/test_visual_run.py`, `tests/test_visual_run_tools.py`, `tests/test_visual_theta.py`), V-T70–V-T75 (`tests/test_visual_real_select.py`, visual_real; Phase 9 §12.9) | Phase 3 §17.10·§17.11, Phase 9 §12.9, 이 §12 와 §13.8, `docs/ROADMAP.md:36`·`:1219`, `docs/PHASE3_ACCEPTANCE.md` 의 A1 메모 |
 | M1a (`claude/phase10-m1a`, PO 결정 2026-12-17·2026-12-20, PO 확인 답 2026-12-22) | §1.5 의 M1a 행 (`:187`) 과 §13.6 단계 PR 표의 1′ (`:3538`). 명령: `minegs site validate`, `minegs ingest tags detect`, `minegs ingest tags triangulate --sfm`, `minegs site tag-sheet`, `minegs site datum-check`, `minegs eval register` 의 P10-19 거부. 새 코드: `minegs/core/publish.py` (AD-14 의 `publish_once`·`publish_set`), `minegs/site/` (`ids`·`guard`·`paths`·`records`·`csvio`·`load`·`validate`·`fit`·`consume`·`datum`), `minegs/tags/` (`cv2gate`·`idlist`·`detector`·`detect`·`sheet`·`colmap_text`·`rig360`·`triangulate`·`tagset`), `minegs/eval/register/target_frame.py`, CLI `minegs/cli/site.py`·`minegs/cli/tags.py` (`minegs/cli/main.py` 와 `minegs/cli/ingest.py` 에는 등록 줄만). 바꾼 곳: `minegs/viz/wording.py` (157 행 뒤에 `RANKING`·`ranking_violations()`, P10-22), `minegs/eval/register/run.py` (`load_targets_csv` 앞의 호출 둘), `minegs/cli/eval_cmd.py` (`--targets`·`--targets-tls` 도움말), heavy profile 넷의 `ply_steps` (RD29), `pyproject.toml` (`tags` extra, `all`, marker), `.github/workflows/ci.yml` (core job 설치 줄, 새 job `m1a-360-real`), `tests/conftest.py` (끝에 hook 추가) | §12.3 의 M1a 표: `tests/test_phase10_*.py` 열다섯 (`tests/phase10_scene.py` 는 도우미), `tests/test_phase4_trainer.py` 에 더한 P10-T129 함수 하나 | Phase 3 §17.12, Phase 8 §12.9, 이 §12, `docs/PHASE10_ACCEPTANCE.md` (새 파일), `docs/ROADMAP.md:36` 과 §6 의 행 |
+| M1b (`claude/phase10-m1b`, PO 결정 2026-12-17·2026-12-25, `--e57-dataset` 의 테스트 변경 승인 2026-12-27) | §1.5 의 M1b 행 (`:188`) 과 §13.9 단계 PR 표의 1′ (`:6038`). 명령: `minegs ingest tags triangulate --e57-dataset`, `minegs site reference-cloud`, `minegs site register-check`. 새 코드: `minegs/tags/e57pose.py`, `minegs/site/refcloud.py`, `minegs/site/regcheck.py` (M3·M4 가 부르는 라이브러리), `minegs/cli/site_tls.py`. 바꾼 곳: `minegs/site/records.py` (`RegisterCheck`, `TagRegistrationCheckRecord`), `minegs/site/consume.py` (`open_e57_dataset` 의 두 인자와 `source_transform_not_rigid`, `check_tagset_csvs`), `minegs/tags/tagset.py` (두 자세 출처가 함께 쓰는 뒷부분을 함수로), `minegs/tags/detect.py` (`identify_source`·`open_dataset` 을 공개 이름으로), `minegs/tags/triangulate.py` (수가 아닌 값의 거부, §12.2 의 M1b 5), `minegs/cli/tags.py` (`--e57-dataset`), `minegs/cli/main.py` (등록 줄과 `site` 도움말). 이름 있는 테스트 변경 하나 (§12.5 의 M1b) | §12.3 의 M1b 표: `tests/test_phase10_refcloud.py`, `tests/test_phase10_e57_tagset.py`, `tests/test_phase10_e57_cli.py`, `tests/test_phase10_regcheck.py`, `tests/test_phase10_m1b_g1.py`, `tests/test_phase10_m1b_exit_codes.py` (`tests/phase10_m1b_scene.py` 는 도우미) | 이 §12, `docs/PHASE10_ACCEPTANCE.md` §7 과 §3.5·§3.6·§3.7·§6 의 안내, `docs/ROADMAP.md:36` 과 §6 의 행 |
 
 실제 commit: crop-rig 는 commit 둘이다. "Phase 3: bind 360 crops of one panorama into one COLMAP rig frame (P10-14 b)"
 (base `cc1c2f0`) 와 그 위의 리뷰 반영 "Phase 3 crop-rig review: refuse old crop names before --overwrite and in
@@ -2761,6 +2762,10 @@ commit 이다. V1 후속 1 의 글 (이 §12 의 "V1 후속 1" 몫, §13.8, Phas
 셋 (이 문서, Phase 3 계약, ROADMAP) 뿐이었고 코드와 테스트에는 없었다. M1a 의 글은 문서 줄을 base `b8814fe` 로 인용하고
 (§13.6 안의 `:N` 은 base `aff7e5f`, §14.1·§14.3 의 M0 행은 base `441b2f0` 이다), 이 PR 이 더한 코드는 파일과 함수
 이름으로 적는다. base 의 코드 줄은 base `b8814fe` 의 줄이다.
+
+**M1b.** 실제 commit 은 base `e3acd74` (#43 의 merge) 위의 작업 commit 여섯이고 (뒤의 둘은 검토와 마지막 확인에서 나온
+고침이다), PR 에서 하나로 합친다. M1b 의 글은 문서 줄을 base `e3acd74` 로 인용하고, 이 PR 이 더한 코드는 파일과 함수
+이름으로 적는다.
 
 ### 12.2 구현하며 정한 것
 
@@ -3344,6 +3349,123 @@ Q42 도 (b) 다. 나머지 Q1–Q51 은 기본값이다. 아래는 그 답으로
     match 가 4–5 배라 5–20 분으로 추정, `:2888`, `:2908`). 계획의 core job CLI smoke 줄은 더하지 않았다 (`ci.yml` 의
     변경을 작게; 같은 경로는 P10-T124 테스트가 돈다).
 
+**M1b.** 아래는 계약이 M1b 에 넘긴 것과 구현하며 정한 것이다. 계약이 정하지 않아 M1b 가 고른 읽기에는 **PO 확인** 을
+붙였다. 모두 기본값으로 구현했고 merge 를 막지 않는다. 질문의 목록은 §12.6 의 "M1b" 에 있다.
+1. **모듈 자리.** 생산자는 `minegs/tags/e57pose.py` (E57 자세의 삼각측량) 와 `minegs/site/refcloud.py` (reference cloud)
+   다. 정합 검사는 계약이 이름을 준 `minegs/site/regcheck.py` (`:1074`) 다. 새 `site` 명령 둘은 `minegs/cli/site.py` 가
+   아니라 새 파일 `minegs/cli/site_tls.py` 에 있고 같은 `site` 그룹에 붙는다. `tests/test_phase10_exit_codes.py:852` 가
+   `cli/site.py` 의 명령을 셋으로 단언하는데, 이름 있는 테스트 변경의 목록에 그 줄이 없기 때문이다. 그 테스트가 보는
+   규칙 (모든 명령이 `run_guarded` 안에서 돈다) 은 새 파일에 대해 `tests/test_phase10_refcloud.py` 가 본다. 같은
+   까닭으로 새 레코드 모델은 `RECORD_MODELS` 에 넣지 않았다 (`tests/test_phase10_records.py:89` 가 M1a 의 다섯을
+   단언한다). 그 검사 (엄격한 유한 수, null 의 사유, 성숙도 필드 없음) 는 `tests/test_phase10_regcheck.py` 가 한다.
+2. **두 자세 출처가 뒷부분을 함께 쓴다.** 이미지 크기 검사, 태그마다의 삼각측량, 레코드와 CSV 의 쓰기를
+   `minegs/tags/tagset.py` 의 함수로 나누어 `--sfm` 과 `--e57-dataset` 이 함께 쓴다. SfM 쪽의 출력 id, CSV 의 바이트,
+   `tags.json` (만든 시각 밖), console 줄은 base 와 같다 **[ran]** (합성 장면 하나). frame 은 자세 출처가 정하고 옵션
+   이름이 정하지 않는다 (`:1803`). 자세 출처는 하나만 준다. 둘 다 주거나 하나도 주지 않으면 exit 2 다.
+3. **E57 자세의 검사 순서.** 명령은 dataset 의 `camera.mode` 를 먼저 보고 검출과의 결속을 그 다음에 본다. e57_spherical
+   dataset 의 검출 레코드는 있을 수 없으므로 (detect 가 거부한다), 순서를 바꾸면 거부의 사유가 달라진다. 검출은 dataset
+   id, `manifest.json` 과 `build_config.json` 의 sha256, `images_sha256`, 이미지마다의 sha256 과 capture group 으로
+   묶는다. SOURCE 좌표의 크기 (TH11) 는 레코드를 만들기 전에 보고 `pose_precision_unknown_at_magnitude` 로 거부한다.
+4. **E57 삼각측량의 좌표 (PO 확인).** 삼각측량은 `sparse/0` 이 쓰인 LOCAL_METRIC 에서 한다. 그 다음에 모서리를
+   `T_tls_from_local` 로 옮기고, 옮긴 모서리의 평균을 `.ctr` 로 적는다 (AD-4). 거부된 태그의 모서리도 옮긴다. 0C 는
+   평행이동만 쓰므로, 평행이동이 아닌 `T_tls_from_local` 은 고친 파일로 보고 거부한다. 이 거부는 계약의 목록에 없다. TH2
+   의 광학 중심은 capture group (station) 이고, 그 자리는 그 station 의 face 중심들의 평균이다. 정확한 합성 검출에서
+   모서리의 오차는 1.5e-10 m 였다 **[ran]**.
+5. **`sparse/0` 의 digest (PO 확인).** 0C 의 어느 레코드도 `sparse/0` 의 세 text 파일의 sha256 을 적지 않는다. 그래서 그
+   셋의 digest (`model_digest`) 를 출력 id 의 입력, `inputs[]` 의 `sparse_model`, 내기 전의 재해시에 넣었다. 같은
+   까닭으로 손으로 고친 `cameras.txt` 는 막히지 않고 계산까지 간다. 초점거리나 주점이 유한하지만 터무니없어서 광선, 각,
+   예측 sigma 가 수가 아니게 되면, `minegs/tags/triangulate.py` 가 그 태그의 이름을 대고 exit 2 로 거부한다. 이 검사는
+   `--sfm` 에도 걸린다. 유한한 결과는 바뀌지 않는다: 벽 장면 하나와 무작위 태그 300 개에서 base 와 값이 같았다
+   **[ran]**.
+6. **E57 principalPoint 는 가정이다 (PO 확인).** 계약은 그 값을 연속 규약으로 가정하고 그 가정을 기록하라고 한다
+   (`:409-410`, `:1017`). TagSetRecord 1.0 에는 적을 자리가 없다. 그래서 명령이 console 에 한 줄로 찍고, 가정이라는
+   사실을 여기 적는다. 다른 길은 해당할 때만 있는 key 를 태그 레코드에 더하는 것이다. P10-37 의 `preconditions.lens` 가
+   그 방식이다.
+7. **source_frame 의 회전은 Phase 10 레코드의 기준을 지켜야 한다 (PO 확인).** 0C 는 직교 오차 1e-6 까지 받고, M1a 의
+   레코드 모델은 1e-9 를 쓴다 (`minegs/site/records.py:303-311`). 그래서 소수 8 자리로 적은 기울어진 회전은 dataset 을
+   다 만든 뒤에 레코드에서 막힌다. 두 생산 명령과 datum-check 는 이것을 `source_transform_not_rigid` (exit 2) 로
+   거부하고, 회전을 12 자리 이상으로 적어 dataset 을 다시 만들라고 안내한다. 행렬을 고쳐 쓰지는 않는다. 고친 행렬은 PO
+   의 선언이 아니기 때문이다. 그래서 0C 가 이미 받은 dataset 이라도 다시 만들어야 할 수 있다. z 축만의 회전은 8 자리로
+   적어도 통과한다 **[ran]**.
+8. **reference cloud 의 결속.** staging tree 는 dataset manifest 의 `provenance.source_assets` 처음 넷으로 묶는다.
+   차례로 E57, `inventory.json`, `pano_mapping.json`, `extraction_manifest.json` 이고, 경로가 아니라 sha256 을 비교한다.
+   같은 E57 을 다시 extract 한 tree 는 artifact 안의 시각이 달라서 `staging_not_of_dataset` 으로 거부된다. 그래서
+   runbook 은 dataset 을 만든 staging tree 를 지우지 말라고 적는다. `--raw` 와 `--no-hash` 로 만든 tree 는 이 결속보다
+   먼저 자기 사유로 거부된다. ReferenceCloudRecord 에는 E57 의 sha256 이 없고 P10-40 은 핀한 manifest 에서 그것을 읽는다
+   (`:6446-6452`). `open_e57_dataset` 이 돌려주는 `source_sha256s` 의 첫 값이 그것이다.
+9. **cloud 에 드는 점 (PO 확인).** cloud 는 staging tree 의 모든 scan 을 담는다. dataset 이 station 일부만 골랐어도
+   그렇다. scan 일부만 뽑은 tree 와 voxel 로 솎은 tree 도 받는다. 계약에 이것을 막는 규칙이 없기 때문이다. 대신 console
+   이 담은 scan 의 수를 inventory 의 수와 함께 찍고 voxel 크기를 찍는다. e57_spherical dataset 도 받는다 (`:2158`). 다만
+   datum 은 e57_pinhole dataset 의 reference 만 받으므로 (`:1880-1881`) 그 cloud 는 datum 에 들어갈 수 없다.
+   `extraction_manifest.json` 이 scan 하나를 두 번 적었거나 이름 없는 scan 을 적었으면 scan 을 읽기 전에 거부하고,
+   digest 는 맞지만 PLY 로 읽을 수 없는 scan 도 거부한다. 좌표가 유한하지 않은 scan 과, 좌표가 너무 커서 TLS_GLOBAL 로
+   옮기면 유한하지 않게 되는 scan 도 거부한다. 모두 exit 2 다.
+10. **`staging_sha256` (PO 확인).** §6.8 은 이름만 둔다. M1b 는 `extraction_manifest.json` 의 sha256 을 적는다. 그
+    파일이 모든 scan 의 sha256 을 담기 때문이다. artifact 셋은 `inputs[]` 에도 모두 있다 (`staging_inventory`,
+    `staging_mapping`, `staging_extraction`).
+11. **전체 PLY 의 색 (PO 확인).** 점이 있는 모든 scan 에 RGB 가 있으면 `reference_TLS_GLOBAL.ply` 에 `uchar`
+    red·green·blue 도 쓴다. 사람이 태그 모서리를 찍는 파일이 바로 이것이기 때문이다 (§6.7). 한 scan 이라도 색이 없으면
+    색을 쓰지 않는다. `_reg` 는 언제나 xyz 뿐이다.
+12. **메모리.** cloud 전체가 메모리에 한 번 올라간다 (점마다 24 B, 색이 있으면 27 B). 그 밖에 두 곳이 더 쓴다. 정합용
+    점을 뽑는 동안에는 전체 점마다 8–10 B 가 더 든다. AD-32 의 추첨이 모든 점의 번호를 만들기 때문이고, 1e8 점부터는
+    numpy 가 다른 방법을 써서 약 50 MB 만 더 든다. scan 하나를 읽고 옮기는 동안에는 그 scan 의 점마다 약 105 B 가 더
+    든다 (색이 있을 때) **[ran]** (`tracemalloc`, 4e6 점의 scan, 8e6·3.2e7 점의 cloud). 합성 10,501,035 점 (scan 둘,
+    파일 270 MB) 에서 최대 817 MB 와 3.6 s 가 들었다 **[ran]**. 1e8 점의 요구는 재지 않았고 AC-11 이 잰다. 큰 파일을
+    나눠 쓰는 길은 M2 가 `publish_set` 에 더하므로 (`:5457-5460`) 여기서 따로 만들지 않았다.
+13. **`site reference-cloud` 의 exit 4 는 일어나지 않는다.** §7.1 은 pye57 이 없을 때의 exit 4 를 적는다 (`:2158`). 이
+    명령은 E57 이 아니라 staging 의 PLY 를 읽으므로 pye57 이 필요 없다. 그래서 exit 는 0 과 2 뿐이다. 그 코드를 내려고
+    쓰지 않는 import 를 넣지 않았다. 세 명령은 pye57 과 cv2 를 막은 채로도 돈다
+    (`tests/test_phase10_m1b_exit_codes.py`).
+14. **출력 id 의 입력 (AD-14).** `ref`: `manifest.json`, `build_config.json`, staging artifact 셋의 sha256; parameters
+    는 frame, 표본 방법, cap 이다. `tags` (E57): `tag_detections.json`, `manifest.json`, `build_config.json` 의 sha256
+    과 `sparse/0` 의 digest; parameters 는 SfM 쪽에서 pose source 와 frame 만 다르다. `regchk`: site.yaml 이 핀한
+    `datum.json`, `tags.json`, `registration.json` 의 sha256; parameters 는 sensor_id 와 split_sha256 이다. regchk 의
+    셋은 핀에 적힌 값이고, 뒤의 핀 검사가 파일을 그 값과 비교한다. 그래서 출력이 이미 있으면 그 자리에서 고친 입력도
+    "already computed" 로 거부된다.
+15. **register-check 의 exit 3.** 통제 CSV 에 검사 태그가 있는지를 어떤 digest 보다 먼저 본다 (`check_tag_in_support`).
+    그 자리에서 고친 CSV 는 datum 의 sha256 도 깨므로, 핀을 먼저 보면 §7.2 와 P10-T53 이 정한 exit 3 대신 exit 2 가
+    나온다. 태그 id 는 CSV 의 글 전체에서 찾는다. `eval register` 는 `id` 열을 이름으로 찾고 따옴표를 벗겨 읽으므로, 첫
+    칸만 보면 따옴표를 친 id 나 열의 순서가 바뀐 CSV 의 누수를 놓친다. 정합이 다른 통제 CSV 로 맞춰졌으면
+    `support_not_datum_control` 이고, 분할이 DatumRecord 와 다르면 `site validate` 와 같은 사유다. 셋 모두 exit 3 이고
+    나머지 거부는 exit 2 다.
+16. **datum 의 CSV 둘은 분할의 태그를 정확히 담아야 한다 (PO 확인).** 검사 CSV 에서 행 하나를 지우고 `datum.json` 과
+    핀을 다시 묶으면 `site validate` 는 exit 0 이다 **[ran]**. 그러면 그 검사 태그는 말없이 사라진다. 그래서
+    register-check 는 두 CSV 의 id 를 분할과 비교하고, 다르면 exit 2 다.
+17. **재유도의 비교 (TH17; `scale` 은 PO 확인).** 기록된 4 × 4 를 적힌 그대로 비교하고, 비교하는 점은 SfM CSV 의 모든
+    태그다. RegistrationRecord 1.0 은 행렬의 모양을 보지 않으므로, 유한한 4 × 4 이고 끝 행이 0 0 0 1 인지 먼저 본다.
+    `scale` 도 같은 한계로 본다. `dataset from-sfm` 이 행렬이 아니라 `scale` 을 축척으로 읽기 때문이다
+    (`minegs/dataset/from_sfm.py:428`). §8.4 의 거부 목록에는 T 의 차이만 있다. 셋 다 사유는 `rederive_mismatch` 이고 새
+    허용치는 없다.
+18. **유효 support (PO 확인).** 배치 규칙과 반사 검사는 RANSAC 이 쓴 통제 태그에만 건다. 센서가 보지 못한 통제 태그는
+    거부하지 않고 이름을 찍는다. §6.9 의 "교집합으로 줄이지 않는다" (`:1904`) 는 datum 의 두 쪽에 대한 규칙이고, P10-T61
+    은 통제 태그의 일부만 본 센서를 전제한다. 레코드에서 그 태그는 `declared` 에 있고 `used` 와 `excluded_by_ransac` 에
+    없는 것이다. 검사 태그를 하나도 보지 못한 센서도 통과하고 `residuals.check` 가 빈다. 비교에 몇 장이 필요한지는 M3 가
+    정한다.
+19. **반사 검사 (PO 확인).** RMS 둘은 센서의 점에 맞춘 축척을 곱해 계산하고 미터로 적는다. 판정은 그 축척에 달리지
+    않는다. 남은 태그가 한 평면에 있으면 두 fit 의 차이가 잡음뿐이라 판정이 뜻을 잃는다. 그런 배치는 이미 배치 규칙이
+    거부하므로, 그때는 `mirror` 를 사유로 덧붙이지 않고 RMS 둘만 찍는다.
+20. **`wall_side` (PO 확인).** 계약은 이 필드의 낱말을 정하지 않았다. chainage 가 커지는 쪽을 보고 centerline 의
+    왼쪽이면 `left`, 오른쪽이면 `right` 다. 천장 태그에도 같은 규칙을 쓴다. 자리는 datum 의 좌표로 정하므로 한 태그의
+    chainage 와 벽 쪽이 모든 센서에서 같다. M3 의 표가 이것을 그대로 쓴다.
+21. **레코드 6.10 (`xyz` 는 PO 확인).** id 필드는 `regchk_id` 이고, 점 id 는 블록 전체에서 `T<n>.ctr` 이다 (P10-T55 의
+    표기). `xyz` 는 변환 뒤의 센서 쪽 점이고 datum 의 점이 아니다. §6.10 은 어느 쪽인지 적지 않았고, M3 는 이 블록을
+    그대로 옮긴다. datum 의 점은 검사 태그에서는 `xyz` 에서 `error_xyz_m` 을 뺀 값이다. `inputs[]` 에는 묶인 파일 다섯만
+    있다 (`datum`, `tags`, `registration`, `sfm_targets`, `control_targets`; `:1734`). 검사 CSV 와 centerline 은
+    `datum.json` 이 묶으므로 `inputs[]` 에 적지 않고, 내기 전에 다시 해시한다. 모델은 통과한 판정만 담을 수 있다. claim
+    의 두 필드와 정합의 id 는 그대로 옮기고 AD-25 의 guard 로 보지 않는다.
+22. **거부의 모양.** exit 3 이 아닌 규칙은 하나가 어긋나도 끝까지 계산한다. 숫자를 모두 찍은 뒤, 어긋난 규칙을 한
+    메시지에 모두 적고 아무것도 쓰지 않는다 (`:1930`). 거기서 멈추는 때는 둘이다. 통제 태그가 셋보다 적으면 fit 을 만들
+    수 없고, 제곱이 유한하지 않을 만큼 큰 좌표가 든 태그 CSV 에는 fit 도 chainage 도 없다. ICP 는 `icp.used` 가 참이거나
+    `icp_support` 가 있으면 거부하고, 사유는 둘 다 `icp_used` 다 (P10-25 (b)). Phase 3 의 `check_registration` 은 맨
+    뒤에 부른다. 그래야 위의 규칙이 자기 사유를 먼저 말한다. console 은 태그의 좌표를 찍으므로, 실제 현장의 출력은
+    저장소나 PR 에 붙이지 않는다.
+23. **register-check 가 보지 않는 것 (PO 확인).** datum 의 핀과 그 센서의 `tags`·`registration` 핀만 검사한다. 다른
+    센서의 깨진 핀은 검사를 막지 않고, `exclude` 도 막지 않는다. `matterport_e57` 에는 정합이 없고 (AD-11) `xgrids_k2`
+    는 `ingest k2 register` 가 묶으므로, 두 종류의 센서는 exit 2 다.
+24. **M3·M4 가 부르는 함수.** `verify_site(loaded, sensor_ids)` 가 누수, 핀, datum 을 한 번 본다.
+    `check_sensor(inputs, sensor_id, say)` 는 센서마다 §6.10 의 블록 (`SensorCheck.block`), 다시 맞춘 변환, 묶인 파일,
+    다시 해시할 파일을 돌려준다. 부르는 명령은 그 블록을 자기 레코드에 그대로 넣고 규칙을 더하지 않는다 (AD-9).
+
 ### 12.3 negative test 대응 (§9)
 
 (각 단계 PR 과 `claude/phase3-crop-rig` (P10-T21) 가 채운다. §9 의 P10-T 번호마다 테스트 이름과 규칙을 끈 변이의 결과를
@@ -3480,6 +3602,49 @@ percentile 방식 둘). 하나를 빼고 모두 잡혔다. 남은 하나 (`not m
 triangulate 의 `check_frameset` (publish 의 이미지 재해시가 먼저 잡았다; stowaway 경우를 더함), 측량 모서리 전부로 PnP
 (대각 짝 없는 모서리 경우를 더함), TH4 RMS × 10 (E57 의 0.24 mrad × 10 은 아직 4 mrad 아래; × 100), 값의 형을 바꾸는
 손상 (숫자 → 글자 손상을 더함).
+
+**M1b.** 테스트는 아래 여섯 파일이고 모두 합성 자료다 (도우미 `tests/phase10_m1b_scene.py`). 짧은 이름 `refcloud`,
+`e57_tagset`, `e57_cli`, `regcheck`, `m1b_g1`, `m1b_exit_codes` 는 `tests/test_phase10_<이름>.py` 다. "변이" 는 규칙을
+끈 사본에서 그 테스트가 실패한 것이다 **[ran]** (사본 하나에 변이 하나, 사본은 지움, commit 하지 않음). P10-T57 은 M1a
+가 넣었다. P10-T121 은 이 단계의 명령에 걸리지 않는다. 센서의 목록을 내는 명령이 없기 때문이다.
+
+| P10-T / gate | 테스트 | 변이 (모두 실패로 잡힘) |
+|---|---|---|
+| T24 | (a)–(c) `e57_cli::test_t24_t25_refused_pose_sources_are_exit_2_and_write_nothing[staging, spherical, manifest, build_config]`, `e57_tagset::test_t24_a_staging_tree_or_a_spherical_dataset_is_no_pose_source`, `::test_t24_a_changed_manifest_or_build_config_is_refused`; (d) `e57_tagset::test_t24_the_tags_are_at_their_true_tls_global_corners`, `e57_cli::test_t24_the_frame_and_file_names_come_from_the_pose_source` (SfM 쪽도 함께), `::test_exactly_one_pose_source` | frame 을 `SFM_INTERNAL` 로; staging tree 를 짚지 않음; manifest, build_config 비교를 하나씩 뺌; mode 를 검출보다 뒤에 봄; e57_spherical 을 받음; `.ctr` = c0; 모서리를 옮기지 않음; 받은 태그만 옮김; station 중심을 0.3 m 옮김 (참값에서 계산한 교차각과 비교); 자세 출처 둘을 함께 받음; `--e57-dataset` 을 SfM 쪽으로 보냄 |
+| T25 | `e57_tagset::test_t25_source_coordinates_of_4096_m_or_more_are_refused`, `::test_t25_the_limit_is_on_every_source_coordinate` (4095.9 m 와 4096 m), `e57_cli::…[large]` | TH11 을 뺌; `>` 로; SOURCE 대신 TLS_GLOBAL 에서 잼 |
+| §8.2 의 E57 결속 | `e57_tagset::test_detections_of_another_source_are_refused`, `::test_images_changed_after_the_detections_are_refused`, `::test_the_sparse_model_is_checked_and_is_an_input_of_the_id`, `::test_a_local_frame_that_is_not_a_translation_is_refused`, `::test_detect_reads_the_dataset_the_triangulation_reads`, `::test_no_accepted_tag_writes_the_record_without_a_csv` | 검출의 source 종류, 이미지 sha256, 이미지 집합, 카메라 모델, 이미지 크기, 평행이동 검사를 하나씩 뺌; `sparse/0` 의 digest 를 id 에서 뺌 |
+| T51 | `refcloud::test_t51_the_cloud_is_every_scan_moved_in_float64` (비트 단위), `::test_t51_reg_rows_are_the_contract_draw`, `::test_t51_the_subsample_is_the_same_in_every_out_root`, `::test_t51_a_staging_tree_of_another_dataset_is_refused` (E57 의 sha256 은 같고 artifact 만 다른 tree), `::test_t51_the_e57_of_the_manifest_is_compared_too` | 결속을 뺌; E57 을 빼고 비교; f4 로 바꿔 씀; frame comment 가 없음, 둘; seed 없는 표본, 정렬하지 않음, 중복을 허락; 앞의 점만 씀 |
+| §6.8, §7.1 의 reference-cloud | `refcloud::test_a_spherical_dataset_is_accepted`, `::test_a_raw_or_unhashed_tree_and_an_edited_scan_are_refused_for_what_they_are`, `::test_a_scan_that_is_not_what_the_extraction_says_is_refused`, `::test_a_scan_that_is_no_readable_ply_is_exit_2` (9), `::test_an_extraction_that_does_not_name_each_scan_once_is_refused[doubled, unnamed]`, `::test_the_full_cloud_has_rgb_only_when_every_scan_with_points_has_it`, `::test_the_console_names_the_scans_left_out_and_the_voxel` | e57_pinhole 만 받음; 결속을 `load_staging` 앞에; `verify_scan` 을 뺌; frame, 점 수, 색, 유한, 0 점 검사를 하나씩 뺌; 유한 검사를 옮기기 전의 좌표에만 함; 한 scan 에만 색이 있어도 색을 씀; `staging_sha256` 을 다른 artifact 로; PLY 를 읽는 오류의 변환을 빼거나 종류 하나씩 뺌; scan 이름 검사를 빼거나, 두 번 적은 것이나 이름 없는 것만 보거나, scan 을 읽은 뒤로 옮김 |
+| source_frame 의 직교 (§12.2 의 M1b 7) | `refcloud::test_a_rotation_typed_with_too_few_digits_is_refused_by_name` (z 축만의 회전은 통과), `e57_tagset::test_a_rotation_typed_with_too_few_digits_is_refused_by_name` | 검사를 뺌 (레코드의 `ValidationError`, exit 1); 레코드와 다른 더 엄격한 검사를 따로 둠 |
+| T53 | `regcheck::test_t53_a_registration_fitted_to_another_control_csv_is_exit_3`, `::test_t53_a_check_tag_in_the_control_csv_is_exit_3` (`in_place`·`bound_again` 과 CSV 의 네 모양: minegs 의 것, id 에 따옴표, 모든 칸에 따옴표, `id` 열이 끝), `::test_t53_the_leak_check_reads_whole_tag_ids` (T1 은 T10 이 아님), `::test_a_split_that_is_not_the_datums_is_exit_3`, `::test_a_datum_csv_without_one_of_the_split_tags_is_refused` | sha256 비교를 뺌; 누수 검사를 뺌, 핀 검사 뒤로 옮김; id 를 줄의 첫 칸이나 CSV 행의 첫 칸에서만 찾음; 숫자 하나나 부분 문자열로 찾음; exit 2 로 바꿈; datum CSV 의 id 비교를 뺌 |
+| T54 | `regcheck::test_t54_another_triangulation_after_the_registration_is_refused`, `::test_t54_the_recorded_transform_is_compared_never_trusted[1mm, over, under]`, `::test_t54_every_tag_point_is_compared_not_only_the_split`, `::test_t54_a_damaged_matrix_is_refused_by_name[3x4, ragged, last_row, nan]`, `::test_t54_the_recorded_scale_is_the_scale_of_the_fit` | 기록된 T 를 믿음; 한계 1e-6, 1e-10; 분할의 점이나 통제의 점만 비교; 모양, 끝 행, 유한 검사를 하나씩 뺌; `scale` 비교를 뺌 |
+| T55 | `regcheck::test_t55_a_tag_ransac_dropped_is_listed_and_the_rest_accepted` (M0 probe `probe_rederive` 의 seed 3; `T4.ctr` 197.58 mm), `::test_t55_a_drop_that_leaves_a_weak_support_is_refused` (남은 4, 한 평면), `::test_the_fit_repeats_the_ransac_draws_of_eval_register` | 제외 목록이 없음; 모든 점으로 잔차와 반사 검사; RANSAC 의 seed 나 반복 수를 다르게 |
+| T56 | `regcheck::test_t56_the_layout_of_the_support_alone_refuses_a_mirrored_model[A, I]` (반사 검사를 끈 상태), `::test_the_reflection_test_refuses_a_mirrored_support` (배치 규칙을 끈 상태) | 유효 support 의 배치 규칙을 뺌; `mirror` 를 받음 |
+| T58 | `regcheck::test_t58_the_basis_and_the_ranges_are_the_datums` | basis 비교를 뺌; 구간 비교를 뺌; 구간을 1 cm 까지만 비교 |
+| T59 | `regcheck::test_t59_icp_and_the_ransac_fallback_are_refused` (실제 ICP 정합, 기록된 fallback, 다시 맞춘 fit 의 fallback), `::test_t59_a_recorded_icp_target_is_refused_whatever_icp_says[e57, survey]` (`icp.used` 는 false 이고 `icp_support` 가 있음) | ICP 를 받음; `icp_support` 를 보지 않음; 두 fallback 을 하나씩 받음 |
+| T60 | `regcheck::test_t60_the_reference_and_the_model_are_bound_unconditionally` (전체 PLY 로 돌린 정합, null, 다른 모델) | 값이 있을 때만 비교; `_reg` 대신, 또는 함께 전체 PLY 를 받음; 모델 비교를 뺌 |
+| T61 | `regcheck::test_t61_the_layout_is_of_the_tags_the_sensor_saw`, `::test_a_sensor_with_too_few_control_tags_or_no_check_tag` | 분할의 배치만 봄; 센서가 본 태그 모두의 배치만 봄 |
+| T62 | `regcheck::test_t62_the_claim_is_copied_and_never_required`, `::test_an_ordering_word_of_the_registration_is_kept_verbatim` | claim 을 요구함; 필드를 옮기지 않음 |
+| §6.10 의 레코드와 라이브러리 | `regcheck::test_a_sound_registration_passes_and_is_recorded[e57, survey]`, `::test_the_library_gives_the_block_m3_and_m4_embed`, `::test_a_written_record_always_passed` (17), `::test_the_sensor_and_its_pins`, `::test_the_tag_set_is_the_sensors_own_and_its_csvs_its_values`, `::test_a_registration_word_no_record_holds_is_exit_2`, `::test_the_output_id_is_of_the_pins_the_sensor_and_the_split` | 모델의 규칙을 하나씩 뺌; id 에서 센서나 정합을 뺌; 모든 센서의 핀을 검사함 |
+| T27, AD-26 의 입력 경로 | `refcloud::test_a_dataset_inside_a_phase8_or_phase9_tree_is_refused`, `e57_tagset::test_an_input_inside_a_phase8_or_phase9_tree_is_refused` (Phase 8/9 의 레코드가 있는 폴더와, 쓰기 잠금만 있는 Phase 9 WORKDIR; 두 입력을 하나씩) | `refuse_phase9_workdir` 를 명령마다 뺌; 두 검사를 함께 뺌 |
+| T117 | `refcloud::test_ref_outputs_write_once_and_pass_…`, `e57_tagset::test_e57_tags_write_once_and_pass_…`, `regcheck::test_regchk_outputs_write_once_and_pass_…`, `m1b_exit_codes::test_a_second_run_is_exit_2_and_no_extra_is_needed`, 명령마다 옵션 목록의 테스트 | 해석한 뒤에 거부; 거부하지 않음; 있던 디렉터리를 지우고 다시 씀 |
+| T118 | `refcloud`·`e57_tagset` 의 `::test_t118_an_exception_while_publishing_leaves_nothing`, `::test_t118_a_killed_run_leaves_an_incomplete_set_that_is_named_not_deleted`, `regcheck::test_t118_a_failed_or_killed_run` | 규칙은 M1a 의 `publish_set` 에 있고 변이도 거기서 돌았다 |
+| T119 | 세 파일의 `::test_t119_an_input_changed_before_publication_is_refused`, `regcheck::test_a_registration_changed_while_it_is_read_is_refused` | 재해시 목록에서 입력을 하나씩 뺌 (scan, 검출 레코드, `sparse/0`, 이미지, 정합이 묶는 다섯 파일, 검사 CSV, centerline) |
+| T120 | 세 파일의 `::test_a_…_word_in_a_console_template_is_a_bug`, 도움말 테스트 (`refcloud::test_reference_cloud_cli_surface_and_help`, `regcheck::test_register_check_cli_surface_and_help`, `e57_cli::test_triangulate_help_names_both_pose_sources`), `refcloud::test_the_site_tls_module_runs_guarded_and_holds_no_ordering_word` | 도움말에 순위어를 넣음; 출력 이름의 자리표시자를 잃음 |
+| T122, T123 | `regcheck::test_t122_t123_the_record_model`; `ref_`·`tags_` 는 위의 write-once 테스트가 null 의 사유와 NaN 없음을 본다 | 모델의 규칙을 하나씩 뺌 (위) |
+| T124 | `m1b_exit_codes` 의 41 항목 (거부의 종류마다 하나씩과 받는 경우 하나로 19, 손상 16, 두 번째 실행 3, 자식 프로세스 3), `refcloud`·`e57_tagset`·`regcheck` 의 `test_t124_*` (손상, 읽을 수 없음, 없음), `e57_tagset::test_absurd_camera_parameters_are_never_exit_1` (5), `regcheck::test_t124_a_coordinate_too_large_to_compute_with_is_refused` (3) | 세 명령을 하나씩 `run_guarded` 밖으로; exit 3 의 두 거부를 하나씩 exit 2 로; pye57 을 import 함; `OSError` 변환을 뺌; 유한하지 않은 행렬의 고윳값을 구함; 수가 아닌 값의 검사를 뺌; 점이 없을 때만 거부함; 거부된 태그의 sigma 가 null 이어도 거부함; 좌표 크기의 검사를 뺌, datum 의 CSV 나 SfM 의 CSV 에서만 뺌 |
+| G1-M1b-register | `m1b_g1::test_g1_m1b_register[theta_stills, iphone]` | fit 을 축척 없이; 검사 태그나 통제 태그에 축척을 곱하지 않음; 역수를 `scale` 로 적음; 전체 PLY 의 sha256 과 비교; 템플릿이 전체 PLY 나 known_target 을 적음; inlier 한계 0.5 mm; claim 의 사유를 옮기지 않음 |
+| G1-M1b-mirror | `m1b_g1::test_g1_m1b_mirror[A, I]` (seed 0–2; 태그 잡음 10 mm) | 유효 support 의 배치 규칙을 뺌 (반사 검사만 빼면 배치 규칙이 거부하므로 이 gate 는 통과한다. 그 변이는 T56 행의 둘째 테스트가 잡는다) |
+| 이어서 돌리기 (§6.1 의 핀 순서), T44 와 T48 의 실제 산출물 | `m1b_g1::test_the_e57_side_and_a_sensor_end_to_end` (staging tree 에서 `site register-check` 까지 명령으로; 검출기와 COLMAP 만 대역) | E57 태그의 `.ctr` = c0; 모서리를 옮기지 않음; reference cloud 를 SOURCE 좌표로 씀 |
+
+변이는 모두 **[ran]** (2026-12-27) 197 번이다: 생산자 78, register-check 92, gate 와 종료 코드 27. 하나를 빼고 모두
+잡혔다. 남은 하나는 이 기계에서 동등한 변이다: 재유도의 비교 `not d <= 한계` 를 `d > 한계` 로 바꾼 것인데, 유한하지 않은
+행렬은 먼저 거부되고, 유한한 큰 수의 넘침은 여기서 NaN 이 아니라 무한대가 된다. 처음에 살아남은 것은 테스트를 고쳐 다시
+돌렸고 모두 잡혔다. 생산자에서 넷 (잘린 scan, 더 엄격한 직교 검사, 그리고 있는 출력의 거부를 입력을 연 뒤로 옮긴 것 두
+명령), register-check 에서 셋 (RANSAC 의 seed, 반복 수, 쓴 태그만의 반사 검사), gate 에서 둘 (통제 잔차의 축척, SOURCE
+좌표의 reference cloud) 이다. 197 번 가운데 21 번은 검토에서 나온 고침의 것이고, 6 번은 마지막 확인에서 더한 것이다.
+마지막 확인에서는 187 번을 고쳐진 코드에 다시 돌렸고, 끝에는 모두 잡혔다. 검토자가 찾은 살아남은 변이 둘 (두 생산
+명령에서 `refuse_phase9_workdir` 를 뺀 것, station 중심을 0.3 m 옮긴 것) 은 그때 테스트를 더해 잡았다.
 
 ### 12.4 hostile review
 
@@ -3750,6 +3915,48 @@ M1a 앞의 것이라 고치지 않고 보고한다 (S6). viz 26 passed, 실제 f
 detect` 가 모두 읽고 태그를 찾았으며, triangulate 의 레코드 읽기도 1.0 을 1.1 로 옮긴다. merge commit 의 CI 결과는 PR
 #42 본문에 적는다.
 
+**M1b.** 2026-12-27 에 이 branch 의 작업 commit 위에서 돌린 값이다 **[ran]**. 도구의 판은 M1a 와 같다 (Python 3.11.18,
+numpy 2.4.6, pydantic 2.14.4, pytest 9.2.0, ruff 0.17.6). OpenCV 4.11.0.86 은 작업 venv 밖에 두고 필요한 실행에만
+`PYTHONPATH` 에 넣었다. CPU 4 개를 다른 두 단계의 작업과 나눠 썼다.
+* **이름 있는 테스트 변경 하나 (PO 승인).** `tests/test_phase10_triangulate.py:629` 는 `ingest tags triangulate` 의
+  매개변수를 정확히 `det_dir`, `out_root`, `sfm` 셋으로 단언했다. 계약은 M1b 에 `--e57-dataset` 을 시키지만 (`:2156`),
+  이름 있는 변경의 목록 (`:4084`, `:4627`, `:6124-6165`) 에는 이 줄이 없었다. 그래서 STOP 으로 보고 PO 에게 물었고, PO
+  는 2026-12-27 에 이렇게 답했다: "응, e57_dataset 넣어도 돼". 목록에 `e57_dataset` 하나를 더하고, 그 테스트의 docstring
+  에 적힌 옵션 이름을 맞췄다. 매개변수의 정확한 목록을 단언한다는 뜻은 그대로다. 다른 기존 테스트 파일은 바꾸지 않았다
+  (`git diff --stat e3acd74 -- tests`).
+* `ruff check .` 과 `ruff format --check .`: 통과.
+* 새 테스트 파일 여섯: 337 passed (106 s, OpenCV 와 함께, 다른 단계의 전체 suite 가 도는 동안). `refcloud` 81,
+  `e57_tagset` 50, `e57_cli` 8, `regcheck` 148, `m1b_g1` 9, `m1b_exit_codes` 41 이다. OpenCV 없이 CI 처럼
+  (`env -u COLUMNS GITHUB_ACTIONS=true`: 80 열, 색 있는 터미널) `tests/test_phase10_triangulate.py` 와 함께 돌리면 374
+  passed 다. 새 테스트는 OpenCV 가 필요 없다. 항목의 순서를 뒤집거나 섞어도 (seed 7) 337 passed 다.
+* `tests/test_phase10_*.py` 전체: OpenCV 와 함께 872 passed, 1 deselected (360-real) (378 s).
+* Python 3.10.20 (numpy 2.2.6, OpenCV 와 함께): 새 테스트 파일 여섯과 `tests/test_phase10_triangulate.py` 374 passed
+  (171 s). CI 의 core job 은 3.10–3.12 에서 돈다. 여기에는 3.12 환경이 없어 돌리지 않았다.
+* package 전체를 훑는 테스트와 문서·CLI 표면의 테스트 (`test_text_encoding`, `test_visual_wording`,
+  `test_phase8_export`, `test_phase8_viewer`, `test_phase3_gate`, `test_phase10_infra`, `test_phase8_h1_sample`,
+  `test_gate_prep`, `test_cli`, `test_visual_cli_surface`): 399 passed.
+* collection: 전체 4203, `-m "not viz and not visual_real"` 4177. M1b 가 더한 항목은 337 이다.
+* CI 시간 (이 기계): `m1b_g1` 약 28 s (register 의 두 촬영이 8 s 씩, 이어서 돌리기 3 s, mirror 는 하나에 1.4 s), 새 파일
+  여섯은 78–106 s 다 (함께 도는 작업에 따라 다르다). `--cov` 를 켜는 core job 에서는 더 걸린다 (위 M1a 의 어림).
+* 변이: §12.3 의 M1b 문단 (197 번, 196 잡힘, 1 동등).
+* 전체 suite 와 CI 의 결과는 PR 본문에 적는다.
+
+G1 (§10.2) 의 실행 값이다. 허용치는 M0 값 그대로이고 두 gate 가 통과했다. 계약의 근거 (`:2504-2510`) 는 축척 최대 15
+ppm, 회전 최대 0.08 mrad, 검사 최대 3.45 mm, 통제 잔차 최대 1.6 mm, 거울상 0/300, 맞는 모델 300/300 이다.
+
+| gate | CI 설정 | 20 seed (같은 코드, scratch) |
+|---|---|---|
+| G1-M1b-register Theta 스틸 | seed 0–2 (촬영과 잡음은 G1-M1a-geom 의 것, 통제 14, 검사 12): \|s/s_true − 1\| 최대 11.3 ppm (≤ 100), 회전 최대 0.052 mrad (≤ 0.5), 검사 태그 최대 1.56 mm (≤ 7), 통제 잔차 최대 2.09 mm, 재유도의 차 0 (≤ 1e-9 m), 통제 모두 inlier, claim 필드 같음 | 20 seed 모두 통과: 15.3 ppm, 0.091 mrad, 검사 최대 1.78 mm, 통제 잔차 최대 2.33 mm, 재유도의 차 0 |
+| G1-M1b-register iPhone | seed 0–2 (통제 9–10, 검사 11): 6.7 ppm, 0.022 mrad, 2.02 mm, 통제 잔차 최대 2.22 mm, 재유도의 차 0. seed 1 의 통제 배치는 chainage 덮음이 0.803 이다 (한계 0.80) | 16 seed 통과: 15.7 ppm, 0.023 mrad, 검사 최대 3.33 mm, 통제 잔차 최대 2.37 mm, 재유도의 차 0. 나머지 넷 (seed 9, 10, 14, 15) 은 받은 통제 태그의 chainage 덮음이 0.80 아래라서 register-check 가 `chainage_coverage_below_min` 으로 거부한다. 장면의 전제 (배치 규칙을 지나는 통제) 가 성립하지 않은 것이고 허용치를 놓친 것이 아니다 |
+| G1-M1b-mirror | layout A 와 I, seed 0–2, 태그 잡음 10 mm: 거울상 6 개는 모두 exit 2 이고 레코드가 없다. 맞는 모델 6 개는 모두 exit 0 이고 통제 7 장을 모두 쓴다 | — |
+
+이어서 돌리기 (`m1b_g1::test_the_e57_side_and_a_sensor_end_to_end`) 는 40 m 갱도의 합성 staging tree 에서 시작해
+`ingest tags triangulate --e57-dataset`, `site reference-cloud`, `site datum-check` (basis e57),
+`ingest tags triangulate --sfm`, datum 이 찍은 템플릿 그대로의 `eval register`, `site validate`, `site register-check`
+를 명령으로 잇는다. 검출기와 COLMAP 만 대역이다. M1a 의 datum-check 코드 (`minegs/site/datum.py`) 는 바꾸지 않았다. 검사
+태그의 오차는 1e-6 m 안이고, SfM 의 점은 모두 reference 의 점 위에 온다. M1a 의 P10-T44 와 P10-T48 도 여기서 만든 실제
+산출물로 한 번 더 본다.
+
 ### 12.6 한계와 미룬 것
 
 (각 단계 PR 이 채운다. §13.4 의 열린 항목 가운데 그 단계에서 닫히지 않은 것을 포함한다.)
@@ -3935,6 +4142,50 @@ S1 때문에 M1a 에 두자고 제안한다 (§13 머리말)." 는 merge 전에 
 절의 미룬 항목을 바꾼다 (§13.9). P10-38 은 kind `combined` 를 구현하는 일을 보류했다. P10-39 는 K2 핀의 거부를 푸는 M2
 를 M3 앞으로 당겼다.
 
+**M1b.**
+* G1 은 합성 자료뿐이다 ("G1: 합성 테스트 통과, 실데이터 미실행"). 실제 E57, 실제 태그 검출, 실제 SfM 의 정합은 쓰지
+  않았다. native Windows 는 NOT VERIFIED 다.
+* **AC-9 는 M1b 의 merge 전에 PO 가 돌린다** (`:188`, `:6038`). 실제 Matterport E57 에 `ingest e57 inventory` 와
+  `ingest e57 pano-map` 을 돌리는 일이다. 명령과 요약은 `docs/PHASE10_ACCEPTANCE.md` §7.1 에 있고 결과는 §7.6 에 적는다.
+  2026-12-27 에는 아직 결과가 없다. 결과가 없는 동안 다음은 합성에서만 본 것이고 사실로 적지 않는다: sweep 마다의
+  pinhole face 수, face 의 K 와 자세가 있는지, SOURCE 좌표의 크기, principalPoint 의 규약, station 간격 (TH2), 점의 수,
+  scan 의 색. pinhole face 가 하나도 없으면 멈추고 보고한다. 그때는 e57_pinhole dataset 과 DatumRecord 를 만들 수 없어
+  비교 표도 없다 (`:6055-6060`). 좌표가 4096 m 이상이면 명령은 설계대로 거부하고, PO 가 P10-28 (b) 를 정한다.
+* AC-11 (reference cloud 의 메모리) 은 merge 뒤에 PO 가 잰다. 이 PR 은 cloud 전체를 메모리에 올린다. M2 의 나눠 쓰는
+  길이 main 에 들어온 뒤에 `site reference-cloud` 를 그 길로 옮길 수 있다 (AC-11 의 값을 보고 정한다).
+* P10-37 ⑯ 의 거부 (체커보드 보정이 아닌 센서의 비교 거부) 와 P10-T150 은 이 PR 에 없다. 계약은 그것을 M1b 와 P10-37 의
+  단계 PR 가운데 나중에 merge 되는 PR 의 몫으로 두었다 (`:5294-5299`, `:6038`). M1b 가 먼저 merge 되면 P10-37 의 단계 PR
+  이 정합 검사 라이브러리에 넣는다.
+* 출력 id 에는 minegs 의 commit 이 든다 (§12.2 의 M1a 3). 그래서 minegs 를 새 commit 으로 올린 뒤 같은 입력으로 다시
+  돌리면 다른 id 의 디렉터리가 새로 생긴다. 이미 핀한 레코드는 그대로 유효하다.
+* `site register-check` 는 돌 때마다 datum 의 핀을 모두 다시 해시한다. reference cloud 의 두 PLY 도 든다. 큰 cloud
+  에서는 그만큼 시간이 걸린다. 실제 크기에서는 재지 않았다.
+* M2 의 `ingest k2 register` 도 통제 CSV 의 검사 태그를 핀보다 먼저 보아야 한다 (§7.2, P10-T67).
+  `minegs/site/regcheck.py` 의 `_refuse_leak` 이 그 검사다. 두 PR 이 모두 main 에 들어온 뒤에 하나로 합칠 수 있다.
+  `xgrids_k2` 센서를 거부하는 문구의 "stage M2" 도 그때 고친다.
+* centerline CSV 의 좌표 하나가 터무니없이 크면 (합성 datum 장면에서 끝점의 x 를 1e8 로 바꿈) M1a 의 `site datum-check`
+  는 거부하지 않고 메모리를 다 써서 죽는다 **[ran]**. `minegs/core/centerline.py` 의 투영이 centerline 의 길이에
+  비례하는 점을 만들기 때문이다. 이 PR 전부터 그랬고, 이 PR 은 그 파일도 `minegs/site/datum.py` 도 고치지 않는다.
+  register-check 는 datum-check 가 받은 centerline 만 읽는다.
+* 단계 이름 "M1b" 가 두 거부 메시지에 남아 있다: `--sfm` 에 0C dataset 의 검출을 준 경우 (`minegs/tags/tagset.py`) 와
+  datum 의 E57 쪽 핀이 빠진 경우 (`minegs/site/datum.py`). 앞의 문구는 기존 테스트가 단언한다
+  (`tests/test_phase10_triangulate.py:472`). 둘 다 가리키는 명령의 이름은 맞으므로 고치지 않았다.
+* PO 확인 질문이다. 모두 기본값으로 구현했고 막지 않는다. PQ1 (§12.2 의 M1b 5): `sparse/0` 의 digest 를 출력 id 와
+  `inputs[]` 에 넣는가 (기본: 넣는다). PQ2 (M1b 6): E57 principalPoint 의 가정을 console 한 줄과 이 문서에만 적는가
+  (기본: 그렇다. 다른 길은 태그 레코드에 key 를 더하는 것이다). PQ3 (M1b 9): scan 일부만 뽑았거나 voxel 로 솎은 staging
+  tree 로 reference cloud 를 만들어도 되는가, 그리고 dataset 이 고르지 않은 station 의 scan 도 담는가 (기본: 둘 다
+  그렇다. 수와 voxel 을 찍는다). PQ4 (M1b 10): `staging_sha256` 은 `extraction_manifest.json` 의 sha256 인가 (기본:
+  그렇다). PQ5 (M1b 11): 전체 PLY 에 RGB 를 담는가 (기본: 점이 있는 모든 scan 에 색이 있을 때 담는다. 점마다 3 B 가
+  는다). PQ6 (M1b 18): 센서가 보지 못한 통제 태그와, 검사 태그를 하나도 보지 못한 센서를 register-check 가 받는가 (기본:
+  받고 이름을 찍는다. 비교에 필요한 수는 M3 가 정한다). PQ7 (M1b 19): 남은 통제 태그가 한 평면이면 `mirror` 를 사유로
+  적지 않는가 (기본: 배치 사유만 적고 RMS 둘은 찍는다). PQ8 (M1b 20): `wall_side` 는 chainage 가 커지는 쪽을 볼 때의
+  `left` 와 `right` 이고 천장 태그도 같은가 (기본: 그렇다. M3 의 표에 나온다). PQ9 (M1b 4, 7, 16, 17): 계약의 거부
+  목록에 없는 거부 넷을 두는가. 평행이동이 아닌 `T_tls_from_local`, 직교 오차가 1e-9 를 넘는 `source_frame` 회전 (0C 가
+  받은 dataset 이라도 PO 가 다시 만들어야 한다), 분할의 태그를 정확히 담지 않은 datum CSV, 다시 맞춘 축척과 다른 `scale`
+  이다 (기본: 모두 거부한다. exit 2). PQ10 (M1b 21): §6.10 의 `xyz` 는 변환 뒤의 센서 쪽 점인가 (기본: 그렇다. datum 의
+  점이 아니다). PQ11 (M1b 23): `exclude` 한 센서도 register-check 가 검사하고, 다른 센서의 깨진 핀은 무시하는가 (기본:
+  둘 다 그렇다).
+
 ### 12.7 개정 표시 (§14.3)
 
 (각 개정을 구현하는 PR (단계 PR 과 `claude/phase3-crop-rig`) 이 채운다. 해당 계약의 구현 기록 절에 넣은 개정 표시 소절을
@@ -3989,6 +4240,14 @@ Phase 3 §17.10 이 표시하고, 근거는 §13.8 이다. 줄 밀림은 이렇�
 들어가 2972 행 (§13) 부터 민다. 이 문서에서는 §12.6 의 문단 (3931 행 뒤, 6 줄), 이 절의 행 (3945 행 뒤, 3 줄) 과 이 문단
 (3976 행 뒤, 8 줄) 이 들어가 §13 (3977 행) 부터 17 줄 밀린다. 그 뒤의 밀림은 §14.5 에 있다. `docs/PHASE10_ACCEPTANCE.md`
 에는 머리말 끝의 빈 21 행 뒤에 문단 하나 (5 줄) 가 들어가 22 행부터 민다. 2026-12-25 의 글은 밀린 줄도 base 번호로
+인용한다.
+
+**M1b.** M1b 는 다른 계약에 표시 소절을 넣지 않는다. §14.1 과 §14.3 에 M1b 의 행이 없고, `minegs/cli/main.py` 의 등록 줄
+밖에서 바꾼 기존 코드는 모두 M1a 가 더한 Phase 10 의 코드다. 그래서 위 표에 행이 없다. 줄 밀림은 이 문서에만 있다. base
+`e3acd74` 의 줄로 §12.1 의 행 (2746 행 뒤, 1 줄) 과 문단 (2764 행 뒤, 4 줄), §12.2 의 블록 (3346 행 뒤, 117 줄), §12.3
+(3483 행 뒤, 43 줄), §12.5 (3752 행 뒤, 42 줄), §12.6 (3937 행 뒤, 44 줄), 이 문단 (3993 행 뒤, 8 줄) 이 들어간다
+(`git diff -U0 e3acd74 -- docs` 의 hunk 자리) **[ran]**. 그래서 §13 (3994 행) 부터 모두 259 줄 밀린다.
+`docs/PHASE10_ACCEPTANCE.md` 는 §3.5–§3.7 과 §6 의 문장을 고치고 끝에 §7 을 더했다. M1b 의 글은 밀린 줄도 base 번호로
 인용한다.
 
 ## 13. PO 결정과 STOP
