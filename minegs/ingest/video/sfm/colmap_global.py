@@ -70,7 +70,7 @@ class COLMAPGlobal(SfMBackend):
                 ]
             )
             # rig_configurator also resets K to the crop records' values, so without
-            # fix_intrinsics K is estimated again here, from those.
+            # fix_intrinsics K would be estimated again here, from those. run_sfm refuses that.
             cmds.append(
                 rig_bundle_adjuster(
                     model, model, refine_rig=False, fix_intrinsics=opts.fix_intrinsics

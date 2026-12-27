@@ -700,7 +700,7 @@ minegs ingest video frameset drift.mp4 work/fs --kind video360 --fps 2 \
     --pano-source Configured --pano-az-sign 1 --nadir-el-deg -35
 
 # 2. 재구성 — 그 프레임 집합에서만
-minegs ingest video sfm work/fs work/sfm --backend colmap --mapper global
+minegs ingest video sfm work/fs work/sfm --backend colmap --mapper global --fix-intrinsics
 
 # 3. 정합 — 측정이다. 대응이 없으면 거부한다
 minegs eval register work/sfm work/reg --basis known_target \

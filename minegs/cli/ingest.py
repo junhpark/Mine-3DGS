@@ -634,7 +634,11 @@ def video_sfm(
     backend: str = typer.Option("colmap"),
     mapper: str = typer.Option("global", help="global | incremental"),
     matcher: str = typer.Option("sequential", help="sequential | exhaustive | vocab_tree"),
-    fix_intrinsics: bool = typer.Option(False),
+    fix_intrinsics: bool = typer.Option(
+        False,
+        help="hold K at its starting values; a 360 frame set is refused without it, because the K "
+        "of its crops is known exactly",
+    ),
     vocab_tree: Path | None = typer.Option(None, help="enables loop detection"),
     use_gpu: bool = typer.Option(True, "--gpu/--no-gpu"),
     component: str | None = typer.Option(
@@ -652,7 +656,7 @@ def video_sfm(
     """
     from minegs.ingest.video.models import check_frameset, load_frameset
     from minegs.ingest.video.sfm import SfMOptions, get_sfm_backend
-    from minegs.ingest.video.sfm.run import run_sfm
+    from minegs.ingest.video.sfm.run import require_fixed_crop_k, run_sfm
 
     def go() -> None:
         rec_fs, fs_dir = load_frameset(frameset_dir)
@@ -668,8 +672,10 @@ def video_sfm(
             if rec_fs.crops:
                 from minegs.ingest.video.rig import RIG_CONFIG_FILE, rig_config_from_crops
 
-                # The run would refuse crop names from before P10-14; so does its preview.
+                # What the run would refuse before COLMAP, its preview refuses too: crop names
+                # from before P10-14, and a K that is not held.
                 rig_config_from_crops(rec_fs.crops)
+                require_fixed_crop_k(rec_fs, opts)
                 opts.rig_config = out_dir / RIG_CONFIG_FILE
             be = get_sfm_backend(backend, mapper)
             for c in be.commands(rec_fs.image_root(fs_dir), out_dir, opts):

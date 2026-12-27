@@ -50,6 +50,7 @@ class SfMOptions:
     already had one. It is gone.
     """
 
+    #: A real run of a 360 frame set is refused without it: the K of a crop is known exactly.
     fix_intrinsics: bool = False
     camera_model: str = "PINHOLE"
     camera_params: list[float] | None = None

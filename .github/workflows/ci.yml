@@ -230,7 +230,7 @@ jobs:
               raise SystemExit('an image nobody recorded reached the SfM input set')"
           rm /tmp/p3/fs/images/p0y00/smuggled.png
           # no COLMAP here: the refusal must be about COLMAP, and must leave nothing behind
-          if minegs ingest video sfm /tmp/p3/fs /tmp/p3/sfm > /tmp/p3/sfm.out 2>&1; then
+          if minegs ingest video sfm /tmp/p3/fs /tmp/p3/sfm --fix-intrinsics > /tmp/p3/sfm.out 2>&1; then
             echo 'SfM reported success without COLMAP'; cat /tmp/p3/sfm.out; exit 1
           fi
           grep -q 'colmap' /tmp/p3/sfm.out || { echo 'wrong reason:'; cat /tmp/p3/sfm.out; exit 1; }

@@ -1,5 +1,5 @@
 """The relation between the 360 crops of a panorama, held by COLMAP and checked in its result
-(docs/PHASE10_CONTRACT.md P10-36; Phase 3 T56–T63).
+(docs/PHASE10_CONTRACT.md P10-36; Phase 3 T56–T63), and the K of those crops (T79, T80).
 
 No COLMAP runs here. The command lists are compared with literal ones, the check gets poses the
 test wrote, and "a real run" is a backend put in the place of ``get_sfm_backend`` that writes a
@@ -19,24 +19,29 @@ from types import SimpleNamespace
 
 import numpy as np
 import pytest
-from minegs.cli._common import console
+from minegs.cli._common import console, err_console
 from minegs.cli.main import app
 from minegs.core.errors import ContractError
 from minegs.core.frames import SE3
 from minegs.ingest.common.colmap_io import read_images_by_name
 from minegs.ingest.common.equirect import RingCropSpec
 from minegs.ingest.video.build import build_frameset
-from minegs.ingest.video.models import load_frameset
+from minegs.ingest.video.models import CropRecord, load_frameset
 from minegs.ingest.video.rig import (
+    CROP_K_TOL,
     RIG_ROTATION_TOL_DEG,
     RIG_TRANSLATION_TOL_STEP,
     crop_cam_from_rig,
+    crop_k_deviation,
     measure_rig_relation,
 )
 from minegs.ingest.video.sfm import run as sfm_run
 from minegs.ingest.video.sfm.base import SfMBackend, SfMOptions, get_sfm_backend
 from minegs.ingest.video.sfm.models import SFM_FILE, SfmRecord, load_sfm
 from minegs.ingest.video.sfm.run import run_sfm
+from minegs.site.records import TAGSET_THRESHOLDS
+from minegs.tags.colmap_text import read_text_model
+from minegs.tags.rig360 import rig_preconditions
 from minegs.viz.wording import visual_violations
 from typer.testing import CliRunner
 
@@ -405,10 +410,15 @@ class RealRun:
 
 @pytest.fixture
 def cli(tmp_path, monkeypatch):
-    """``ingest video sfm`` with a :class:`RealRun`; the output without colour and line breaks."""
+    """``ingest video sfm`` with a :class:`RealRun`; the output without colour and line breaks. The
+    error console is wide enough for any path: a narrow one folds inside ``sfm_0``, and what is left
+    of it can read as a unit. A 360 set gets ``--fix-intrinsics``, which a real run needs (T79)."""
+    monkeypatch.setattr(err_console, "_width", 4096)
 
     def run(fs: Path, backend: RealRun, mapper: str, *options: str, code: int) -> SimpleNamespace:
         backend.mapper = mapper
+        if load_frameset(fs)[0].crops:
+            options = (*options, "--fix-intrinsics")
         monkeypatch.setattr(sfm_run, "get_sfm_backend", lambda _, m: backend)
         monkeypatch.setattr(sfm_run, "tool_versions", lambda: {"colmap": COLMAP_404_BANNER})
         out = tmp_path / f"sfm_{len(list(tmp_path.iterdir()))}"
@@ -627,7 +637,7 @@ def test_t60_an_image_without_a_crop_record_is_refused(scene, cli, model):
 def test_t60_a_line_that_is_no_image_line_is_refused(scene, cli, model, change, reason):
     """A damaged line of ``images.txt``, in the result or in the diagnostic model, is exit 2 with
     the reason, not a traceback, and nothing is recorded. The diagnostic model's names the line too;
-    it starts with the path, which the console may break anywhere, so the path is not compared."""
+    it starts with the path, which is not compared."""
     edit = edit_image_line(model, crops_of(scene, 1)[0], change)
     run = cli(scene.fs, RealRun(poses_sfm(scene), edit=edit), "global", code=2)
     assert f"({reason})" in run.message
@@ -886,3 +896,198 @@ def test_t63_the_dry_run_prints_the_commands_of_the_run(scene, tmp_path, monkeyp
     assert sum(line.startswith("colmap bundle_adjuster ") for line in ran) == (
         2 if mapper == "global" else 1
     )
+
+
+# ---------------------------------------------------------------- T79: K is not estimated
+
+
+HOW = ("--fix-intrinsics", "sfm_options.fix_intrinsics: true")
+
+
+@pytest.mark.parametrize("mapper", MAPPERS)
+def test_t79_a_real_360_run_without_fixed_k_is_refused(scene, tmp_path, monkeypatch, mapper):
+    """T79 (PO 2026-12-27): the crops' K is exact, so a real run that would estimate it is exit 2
+    before COLMAP, the message names both ways to say it, and no directory is made. The option is
+    not switched on for the caller."""
+    ran: list[SfMOptions] = []
+    monkeypatch.setattr(SfMBackend, "run", lambda self, images, out, opts: ran.append(opts))
+    out = tmp_path / "sfm"
+    argv = ["ingest", "video", "sfm", str(scene.fs), str(out), "--mapper", mapper]
+    res = CliRunner().invoke(app, argv)
+    text = " ".join(re.sub(r"\x1b\[[0-9;]*m", "", res.output).split())
+    assert res.exit_code == 2 and text.startswith("error: "), res.output
+    assert all(how in text for how in HOW), text
+    assert "P10-36" in text and visual_violations([text]) == []
+    assert ran == [] and not out.exists()
+
+
+@pytest.mark.parametrize("options", [None, SfMOptions()], ids=["none", "default"])
+def test_t79_the_refusal_comes_before_overwrite_removes_anything(scene, tmp_path, options):
+    """Also from Python, where the options may be left out: with ``overwrite`` the reconstruction
+    that is there stays, byte for byte, and the caller's options stay as they were."""
+    _, out = run_sfm(scene.fs, tmp_path / "sfm", executor=poses_sfm(scene))
+    before = {p: p.read_bytes() for p in out.rglob("*") if p.is_file()}
+    with pytest.raises(ContractError, match="fix_intrinsics is off"):
+        run_sfm(scene.fs, out, options=options, overwrite=True)
+    assert {p: p.read_bytes() for p in out.rglob("*") if p.is_file()} == before
+    assert options is None or options == SfMOptions()
+
+
+@pytest.mark.parametrize("mapper", MAPPERS)
+def test_t79_the_dry_run_is_refused_too(scene, tmp_path, mapper):
+    """A preview of commands the run would refuse is not printed (its passing twin is T63)."""
+    out = tmp_path / "sfm"
+    argv = ["ingest", "video", "sfm", str(scene.fs), str(out), "--mapper", mapper, "--dry-run"]
+    res = CliRunner().invoke(app, argv)
+    text = " ".join(re.sub(r"\x1b\[[0-9;]*m", "", res.output).split())
+    assert res.exit_code == 2 and all(how in text for how in HOW), res.output
+    assert "colmap feature_extractor" not in text and not out.exists()
+
+
+def test_t79_crop_names_from_before_p10_14_keep_their_own_refusal(scene, tmp_path, monkeypatch):
+    """Such a set has to be rebuilt whatever the options are, so that is what is said first."""
+    rec, root = load_frameset(scene.fs)
+    crops = [c.model_copy(update={"name": c.name.replace("_pano", "-pano")}) for c in rec.crops]
+    old = rec.model_copy(update={"crops": crops})
+    monkeypatch.setattr(sfm_run, "load_frameset", lambda _: (old, root))
+    monkeypatch.setattr(sfm_run, "check_frameset", lambda *_: None)
+    with pytest.raises(ContractError, match="before P10-14"):
+        run_sfm(scene.fs, tmp_path / "sfm")
+
+
+def test_t79_a_substituted_run_is_left_as_it_was(scene, tmp_path):
+    """It estimates nothing: without the option, and with a K 1 % off, it is recorded as it is."""
+    sfm = poses_sfm(scene)
+    sfm.k_scale = (1.0, 1.01)
+    rec, _ = run_sfm(scene.fs, tmp_path / "sfm", executor=sfm)
+    assert rec.options["fix_intrinsics"] is False and not rec.real_sfm_execution
+    assert rec.cameras[0].params[1] == pytest.approx(1.01 * scene.crops[0].fy)
+
+
+@pytest.mark.parametrize("kind", ["video", "image_set"])
+def test_t79_the_other_kinds_are_left_as_they_were(tmp_path, cli, kind):
+    """Their K is not known: a real run and its preview go on without the option, and the record
+    says that K was estimated."""
+    fs = photo_set(tmp_path, kind)
+    run = cli(fs, RealRun(StandInSfm()), "global", code=0)
+    assert load_sfm(run.out)[0].options["fix_intrinsics"] is False
+    argv = ["ingest", "video", "sfm", str(fs), str(tmp_path / "sfm"), "--dry-run"]
+    dry = CliRunner().invoke(app, argv)
+    assert dry.exit_code == 0 and dry.output.startswith("colmap feature_extractor "), dry.output
+
+
+# ---------------------------------------------------------------- T80: K in the result
+
+
+def k_scaled(scene, k_scale: tuple[float, float]) -> ps.PoseSfm:
+    sfm = poses_sfm(scene)
+    sfm.k_scale = k_scale
+    return sfm
+
+
+@pytest.mark.parametrize("mapper", MAPPERS)
+def test_t80_a_result_with_another_k_is_refused(scene, cli, mapper):
+    """T80 (PO 2026-12-27): fy 2e-6 too long is exit 2 with the value, the crop, the parameter and
+    the tolerance, and no ``sfm.json``; 5e-7 passes, as TH7 has it."""
+    run = cli(scene.fs, RealRun(k_scaled(scene, (1.0, 1.0 + 2e-6))), mapper, code=2)
+    m = re.search(
+        r"max \|K / K_crop - 1\| (\S+) at (\S+) \(fy\), tolerance 1e-06; COLMAP version: "
+        r"COLMAP 4\.0\.4 ",
+        run.message,
+    )
+    assert m and m[2] in {c.name for c in scene.crops}, run.message
+    assert float(m[1]) == pytest.approx(2e-6, rel=1e-3)
+    assert "P10-36" in run.message and visual_violations([run.message]) == []
+    cli(scene.fs, RealRun(k_scaled(scene, (1.0, 1.0 + 5e-7))), mapper, code=0)
+
+
+def test_t80_the_k_quarter_too_short_of_the_run_that_raised_it(scene, cli):
+    """The finding behind the rule: fx right, fy 151 px where 200 px is true, the relation kept."""
+    run = cli(scene.fs, RealRun(k_scaled(scene, (1.0, 0.755))), "global", code=2)
+    assert "max |K / K_crop - 1| 0.245 at " in run.message
+
+
+@pytest.mark.parametrize(
+    ("camera", "message"),
+    [
+        ("6 PINHOLE 32 32 16 16 16.1 16", "0.00625 at p1y01/p1y01_pano_000.png (cx)"),
+        ("6 PINHOLE 32 32 16 -16 16 16", "2 at p1y01/p1y01_pano_000.png (fy)"),
+        ("6 PINHOLE 32 32 nan 16 16 16", "inf at p1y01/p1y01_pano_000.png (fx)"),
+        ("6 PINHOLE 32 32 16 16 16", "(camera model PINHOLE, 3 parameter(s))"),
+        ("6 OPENCV 32 32 16 16 16 16 0 0 0 0", "(camera model OPENCV, 8 parameter(s))"),
+        ("9 PINHOLE 32 32 16 16 16 16", "(camera model missing from cameras.txt, 0 parameter(s))"),
+    ],
+    ids=["cx", "negative", "nan", "cut", "other_model", "no_camera"],
+)
+def test_t80_one_camera_of_the_ring_is_enough(scene, cli, camera, message):
+    """The camera of one view of the tilted row alone is off, or no K can be read from it: refused.
+    COLMAP has a camera per view, so the other seven are right."""
+
+    def edit(out: Path) -> None:
+        path = out / "sparse" / "0" / "cameras.txt"
+        lines = path.read_text(encoding="utf-8").splitlines()
+        (at,) = [i for i, line in enumerate(lines) if line.startswith("6 ")]
+        assert lines[at].split()[1:4] == ["PINHOLE", "32", "32"]
+        lines[at] = camera
+        path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+    run = cli(scene.fs, RealRun(poses_sfm(scene), edit=edit), "global", code=2)
+    assert "differs from the crop records: max |K / K_crop - 1| " in run.message
+    assert message in run.message, run.message
+
+
+def test_t80_the_deviation_is_th7(scene, tmp_path):
+    """The limit is TH7's number, and the value is what the 360 preconditions of ``tags
+    triangulate`` measure on the same model, over registered crops only."""
+    assert CROP_K_TOL == TAGSET_THRESHOLDS["max_k_deviation"] == 1e-6
+    sfm = poses_sfm(scene, registered=[c.name for c in scene.crops if c.view != "p0y00"])
+    sfm.k_scale = (1.0 + 3e-5, 1.0 - 7e-5)
+    _, out = run_sfm(scene.fs, tmp_path / "sfm", executor=sfm)
+    model = read_text_model(out / "sparse" / "0")
+    cameras = {
+        name: (model.cameras[im.camera_id].model, model.cameras[im.camera_id].params)
+        for name, im in model.by_name().items()
+    }
+    found, crop, what = crop_k_deviation(scene.crops, cameras)
+    convention = load_frameset(scene.fs)[0].pano_convention.to_manifest()
+    th7 = rig_preconditions(scene.crops, model, convention)
+    assert found == th7.th7_max == pytest.approx(7e-5, rel=1e-3)
+    assert what == "fy" and not crop.startswith("p0y00/")
+
+
+def test_t80_each_parameter_is_compared_with_its_own():
+    """A K whose numbers differ, unlike the ring's 16, 16, 16, 16. A camera with one focal length has
+    it as fx and as fy. A record whose cx is 0 has no ratio: that is refused, not passed or raised."""
+    crop = CropRecord(
+        name="v/v_a.png",
+        parent_frame="a.png",
+        view="v",
+        yaw_deg=0.0,
+        pitch_deg=0.0,
+        width=30,
+        height=34,
+        fx=20.0,
+        fy=21.0,
+        cx=15.0,
+        cy=17.0,
+        sha256="0",
+    )
+    k = (20.0, 21.0, 15.0, 17.0)
+    assert crop_k_deviation([crop], {crop.name: ("PINHOLE", k)})[0] == 0.0
+    for at, name in enumerate(("fx", "fy", "cx", "cy")):
+        off = tuple(v * (1.5 if i == at else 1.0) for i, v in enumerate(k))
+        assert crop_k_deviation([crop], {crop.name: ("PINHOLE", off)}) == (0.5, crop.name, name)
+    square = crop.model_copy(update={"fy": 20.0})
+    simple = {crop.name: ("SIMPLE_PINHOLE", (20.0, 15.0, 17.0))}
+    assert crop_k_deviation([square], simple)[0] == 0.0
+    assert crop_k_deviation([crop], simple) == (pytest.approx(1 / 21), crop.name, "fy")
+    zero = crop.model_copy(update={"cx": 0.0})
+    camera = {crop.name: ("PINHOLE", (20.0, 21.0, 0.0, 17.0))}
+    assert crop_k_deviation([zero], camera) == (np.inf, crop.name, "cx")
+
+
+def test_t80_a_crop_whose_name_has_a_space_is_compared_too(spaced_scene, cli):
+    """A crop that is not found under its whole name would be left out without a word."""
+    backend = RealRun(k_scaled(spaced_scene, (1.0, 1.1)))
+    run = cli(spaced_scene.fs, backend, "global", code=2)
+    assert "max |K / K_crop - 1| 0.1 at p0y00/p0y00_R001 (0).png (fy)" in run.message

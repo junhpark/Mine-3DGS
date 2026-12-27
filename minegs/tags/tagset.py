@@ -347,7 +347,7 @@ def _triangulate(
             raise ContractError(
                 f"SfM {sfm_rec.sfm_id} is a real 360 reconstruction whose record has rig_relation "
                 f"{found}, not verdict 'unchanged': nothing in it shows that COLMAP kept the "
-                "relation between the crops of a panorama. Run `minegs ingest video sfm` on the "
+                "relation between the crops of a panorama. Run `minegs ingest video sfm` with --fix-intrinsics on the "
                 "frame set again and give that output; nothing was written "
                 "(docs/PHASE10_CONTRACT.md P10-36)"
             )

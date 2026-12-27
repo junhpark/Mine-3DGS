@@ -4,7 +4,7 @@ are exact because K and the crop rotations are synthetic. Emits COLMAP's
 ``rig_config.json`` (for ``colmap rig_configurator``) and our own ``Rig`` objects.
 
 ``measure_rig_relation`` is the other direction: how far a finished model is from the relation
-the records configured (docs/PHASE10_CONTRACT.md P10-36)."""
+the records configured (docs/PHASE10_CONTRACT.md P10-36). ``crop_k_deviation`` asks the same of K."""
 
 from __future__ import annotations
 
@@ -31,6 +31,9 @@ RIG_CONFIG_FILE = "rig_config.json"
 #: accuracy, and they are not TH rows.
 RIG_ROTATION_TOL_DEG = 1e-6
 RIG_TRANSLATION_TOL_STEP = 1e-6
+
+#: TH7's limit and formula (docs/PHASE10_CONTRACT.md §5.1): ``|K_model / K_crop - 1|``.
+CROP_K_TOL = 1e-6
 
 
 def rig_from_ring(spec: RingCropSpec, camera_ids: list[int] | None = None) -> colmap_io.Rig:
@@ -144,6 +147,35 @@ def write_rig_config_from_crops(crops: list, path: str | Path) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(rig_config_from_crops(crops), indent=2), encoding="utf-8")
     return path
+
+
+def crop_k_deviation(
+    crops: list, cameras: Mapping[str, tuple[str, Sequence[float]]]
+) -> tuple[float, str, str]:
+    """The largest ``|K_model / K_crop - 1|`` over fx, fy, cx and cy of every registered crop, with
+    the crop and the parameter it belongs to (TH7). ``cameras`` holds the model and parameters of
+    each registered crop's camera. Infinite where no K can be compared: another camera model, or
+    a value that is not finite."""
+    worst = (0.0, "", "")
+    for crop in crops:
+        if crop.name not in cameras:
+            continue
+        model, params = cameras[crop.name]
+        if model == "SIMPLE_PINHOLE" and len(params) == 3:
+            found = [params[0], *params]
+        elif model == "PINHOLE" and len(params) == 4:
+            found = list(params)
+        else:
+            return math.inf, crop.name, f"camera model {model}, {len(params)} parameter(s)"
+        for name, got, want in zip(
+            ("fx", "fy", "cx", "cy"), found, crop.camera_params(), strict=True
+        ):
+            deviation = abs(got / want - 1.0) if want else math.inf
+            if not math.isfinite(deviation):
+                return math.inf, crop.name, name
+            if deviation > worst[0] or not worst[1]:
+                worst = (deviation, crop.name, name)
+    return worst
 
 
 def crop_cam_from_rig(crops: list) -> dict[str, SE3]:

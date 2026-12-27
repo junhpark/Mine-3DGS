@@ -8,6 +8,8 @@ each decision is one the audit found being made silently:
 * the rig comes from the crop records rather than a directory listing, and the crops of a
   panorama have to stand in the finished model as those records say (docs/PHASE10_CONTRACT.md
   P10-36): COLMAP estimates that relation again on the way, and says nothing;
+* the K of a 360 crop is known exactly, so COLMAP is not run to estimate it again, and the finished
+  model has to hold the records' K;
 * the masks come from the frame set, with every image-to-mask binding already checked, because
   COLMAP ignores a mask it cannot match and says nothing;
 * whichever reconstructions COLMAP produced are enumerated, and more than one is a refusal
@@ -193,6 +195,43 @@ def _require_unchanged(found: RigMeasurement, version: str | None) -> None:
         )
 
 
+def require_fixed_crop_k(rec_fs: Any, options: SfMOptions | None) -> None:
+    """Refuse to have COLMAP estimate the K of 360 crops (P10-36, PO 2026-12-27).
+
+    minegs cut the crops, so their K is exact. Estimated again it can come out wrong with nothing
+    to show for it: on level panoramas a run ended with exit 0 and fy a quarter too short. The
+    option is not switched on in silence, because the record would then state a run nobody asked
+    for. For real runs and their ``--dry-run``; a substituted run estimates nothing.
+    """
+    if rec_fs.crops and not (options or SfMOptions()).fix_intrinsics:
+        raise ContractError(
+            f"frame set {rec_fs.frameset_id} holds 360 crops, whose K is known exactly, and "
+            "fix_intrinsics is off: COLMAP would estimate K again and can return a wrong focal "
+            "length without an error. Give `minegs ingest video sfm` the option --fix-intrinsics, "
+            "or set sfm_options.fix_intrinsics: true in the phase3 block of an e2e configuration "
+            f"({_RIG_RULE}); COLMAP was not run and no reconstruction was removed"
+        )
+
+
+def _require_crop_k(
+    crops: list, images: dict[str, Any], cameras: list[CameraSummary], version: str | None
+) -> None:
+    """Refuse a real run whose model does not hold the K of the crop records (TH7's 1e-6)."""
+    from minegs.ingest.video.rig import CROP_K_TOL, crop_k_deviation
+
+    by_id = {c.camera_id: (c.model, c.params) for c in cameras}
+    missing = ("missing from cameras.txt", ())
+    found, crop, what = crop_k_deviation(
+        crops, {name: by_id.get(image.camera_id, missing) for name, image in images.items()}
+    )
+    if not found <= CROP_K_TOL:
+        raise ContractError(
+            "the K of the COLMAP result differs from the crop records: max |K / K_crop - 1| "
+            f"{found:.6g} at {crop} ({what}), tolerance {CROP_K_TOL:g}; COLMAP version: "
+            f"{version or 'unknown'} ({_RIG_RULE}); no {SFM_FILE} was written"
+        )
+
+
 def _rig_relation(
     crops: list, images: dict[str, Any], out: Path, *, real: bool, mapper: str, version: str | None
 ) -> RigRelation:
@@ -330,6 +369,8 @@ def run_sfm(
         # with crop names from before P10-14 is refused here, before --overwrite removes a
         # previous reconstruction. _reconstruct derives the same rig again to write it.
         rig_config_from_crops(rec_fs.crops)
+        if executor is None:
+            require_fixed_crop_k(rec_fs, options)
     elif options is not None and options.rig_config is not None:
         raise ContractError(
             f"rig_config {options.rig_config} was given, but frame set {rec_fs.frameset_id} has no "
@@ -429,6 +470,8 @@ def _reconstruct(
             rec_fs.crops, images, out, real=real, mapper=mapper, version=version
         )
     cameras = _cameras(chosen)
+    if real and rec_fs.crops:
+        _require_crop_k(rec_fs.crops, images, cameras, version)
 
     summary = next(s for s in summaries if s.name == chosen.name)
     model_rel = chosen.relative_to(out).as_posix()
@@ -472,4 +515,4 @@ def _reconstruct(
     return record, out
 
 
-__all__ = ["SfmExecutor", "enumerate_components", "run_sfm"]
+__all__ = ["SfmExecutor", "enumerate_components", "require_fixed_crop_k", "run_sfm"]
