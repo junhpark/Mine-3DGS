@@ -174,7 +174,8 @@ class MaskRecord(_Strict):
 #: FrameSetRecord's migrations. 1.1 (Phase 10 P10-33) adds the window method's fields, each
 #: with a default that describes a threshold selection, so a 1.0 record reads unchanged as
 #: method ``threshold``. Without this step a 1.0 frame set would fail to load (and ``visual
-#: run`` would call its WORKDIR damaged instead of comparing it).
+#: run`` would call its WORKDIR damaged instead of comparing it). 1.2 (P10-38) adds
+#: ``camera_metadata``, null in every older record.
 FRAMESET_MIGRATIONS = MigrationRegistry("frameset")
 
 
@@ -184,15 +185,31 @@ def _frameset_1_0_to_1_1(data: dict[str, Any]) -> dict[str, Any]:
     return data
 
 
+@FRAMESET_MIGRATIONS.register("1.1", "1.2")
+def _frameset_1_1_to_1_2(data: dict[str, Any]) -> dict[str, Any]:
+    """No-op: the 1.2 default (null) says that nobody read the key of a 1.1 record's video."""
+    return data
+
+
+class CameraMetadata(_Strict):
+    """What a video file says about the camera that made it. Nothing uses it but the focal
+    diagnostic of the SfM record."""
+
+    focal_35mm: float = Field(gt=0, allow_inf_nan=False)
+    source: Literal["quicktime_mdta"]
+    #: The metadata key the value stood under.
+    key: str = Field(min_length=1)
+
+
 class FrameSetRecord(VersionedModel):
     """``<frameset_dir>/frameset.json`` — the identity of one SfM input set."""
 
-    SCHEMA_VERSION: ClassVar[str] = "1.1"
+    SCHEMA_VERSION: ClassVar[str] = "1.2"
     MIGRATIONS: ClassVar[MigrationRegistry | None] = FRAMESET_MIGRATIONS
 
     #: Raised with ``SCHEMA_VERSION``: a record built in code says what it is, and loading it
     #: does not migrate it.
-    schema_version: str = Field(default="1.1")
+    schema_version: str = Field(default="1.2")
 
     frameset_id: str = Field(min_length=1)
     kind: FrameSetKind
@@ -200,6 +217,10 @@ class FrameSetRecord(VersionedModel):
     #: business, and the digest below is what identifies it.
     source_name: str | None = None
     source_sha256: str | None = None
+    #: Of a video file, read while the set is built: with no path here nothing can open the video
+    #: again. Null for a folder, for a video without a readable value, and in a record from before
+    #: 1.2, where nobody looked.
+    camera_metadata: CameraMetadata | None = None
     extraction: ExtractionRecord
     selection: SelectionRecord | None = None
     #: Declared, never defaulted, for ``video360``. See the module docstring.
@@ -580,6 +601,7 @@ __all__ = [
     "FRAMESET_MIGRATIONS",
     "IMAGE_SUFFIXES",
     "INTERVAL_METHOD",
+    "CameraMetadata",
     "CropRecord",
     "ExtractionRecord",
     "FrameDecision",

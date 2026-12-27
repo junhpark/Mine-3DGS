@@ -434,3 +434,73 @@ def test_th9_th10_p50_p95_are_numpy_percentile_linear(scene, tmp_path):
     s = pre.spread
     assert s.median_step == pytest.approx(step, abs=1e-9)
     assert (s.p50, s.p95, s.max) == pytest.approx((sp50, sp95, max(spread)), abs=1e-7)
+
+
+# ---------------------------------------------------------------- P10-T148 (P10-36 ⑬)
+
+
+def rewritten(sfm: Path, how: str | None) -> Path:
+    """*sfm* with its ``sfm.json`` rewritten as a real run's: with the verdict *how*, with a null
+    ``rig_relation`` (None), or as the 1.0 record from before P10-36 (``"1.0"``)."""
+    path = sfm / "sfm.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data["real_sfm_execution"] = True
+    if how is None:
+        data["rig_relation"] = None
+    elif how == "1.0":
+        data["schema_version"] = "1.0"
+        del data["rig_relation"], data["focal_diagnostics"], data["options"]["rig_relation"]
+    else:
+        data["rig_relation"]["verdict"] = how
+    path.write_text(json.dumps(data), encoding="utf-8")
+    return sfm
+
+
+@pytest.mark.parametrize(
+    ("how", "found"),
+    [(None, "null"), ("1.0", "null"), ("not_judged", "verdict 'not_judged'")],
+    ids=["null", "record_1_0", "not_judged"],
+)
+def test_t148_a_real_360_sfm_without_the_verdict_is_refused(scene, tmp_path, how, found):
+    """P10-T148: a real 360 SfM whose record does not say ``rig_relation.verdict "unchanged"`` is
+    exit 2, naming the command to run again, and writes nothing. The TH7–TH10 line, here a pass,
+    is printed first."""
+    sfm = rewritten(sfm_dir(scene, tmp_path, StandInSfm()), how)
+    run = triangulate_cli(scene.det, sfm, tmp_path / "out", code=2)
+    assert len(run.lines) == 1 and LINE.fullmatch(run.lines[0])["verdict"] == "pass"
+    sfm_id = json.loads((sfm / "sfm.json").read_text(encoding="utf-8"))["sfm_id"]
+    assert f"SfM {sfm_id} is a real 360 reconstruction" in run.err
+    assert f"has rig_relation {found}, not verdict 'unchanged'" in run.err
+    assert "`minegs ingest video sfm`" in run.err and "P10-36" in run.err
+    assert not (tmp_path / "out").exists()
+
+
+def test_t148_the_th_refusal_stands_in_front_of_it(scene, tmp_path):
+    """The verdict of TH7–TH10 comes first too: a real 360 SfM that fails both gets the message it
+    got before P10-36, with every value."""
+    turns = {n: ps.rot_axis((0.0, 0.0, 1.0), 2.0) for n in view_crops(scene, "p0y01")}
+    sfm = rewritten(pose_sfm(scene, tmp_path, turns=turns), None)
+    run = triangulate_cli(scene.det, sfm, tmp_path / "out", code=2)
+    assert LINE.fullmatch(run.lines[0])["verdict"] == "refused"
+    assert "360 preconditions refused (rig_inconsistent)" in run.err
+    assert "rig_relation" not in run.err
+
+
+def test_t148_what_is_not_refused(scene, tmp_path):
+    """A real 360 SfM with the verdict ``unchanged``; a substituted one, whose verdict is
+    ``not_judged``; and a real SfM of photos, which have no rig, so its relation is null."""
+    sfm = rewritten(sfm_dir(scene, tmp_path, StandInSfm()), "unchanged")
+    triangulate_cli(scene.det, sfm, tmp_path / "out_real")
+    sfm = sfm_dir(scene, tmp_path, StandInSfm())
+    stand_in = json.loads((sfm / "sfm.json").read_text(encoding="utf-8"))
+    assert stand_in["real_sfm_execution"] is False
+    assert stand_in["rig_relation"]["verdict"] == "not_judged"
+    triangulate_cli(scene.det, sfm, tmp_path / "out_stand_in")
+
+    photos = {f"img_{k}.png": ps.noise_image(k, 64, 48) for k in range(3)}
+    fs = ps.tag_frameset(tmp_path, photos)
+    det = detect_tags(fs, tmp_path / "det", family="tag36h11", backend=ps.StubBackend("none"))
+    _, sfm = run_sfm(fs, tmp_path / "sfm_photos", executor=StandInSfm())
+    triangulate_cli(det.published.directory, rewritten(sfm, None), tmp_path / "out_photos")
+    for out in ("out_real", "out_stand_in", "out_photos"):
+        assert len(list((tmp_path / out).glob("tags_*/tags.json"))) == 1

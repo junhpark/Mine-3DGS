@@ -193,6 +193,22 @@ minegs ingest tags triangulate "$W/tags/det_<id>" --sfm "$W/iphone_sfm" --out-ro
 
 ffmpeg 가 PATH 에 없으면 exit 4 다. 판은 요구하지 않는다.
 
+**AC-16.** 원본 영상 파일에 아래 명령을 돌려, 나온 줄만 §3.7 의 iPhone 행 비고에 적는다. 줄이 없으면 "없음" 이라고
+적는다. 파일은 commit 하지 않는다.
+
+```bash
+ffprobe -v error -show_entries format_tags "$W/in/iphone.mov" | grep focal_length.35mm
+```
+
+* minegs 가 읽은 값은 `$W/iphone_fs/frameset.json` 의 `camera_metadata` 이고, 읽지 못했으면 null 이다. V1 후속 2 뒤에
+  만든 frame set 에만 값이 있다. 그 앞에 만든 frame set 의 null 과 `no_35mm_value` 는 "읽지 않음" 이라는 뜻이므로, 값을
+  보려면 `ingest video frameset` 을 새 출력 폴더로 다시 돌린다.
+* 두 결과는 다를 수 있다. minegs 는 파일의 `moov/meta` 에 있는 key 만 읽는다. ffprobe 6.1.1 은 영상 트랙 안의 key 와,
+  형식이 QuickTime 67 (32 비트 정수) 인 값을 보이지 않는다. 거꾸로 ffmpeg 로 자르거나 복사한 파일은 key 가 다른 상자로
+  옮겨져, ffprobe 에는 줄이 있어도 minegs 의 값은 null 일 수 있다. 다르면 다르다고 적는다.
+* SfM 뒤에는 `$W/iphone_sfm/sfm.json` 의 `focal_diagnostics` 에 추정한 초점거리와 환산값의 비 (`ratio`) 가 있다. 이
+  비에는 합격 기준이 없고, 멀어도 명령은 거부하지 않는다.
+
 ### 3.5 Matterport (E57): 검출만
 
 M1a 의 detect 는 0C dataset (`camera.mode: e57_pinhole`) 을 source 로 받는다. E57 쪽 삼각측량
@@ -254,14 +270,55 @@ PO 가 사실만 적는다. 숫자는 명령이 찍은 값 그대로이고, 거�
 입력에서 거부된다). minegs 밖의 값 (1차 0.4°, 2차 0.79°) 은 다른 설정의 값으로 옆에 적는다. 거부는 발견이고 TH10 을
 바꾸지 않는다.
 
-| 촬영 | frame set (파노라마 수, crop 수) | 360 한 줄 (TH7 / TH8 / TH9 / TH10 p50·p95·max) 또는 exit 2 메시지 | minegs 밖 값 (다른 설정) | 날짜 |
-|---|---|---|---|---|
-| 1차 360 스틸 | | | 0.4° | |
-| 2차 360 스틸 | | | 0.79° | |
+돌리는 때. 이 측정은 V1 후속 2 (`claude/phase10-v1fu-rig`) 가 들어 있지 않은 main 의 commit 에서 돌린다 (`13d5a63` 부터
+V1 후속 2 의 merge 바로 앞까지). V1 후속 2 뒤에는 `ingest video sfm` 이 crop 사이의 관계를 설정값으로 고정하므로 TH10 이
+언제나 0 근처이고, 재는 뜻이 없다 (계약 §13.9 의 P10-36 ⑫). V1 후속 2 의 merge 는 이 기록을 기다리지 않는다 (PO 답
+2026-12-27, Q53 (b)). merge 뒤에 돌릴 때는 그 바로 앞의 commit 을 checkout 한다 (`git switch --detach <V1 후속 2 의
+merge commit>^`). 어느 쪽이든 네 명령 (frameset, sfm, detect, triangulate) 을 모두 같은 commit 에서 새 폴더로 돌린다. V1
+후속 2 뒤에 만든 frame set 은 앞의 commit 이 읽지 못한다 (exit 2). `git rev-parse HEAD` 와 `colmap -h | head -1` 의
+결과를 함께 적는다.
+
+| 촬영 | commit / COLMAP | frame set (파노라마 수, crop 수) | 360 한 줄 (TH7 / TH8 / TH9 / TH10 p50·p95·max) 또는 exit 2 메시지 | minegs 밖 값 (다른 설정) | 날짜 |
+|---|---|---|---|---|---|
+| 1차 360 스틸 | | | | 0.4° | |
+| 2차 360 스틸 | | | | 0.79° | |
+
+### 4.1 실제 360 SfM 의 관계 기록 (AC-17)
+
+V1 후속 2 뒤에 실제 360 자료로 `ingest video sfm --fix-intrinsics` 를 돌릴 때마다 (§3.2, §3.3) `sfm.json` 의
+`rig_relation` 을 아래 표에 사실로만 적는다. `unchanged` 는 COLMAP 이 한 파노라마의 crop 사이의 관계를 바꾸지 않았다는
+뜻뿐이고, 스티칭이나 자세가 맞다는 뜻이 아니다. `free_ba` 는 관계를 풀고 한 번 더 돌린 계산에서 관계가 움직인 크기다.
+여기에는 합격 기준이 없고, 이 값을 보고 기준을 만들지 않는다. 값이 크면 파노라마의 스티칭이나 렌즈 보정을 의심할
+단서로만 읽는다.
+
+```bash
+python - "$W/theta_still_sfm/sfm.json" <<'PY'
+import json, sys
+r = json.load(open(sys.argv[1], encoding="utf-8"))["rig_relation"]
+print(r["verdict"], r["max_rotation_deg"], r["max_translation_over_step"], r["free_ba"])
+PY
+```
+
+* `ingest video sfm` 이 COLMAP 을 부른 뒤 exit 2 이고 메시지에 `P10-36` 이 있으면 관계나 K 에 대한 발견이다. 메시지를
+  그대로 적는다. 관계가 달라졌거나, 등록된 파노라마가 둘보다 적거나 간격이 0 이어서 판정할 수 없거나, COLMAP 이 재구성을
+  둘 이상 냈거나, crop 레코드에 없는 이미지가 등록됐거나, 결과의 K 가 crop 의 K 와 다른 경우다. 이때 새 `sfm.json` 은
+  없다. 거부는 발견이고 허용치를 바꾸지 않는다.
+* 메시지에 `P10-36` 이 없는 exit 2 는 보통의 SfM 실패다. COLMAP 명령의 실패, 4.0 보다 낮은 COLMAP, 비어 있지 않은 출력
+  폴더가 그렇다. 이 표에 적지 않고, 메시지의 까닭을 고친 뒤 새 출력 폴더로 다시 돌린다. 출력 폴더가 비어 있지 않아서
+  거부된 경우에는 그 안에 앞 실행의 `sfm.json` 이 남아 있을 수 있으므로 그 값을 적지 않는다.
+* V1 후속 2 앞에 만든 360 SfM 은 `ingest tags triangulate` 가 exit 2 로 거부한다. TH7–TH10 의 한 줄은 그래도 먼저
+  나온다. `ingest video sfm` 을 새 출력 폴더로 다시 돌린다. frame set 은 그대로 써도 된다.
+* `--fix-intrinsics` 를 빼면 COLMAP 을 부르기 전에 exit 2 다 (계약 §12.6 의 "V1 후속 2" PQ4). 이 거부의 메시지에도
+  `P10-36` 이 있지만 관계에 대한 발견이 아니므로 표에 적지 않는다. 옵션을 넣고 다시 돌린다.
+* 360 SfM 의 출력 폴더에는 모델이 셋 들어간다 (`mapper/`, `sparse/`, `free_rig/`). 디스크 자리를 그만큼 더 둔다.
+
+| 자료 | commit / COLMAP | verdict 또는 exit 2 메시지 | `max_rotation_deg` | `max_translation_over_step` | `free_ba` 회전 (°) | `free_ba` 위치 (간격의 배) | 날짜 |
+|---|---|---|---|---|---|---|---|
+| | | | | | | | |
 
 ## 5. 학습 profile (AC-13)
 
-모든 센서와 조합을 같은 profile 로 학습하고 `--profile` 을 명시한다 (기본값 `heavy-base`, PO 확인 답 2026-12-22 의 Q34).
+모든 센서를 같은 profile 로 학습하고 `--profile` 을 명시한다 (기본값 `heavy-base`, PO 확인 답 2026-12-22 의 Q34).
 CLI 기본은 light (7,000 steps) 라 M3-b·M4 가 거부한다.
 
 ```bash
@@ -277,6 +334,6 @@ run 마다 step 14999·29999 의 checkpoint (`ckpt/`) 와 PLY (`point_cloud_1499
 * M1b: AC-9 (실제 Matterport E57 에 `ingest e57 inventory`·`ingest e57 pano-map` 을 돌려 sweep 마다 pinhole face 6 장과
   자세가 있는지 확인), AC-11 (`site reference-cloud` 의 메모리), E57 쪽 삼각측량과 정합 항목.
 * M3-a: AC-14 (깊이 감사의 GPU 실행).
-* V1 후속 2 와 M6: AC-16 (iPhone 원본의 35 mm 환산 tag 줄).
+* V1 후속 2 와 M6: AC-16 (§3.4, iPhone 원본의 35 mm 환산 tag 줄), AC-17 (§4.1, 실제 360 SfM 의 관계 기록).
 * M4: 검사 사진 (AC-6) 과 실제 gsplat RGB 렌더 (PO 데스크톱 또는 RunPod 에서 사람이 돌림).
 * M6: 현장 체크리스트 마감 (AC-12–AC-16, Q2 의 지침) 과 성숙도 표.

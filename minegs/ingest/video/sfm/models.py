@@ -28,7 +28,7 @@ from typing import Any, ClassVar, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from minegs.core.config import VersionedModel
+from minegs.core.config import MigrationRegistry, VersionedModel
 from minegs.core.errors import ContractError
 from minegs.core.frames import Frame
 from minegs.core.provenance import ProvenanceRecord, sha256_tree
@@ -63,10 +63,88 @@ class CameraSummary(_Strict):
     params: list[float]
 
 
+class RigTolerance(_Strict):
+    rotation_deg: float
+    translation_step: float
+
+
+class RigWorst(_Strict):
+    """The crops the two maxima belong to."""
+
+    rotation: str | None
+    translation: str | None
+
+
+class FreeRigBA(_Strict):
+    """How far the relation went in one more bundle adjustment that was allowed to move it, with K
+    held. Recorded only: there is no limit for it."""
+
+    max_rotation_deg: float | None
+    max_translation_over_step: float | None
+
+
+class RigRelation(_Strict):
+    """The relation between the crops of a panorama, in the model against the crop records.
+
+    ``unchanged`` means only that COLMAP did not move the relation. It does not say that the
+    stitching, the sign of the yaw or the poses are right. A real run whose relation is off, or
+    cannot be judged, writes no record at all; ``not_judged`` is a substituted run's. The distances
+    are in parts of the median step between consecutive registered panoramas.
+    """
+
+    method: Literal["global_rerig_ba", "incremental_fixed", "substituted"]
+    #: Registered panoramas, and registered crops compared with their panorama's reference crop.
+    n_parents: int = Field(ge=0)
+    n_pairs: int = Field(ge=0)
+    max_rotation_deg: float | None
+    max_translation_over_step: float | None
+    worst: RigWorst
+    tolerance: RigTolerance
+    free_ba: FreeRigBA | None
+    verdict: Literal["unchanged", "not_judged"]
+    #: Every null above, by its path in this block, and why it is null.
+    null_reasons: dict[str, str]
+
+
+class FocalDiagnostic(_Strict):
+    """One camera's estimated focal length beside its source's 35 mm equivalent one
+    (docs/PHASE10_CONTRACT.md §13.6, P10-38). No limit and no verdict."""
+
+    camera_id: int
+    #: Which part of a ``combined`` frame set the camera belongs to; null in any other.
+    part: str | None
+    model: str
+    width: int = Field(gt=0)
+    height: int = Field(gt=0)
+    focal_px: float
+    focal_35mm: float | None
+    focal_35mm_source: Literal["quicktime_mdta", "exif"] | None
+    expected_focal_px: float | None
+    #: ``focal_px / expected_focal_px``.
+    ratio: float | None
+    status: Literal["compared", "no_35mm_value", "synthetic_crop_K", "mixed_35mm"]
+
+
+#: SfmRecord's migrations. 1.1 (Phase 10 P10-36, P10-38) adds ``rig_relation`` and
+#: ``focal_diagnostics``; null says that a 1.0 record holds neither.
+SFM_MIGRATIONS = MigrationRegistry("sfm")
+
+
+@SFM_MIGRATIONS.register("1.0", "1.1")
+def _sfm_1_0_to_1_1(data: dict[str, Any]) -> dict[str, Any]:
+    """No-op: the 1.1 defaults (null) say what a 1.0 record knows about the two new fields."""
+    return data
+
+
 class SfmRecord(VersionedModel):
     """``<sfm_dir>/sfm.json`` — what this reconstruction is, and of what."""
 
-    SCHEMA_VERSION: ClassVar[str] = "1.0"
+    SCHEMA_VERSION: ClassVar[str] = "1.1"
+    MIGRATIONS: ClassVar[MigrationRegistry | None] = SFM_MIGRATIONS
+
+    #: Raised with ``SCHEMA_VERSION``: a record built in code says what it is, and loading it
+    #: does not migrate it.
+    schema_version: str = Field(default="1.1")
 
     sfm_id: str = Field(min_length=1)
     frameset_id: str = Field(min_length=1)
@@ -92,6 +170,10 @@ class SfmRecord(VersionedModel):
     metric_state: MetricState = "arbitrary_scale"
     #: False when the reconstruction came from a substituted backend (the structural gate).
     real_sfm_execution: bool
+    #: Null without a rig, and in a record from before 1.1.
+    rig_relation: RigRelation | None = None
+    #: One entry per camera; null in a record from before 1.1.
+    focal_diagnostics: list[FocalDiagnostic] | None = None
     provenance: ProvenanceRecord
 
     @field_validator("model_dir")
@@ -168,6 +250,11 @@ __all__ = [
     "SPARSE_FILES",
     "CameraSummary",
     "ComponentSummary",
+    "FocalDiagnostic",
+    "FreeRigBA",
+    "RigRelation",
+    "RigTolerance",
+    "RigWorst",
     "SfmRecord",
     "check_sfm",
     "find_sfm",

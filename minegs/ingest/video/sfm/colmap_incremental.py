@@ -2,7 +2,13 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from minegs.ingest.video.sfm.base import MATCHERS, SfMBackend, SfMOptions
+from minegs.ingest.video.sfm.base import (
+    MATCHERS,
+    SfMBackend,
+    SfMOptions,
+    free_rig_commands,
+    model_to_text,
+)
 
 
 def _common(images_dir: Path, work_dir: Path, opts: SfMOptions) -> list[list[str]]:
@@ -75,19 +81,14 @@ class COLMAPIncremental(SfMBackend):
                 "--Mapper.ba_refine_extra_params",
                 "0",
             ]
+        if opts.rig_config:
+            # COLMAP's default is 1: the crops of a panorama would move against each other
+            # (docs/PHASE10_CONTRACT.md P10-36).
+            mapper += ["--Mapper.ba_refine_sensor_from_rig", "0"]
         for k, v in opts.extra.items():
             mapper += [f"--{k}", v]
         cmds.append(mapper)
-        cmds.append(
-            [
-                "colmap",
-                "model_converter",
-                "--input_path",
-                str(sparse / "0"),
-                "--output_path",
-                str(sparse / "0"),
-                "--output_type",
-                "TXT",
-            ]
-        )
+        cmds.append(model_to_text(sparse / "0"))
+        if opts.rig_config:
+            cmds += free_rig_commands(work_dir)
         return cmds

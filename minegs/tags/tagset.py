@@ -29,6 +29,8 @@ are known, before any input is parsed or anything is computed):
    (:mod:`minegs.tags.rig360`), before any detection is processed. The one line with every
    measured value is printed first, pass or not (Q51 (a)); a failure is one exit-2 message with
    every value and limit (Q49 (a)).
+   Then a real SfM without ``rig_relation.verdict "unchanged"`` is refused (P10-36): it was made
+   before minegs checked that COLMAP kept the crops of a panorama as the crop records say.
 7. Each registered image's size equals its camera's (P10-T23).
 8. Detections → corners → gates (:mod:`minegs.tags.triangulate`) → ``targets_SFM_INTERNAL.csv``
    and ``corners_SFM_INTERNAL.csv`` when at least one tag is accepted, then ``tags.json``,
@@ -339,6 +341,16 @@ def _triangulate(
             emit(line)
         if not pre.passed:
             raise ContractError(pre.refusal_message())
+        rig = sfm_rec.rig_relation
+        if sfm_rec.real_sfm_execution and (rig is None or rig.verdict != "unchanged"):
+            found = "null" if rig is None else f"verdict {rig.verdict!r}"
+            raise ContractError(
+                f"SfM {sfm_rec.sfm_id} is a real 360 reconstruction whose record has rig_relation "
+                f"{found}, not verdict 'unchanged': nothing in it shows that COLMAP kept the "
+                "relation between the crops of a panorama. Run `minegs ingest video sfm` with --fix-intrinsics on the "
+                "frame set again and give that output; nothing was written "
+                "(docs/PHASE10_CONTRACT.md P10-36)"
+            )
 
     # ---- image size = camera size (P10-T23)
     mismatched = []

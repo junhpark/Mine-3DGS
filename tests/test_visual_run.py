@@ -37,7 +37,7 @@ from minegs.core.errors import ContractError, MissingDependencyError, NoGpuError
 from minegs.core.provenance import sha256_file
 from minegs.ingest.common.equirect import RingCropSpec
 from minegs.ingest.video.build import build_frameset, copy_extractor
-from minegs.ingest.video.models import load_frameset
+from minegs.ingest.video.models import FrameSetRecord, load_frameset
 from minegs.ingest.video.sfm.base import SfMOptions
 from minegs.ingest.video.sfm.models import load_sfm
 from minegs.ingest.video.sfm.run import run_sfm
@@ -1900,7 +1900,7 @@ def test_vt67_a_frame_set_written_before_p10_33_differs_and_others_stay_done(tmp
     assert on_disk["schema_version"] == "1.0" and "method" not in on_disk["selection"]
     rec, root = load_frameset(case.wd / "frameset")
     assert (rec.schema_version, rec.selection.method, rec.extraction.fps) == (
-        "1.1",
+        FrameSetRecord.SCHEMA_VERSION,
         "threshold",
         2.0,
     )
@@ -1955,9 +1955,70 @@ def test_vt67_a_1_0_frame_set_of_every_other_input_stays_done(tmp_path, kind, so
     assert run().stages == {"frameset": "written"}
     _as_1_0(case.wd / "frameset")
     rec, _ = load_frameset(case.wd / "frameset")
-    assert (rec.schema_version, rec.selection.method) == ("1.1", "threshold")
+    assert (rec.schema_version, rec.selection.method) == (
+        FrameSetRecord.SCHEMA_VERSION,
+        "threshold",
+    )
     before = _listing(case.wd)
     assert run().stages == {"frameset": "skipped"}
     assert _listing(case.wd) == before
     if case.extractor is not None:
         assert len(case.extractor.calls) == 1
+
+
+# ---------------------------------------------------------------- Phase 10 P10-36: V-T76
+#
+# Phase 3 holds and checks the relation between the crops of a panorama, and writes
+# ``options.rig_relation "fixed"`` for a 360 set only (docs/PHASE10_CONTRACT.md P10-36 ⑭). A
+# resume compares that key for video360 only.
+
+from minegs.ingest.video.sfm.models import SFM_FILE  # noqa: E402
+
+NO_RELATION = "options.rig_relation: recorded '(missing)', requested 'fixed'"
+
+
+def _sfm_before_p10_36(sfm: Path) -> None:
+    """Rewrite ``sfm.json`` as Phase 3 wrote it before P10-36: SfmRecord 1.0, with no relation,
+    no focal length diagnostic and no ``rig_relation`` option."""
+    path = sfm / SFM_FILE
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data["schema_version"] = "1.0"
+    del data["rig_relation"], data["focal_diagnostics"]
+    data["options"].pop("rig_relation", None)
+    path.write_text(json.dumps(data, indent=2), encoding="utf-8")
+
+
+def test_vt76_a_360_sfm_from_before_p10_36_differs(tmp_path):
+    """⑭: a complete 360 SfM stage is skipped; the same stage without ``options.rig_relation``
+    differs, by that key alone, in the library and in the command (exit 2), and every byte stays."""
+    case = Case(tmp_path, "video360", n=2)
+    assert case.run(stop_after="sfm").stages == {"frameset": "written", "sfm": "written"}
+    assert load_sfm(case.wd / "sfm")[0].options["rig_relation"] == "fixed"
+    assert case.run(stop_after="sfm").stages == {"frameset": "skipped", "sfm": "skipped"}
+
+    _sfm_before_p10_36(case.wd / "sfm")
+    rec, _ = load_sfm(case.wd / "sfm")
+    want = f"SfM {rec.sfm_id} differs from this request ({NO_RELATION})"
+    before = _listing(case.wd)
+    with pytest.raises(ContractError) as e:
+        case.run(stop_after="sfm")
+    assert want in _folded(e.value) and DAMAGED not in _folded(e.value)
+    argv = ["--kind", "video360", "--camera", "theta", "--stop-after", "sfm"]
+    res = _cli(case.source, case.wd, *argv)
+    assert res.exit_code == 2 and "Traceback" not in res.output, res.output
+    assert want in _plain(res.output)
+    assert _listing(case.wd) == before and len(case.sfm.calls) == 1
+
+
+@pytest.mark.parametrize("kind", ["video", "image_set"])
+def test_vt76_the_sfm_of_the_other_kinds_stays_done(tmp_path, kind):
+    """⑭: Phase 3 writes no ``rig_relation`` option for video and image_set, so neither a new
+    SfM stage nor one from before P10-36 differs."""
+    case = Case(tmp_path, kind)
+    case.run(stop_after="sfm")
+    assert "rig_relation" not in load_sfm(case.wd / "sfm")[0].options
+    assert case.run(stop_after="sfm").stages == {"frameset": "skipped", "sfm": "skipped"}
+    _sfm_before_p10_36(case.wd / "sfm")
+    before = _listing(case.wd)
+    assert case.run(stop_after="sfm").stages == {"frameset": "skipped", "sfm": "skipped"}
+    assert _listing(case.wd) == before and len(case.sfm.calls) == 1

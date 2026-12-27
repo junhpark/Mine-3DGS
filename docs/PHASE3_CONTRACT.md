@@ -1363,3 +1363,213 @@ Phase 10 §14.1 의 행 번호다. 아래 `:N` 은 base `13d5a63` 에서 이 파
   잡는 변이는 Phase 10 §13.9 에 있다. 이름 있는 기존 테스트 변경은 FrameSetRecord 의 판을 글자로 적은
   `tests/test_phase3_interval_select.py` 의 단언뿐이고, Phase 10 §13.9 의 **이름 있는 테스트 변경** 목록에 있다. 각 단계
   PR 이 구현 사실을 이 §17 에 적는다.
+
+### 17.14 P10-36 과 초점 진단의 구현 기록 (V1 후속 2)
+
+§17.13 의 끝 (`:1364-1365`) 이 각 단계 PR 에 맡긴 구현 사실 가운데 V1 후속 2 (`claude/phase10-v1fu-rig`) 의 몫이다.
+규칙은 Phase 10 §13.9 의 P10-36 ①–⑭ 와 P10-38 ② 이고, 계약이 정하지 않아 고른 읽기는 Phase 10 §12.2 의 "V1 후속 2" 에
+있다. 아래 `:N` 은 base `e3acd74` 에서 이 파일의 줄이고, 이 PR 이 더한 코드는 함수 이름으로 적는다. 이 소절은 파일 끝에
+붙어 밀리는 줄이 없다.
+
+* 만든 것.
+  * `minegs/ingest/video/sfm/base.py`: 폴더 이름 `MAPPER_DIR` (`mapper`) 과 `FREE_RIG_DIR` (`free_rig`), 두 backend 가
+    함께 쓰는 명령 조각 `model_to_text`·`rig_bundle_adjuster`·`free_rig_commands`, 그리고 `SfMBackend.output_dirs`.
+    `run` 은 첫 명령 앞에서 그 폴더들을 만든다. COLMAP 4.0.4 는 `--output_path` 의 폴더가 없으면 `rig_configurator` 가
+    abort 하고 `bundle_adjuster` 가 exit 1 로 끝나기 때문이다 **[ran]**.
+  * `minegs/ingest/video/sfm/colmap_global.py` 와 `minegs/ingest/video/sfm/colmap_incremental.py`: 아래의 명령 목록. rig
+    설정이 없는 실행의 목록은 바이트 그대로다.
+  * `minegs/ingest/video/rig.py`: 검사의 순수 함수 `measure_rig_relation` 과 그 결과 `RigMeasurement`, crop 레코드에서
+    설정값을 얻는 `crop_cam_from_rig`, 허용치 `RIG_ROTATION_TOL_DEG` 와 `RIG_TRANSLATION_TOL_STEP` (둘 다 1e-6). 순수
+    함수는 파일을 읽지 않고, 거부하지 않으며, crop 과 COLMAP 을 모른다. 설정한 상대 위치가 0 이 아닌 rig 도 받으므로
+    P10-37 이 그대로 쓸 수 있다. `rig_config_from_crops` 의 출력은 그대로다. K 를 견주는 순수 함수 `crop_k_deviation` 과
+    그 한계 `CROP_K_TOL` (1e-6) 도 여기에 있다.
+  * `minegs/ingest/common/colmap_io.py`: `read_images_by_name`.
+  * `minegs/ingest/common/focal35.py` (새 파일): 35 mm 환산 초점거리를 읽는 `quicktime_focal_35mm` 과 `exif_focal_35mm`.
+    상자를 걷는 함수는 `minegs/ingest/common/projection_evidence.py` 의 것이고 그 파일은 고치지 않았다.
+  * `minegs/ingest/video/models.py` 와 `minegs/ingest/video/build.py`: FrameSetRecord 1.2 와 `CameraMetadata`, 값을 읽어
+    적는 `_camera_metadata`.
+  * `minegs/ingest/video/sfm/models.py`: SfmRecord 1.1 과
+    `RigRelation`·`RigWorst`·`RigTolerance`·`FreeRigBA`·`FocalDiagnostic`.
+  * `minegs/ingest/video/sfm/run.py`: 재구성의 수를 보는 `_require_one_model`, 관계를 재고 거부하고 기록하는
+    `_measure_rig`·`_require_unchanged`·`_rig_relation`, K 를 고정하지 않은 실행을 막는 `require_fixed_crop_k`, 결과의 K
+    를 보는 `_require_crop_k`, 초점 진단 `_focal_diagnostics`.
+  * `minegs/cli/ingest.py` 의 `ingest video sfm`: `--dry-run`, 그리고 `--component` 와 `--fix-intrinsics` 의 도움말. 새
+    옵션은 없고, 검사를 끄는 옵션도 없다 (P10-36 ①).
+* 명령 (P10-36 ②·③·⑤·⑩). rig 설정이 있는 실행, 곧 crop 이 있는 frame set 의 실행은 아래 순서로 COLMAP 을 부른다. 괄호는
+  입력과 출력의 폴더다.
+
+  ```text
+  global        1 feature_extractor      2 rig_configurator (database)      3 matcher
+                4 global_mapper (mapper/)                 5 rig_configurator (mapper/0 → sparse/0)
+                6 bundle_adjuster (sparse/0, 관계 고정)   7 model_converter (sparse/0)
+                8 bundle_adjuster (sparse/0 → free_rig/0, 관계 풂)     9 model_converter (free_rig/0)
+  incremental   1 feature_extractor      2 rig_configurator (database)      3 matcher
+                4 mapper (sparse/, --Mapper.ba_refine_sensor_from_rig 0)    5 model_converter (sparse/0)
+                6 bundle_adjuster (sparse/0 → free_rig/0, 관계 풂)     7 model_converter (free_rig/0)
+  ```
+
+  관계를 고정한 BA (global 의 6 번) 에는 `fix_intrinsics` 일 때만 K 를 고정하는 옵션 셋을 넘기고, 관계를 푼 진단 BA 에는
+  언제나 넘긴다. K 를 고정하지 않은 목록은 명령을 만드는 함수에만 남는다. 실제 실행과 `--dry-run` 은 그 앞에서 거부된다
+  (다음 항목). `extra` 는 지금처럼 mapper 에만 간다. `--GlobalMapper.ba_refine_sensor_from_rig` 는 넘기지 않는다.
+* K 를 고정하지 않은 360 실행 (PO 답 2026-12-27; Phase 10 §12.6 의 V1 후속 2 PQ4). crop 의 K 는 minegs 가 정한 값이라
+  정확하다. crop 이 있는 frame set 의 실제 실행에서 `fix_intrinsics` 가 꺼져 있으면 `run_sfm` 이 거부한다. 자리는 COLMAP
+  을 부르기 전이고, `overwrite` 가 앞의 결과를 지우기 전이다. P10-14 앞의 crop 이름은 옵션과 관계없이 frame set 을 다시
+  만들어야 하므로 그 거부가 먼저다. `--dry-run` 도 같은 함수로 거부하고 명령을 찍지 않는다. 메시지는 `--fix-intrinsics`
+  와 e2e 설정의 `sfm_options.fix_intrinsics: true` 를 둘 다 적는다. 값을 대신 켜지 않는다: 넘겨받은 옵션 객체는 그대로고
+  기본값도 False 그대로다. 대체 실행과 crop 이 없는 frame set 은 전과 같다.
+* 결과의 K (같은 PO 답). 실제 실행은 관계의 검사 바로 뒤에, 고른 모델의 K 를 CropRecord 의 K 와 견준다. 식과 한계는 TH7
+  과 같다: 등록된 crop 마다 fx, fy, cx, cy 의 `|K_model / K_crop − 1|` 이 1e-6 이하여야 한다. 넘으면 exit 2 이고
+  메시지는 최댓값, crop 이름, 값의 이름, 한계, COLMAP 의 판을 적는다. 견줄 K 를 읽을 수 없는 camera (PINHOLE 과
+  SIMPLE_PINHOLE 이 아닌 모델, 유한하지 않은 값, `cameras.txt` 에 없는 id) 도 거부한다. 대체 실행의 K 는 판정하지
+  않는다.
+* 검사의 자리와 근거 (P10-36 ④·⑥–⑩). `_reconstruct` 는 backend 가 끝나면 먼저 재구성의 수를 보고, 재구성을 고른 뒤
+  레코드를 만들기 전에 관계를 본다. 근거는 고른 모델의 `images.txt` 와 frame set 의 CropRecord 뿐이다. `rigs.txt`,
+  `frames.txt`, `rig_config.json` 은 근거로 읽지 않는다. `free_rig/0` 은 관계가 통과한 뒤에만 읽는다. 그래서 움직인
+  관계의 거부가 진단 모델의 결함에 가리지 않는다.
+  * 재는 법. 파노라마마다 CropRecord 순서의 첫 등록 crop 이 기준이고, 나머지 등록 crop 을 기준과 비교한다. 회전 차이는
+    sine 과 cosine 으로 atan2 를 써서 낸다. acos 만으로는 1e-6° 를 가르지 못한다. 중심 차이는 crop 의 중심과, 기준 crop
+    의 자세에서 설정값이 정하는 자리 사이의 거리다. 그 거리를 연속한 등록 파노라마의 rig 원점 사이 간격의 중앙값으로
+    나눈다. 파노라마의 순서는 CropRecord 에 처음 나온 순서이고 TH9 와 같다.
+* §13 (`:634-666`) 에 더해진 거부 (읽기로; 줄은 그대로). 모두 ContractError (exit 2) 이고 `sfm.json` 을 쓰지 않는다.
+  K 를 고정하지 않은 실행과 `rig_config` 의 거부는 COLMAP 앞이고, 나머지는 COLMAP 이 끝난 뒤이며 이 실행이 만든 출력
+  디렉터리를 지운다. 앞의 일곱은 crop 이 있는 frame set 에서만 나온다.
+  * 실제 실행과 `--dry-run`: `fix_intrinsics` 가 꺼져 있다 (위).
+  * 실제 실행: 결과의 K 가 CropRecord 의 K 와 1e-6 넘게 다르거나, 견줄 K 를 읽을 수 없다 (위).
+  * 실제 실행: mapper 의 폴더 (global 은 `mapper/`, incremental 은 `sparse/`) 에 `cameras.bin` 이나 `cameras.txt` 가 든
+    디렉터리가 둘 이상이거나, 하나인데 이름이 `0` 이 아니다. `--component` 를 주어도 같다. 메시지는 mapper, 폴더,
+    디렉터리 이름을 적는다.
+  * 실제 실행: 관계가 1e-6° 나 간격 중앙값의 1e-6 배를 넘는다. 메시지는 두 최댓값, 저마다의 crop 이름, 두 허용치, COLMAP
+    의 판을 적는다.
+  * 실제 실행: 관계를 판정할 수 없다. 사유는 `fewer_than_two_registered_parents`, `zero_median_step`,
+    `no_parent_with_two_crops` 이고, 메시지가 사유와 등록 파노라마 수와 비교한 crop 수를 적는다. 파노라마가 하나만
+    등록된 실제 실행 (예: `--max-frames 1`) 도 여기에 든다.
+  * 실제 실행: 등록된 이미지에 그 이름의 CropRecord 가 없다 (`sparse/0` 과 `free_rig/0`). 건너뛰면 그 이미지가 rig 의
+    어디에 놓였는지 모르는 채 `unchanged` 가 되기 때문이다.
+  * 실제 실행과 대체 실행: `images.txt` 를 읽을 수 없거나, 이미지 줄이 아닌 줄이 있거나, 같은 이름이 두 번 나온다.
+  * 모든 kind, 실제 실행과 대체 실행: `sparse/` 의 텍스트 모델을 읽을 수 없다. UTF-8 이 아닌 바이트, 잘린 줄, 숫자가
+    아니거나 범위를 벗어난 값, 폭이나 높이가 1 보다 작은 camera, 초점거리가 없는 camera 가 여기에 든다. 이 PR 앞에서는
+    초점거리가 없는 camera 는 그대로 기록되고, 나머지는 traceback (exit 1) 이었다 **[ran]**. `read_model` 은 고치지
+    않았다. `run_sfm` 이 그 예외를 거부로 바꾸고, 예외 없이 읽히는 두 가지 camera 는 고른 모델에서 직접 본다. 초점거리
+    뒤에서 잘린 camera 줄은 지금처럼 기록된다.
+  * crop 이 없는 frame set 에 `SfMOptions.rig_config` 가 들어 있다 (Python 호출과 e2e 의 `sfm_options` 에서만 생긴다).
+    rig 는 crop 레코드에서만 오고 관계의 검사도 그 레코드와 비교하므로, 이런 rig 로 만든 결과는 검사할 수 없다. 조용히
+    버리지 않고, COLMAP 을 부르기 전에 그리고 `overwrite` 가 앞의 결과를 지우기 전에 거부한다. 이 PR 앞에서는 검사 없이
+    그 rig 로 돌았다 **[ran]**.
+  * 그대로인 것: mapper 가 모델을 남기지 않은 경우의 거부. 실제 COLMAP 4.0.4 의 mapper 는 모델이 없으면 0 이 아닌 값으로
+    끝나므로 (소스 `src/colmap/exe/sfm.cc:278-281`, `:377-380`) **[read]** 지금의 "colmap global_mapper failed with exit
+    code N" (incremental 은 "colmap mapper …") 이 나온다. "SfM produced no reconstruction" 은 모델 없이 exit 0 으로
+    끝나는 도구에 남는다.
+* `read_images_by_name` 과 `read_model`. `read_model` 은 이미지 이름을 첫 공백에서 자른다. `R001 (0).png` 같은
+  파노라마의 crop 은 그 이름으로 레코드를 찾지 못해, COLMAP 이 바르게 끝낸 실행도 거부하게 된다 **[ran]** (계획 단계의
+  scratch). 그래서 이름을 통째로 읽는 함수를 따로 더해 관계의 검사와 초점 진단에만 쓴다. `read_model` 은 고치지 않았다.
+  고치면 지금 그런 이름에서 멈추는 `visual run` 이 학습까지 가게 되어 기존 거부가 약해진다 (Phase 10 §13.3 S2)
+  **[ran]**.
+* SfmRecord 1.1. `SCHEMA_VERSION` 과 `schema_version` 필드 기본값이 "1.1" 이고, MIGRATIONS 의 1.0→1.1 은 no-op 이다. 1.0
+  파일은 두 새 필드가 null 로 읽히고 고쳐 쓰이지 않는다. 더 새로운 판은 거부된다.
+  * `rig_relation`: `method` (`global_rerig_ba`, `incremental_fixed`, `substituted`), `n_parents` (등록 파노라마 수),
+    `n_pairs` (기준과 비교한 등록 crop 수), `max_rotation_deg`, `max_translation_over_step`, `worst` 의 `rotation` 과
+    `translation` (두 최댓값의 crop 이름), `tolerance` 의 `rotation_deg` 와 `translation_step`, `free_ba` 의
+    `max_rotation_deg` 와 `max_translation_over_step`, `verdict` (`unchanged`, `not_judged`), `null_reasons`. rig 가
+    없는 SfM 과 1.0 레코드에서는 null 이다.
+  * `null_reasons` 의 key 는 null 인 값의 자리 (`max_translation_over_step`, `worst.rotation`,
+    `free_ba.max_rotation_deg` 처럼) 이고 값은 사유다. 대체 실행의 `free_ba` 는 null 이고 사유는 `substituted_execution`
+    이다. 잴 수 있는 값은 null 로 두지 않는다. 예를 들어 등록 파노라마가 하나면 회전과 두 crop 이름은 그대로 적고,
+    간격으로 나눈 값만 null 이다.
+  * `options.rig_relation` 은 crop 이 있을 때만 `"fixed"` 이고, 대체 실행에도 적는다. 적지 않으면 대체 실행으로 만든 360
+    작업 폴더를 `visual run` 이 재개하지 못한다.
+  * `verdict: "unchanged"` 는 COLMAP 이 관계를 움직이지 않았다는 뜻뿐이다. 스티칭, yaw 의 부호, 자세가 맞다는 뜻이
+    아니다. `free_ba` 에는 한계도 판정도 없다.
+* FrameSetRecord 1.2. 판과 필드 기본값이 "1.2" 이고 1.1→1.2 도 no-op 이다. 더한 필드는 `camera_metadata` 하나다:
+  `focal_35mm` (0 보다 큰 유한한 수), `source` (`quicktime_mdta`), `key`. 영상 파일 (`video`, `video360`) 이면 frame set
+  을 만들 때 읽고, 폴더면 null 이다. 레코드가 원본의 이름만 갖고 경로를 갖지 않으므로 뒤의 단계는 영상을 다시 열 수
+  없다.
+  * 읽는 자리는 `moov/meta` 의 key `com.apple.quicktime.camera.focal_length.35mm_equivalent` 하나다. 값의 형식은 UTF-8
+    (1), 부호 있는 정수 (21, 65, 66, 67, 74), 부호 없는 정수 (22, 75–78), 실수 (23, 24) 를 받는다. 없거나, 깨졌거나,
+    읽을 수 없거나, 0 보다 큰 유한한 수가 아니면 null 이고 거부하지 않는다.
+* 초점 진단 `focal_diagnostics[]` (P10-38 ②; §17.9 의 RD17, `:1030-1031`). 고른 모델의 camera 마다 한 항목이고 모든 kind
+  와 대체 실행에 적는다. 필드는 Phase 10 §13.6 의 "초점 진단" 그대로다.
+  * `focal_px` 는 초점거리가 하나인 모델 (`SIMPLE_*`, `RADIAL*`) 이면 그 값, 둘이면 √|fx·fy| 다. COLMAP 4.0.4 의 BA 에는
+    초점거리의 아래쪽 한계가 없어서 (소스 `src/colmap/estimators/bundle_adjustment_ceres.cc`) **[read]** 하나가 음수로
+    끝날 수 있다. 그때 곱의 제곱근이 예외를 내면 끝난 재구성이 지워지므로 절댓값을 쓴다. 부호는 `cameras[].params` 에
+    그대로 있다. `ratio` 는 `focal_px / expected_focal_px` 이고 `status` 가 `compared` 일 때만 있다.
+  * `status`: crop 은 `synthetic_crop_K` 다. 영상 파일은 `camera_metadata` 의 값을 쓰고, 없으면 `no_35mm_value` 다.
+    폴더는 그 camera 에 등록된 사진의 EXIF 0xA405 를 읽어, 하나도 없으면 `no_35mm_value`, 모두 같으면 `compared`, 그
+    밖은 `mixed_35mm` 다. `part` 는 언제나 null 이다.
+  * 임계값, 거부, console 줄은 없고 exit code 도 바꾸지 않는다. EXIF 가 깨진 사진은 값이 없는 사진이다. (그런 사진에는
+    Pillow 자신의 경고가 stderr 에 나올 수 있다.) 같은 이름이 두 번 나오는 사진 모델도 여기서 거부하지 않는다: 그 모델의
+    진단은 `no_35mm_value` 이고, 모델을 쓰는 뒤의 단계가 지금처럼 거부한다.
+  * 값은 frame set 을 만들 때 읽으므로 이 PR 앞에 만든 영상의 frame set 에는 없다. 그런 frame set 의
+    `camera_metadata: null` 과 `no_35mm_value` 는 "key 가 없음" 이 아니라 "읽지 않음" 이다. 값이 필요하면 frame set 을
+    다시 만든다.
+* `--dry-run`. 360 frame set 에서도 실제로 돌릴 명령을 그대로 찍는다: rig 설정의 경로를 채우되 파일은 쓰지 않는다. 줄은
+  `typer.echo` 로 찍는다. 앞의 `console.print` 는 터미널 폭에서 줄을 꺾고, 경로의 `[x]` 와 `:x:` 를 서식으로 읽었다
+  **[ran]**. `--fix-intrinsics` 가 없으면 명령 대신 실행과 같은 거부를 낸다.
+* `run_sfm` 은 넘겨받은 `SfMOptions` 를 고치지 않고 사본으로 일한다. rig 설정은 그 frame set 의 crop 레코드에서만 온다.
+  그래서 360 frame set 에 쓴 옵션 객체를 다시 써도 앞 자료의 rig 가 따라오지 않는다. crop 이 없는 frame set 에 부르는
+  쪽이 넣은 rig 설정은 위의 거부대로 받지 않는다.
+* 이 PR 앞의 산출물. 옛 360 SfM 은 1.1 로 읽히고 `rig_relation` 이 null 이다. `eval register` 와 `dataset from-sfm` 은
+  그것을 지금처럼 받고 (`:1331-1332`), Phase 10 의 `ingest tags triangulate --sfm` 은 거부하며, `visual run` 의 재개는
+  "differs" 로 본다 (Phase 9 §12.11). 거꾸로, 이 PR 뒤에 만든 frame set (1.2) 과 SfM (1.1) 은 앞의 commit 이 읽지 못한다
+  ("newer than supported", exit 2).
+* 디스크. global mapper 로 만든 360 SfM 의 디렉터리는 모델 셋 (`mapper/0`, `sparse/0`, `free_rig/0`) 을 갖는다.
+  incremental 은 `sparse/0` 과 `free_rig/0` 이다. `mapper/` 와 `free_rig/` 를 읽는 뒤의 단계는 없다.
+* 테스트 (T56–T65, T79, T80). T56–T65 의 번호는 Phase 10 §13.9 의 표대로다. T79 와 T80 은 그 표 뒤의 PO 답에서 왔고,
+  T66–T78 이 P10-37 의 몫이라 그 다음 번호를 썼다. 이름 있는 기존 테스트 변경은 `tests/test_phase3_interval_select.py`
+  에서 FrameSetRecord 의 판을 적은 단언뿐이다: 지금의 판 "1.1" 을 "1.2" 로, 다른 넷은 `FrameSetRecord.SCHEMA_VERSION` 을
+  읽게, "더 새 판" 은 "1.3" 으로 바꿨다. 괄호 안은 항목 수다.
+
+| T | 테스트 | 보는 것 |
+|---|---|---|
+| T56 | `tests/test_phase3_rig_relation.py` 의 `test_t56_the_global_commands_with_and_without_a_rig`, `test_t56_every_output_directory_exists_when_its_command_runs` (4) | 글자 그대로 적은 global 의 아홉 명령과 rig 가 없을 때의 네 명령. 모든 `--output_path` 의 폴더가 그 명령이 시작할 때 있고, rig 가 없으면 `sparse/` 만 만든다 |
+| T57 | `test_t57_the_incremental_commands_with_and_without_a_rig` | incremental 의 일곱 명령과 rig 가 없을 때의 네 명령. 관계를 고정하는 옵션은 rig 가 있을 때 `mapper` 에만 있다 |
+| T58 | `test_t58_k_is_held_with_fix_intrinsics_and_always_in_the_diagnostic` (4) | K 를 고정하는 옵션 셋은 6 번에서 `fix_intrinsics` 일 때만, 진단 BA 에서는 언제나 있다 |
+| T59 | `test_t59_a_kept_ring_is_below_both_tolerances_and_a_small_move_above`, `test_t59_the_reference_is_the_first_registered_crop`, `test_t59_the_step_follows_the_panoramas_in_record_order`, `test_t59_a_rig_whose_members_are_apart` | 좌표가 1000 근처인 두 줄 pitch 의 ring 이 17 자리 텍스트를 지나도 두 허용치 아래다. crop 하나를 1e-5° 돌리거나 중심을 간격의 1e-5 배 옮기면 그 값이 그 crop 이름과 함께 나온다. 첫 crop 이 등록되지 않은 파노라마, 파노라마의 순서, 간격 1·2·10 의 평균이 아닌 중앙값, 상대 위치가 0 이 아닌 rig |
+| T60 | `test_t60_a_real_run_that_kept_the_relation_is_recorded` (2), `test_t60_a_diagnostic_without_a_value_says_why_and_refuses_nothing`, `test_t60_a_real_run_with_spaces_in_the_file_names_is_recorded`, `test_t60_a_relation_that_moved_is_refused_with_its_values` (2), `test_t60_a_moved_relation_is_refused_without_the_diagnostic_model`, `test_t60_a_relation_that_cannot_be_judged_is_refused` (2), `test_t60_a_mapper_that_left_more_than_reconstruction_0_is_refused` (6), `test_t60_a_text_model_counts_as_a_reconstruction_too`, `test_t60_an_image_without_a_crop_record_is_refused` (2), `test_t60_a_line_that_is_no_image_line_is_refused` (8), `test_t60_an_unreadable_model_is_refused` (7), `test_t60_an_image_name_that_appears_twice_is_refused` (2) | 실제 실행이라고 보고하는 backend 를 CLI 로 돌린다. 위 거부마다 exit 2, traceback 없음, 출력 디렉터리 없음, 메시지의 값. 통과하는 쌍둥이는 mapper 마다 exit 0, `unchanged`, 맞는 `method`, `free_rig/0` 에서 온 `free_ba` 다. `free_ba` 의 값 하나를 잴 수 없으면 사유와 null 이고 거부가 아니다. 이미지 줄이 아닌 줄과 UTF-8 이 아닌 파일은 `sparse/0` 과 `free_rig/0` 에서, 잘린 camera 줄 (둘), 폭이 0 인 camera, 범위를 벗어난 색은 `sparse/0` 에서 본다. 관계의 거부, 판정할 수 없음, 재구성의 수, 레코드 없는 이미지, 읽을 수 없는 모델의 메시지는 Phase 9 의 `visual_violations` 도 지난다 |
+| T61 | `test_t61_a_substituted_run_is_recorded_and_not_judged`, `test_t61_an_image_without_a_crop_record_is_left_out_of_a_substituted_run`, `test_t61_only_what_cannot_be_had_is_null`, `test_t61_image_names_with_spaces_are_read_whole` | 대체 실행은 0.1° 를 재서 적고 `not_judged` 다. 레코드 없는 이미지는 거부하지 않고 재지 않는다 (`n_pairs` 가 하나 준다). null 은 잴 수 없는 값에만 있고 모두 사유가 있다. 공백이 든 이름도 레코드를 찾는다 |
+| T62 | `test_t62_a_1_0_record_reads_as_1_1_without_a_relation`, `test_t62_other_kinds_have_no_relation_and_no_option_key` (2), `test_t62_a_real_run_of_the_other_kinds_is_judged_as_before` (2), `test_t62_a_model_of_the_other_kinds_that_cannot_be_read_is_refused`, `test_t62_a_rig_config_for_a_set_without_crops_is_refused` | 1.0 파일의 읽기, 더 새 판의 거부. video 와 image_set 은 `rig_relation` 이 null 이고 `options` 에 그 key 가 없으며, 360 실행에 쓴 옵션 객체를 다시 써도 같다. 그 둘의 실제 실행은 binary 뿐인 둘째 재구성이 있어도 지금처럼 지난다 (O-11). 읽을 수 없는 모델은 이 kind 에서도 exit 2 다. crop 이 없는데 준 `rig_config` 는 앞의 결과를 지우기 전에 거부된다 |
+| T63 | `test_t63_the_dry_run_prints_the_commands_of_the_run` (2) | `--dry-run` 의 줄이 실행의 목록과 같다 (폭 60, OUT 이름에 `[x]` 와 `:x:`). OUT 을 만들지 않는다 |
+| T64 | `tests/test_phase3_focal_diagnostic.py` 의 `test_t64_a_video_with_the_key_is_compared`, `test_t64_photos_are_compared_only_when_they_all_state_one_value` (10), `test_t64_each_camera_has_its_own_photos`, `test_t64_a_360_crop_has_the_k_minegs_gave_it`, `test_t64_the_focal_length_of_each_camera_model` (4), `test_t64_a_wild_ratio_changes_neither_the_exit_code_nor_the_output`, `test_t64_a_photo_with_a_damaged_exif_block_does_not_cost_the_reconstruction` (3), `test_t64_a_focal_length_below_zero_does_not_cost_the_reconstruction`, `test_t64_a_model_that_names_a_photo_twice_is_recorded_as_before`, `test_t64_exif_in_a_png_and_in_what_is_no_photo` | 네 status 와 식의 값. camera 마다 자기 사진만 보고 등록되지 않은 사진은 보지 않는다. 비율이 10 배나 0.1 배여도 exit 0 이고 출력이 바이트까지 같다. 깨진 EXIF, 음수인 fy, 같은 이름 두 번이 재구성을 버리게 하지 않는다 |
+| T65 | `test_t65_the_value_is_read_in_every_number_type` (30), `test_t65_what_is_missing_or_no_focal_length_is_null` (15), `test_t65_a_file_that_cannot_be_walked_is_null`, `test_t65_a_key_of_size_zero_does_not_hang_the_reader`, `test_t65_the_frame_set_of_a_video_records_the_value_and_its_key`, `test_t65_a_1_1_video_set_loads_and_has_no_value`, `test_t65_a_1_0_photo_set_loads` | `moov/meta` 의 값이 형식마다, QuickTime 과 ISO 의 `meta` 두 꼴에서 읽힌다. 다른 자리, 다른 key, 0, 음수, NaN, 무한대, 깨진 상자는 null 이다. 크기 0 인 key 는 자식 프로세스에서 바로 끝난다. frame set 의 레코드와 1.0·1.1 의 읽기 |
+| T79 | `tests/test_phase3_rig_relation.py` 의 `test_t79_a_real_360_run_without_fixed_k_is_refused` (2), `test_t79_the_refusal_comes_before_overwrite_removes_anything` (2), `test_t79_the_dry_run_is_refused_too` (2), `test_t79_crop_names_from_before_p10_14_keep_their_own_refusal`, `test_t79_a_substituted_run_is_left_as_it_was`, `test_t79_the_other_kinds_are_left_as_they_were` (2) | CLI 의 두 mapper 에서 exit 2, 메시지에 두 방법, COLMAP 을 부르지 않음, OUT 없음. 옵션을 주지 않은 Python 호출과 기본 옵션도 거부되고 `overwrite` 가 있어도 앞의 결과가 바이트 그대로다. `--dry-run` 은 명령을 찍지 않는다. 옛 crop 이름의 거부가 먼저다. 대체 실행은 K 가 1 % 달라도 기록된다. video 와 image_set 의 실제 실행과 `--dry-run` 은 옵션 없이 지난다 |
+| T80 | `test_t80_a_result_with_another_k_is_refused` (2), `test_t80_the_k_quarter_too_short_of_the_run_that_raised_it`, `test_t80_one_camera_of_the_ring_is_enough` (6), `test_t80_the_deviation_is_th7`, `test_t80_each_parameter_is_compared_with_its_own`, `test_t80_a_crop_whose_name_has_a_space_is_compared_too` | fy 가 2e-6 길면 값, crop, `fy`, 한계, COLMAP 의 판을 적고 거부하며 5e-7 이면 지난다. PQ4 를 부른 fy 0.755 배도 거부한다. 기울어진 줄의 view 하나의 camera 만 달라도 (cx, 음수, NaN, 잘린 줄, 다른 모델, 없는 id) 거부한다. 한계는 `max_k_deviation` 과 같은 수이고, 값은 같은 모델에서 triangulate 의 TH7 과 같다. 등록되지 않은 crop 은 보지 않는다. 네 값은 저마다 자기 값과 견주고, 레코드의 cx 가 0 이면 거부다. 공백이 든 이름의 crop 도 견준다 |
+
+* 변이. scratch 의 저장소 사본에 변이를 하나씩 넣어 새 테스트로 돌렸다 **[ran]** (2026-12-27, commit 하지 않음, 사본은
+  지움). T79 와 T80 의 39 개는 따로 돌려 모두 잡혔다. T56–T63 의 67 개와 T64·T65 의 48 개, T47 의 하나가 모두 잡혔다. 첫
+  실행에서는 key 크기의 위쪽 검사를 뺀 변이 하나가 살아남았다. 그 경우의 입력이 다른 까닭으로 통과하고 있었으므로 입력을
+  고쳐 다시 돌렸다. 리뷰가 찾은, 앞의 테스트가 잡지 못하던 변이도 테스트를 더해 이 수에 들었다: 중앙값 대신 평균, 사유
+  없는 `free_ba` 의 null, `free_ba` 로 거부, 대체 실행의 레코드 없는 이미지를 거부, 재구성 수의 검사를 모든 kind 에,
+  정수 형식 다섯.
+
+| T | 잡힌 변이 |
+|---|---|
+| T56 | 6 번을 뺌; 5 번을 뺌; 5 번의 `--database_path` 를 뺌; rig 가 없어도 5 번을 더함; `mapper`, `sparse/0`, `free_rig/0` 폴더를 저마다 만들지 않음 |
+| T57 | 옵션을 뺌; rig 가 없어도 옵션을 넘김; 진단 명령 둘을 뺌 |
+| T58 | 6 번에서 K 옵션을 뺌; 6 번에 언제나 넣음; 진단 BA 에서 뺌 |
+| T59 | 설정값을 자기 자신과 비교; 중심을 보지 않음; pitch 를 무시; 기준을 등록과 관계없이 첫 crop 으로; 설정한 상대 위치를 0 으로; 간격을 camera 중심에서 잼; 파노라마를 등록된 순서로 셈; 간격의 중앙값 대신 평균; `acos` |
+| T60 | 검사를 뺌; 회전 허용치 0.5°; 위치 허용치 0.5; 잴 수 없는 값을 거부하지 않음; `mapper/` 를 보지 않음; TXT 가 든 디렉터리만 셈; binary 가 든 디렉터리만 셈; 이름 `0` 을 보지 않음; `--component` 가 거부를 넘김; `free_rig/0` 을 거부 앞에서 읽음; `free_ba` 를 결과 자신에서 잼; 레코드 없는 이미지를 건너뜀; `method` 를 바꿔 적음; 메시지에 COLMAP 의 판이 없음; `free_ba` 의 null 에 사유가 없음; 잴 수 없는 `free_ba` 로 거부; 읽을 수 없는 모델의 예외 셋을 저마다 올림; 초점거리가 없는 camera 를 받음; 폭이 0 인 camera 를 받음; reader 의 여섯 (같은 이름, 없는 파일, UTF-8 아님, 깨진 줄, NaN, 회전이 아닌 quaternion) |
+| T61 | 대체 실행을 거부; 대체 실행에서 레코드 없는 이미지를 거부; 간격이 없으면 회전이나 crop 이름도 null; 사유 없는 null (두 자리); 이름을 공백에서 자름 |
+| T62 | migration 없음; 필드 기본값 1.0; 모든 kind 에 option key; 넘겨받은 옵션 객체를 고침; 재구성 수의 검사를 모든 kind 의 실제 실행에; crop 이 없는데 준 `rig_config` 를 조용히 버림, 그대로 씀, `overwrite` 뒤에 거부 |
+| T63 | rig 설정의 경로를 채우지 않음; `console.print`; `markup=False` 와 `soft_wrap=True` 를 준 `console.print` (`:x:` 가 바뀜) |
+| T64 | 먼 비율을 거부; 먼 비율에 줄을 찍음; 섞인 폴더를 `compared` 로; 값 없는 사진을 무시; 이름을 공백에서 자름; 모든 camera 에 모든 사진; 등록되지 않은 사진도 봄; crop 이 영상의 값을 받음; 영상 폴더를 영상 파일로 다룸; fy 를 무시; fx 와 fy 의 평균; RADIAL 의 둘째 값을 fy 로 읽음; 대각 대신 폭; 43.27 대신 43.2666; 비율을 거꾸로; 값이 없는데 출처를 적음; 예외를 좁게 잡음; 음수인 곱의 제곱근; EXIF 0 을 값으로; 이름이 두 번인 모델을 거부; 목록을 쓰지 않음 |
+| T65 | key 를 읽지 않음; 1.1→1.2 와 1.0→1.1 의 migration 을 저마다 뺌; key 크기의 검사 전부, 아래쪽만, 위쪽만 뺌; handler 를 보지 않음; ISO 꼴만; QuickTime 꼴만; 첫 `ilst` 항목을 씀; 정수 형식 열 개를 저마다 모름; 부호 있는 정수와 없는 정수를 바꿔 읽음 (둘); 무한대를 받음; 예외 넷을 저마다 올림 |
+| T47 | FrameSetRecord 의 필드 기본값을 1.1 로 둠 |
+| T79 | 거부를 뺌; 대체 실행도 거부; `overwrite` 뒤에 거부; 값을 말없이 켬; 넘겨받은 객체에 켬; 옵션을 주지 않으면 지남; 사진도 거부; 메시지에서 두 방법을 저마다 뺌; `--dry-run` 을 지남; 사진의 `--dry-run` 을 거부; 옛 crop 이름보다 먼저 거부 |
+| T80 | 검사를 뺌; 대체 실행도 판정; 한계 1e-5 와 1e-7; 무한대를 지남; fx 만 봄; fx 와 fy 만 봄; 절댓값끼리 견줌; NaN 을 건너뜀; 첫 crop 만 봄 (둘); 기울어진 줄을 건너뜀; cx 와 cy 를 다른 값과 견줌 (넷); 레코드의 0 으로 나눔, 0 이면 지남; 매개변수의 수를 보지 않음; 잘린 camera 를 건너뜀; 이름을 공백에서 자름; 등록되지 않은 crop 을 거부; 다른 camera 모델을 건너뜀; SIMPLE_PINHOLE 을 거부; 최솟값을 적음; 없는 camera id 에서 KeyError; 메시지에 COLMAP 의 판이 없음 |
+
+* 남은 것 (고치지 않고 보고한다).
+  * `eval register` 와 `dataset from-sfm` 은 이 PR 앞의 360 SfM 을 받는다 (P10-36 ⑬ 의 한계).
+  * 이 PR 앞에 만든 Phase 3 e2e 작업 디렉터리는 360 의 INGEST 단계를 다시 돌리지 않는다. 지문에 minegs 나 레코드의 판이
+    없다 (`minegs/e2e/phase3.py:108-158`).
+  * Phase 3 e2e 의 INGEST 는 frame set 을 만든 뒤에 `run_sfm` 을 부른다. 그래서 360 설정에 `sfm_options.fix_intrinsics:
+    true` 가 없으면 frame set 을 만드는 시간을 쓴 뒤에 거부된다. `Workflow.execute` 의 `rebuild_from` 으로 다시 돌릴
+    때도 frame set 은 새로 만들어지고 앞의 SfM 은 그대로 남는다 **[ran]**. 설정에 옵션을 더하면 다른 설정이 되므로 같은
+    작업 디렉터리는 다시 열리지 않는다 (`rebuild_from` 을 주어도 같다). 새 작업 디렉터리로 돌리고, 설정이 `frameset_dir`
+    을 적으면 그것도 새 폴더로 바꾼다 **[ran]**.
+  * kind `video` 와 `image_set` 의 incremental 실행은 둘째 재구성을 지금처럼 보지 못한다 (Phase 9 O-11).
+  * `read_model` 은 이름을 공백에서 자르고, 읽을 수 없는 파일에서 ContractError 가 아닌 예외를 낸다. `run_sfm` 과
+    `check_sfm_model` 은 그것을 exit 2 로 바꾸지만, `read_model` 을 직접 부르는 다른 명령은 traceback (exit 1) 으로 끝날
+    수 있다 **[read]**.
+  * camera 의 값이 NaN 이나 무한대인 모델에서는 `run_sfm` 이 이 PR 앞과 같이 `sfm.json` 을 쓰지만, 그 파일은 읽을 때
+    거부된다 (exit 2) **[ran]**. 360 의 실제 실행에서는 K 의 검사가 먼저 거부한다 (T80).
+  * 두 이미지 사이에서 정확히 잘린 `images.txt` 는 이미지가 적은 모델로 읽힌다. 두 reader 모두 COLMAP 이 머리에 적은
+    이미지 수를 견주지 않는다.

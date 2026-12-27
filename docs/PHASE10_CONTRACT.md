@@ -2744,6 +2744,7 @@ thresholds_id: "phase10-m0"}` 참조만 있다 (AD-28, P10-T123). 주입한 렌�
 | crop-rig (`claude/phase3-crop-rig`, PO 결정 2026-12-17) | P10-14 (b). `cut_ring_crops` 의 crop 이름 `<view>/<view>_<stem>.png` (`minegs/ingest/video/build.py:287`). `rig_config_from_crops` (`minegs/ingest/video/rig.py:90`) 와 legacy `rig_config_json` 의 기본값 (`rig.py:34`) 의 `image_prefix` `<view>/<view>_`. `rig_config_from_crops` 의 옛 이름 거부와, 그 거부를 출력 디렉터리를 건드리기 전에 내는 `run_sfm` 의 호출 (`minegs/ingest/video/sfm/run.py:103` 뒤) 과 `ingest video sfm --dry-run` 의 호출 (`minegs/cli/ingest.py:635` 뒤) (§12.2 1). docstring·주석 (`build.py:269-271`, `:282-286`, `rig.py:31-32`, `:62-69`, `minegs/ingest/common/equirect.py:1-6`). 이름 있는 테스트 변경 둘 (`tests/video_survey.py:186-188`, `tests/test_phase3_gate.py:433`) | P10-T21 (§12.3): 새 `tests/test_phase3_crop_rig.py` 의 다섯과 다시 쓴 T3 | Phase 3 §17.8, Phase 9 §12.7, 이 §12 |
 | V1 후속 1 (`claude/phase10-v1fu-select`, PO 결정 2026-12-20 P10-33, PO 확인 답 2026-12-22 Q48 (b)·관찰 답 2) | P10-33 을 Q48 (b) 로 (§12.2 의 "V1 후속 1"). 10 fps 표본 decoder (`minegs/ingest/video/frames.py` 의 `sample_command`·`iter_samples`·`open_samples`), 창 선택기 (`minegs/ingest/video/dedup_blur.py` 의 `select_by_interval`), FrameSetRecord 1.1 과 재도출 (`minegs/ingest/video/models.py` 의 `_check_window_choice`, MIGRATIONS 1.0→1.1), Phase 3 resolver 와 창 방식의 build (`minegs/ingest/video/build.py` 의 `resolve_selection`·`extract_select_interval`), `ingest video frameset --interval-s`, e2e 의 `Phase3Inputs.interval_s` 와 지문, visual run 의 kind video `--fps` 거부와 재개 비교 (`minegs/visual/run.py`), `--fps` 도움말 (`minegs/cli/visual.py`). video360 영상 파일의 투영 증거 거부 (`build_frameset`) 와 그 판독기의 이동 (`minegs/ingest/common/projection_evidence.py`, `minegs/visual/theta.py` 는 재수출). S6 의 이름 있는 테스트 변경 (Phase 9 §12.9) | T39–T55 (`tests/test_phase3_interval_select.py`, `tests/test_phase3_video360_evidence.py`; Phase 3 §17.10–§17.11), V-T64–V-T69 (`tests/test_visual_run.py`, `tests/test_visual_run_tools.py`, `tests/test_visual_theta.py`), V-T70–V-T75 (`tests/test_visual_real_select.py`, visual_real; Phase 9 §12.9) | Phase 3 §17.10·§17.11, Phase 9 §12.9, 이 §12 와 §13.8, `docs/ROADMAP.md:36`·`:1219`, `docs/PHASE3_ACCEPTANCE.md` 의 A1 메모 |
 | M1a (`claude/phase10-m1a`, PO 결정 2026-12-17·2026-12-20, PO 확인 답 2026-12-22) | §1.5 의 M1a 행 (`:187`) 과 §13.6 단계 PR 표의 1′ (`:3538`). 명령: `minegs site validate`, `minegs ingest tags detect`, `minegs ingest tags triangulate --sfm`, `minegs site tag-sheet`, `minegs site datum-check`, `minegs eval register` 의 P10-19 거부. 새 코드: `minegs/core/publish.py` (AD-14 의 `publish_once`·`publish_set`), `minegs/site/` (`ids`·`guard`·`paths`·`records`·`csvio`·`load`·`validate`·`fit`·`consume`·`datum`), `minegs/tags/` (`cv2gate`·`idlist`·`detector`·`detect`·`sheet`·`colmap_text`·`rig360`·`triangulate`·`tagset`), `minegs/eval/register/target_frame.py`, CLI `minegs/cli/site.py`·`minegs/cli/tags.py` (`minegs/cli/main.py` 와 `minegs/cli/ingest.py` 에는 등록 줄만). 바꾼 곳: `minegs/viz/wording.py` (157 행 뒤에 `RANKING`·`ranking_violations()`, P10-22), `minegs/eval/register/run.py` (`load_targets_csv` 앞의 호출 둘), `minegs/cli/eval_cmd.py` (`--targets`·`--targets-tls` 도움말), heavy profile 넷의 `ply_steps` (RD29), `pyproject.toml` (`tags` extra, `all`, marker), `.github/workflows/ci.yml` (core job 설치 줄, 새 job `m1a-360-real`), `tests/conftest.py` (끝에 hook 추가) | §12.3 의 M1a 표: `tests/test_phase10_*.py` 열다섯 (`tests/phase10_scene.py` 는 도우미), `tests/test_phase4_trainer.py` 에 더한 P10-T129 함수 하나 | Phase 3 §17.12, Phase 8 §12.9, 이 §12, `docs/PHASE10_ACCEPTANCE.md` (새 파일), `docs/ROADMAP.md:36` 과 §6 의 행 |
+| V1 후속 2 (`claude/phase10-v1fu-rig`, PO 결정 2026-12-25 P10-36·P10-38, PO 답 2026-12-26 의 촬영 번호, PO 답 2026-12-27 의 PQ4·Q53) | §13.9 단계 PR 표의 1 행. P10-36: COLMAP 명령 목록과 폴더 (`minegs/ingest/video/sfm/base.py`, `minegs/ingest/video/sfm/colmap_global.py`, `minegs/ingest/video/sfm/colmap_incremental.py`), 관계의 순수 검사 `measure_rig_relation` (`minegs/ingest/video/rig.py`), 재구성 수와 관계의 거부와 SfmRecord 1.1 (`minegs/ingest/video/sfm/run.py`, `minegs/ingest/video/sfm/models.py`), K 를 고정하지 않은 360 실행의 거부와 결과의 K 검사 (`require_fixed_crop_k`·`_require_crop_k`, `minegs/ingest/video/rig.py` 의 `crop_k_deviation`), 이름을 통째로 읽는 `read_images_by_name` (`minegs/ingest/common/colmap_io.py`), `ingest video sfm` 의 `--dry-run`, 그리고 `--component` 와 `--fix-intrinsics` 도움말 (`minegs/cli/ingest.py`), 옛 360 SfM 의 거부 (`minegs/tags/tagset.py`), 재개 비교의 key (`minegs/visual/run.py`). P10-38 ②: 35 mm 값의 판독기 (새 파일 `minegs/ingest/common/focal35.py`), FrameSetRecord 1.2 (`minegs/ingest/video/models.py`, `minegs/ingest/video/build.py`), `focal_diagnostics[]`. RD71: `minegs/tags/idlist.py` 의 메시지와 docstring | Phase 3 T56–T65 (새 `tests/test_phase3_rig_relation.py`, `tests/test_phase3_focal_diagnostic.py`; Phase 3 §17.14), P10-T148 (`tests/test_phase10_rig360.py`), V-T76 (`tests/test_visual_run.py`; Phase 9 §12.11), G1-M1a-360-real 의 단언 추가 (`tests/test_phase10_360_real.py`). 이름 있는 테스트 변경은 §13.9 의 목록 안 | Phase 3 §17.14, Phase 9 §12.11, 이 §12, `docs/PHASE10_ACCEPTANCE.md` (AC-15 를 돌리는 때, AC-16, AC-17), `docs/ROADMAP.md:36` 과 §6 의 두 행 |
 
 실제 commit: crop-rig 는 commit 둘이다. "Phase 3: bind 360 crops of one panorama into one COLMAP rig frame (P10-14 b)"
 (base `cc1c2f0`) 와 그 위의 리뷰 반영 "Phase 3 crop-rig review: refuse old crop names before --overwrite and in
@@ -2761,6 +2762,12 @@ commit 이다. V1 후속 1 의 글 (이 §12 의 "V1 후속 1" 몫, §13.8, Phas
 셋 (이 문서, Phase 3 계약, ROADMAP) 뿐이었고 코드와 테스트에는 없었다. M1a 의 글은 문서 줄을 base `b8814fe` 로 인용하고
 (§13.6 안의 `:N` 은 base `aff7e5f`, §14.1·§14.3 의 M0 행은 base `441b2f0` 이다), 이 PR 이 더한 코드는 파일과 함수
 이름으로 적는다. base 의 코드 줄은 base `b8814fe` 의 줄이다.
+
+**V1 후속 2.** PR #46 이다. 코드와 테스트의 commit 은 base `e3acd74` 위의 `88d1466` 과, PO 답 (2026-12-27, PQ4) 을
+구현한 `51e4630` 이고, CI 기록은 §12.5 에 있다. V1 후속 2 의 글 (이 §12 의 "V1 후속 2" 몫, Phase 3 §17.14, Phase 9
+§12.11) 은 문서 줄을 base `e3acd74` 로 인용하고, 이 PR 이 더한 코드는 파일과 함수 이름으로 적는다. 코드와 테스트는
+`13d5a63` 과 `e3acd74` 에서 같으므로 (`git diff --stat 13d5a63 e3acd74 -- minegs tests .github pyproject.toml` 이 비어
+있다) **[ran]** §13.9 가 인용한 코드 줄은 이 base 에서도 그 줄이다.
 
 ### 12.2 구현하며 정한 것
 
@@ -3344,6 +3351,96 @@ Q42 도 (b) 다. 나머지 Q1–Q51 은 기본값이다. 아래는 그 답으로
     match 가 4–5 배라 5–20 분으로 추정, `:2888`, `:2908`). 계획의 core job CLI smoke 줄은 더하지 않았다 (`ci.yml` 의
     변경을 작게; 같은 경로는 P10-T124 테스트가 돈다).
 
+**V1 후속 2 (P10-36, P10-38 ②).** Q52, Q54–Q56, Q64, Q65 는 기본값으로 구현했고, Q53 은 PO 가 (b) 로 답했다 (2026-12-27,
+§12.6). 아래는 계약이 이 PR 에 넘긴 것과 구현하며 정한 것이다. 계약이 정하지 않아 이 PR 이 고른 읽기에는 **PO 확인** 을
+붙였고, 기본값이므로 PO 가 다르게 답하면 그 답을 따르는 개정이 필요하다. 그 표시가 없는 항목은 사실이다. 만든 것의
+목록과 필드는 Phase 3 §17.14 와 Phase 9 §12.11 에 있고 여기 다시 적지 않는다.
+1. **`null_reasons` 의 key 와 낱말 (PO 확인).** 계약은 사유 셋과 "null 인 값의 이름과 사유" 만 정했다 (`:5032-5034`,
+   `:5955`). key 는 `rig_relation` 안의 자리다: `max_rotation_deg`, `max_translation_over_step`, `worst.rotation`,
+   `worst.translation`, `free_ba`, `free_ba.max_rotation_deg`, `free_ba.max_translation_over_step`. 대체 실행의
+   `free_ba` 에는 계약에 없는 낱말 `substituted_execution` 을 적는다. 기본값: 모든 null 에 사유가 있고, 사유가 있는
+   자리는 모두 null 이다.
+2. **사유가 겹칠 때 (PO 확인).** 비교할 crop 쌍이 하나도 없으면 두 최댓값과 두 crop 이름이 모두
+   `no_parent_with_two_crops` 다. 쌍이 있으면 간격의 두 사유 (`fewer_than_two_registered_parents`, `zero_median_step`)
+   는 `max_translation_over_step` 에만 붙고, 회전과 두 crop 이름은 그대로 적는다. 기본값의 이유: 잴 수 있는 값을 null 로
+   두지 않는다 (T61).
+3. **`n_parents` 와 `n_pairs` (PO 확인).** 계약은 이름만 정했다. `n_parents` 는 등록 crop 이 하나라도 있는 파노라마의
+   수이고, `n_pairs` 는 자기 파노라마의 기준 crop 과 비교한 등록 crop 의 수다.
+4. **간격은 rig 원점 사이에서 잰다.** crop 의 중심이 모두 같은 지금의 rig 에서는 TH9 의 간격과 같은 수다. 상대 위치가 0
+   이 아닌 P10-37 의 렌즈 rig 에서는 카메라 중심의 평균이 장치의 회전에 따라 움직이므로 처음부터 원점을 쓴다. P10-37 ⑬
+   도 TH9 를 설정한 상대 위치를 뺀 뒤에 잰다 (`:5252-5253`).
+5. **레코드에 없는 등록 이미지의 거부 (PO 확인).** ⑥ 은 CropRecord 가 있는 crop 만 말한다. 이름이 어느 CropRecord 에도
+   없는 등록 이미지를 건너뛰면, 5° 돌아간 crop 의 이름만 바뀐 모델이 `unchanged` 가 되었다 **[ran]** (계획 단계의
+   scratch). 기본값: 실제 실행이면 `sparse/0` 과 `free_rig/0` 에서 exit 2 이고 이름을 셋까지 적는다. 대체 실행은
+   거부하지 않는다. triangulate 는 전부터 같은 경우를 거부한다 (`minegs/tags/tagset.py:321-326`).
+6. **`images.txt` 를 읽는 새 함수 (대체 실행의 거부는 PO 확인).** `read_images_by_name` 은 읽을 수 없는 파일, 이미지
+   줄이 아닌 줄, 두 번 나오는 이름을 exit 2 로 거부한다. 이 거부는 대체 실행의 360 자료에도 걸린다. ⑨ 는 대체 실행을
+   "거부하지 않는다" 고 하지만, 그 말을 관계의 크기와 판정에 관한 것으로 읽었다. 한 이름에 자세가 둘 있거나 줄이 깨진
+   파일에서는 관계를 잴 수 없기 때문이다. 기본값: 거부한다. `read_model` 을 고치지 않은 까닭은 Phase 3 §17.14 에 있다.
+   COLMAP 4.0.4 자신도 TXT 를 읽을 때는 이름을 첫 공백에서 자르지만 (소스
+   `src/colmap/scene/reconstruction_io_text.cc:267`) **[read]**, 더해진 명령은 binary 모델을 읽으므로 이 경로에 닿지
+   않는다.
+7. **④ 와 ⑦ 의 메시지.** `run_sfm` 이 자기 디렉터리를 지우므로 메시지는 전체 경로가 아니라 `mapper/` 나 `sparse/` 라는
+   폴더 이름과 디렉터리 이름을 적고, 다른 component 를 골라도 소용이 없다고 적는다. `--component` 의 도움말 끝에는 "(not
+   for a 360 frame set)" 이 붙었다. ⑦ 의 COLMAP 판을 읽지 못하면 "unknown" 이라고 적는다.
+8. **모델을 남기지 않은 mapper.** 실제 COLMAP 4.0.4 의 mapper 는 모델이 없으면 0 이 아닌 값으로 끝나므로 5 번 명령에
+   이르지 않고, 지금의 "colmap global_mapper failed with exit code N" 이나 "colmap mapper …" 가 그대로 나온다 (Phase 3
+   §17.14).
+9. **등록 파노라마가 하나뿐인 실제 실행.** ⑨ 의 글자대로 거부한다. `visual run --max-frames 1` 처럼 작은 시험이 여기에
+   든다.
+10. **option key 는 대체 실행에도 적는다.** ⑭ 는 "rig 설정이 있을 때만" 이라고 한다. 대체 실행을 빼면 stand-in 으로 만든
+    360 작업 폴더가 언제나 "differs" 가 된다.
+11. **`focal_diagnostics[].part` (PO 확인).** `part` 는 조합 입력의 부분을 가리키는 필드이고 (`:4334`) 조합은 보류다.
+    기본값: 필드는 두고 언제나 null 이다. 이 null 에는 사유를 적는 자리가 계약에 없다.
+12. **`focal_px` 와 `ratio` 의 방향 (PO 확인).** 계약은 필드의 이름만 적었다. 기본값: 초점거리가 둘인 모델은 √|fx·fy|
+    이고 (두 값이 양수면 P10-37 이 쓰는 정의와 같다, `:5230`), `ratio` 는 추정값을 환산값으로 나눈 것
+    (`focal_px / expected_focal_px`) 이다.
+13. **값이 일부에만 있는 사진 폴더 (PO 확인; §12.6 의 V1 후속 2 PQ2).** 계약의 네 status 는 이 경우를 가르지 않는다.
+    기본값: `mixed_35mm` 다. 값이 없는 사진이 같은 초점거리인지 알 수 없기 때문이다.
+14. **EXIF 를 읽는 폴더 (PO 확인).** 계약은 image_set 의 사진만 적었다 (`:4337-4338`). 기본값: crop 이 없고 원본이
+    폴더인 모든 frame set, 곧 `--kind video` 에 준 폴더도 읽는다. camera 마다 등록된 사진만 본다. PNG 는 `eXIf` 가 화소
+    앞에 있을 때만 읽는다. 뒤에 있는 것을 찾으려면 그림 전체를 풀어야 하기 때문이다. 영상 파일에서 뽑은 PNG 는 열지
+    않는다.
+15. **35 mm key 의 자리와 값의 형식 (PO 확인; §12.6 의 V1 후속 2 PQ1).** 기본값: 계약이 적은 `moov/meta` 만 읽는다. 값의
+    형식은 계약이 정하지 않아 UTF-8 과 QuickTime 의 정수·실수 형식을 받는다. AVFoundation 은 32 비트 정수를 형식 67 로
+    쓴다 **[inferred]**. 그 밖의 형식, 깨진 상자, 0 보다 큰 유한한 수가 아닌 값은 null 이고 거부가 아니다. 손상한 파일
+    55,000 개 (MOV 40,000, JPEG 15,000) 에서 판독기는 한 번도 예외를 내지 않았다 **[ran]**.
+16. **초점 진단은 어떤 실행도 거부하지 않는다.** 그래서 crop 이 없는 자료의 진단에서는 6 의 거부도 넘기지 않는다. 처음
+    구현은 넘겼고, `tests/test_visual_trainer_input.py` 의 `duplicate_name` 이 깨져서 드러났다: `check_sfm_model` 이
+    뒤에서 거부할 모델을 `run_sfm` 이 먼저 거부했다. 테스트가 아니라 코드를 고쳤다 (S6). EXIF 판독기는 모든 예외를 null
+    로 바꾼다. 깨진 EXIF 에 Pillow 는 SyntaxError 와 TypeError 도 내는데, 여기서 예외가 나면 `run_sfm` 이 끝난 재구성을
+    지우기 때문이다 **[ran]**. fx 와 fy 의 부호가 다를 때 절댓값을 쓰는 것도 같은 까닭이다. 리뷰가 찾기 전의 구현은 그때
+    제곱근의 예외로 재구성을 잃었다 **[ran]**.
+17. **이 PR 앞의 e2e 작업 디렉터리 (PO 확인; §12.6 의 V1 후속 2 PQ3).** Phase 3 e2e 의 INGEST 지문에는 minegs 나
+    레코드의 판이 없다 (`minegs/e2e/phase3.py:108-158`). 기본값: 전에 끝난 360 의 INGEST 단계는 다시 돌지 않고 그 SfM 을
+    계속 쓴다. ⑬ 의 한계 (`:5076-5078`) 와 같은 종류다.
+18. **`--dry-run` 의 줄.** 실행의 목록과 글자까지 같게 하려고 `typer.echo` 로 찍는다. `console.print` 는 폭에서 줄을
+    꺾고 경로의 `[x]` 와 `:x:` 를 서식으로 읽었다 **[ran]**.
+19. **G1-M1a-360-real 의 명령 단언.** 계약은 `global_mapper` 뒤에 `rig_configurator` 와 `bundle_adjuster` 가 있을 것만
+    적었다 (`:5785`). 8 번도 `bundle_adjuster` 라서 그대로 읽으면 6 번을 뺀 목록도 지난다. ⑪ 대로 목록만이 6 번의
+    증거이므로, 그 둘이 `global_mapper` 바로 뒤의 두 명령일 것을 단언한다.
+20. **촬영 번호의 메시지 (RD71).** `minegs/tags/idlist.py` 의 거부는 이제 2차와 3차 촬영의 태그가 tagStandard41h12 였고
+    4차부터 tag36h11 이라고 적는다. exit code 와 거부, 테스트가 읽는 낱말은 그대로다.
+21. **crop 이 없는 frame set 의 `rig_config` (PO 확인).** 계약은 crop 레코드에서 만든 rig 만 말한다. Python 에서
+    `SfMOptions.rig_config` 를 직접 넣은 video 와 image_set 의 실행은 이 PR 앞에서는 그 rig 로 돌았고 레코드에 이름이
+    남았다 **[ran]**. ⑥ 의 검사는 CropRecord 가 있어야 하므로 그런 결과는 검사할 수 없다. 기본값: COLMAP 앞에서 exit 2
+    로 거부한다. CLI 에는 이 설정을 넣는 옵션이 없다. Phase 3 §13 의 "rig_config 를 지정했는데 파일이 없음/깨짐" 행
+    (`docs/PHASE3_CONTRACT.md:641`) 은 이 거부 안에 든다.
+22. **읽을 수 없는 텍스트 모델 (초점거리가 없는 camera 의 거부는 PO 확인).** `run_sfm` 은 `read_model` 이 내는 예외를
+    모든 kind 에서 exit 2 로 바꾼다 (Phase 3 §17.14). 전에는 traceback (exit 1) 이었다. 그래서 `sparse/0` 과
+    `free_rig/0` 의 깨진 `images.txt` 가 같은 exit code 를 갖는다. `read_model` 자신은 고치지 않았다. 초점거리가 하나도
+    없는 camera 줄은 `read_model` 이 받고, 이 PR 앞의 `run_sfm` 은 그대로 기록했다 **[ran]**. 그런 줄은 잘린 줄이고
+    `focal_px` 를 적을 수도 없다. 기본값: 같은 거부로 다룬다. 16 의 규칙과 어긋나지 않는다: 초점의 값이 아니라 모델을
+    읽을 수 없다는 거부다.
+23. **K 를 고정하지 않은 360 실행의 거부 (PO 답 2026-12-27, PQ4).** ③ (`:4992-4998`) 은 `--fix-intrinsics` 를 주지 않은
+    실행에서 6 번 BA 가 K 를 다시 추정한다고 적고 그 실행을 받았다. PO 답이 이것을 바꾼다. 실제 실행과 `--dry-run` 이
+    COLMAP 앞에서 거부된다. ③ 의 명령 목록과 Phase 3 T58 은 그대로다: 목록을 만드는 함수는 두 경우를 다 안다. 규칙은
+    Phase 3 §17.14 에 있다.
+24. **결과의 K 검사 (PO 답 2026-12-27, PQ4).** 식과 한계는 TH7 의 것이고 새 임계값이 아니다 (`CROP_K_TOL` 이
+    `max_k_deviation` 과 같은 수임을 T80 이 단언한다). 답이 정하지 않아 고른 읽기는 셋이다 (PO 확인). 견줄 K 를 읽을 수
+    없는 camera 는 거부한다. 잰 값을 담는 새 필드는 두지 않는다: 통과한 실행의 K 는 `cameras[].params` 에 있고,
+    triangulate 가 TH7 의 값을 다시 재서 적는다. 두 검사가 모두 실패할 자료에서는 관계의 거부만 나온다.
+
 ### 12.3 negative test 대응 (§9)
 
 (각 단계 PR 과 `claude/phase3-crop-rig` (P10-T21) 가 채운다. §9 의 P10-T 번호마다 테스트 이름과 규칙을 끈 변이의 결과를
@@ -3480,6 +3577,16 @@ percentile 방식 둘). 하나를 빼고 모두 잡혔다. 남은 하나 (`not m
 triangulate 의 `check_frameset` (publish 의 이미지 재해시가 먼저 잡았다; stowaway 경우를 더함), 측량 모서리 전부로 PnP
 (대각 짝 없는 모서리 경우를 더함), TH4 RMS × 10 (E57 의 0.24 mrad × 10 은 아직 4 mrad 아래; × 100), 값의 형을 바꾸는
 손상 (숫자 → 글자 손상을 더함).
+
+**V1 후속 2.** 계획한 테스트는 §13.9 의 표 (`:5775-5787`) 이고 번호를 그대로 썼다. PO 답 (2026-12-27) 의 테스트는 Phase
+3 T79 와 T80 이다. Phase 3 T56–T65 의 테스트와 변이 115 개, T79·T80 의 변이 39 개는 Phase 3 §17.14, V-T76 과 변이 넷은
+Phase 9 §12.11 의 표에 있다. 아래는 Phase 10 의 몫이다. "변이" 는 규칙을 끈 사본에서 그 테스트가 실패한 것이다 **[ran]**
+(commit 하지 않음).
+
+| id | 테스트 | 변이 (모두 실패로 잡힘) |
+|---|---|---|
+| P10-T148 | `tests/test_phase10_rig360.py` 의 `test_t148_a_real_360_sfm_without_the_verdict_is_refused` (`rig_relation` 이 null, 1.0 레코드, `not_judged`: exit 2, 태그 디렉터리 없음, TH7–TH10 의 한 줄이 `pass` 로 먼저, 메시지에 `minegs ingest video sfm`), `test_t148_the_th_refusal_stands_in_front_of_it` (TH10 에도 걸리는 SfM 은 전과 같은 메시지만 받음), `test_t148_what_is_not_refused` (`unchanged` 인 실제 SfM, 대체 SfM, rig 가 없는 실제 사진 SfM: exit 0) | 거부를 뺌; 거부를 한 줄 앞에 둠; 거부를 한 줄과 TH 의 판정 사이에 둠; null 을 받음; `not_judged` 를 받음; 대체 실행도 거부; 모든 kind 를 거부 |
+| G1-M1a-360-real (단언 추가) | `tests/test_phase10_360_real.py::test_g1_m1a_360_real` 의 확인 셋: `rig_relation.verdict` 가 `unchanged`, `global_mapper` 바로 뒤가 `rig_configurator` 와 `bundle_adjuster`, `free_ba` 의 두 값이 float 으로 있음 (판정하지 않음). 기존 확인은 그대로다 | 실제 COLMAP 4.0.4 로 만든 12 장 자료의 `sfm.json` 을 고쳐 같은 단언을 다시 돌림: 5 번 없음, 6 번 없음, `not_judged`, `rig_relation` null, `free_ba` null, 그 두 값이 저마다 null. `free_ba` 를 90° 로 고친 것은 지난다 (기록일 뿐이다) |
 
 ### 12.4 hostile review
 
@@ -3750,6 +3857,83 @@ M1a 앞의 것이라 고치지 않고 보고한다 (S6). viz 26 passed, 실제 f
 detect` 가 모두 읽고 태그를 찾았으며, triangulate 의 레코드 읽기도 1.0 을 1.1 로 옮긴다. merge commit 의 CI 결과는 PR
 #42 본문에 적는다.
 
+**V1 후속 2.** 모두 2026-12-27 에 이 branch 의 작업 commit 위에서 돌린 값이다 **[ran]**. Python 3.11.18 (작업 venv),
+pytest 9.2.0 이고, `PYTHONPATH` 로 이 branch 의 `minegs` 를 import 함을 확인했다. OpenCV 4.11.0.86 은 작업 venv 밖의
+디렉터리에 두었다. 아래에서 "마지막 코드" 는 `88d1466` 의 코드다. 그 뒤의 코드 commit 은 PO 답 (2026-12-27, PQ4) 의 구현
+하나이고, 그 코드의 실행은 이 블록 끝에 따로 적는다.
+* 전체 `pytest -m "not viz and not visual_real"`: 3980 passed, 1 skipped (opt-in live RunPod, base 와 같음), 39
+  deselected (viz 26, visual_real 12, `m1a_360_real` 1), failed 0, xfail 0. 마지막 코드의 새 clone 에서 파일을 둘로 나눠
+  나란히 돌렸다 (727 s 와 972 s). 이 식이 고르는 항목은 base `e3acd74` 의 3837 에서 3981 로 144 늘었다: T56–T63 62,
+  T64·T65 74, P10-T148 5, V-T76 3.
+* 아래의 viz, 문서 검사, CI 의 터미널 흉내, Python 3.10, smoke, 변이와, 실제 COLMAP 의 두 테스트 (G1-M1a-360-real 과
+  V-T50 `[video360]`) 도 마지막 코드에서 돌렸다. 실제 COLMAP 의 나머지 값은 리뷰를 반영하기 전의 코드로 얻었고, 그 뒤의
+  수정은 COLMAP 명령을 바꾸지 않았다.
+* `MINEGS_REQUIRE_VIZ=1 pytest -m viz`: 26 passed.
+* 문서를 더한 뒤: 문구·인코딩·export·viewer·gate·기반의 여섯 파일과 문서를 읽는 `tests/test_gate_prep.py`,
+  `tests/test_phase8_h1_sample.py` 는 353 passed. `ruff check .` 과 `ruff format --check .` 통과 (338 파일).
+* CI 의 터미널 흉내 (`COLUMNS` 없음, `GITHUB_ACTIONS=true`): 새 테스트와 바뀐 테스트의 파일 일곱과 360-real hook 의
+  파일은 501 passed, 1 deselected. 80 칸 console 이 임시 폴더의 경로를 꺾어도 단언이 걸리지 않는지는 경로 길이 일곱 가지
+  (98–116 자) 에서 봤다: T60–T63, P10-T148, V-T76 의 62 항목이 모두 통과했다.
+* Python 3.10.20 (scratch venv, numpy 2.2.6): 새 테스트 둘, Phase 3 의 네 파일, `test_visual_run`,
+  `test_visual_run_tools`, `test_phase10_rig360`, `test_phase10_triangulate`, `test_phase10_detect`,
+  `test_text_encoding` 은 668 passed. 경고 셋은 일부러 깨뜨린 EXIF 에 Pillow 가 내는 것이다. Python 3.12 는 돌리지
+  않았다.
+* CI core job 의 Phase 3 과 Phase 9 smoke (`.github/workflows/ci.yml:185-241`, `:374-435`) 를 scratch 경로로 손으로 돌려
+  exit 0 이고 네 "smoke ok" 가 모두 나왔다.
+* 변이: 127 개 (T47 하나, T56–T65 115, P10-T148 일곱, V-T76 넷) 를 마지막 코드에서 돌려 모두 잡혔다.
+* S6: `git diff e3acd74 -- tests` 는 기존 파일에서 이름 있는 줄, `tests/test_visual_run.py:40` 의 import,
+  `tests/test_phase10_360_real.py` 의 docstring 과 단언 추가, 파일 끝에 더한 테스트뿐이다. 기존 테스트를 더 고쳐야 했던
+  곳은 없다. PQ4 의 구현은 CI 의 smoke 한 줄 (`.github/workflows/ci.yml:233`) 을 깨뜨려, 멈추고 물은 뒤 PO 승인으로
+  고쳤다 (2026-12-27; §13.9 의 이름 있는 변경 목록).
+* 실제 COLMAP 4.0.4 (이 기계의 CPU 빌드, 2 core 로 묶음). 실패한 실행은 없고, 고치지 않은 코드의 모든 실행이 `unchanged`
+  다. 그래서 S11 은 이 기계에서 일어나지 않았다. S11 은 CI 를 말하고 (`:6120`), CI 에서도 일어나지 않았다 (아래의 CI).
+
+| 실행 | 결과 | 회전 최대 (한계 1e-6°) | 중심 최대 / 간격 (한계 1e-6) | `free_ba` (기록만) | 시간 |
+|---|---|---|---|---|---|
+| G1-M1a-360-real (30 장 × 8 × 400 px) | 1 passed | 3.7e-14° | 4.0e-15 | 0.0106°, 0.00097 | 테스트 497 s, SfM 424 s |
+| 같은 테스트를 한 번 더 | 1 passed | 2.8e-14° | 4.7e-15 | 0.0100°, 0.00087 | 테스트 560 s, SfM 477 s |
+| 같은 테스트, 마지막 코드 | 1 passed | 3.7e-14° | 4.5e-15 | 0.0089°, 0.0010 | 테스트 554 s, SfM 465 s |
+| V-T50 `[video360]`, 고치지 않은 파일 (12 장 × 8 × 1200 px, `visual run`) | 1 passed | 2.8e-14° | 3.6e-15 | 0.0090°, 0.00079 | 테스트 557 s |
+| 12 장 × 8 × 400 px, global, `--fix-intrinsics` | exit 0 | 3.1e-14° | 2.0e-15 | 0.0127°, 0.0014 | 132 s |
+| 같은 자료, incremental, `--fix-intrinsics` | exit 0 | 3.1e-14° | 2.4e-15 | 0.0158°, 0.0017 | 108 s |
+| 같은 자료, global, `--fix-intrinsics` 없음 (③ 이 "돌려 보지 않았다" 고 한 경우; 거부를 넣기 전의 코드, §12.6) | exit 0 | 4.1e-14° | 4.2e-15 | 0.0179°, 0.00089 | 216 s |
+
+* G1-M1a-360-real 의 나머지 (첫 실행): crop 240/240 과 파노라마 30/30 등록, rig frame 30 개가 모두 크기 8, TH7 0, TH8 1,
+  TH9 3.4e-15, TH10 의 p50·p95·max 는 1.7e-14·3.0e-14·3.3e-14°. `commands` 는 ② 의 아홉을 그 순서대로 담았다. TH9 와
+  TH10 이 0 근처인 것은 ⑫ 가 말한 대로 자기 확인이다. M1a 의 CI 에서 같은 장면은 0.0114–0.0151 과 0.076–0.202° 였다 (위
+  M1a 의 CI 문단). 마지막 코드의 실행도 등록과 TH7, TH8 이 같고 TH9 4.0e-15, TH10 최대 4.1e-14° 다.
+* V-T50 `[video360]` 은 마지막 코드에서도 1 passed (647 s) 다: 96/96 등록, 48,786 점, 중심 잔차 최대 0.00031 (τ 0.0449).
+  이 실행의 `rig_relation` 의 수는 읽지 않았다. 관계가 한계를 넘으면 SfM 단계가 exit 2 이므로 통과한 것이 `unchanged` 의
+  증거다.
+* 검사가 무는지도 실제 COLMAP 으로 봤다 (scratch 사본, 위의 12 장 자료, `--fix-intrinsics`). 5 번을 빼고 6 번이
+  `mapper/0` 을 읽게 하면 0.451° 와 간격의 0.0084 배로 거부되었다. incremental 에서
+  `--Mapper.ba_refine_sensor_from_rig 0` 을 빼면 0.0163° 와 0.0017 배로 거부되었다. 둘 다 exit 2 이고 `sfm.json` 이
+  없으며, 메시지에 crop 이름, 두 최댓값, 허용치, COLMAP 의 판이 있다.
+* 초점 진단도 실제 COLMAP 으로 한 번 돌렸다: EXIF 값 15 를 적은 합성 JPEG 48 장 (400 × 400, 이름에 공백),
+  `--kind image_set`, exhaustive matcher, global mapper. exit 0, 48 장 등록, `compared`, `focal_px` 178.8,
+  `expected_focal_px` 196.1, ratio 0.912.
+* CI (`88d1466`, run `52057556330` (push) 와 `52057605378` (pull_request)) **[ran]**: 열네 job 이 모두 green 이다. core
+  3.10·3.11·3.12 는 각 3980 passed, 1 skipped, 39 deselected, viz 26, visual-real 12, m1a-360-real 1, dockerfiles.
+  * **S11 은 일어나지 않았다.** `m1a-360-real` 두 실행의 `rig_relation` 은 모두 `unchanged` 다: 회전 최대 2.95e-14 와
+    3.93e-14°, 위치는 간격의 5.65e-15 와 5.30e-15 배, 파노라마 30, crop 쌍 210. 관계를 푼 `free_ba` 는 회전 0.0094 와
+    0.0170°, 위치 0.00115 와 0.00120 배다. 같은 두 실행의 TH10 은 최대 3.47e-14 와 3.77e-14° 다.
+  * V-T50 `[video360]` 두 실행은 96/96 등록, 잔차 최대 0.000319 와 0.000332 (τ 0.0449) 다.
+  * job 시간은 `m1a-360-real` 8 분 22 초와 6 분 24 초, `visual-real` 10 분 15 초와 8 분 56 초다 (한도 90 분). 앞의 것은
+    M1a 에서 6 분 21 초였다. 계약의 비용 문단 (`:6094`) 은 앞의 job 만 적었지만, V-T50 의 `[video360]` 도 같은 명령을 더
+    돈다.
+* PQ4 의 구현 (PO 답 2026-12-27) 은 위 실행들 뒤의 코드다. 이 코드에서 돌린 것은 아래다 **[ran]** (2026-12-27).
+  * 전체 `pytest -m "not viz and not visual_real"`: 4002 passed, 1 skipped, 39 deselected, failed 0. 새 clone 에서
+    파일을 셋으로 나눠 나란히 돌렸다. `88d1466` 의 3981 항목에서 22 늘었다 (T79 10, T80 12). 이 뒤의 변경은 문서와 위의
+    CI 한 줄이다.
+  * 변이 39 개가 모두 잡혔다 (Phase 3 §17.14). 그 가운데 11 개는 리뷰가 찾은, 앞의 테스트를 지나던 것이다.
+  * 실제 COLMAP 4.0.4 (V-T50 의 방, 파노라마 6 장 × crop 8 × 400 px). 두 mapper 모두 옵션이 없으면 COLMAP 을 부르지 않고
+    exit 2 이고 폴더가 없다. `--fix-intrinsics` 면 exit 0, 48/48 등록, `unchanged` (global 3.4e-14°, 57 s; incremental
+    2.5e-14°, 49 s) 이고 K 의 차이는 둘 다 정확히 0 이다. 리뷰의 수정 (메시지와 테스트) 앞에 돌렸다.
+  * CI 의 smoke 단계를 옵션 없이 돌리면 'colmap' 사유 검사에서 실패하고, 옵션을 붙이면 전처럼 COLMAP 이 없다는 까닭으로
+    거부되어 지난다.
+  * T60 의 메시지 검사가 80 칸 console 에서 임시 폴더의 경로 길이에 따라 실패할 수 있었다: 꺾인 `sfm_0` 의 `m` 이 단위로
+    읽혔다. 도우미가 오류 console 의 폭을 고정하게 고쳤고, 경로 길이 여덟 가지에서 모두 지났다.
+
 ### 12.6 한계와 미룬 것
 
 (각 단계 PR 이 채운다. §13.4 의 열린 항목 가운데 그 단계에서 닫히지 않은 것을 포함한다.)
@@ -3935,6 +4119,56 @@ S1 때문에 M1a 에 두자고 제안한다 (§13 머리말)." 는 merge 전에 
 절의 미룬 항목을 바꾼다 (§13.9). P10-38 은 kind `combined` 를 구현하는 일을 보류했다. P10-39 는 K2 핀의 거부를 푸는 M2
 를 M3 앞으로 당겼다.
 
+**V1 후속 2.**
+* PO 답 (2026-12-27, 원문): "PQ4: 거부를 넣는다 (exit 2). 이 PR 에 더해라. crop 이 있는 frame set 의 실제 실행에서
+  fix_intrinsics 가 꺼져 있으면, run_sfm 이 COLMAP 을 부르기 전 (--overwrite 가 지우기 전) 에 거부한다. --dry-run 도
+  거부한다. 대체 실행과 영상·사진 입력은 그대로 둔다. 값을 말없이 켜지 않는다. 메시지에 --fix-intrinsics 와 e2e 의
+  sfm_options.fix_intrinsics: true 를 둘 다 적는다. 결과 모델의 K 가 CropRecord 의 K 와 같은지도 rig 검사 옆에서 본다
+  (TH7 의 1e-6). Q53 은 (b) 다. 이 PR 의 merge 는 AC-15 를 기다리지 않는다."
+* 기다리는 것. 이 PR 의 merge 가 기다리는 실행은 없다 (Q53 (b)). AC-15 (TH10 의 재측정) 는 PO 가 V1 후속 2 바로 앞의
+  commit 을 checkout 해 돌린다 (⑫, `:5046-5050`). AC-16 (iPhone 원본의 35 mm 값) 과 AC-17 (실제 360 SfM 의
+  `rig_relation`) 은 merge 뒤에 PO 가 적고, 어느 PR 도 기다리지 않는다. 셋 다 아직 실행 기록이 없다.
+* P10-36 의 한계 (`:5060-5081`) 는 그대로 남는다. 실제 360 사진과 COLMAP 4.0.0 으로는 돌리지 않았다.
+  `docker/Dockerfile.gpu:17` 은 4.0.0 을 고정하고 이 PR 도 고치지 않았다. `unchanged` 는 스티칭, yaw 의 부호, 자세가
+  맞다는 뜻이 아니다.
+* **`--fix-intrinsics` 를 주지 않은 360 실행 (PQ4 의 근거).** 거부를 넣기 전의 코드로 끝까지 돌렸다 **[ran]** (수평으로
+  놓은 crop 8 방향, 합성 파노라마 12 장, 참 초점거리 200 px). 관계는 `unchanged` 인데 K 는 맞지 않았다: fx 는
+  200.0–200.1, fy 는 약 150.9 px 였다. 6 번의 BA 는 COLMAP 의 한계인 100 회에서 멈추고 `NO_CONVERGENCE` 를 `sfm.log`
+  에만 남긴 채 exit 0 으로 끝났다. 5 번이 K 를 200 으로 되돌린 뒤의 일이다.
+  * 까닭은 수평 파노라마와 pitch 0 의 crop 뿐인 자료에서 장면을 위아래로 늘리고 fy 를 같은 비로 줄여도 사진이 거의
+    그대로이기 때문일 것이다 **[inferred]**. COLMAP 의 mapper 만의 모델 (`mapper/0`) 도 fy 가 약 104.5 px 였다. mapper
+    의 옵션은 이 PR 앞과 같으므로 앞의 main 도 같은 K 를 냈을 것이다 **[inferred]**. main 으로는 돌리지 않았다.
+  * Phase 10 의 측정 경로에는 닿지 않았다. runbook 의 360 명령과 `visual run` 은 `--fix-intrinsics` 를 쓰고, triangulate
+    는 이 SfM 을 `crop_intrinsics_drift` (TH7 0.246, 한계 1e-6) 로 거부했다 **[ran]**. 이제는 `run_sfm` 이 그런 실행을
+    시작하지 않는다. 이 PR 앞에 그렇게 만든 360 SfM 은 남아 있을 수 있고, Phase 3 의 `eval register` 와 `dataset
+    from-sfm` 은 그것을 여전히 받는다 **[read]**.
+* 디스크. 360 SfM 디렉터리는 이제 모델 셋을 갖는다 (Phase 3 §17.14). 지우는 명령은 두지 않았다.
+* 이 PR 앞에 만든 영상의 frame set 에서 `camera_metadata: null` 과 status `no_35mm_value` 는 "읽지 않음" 이다. status 의
+  낱말은 계약의 넷 그대로 두었으므로 레코드만 보고는 "값이 없음" 과 가를 수 없다. 값이 필요하면 frame set 을 다시
+  만든다.
+* 이 PR 뒤에 만든 FrameSetRecord 1.2 와 SfmRecord 1.1 은 앞의 commit 이 읽지 못한다 (exit 2). 그래서 AC-15 는 네 명령을
+  모두 같은 commit 에서 새 폴더로 돌려야 한다.
+* P10-37 은 `focal_diagnostics[].status` 에 `not_applicable_fisheye` 를 더하지만 SfmRecord 의 번호는 올리지 않는다
+  (`:5912`, `:5359-5360`). 그래서 그 PR 이 쓴 1.1 파일을 이 PR 의 코드가 읽으면 "newer than supported" 가 아니라 스키마
+  오류로 거부한다 (exit 2). 쓰지 않는 값을 미리 넣지 않았다.
+* P10-T127 의 둘째 문장 (kind `combined`) 은 더하지 않았다. P10-38 ① 이 보류했다. 위 "M1a" 의 "그 반은 … 나중에 merge
+  되는 PR 이 더한다" 는 보류가 풀릴 때의 일이다.
+* 고치지 않고 보고하는 것.
+  * `read_model` 은 이미지 이름을 첫 공백에서 자르고, 읽을 수 없는 파일에서 ContractError 가 아닌 예외를 낸다. `run_sfm`
+    은 그것을 exit 2 로 바꾸지만 직접 부르는 다른 명령은 그렇지 않다 (Phase 3 §17.14). 이름의 잘림을 고치면 `visual run`
+    의 기존 거부가 약해진다 (S2).
+  * `docs/ROADMAP.md:35` (Phase 9 행의 "NOT IMPLEMENTED") 와 `README.md:774` (Phase 3 의 "REAL COLMAP EXECUTION: NOT
+    PERFORMED") 는 이제 맞지 않는다. 이 PR 이 맡은 줄이 아니다.
+* PO 확인 질문. PQ1–PQ3 은 기본값으로 구현했고 막지 않는다. PQ4 는 PO 가 답했다.
+  * PQ1 (§12.2 의 V1 후속 2 15) 35 mm key 를 `moov/meta` 밖에서도 읽는가. 다른 자리는 둘이다: 영상 트랙 안
+    (`moov/trak/meta`) 과, ffmpeg 6.1.1 이 key 를 옮겨 적는 `moov/udta/meta` **[ran]**. 뒤의 자리 때문에 ffmpeg 로
+    자르거나 복사한 파일은 `ffprobe` 에 줄이 있어도 minegs 의 값이 null 일 수 있다. 기본값: 아니오, 계약이 적은
+    `moov/meta` 만.
+  * PQ2 (§12.2 의 V1 후속 2 13) 일부 사진에만 값이 있는 폴더는 `mixed_35mm` 인가. 기본값: 그렇다.
+  * PQ3 (§12.2 의 V1 후속 2 17) 이 PR 앞의 e2e 작업 디렉터리가 옛 360 SfM 을 계속 쓰게 두는가. 기본값: 그렇다.
+  * PQ4 `--fix-intrinsics` 없는 360 실행에 경고나 거부를 더하는가. **PO 답 2026-12-27: 거부 (exit 2), 결과의 K 도
+    검사.** 구현은 §12.2 의 V1 후속 2 23 과 24, 테스트는 Phase 3 T79 와 T80 이다.
+
 ### 12.7 개정 표시 (§14.3)
 
 (각 개정을 구현하는 PR (단계 PR 과 `claude/phase3-crop-rig`) 이 채운다. 해당 계약의 구현 기록 절에 넣은 개정 표시 소절을
@@ -3990,6 +4224,16 @@ Phase 3 §17.10 이 표시하고, 근거는 §13.8 이다. 줄 밀림은 이렇�
 (3976 행 뒤, 8 줄) 이 들어가 §13 (3977 행) 부터 17 줄 밀린다. 그 뒤의 밀림은 §14.5 에 있다. `docs/PHASE10_ACCEPTANCE.md`
 에는 머리말 끝의 빈 21 행 뒤에 문단 하나 (5 줄) 가 들어가 22 행부터 민다. 2026-12-25 의 글은 밀린 줄도 base 번호로
 인용한다.
+
+**V1 후속 2.** 이 PR 은 개정 표시 소절을 넣지 않아 위 표에 행이 없다. P10-36 과 P10-38 의 표시는
+`claude/contract-realdata-2` 가 넣은 Phase 3 §17.13 과 Phase 9 §12.10 이고, 이 PR 의 Phase 3 §17.14 와 Phase 9 §12.11 은
+구현 기록이다. 줄 밀림은 base `e3acd74` 의 줄로 적는다 (`git diff -U0 e3acd74 -- docs` 의 hunk 자리) **[ran]**. Phase 3
+§17.14 는 파일 끝에 붙어 밀리는 줄이 없다. Phase 9 §12.11 (62 줄) 은 빈 3013 행 뒤에 들어가 3014 행 (§13) 부터 민다. 이
+문서에서는 §12.1 의 행 (2746 행 뒤, 1 줄) 과 문단 (2764 행 뒤, 6 줄), §12.2 의 블록 (3346 행 뒤, 90 줄), §12.3 (3483 행
+뒤, 10 줄), §12.5 (3752 행 뒤, 77 줄), §12.6 (3937 행 뒤, 50 줄), 이 문단 (3993 행 뒤, 10 줄) 이 들어가 §13 (3994 행)
+부터 244 줄 밀린다. PO 승인으로 §13.9 의 이름 있는 변경 목록에 더한 항목 (6136 행 뒤, 4 줄) 때문에 그 다음 행부터는 248
+줄이다. V1 후속 2 의 글은 밀린 줄도 base 번호로 인용한다. 함께 진행한 M1b 나 M2 가 먼저 merge 되면 자리와 수가 달라지고,
+나중에 merge 되는 PR 이 고친다.
 
 ## 13. PO 결정과 STOP
 
@@ -6134,6 +6378,10 @@ SensorComparisonRecord 1.0 의 어두운 영역
     단언의 변경이 아니다. 더하지 않으면 대체 COLMAP 이 exit 1 로 끝나 `tests/test_visual_run_tools.py:336-338` 이 다른
     메시지로 실패한다.
   * `tests/test_phase10_360_real.py:264-287`: 단언을 더하기만 한다. 기존 단언은 바뀌지 않는다.
+  * `.github/workflows/ci.yml:233` (2026-12-27 에 더함, PO 승인): core job 의 Phase 3 smoke 가 360 frame set 으로 부르는
+    `ingest video sfm` 에 `--fix-intrinsics` 를 붙인다. 까닭: 이 단계는 COLMAP 이 없는 곳에서 COLMAP 때문에 거부되고
+    폴더가 남지 않는지 본다. PO 답 (PQ4) 으로 K 를 고정하지 않은 360 실행은 COLMAP 보다 먼저 거부되므로, 옵션이 없으면
+    다른 까닭으로 끝난다. 뒤의 'colmap' 사유 검사와 남은 폴더 검사는 그대로다.
 * V1 후속 2 의 초점 진단 (P10-38) 몫. FrameSetRecord 가 1.2 가 되어 판을 글자로 적은 단언이 바뀐다. 새 레코드와 옮긴
   레코드가 지금의 판이고 더 새 판은 거부된다는 뜻은 그대로다.
   * `tests/test_phase3_interval_select.py:709`: 지금의 판 "1.1" 을 "1.2" 로 바꾼다. `:711`, `:721`, `:732`, `:1067` 은

@@ -344,6 +344,10 @@ def test_the_visual_sfm_options_reach_colmap_and_a_mapper_without_a_model_is_ref
             "rig_configurator",
             "sequential_matcher",
             "global_mapper",
+            "rig_configurator",
+            "bundle_adjuster",
+            "model_converter",
+            "bundle_adjuster",
             "model_converter",
         ]
     else:
@@ -353,7 +357,8 @@ def test_the_visual_sfm_options_reach_colmap_and_a_mapper_without_a_model_is_ref
             "global_mapper",
             "model_converter",
         ]
-    fe, matcher, mapper = cmds[0], cmds[names.index("sequential_matcher")], cmds[-2]
+    fe, matcher = cmds[0], cmds[names.index("sequential_matcher")]
+    mapper = cmds[names.index("global_mapper")]
     gpu = "0" if sfm_cpu else "1"
     assert _value(fe, "--FeatureExtraction.use_gpu") == gpu
     assert _value(matcher, "--FeatureMatching.use_gpu") == gpu

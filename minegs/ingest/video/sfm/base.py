@@ -28,6 +28,12 @@ BackendName = Literal["colmap", "gluemap"]
 #: puts on an Ubuntu 24.04 LTS machine, which is the COLMAP an operator is most likely to have.
 MIN_COLMAP: tuple[int, int] = (4, 0)
 
+#: What the rigged commands leave beside ``sparse/`` (docs/PHASE10_CONTRACT.md P10-36): the
+#: global mapper's own models, and the diagnostic model whose rig relation was set free. No
+#: stage reads ``free_rig/``; the SfM record keeps the numbers taken from it.
+MAPPER_DIR = "mapper"
+FREE_RIG_DIR = "free_rig"
+
 MATCHERS: dict[str, list[str]] = {
     "sequential": ["colmap", "sequential_matcher"],
     "exhaustive": ["colmap", "exhaustive_matcher"],
@@ -44,6 +50,7 @@ class SfMOptions:
     already had one. It is gone.
     """
 
+    #: A real run of a 360 frame set is refused without it: the K of a crop is known exactly.
     fix_intrinsics: bool = False
     camera_model: str = "PINHOLE"
     camera_params: list[float] | None = None
@@ -52,7 +59,9 @@ class SfMOptions:
     #: SfM record carries this string, and a reconstruction pinned to TLS-derived intrinsics
     #: is not independent of the TLS however it is labelled.
     intrinsics_source: str = "estimated_by_sfm"
-    rig_config: Path | None = None  # COLMAP rig_config.json (360 crops)
+    #: COLMAP's rig_config.json. ``run_sfm`` writes it from the crop records of a 360 frame set
+    #: and refuses one the caller sets for a set without crops.
+    rig_config: Path | None = None
     masks_dir: Path | None = None
     matcher: Literal["sequential", "exhaustive", "vocab_tree"] = "sequential"
     #: Loop detection and the vocab-tree matcher both need a vocabulary tree; COLMAP rejects
@@ -71,12 +80,69 @@ class SfMRun:
     log: Path | None = None
 
 
+def model_to_text(model_dir: Path) -> list[str]:
+    """Write the binary model in ``model_dir`` as text beside itself."""
+    return [
+        "colmap",
+        "model_converter",
+        "--input_path",
+        str(model_dir),
+        "--output_path",
+        str(model_dir),
+        "--output_type",
+        "TXT",
+    ]
+
+
+def rig_bundle_adjuster(
+    src: Path, dst: Path, *, refine_rig: bool, fix_intrinsics: bool
+) -> list[str]:
+    """One more bundle adjustment of ``src``. COLMAP refines the rig relation unless told not to."""
+    cmd = [
+        "colmap",
+        "bundle_adjuster",
+        "--input_path",
+        str(src),
+        "--output_path",
+        str(dst),
+        "--BundleAdjustment.refine_sensor_from_rig",
+        "1" if refine_rig else "0",
+    ]
+    if fix_intrinsics:
+        cmd += [
+            "--BundleAdjustment.refine_focal_length",
+            "0",
+            "--BundleAdjustment.refine_principal_point",
+            "0",
+            "--BundleAdjustment.refine_extra_params",
+            "0",
+        ]
+    return cmd
+
+
+def free_rig_commands(work_dir: Path) -> list[list[str]]:
+    """The diagnostic of P10-36: from the finished model, let the rig relation move and see how
+    far it goes. K stays fixed whatever the run did, or the two would trade against each other."""
+    free = work_dir / FREE_RIG_DIR / "0"
+    return [
+        rig_bundle_adjuster(work_dir / "sparse" / "0", free, refine_rig=True, fix_intrinsics=True),
+        model_to_text(free),
+    ]
+
+
 class SfMBackend(ABC):
     name: str = "abstract"
 
     @abstractmethod
     def commands(self, images_dir: Path, work_dir: Path, opts: SfMOptions) -> list[list[str]]:
         """Ordered CLI commands (pure — testable without COLMAP installed)."""
+
+    def output_dirs(self, work_dir: Path, opts: SfMOptions) -> list[Path]:
+        """The directories the commands write into, except the ones COLMAP numbers itself."""
+        dirs = [work_dir / "sparse"]
+        if opts.rig_config:
+            dirs.append(work_dir / FREE_RIG_DIR / "0")
+        return dirs
 
     def run(self, images_dir: Path, work_dir: Path, opts: SfMOptions) -> SfMRun:
         import shutil
@@ -92,8 +158,11 @@ class SfMBackend(ABC):
         work_dir.mkdir(parents=True, exist_ok=True)
         # The mapper writes each reconstruction into a numbered subdirectory of --output_path
         # and expects that path to exist. Nothing created it before, so the first real run
-        # would have failed on a directory this code could have made itself.
-        (work_dir / "sparse").mkdir(parents=True, exist_ok=True)
+        # would have failed on a directory this code could have made itself. The rigged
+        # commands expect theirs too: without it COLMAP 4.0.4's rig_configurator aborts and
+        # its bundle_adjuster exits 1.
+        for d in self.output_dirs(work_dir, opts):
+            d.mkdir(parents=True, exist_ok=True)
         log = work_dir / "sfm.log"
         executed: list[list[str]] = []
         with open(log, "ab") as lf:
