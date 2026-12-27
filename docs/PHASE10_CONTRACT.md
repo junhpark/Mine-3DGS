@@ -2744,6 +2744,7 @@ thresholds_id: "phase10-m0"}` 참조만 있다 (AD-28, P10-T123). 주입한 렌�
 | crop-rig (`claude/phase3-crop-rig`, PO 결정 2026-12-17) | P10-14 (b). `cut_ring_crops` 의 crop 이름 `<view>/<view>_<stem>.png` (`minegs/ingest/video/build.py:287`). `rig_config_from_crops` (`minegs/ingest/video/rig.py:90`) 와 legacy `rig_config_json` 의 기본값 (`rig.py:34`) 의 `image_prefix` `<view>/<view>_`. `rig_config_from_crops` 의 옛 이름 거부와, 그 거부를 출력 디렉터리를 건드리기 전에 내는 `run_sfm` 의 호출 (`minegs/ingest/video/sfm/run.py:103` 뒤) 과 `ingest video sfm --dry-run` 의 호출 (`minegs/cli/ingest.py:635` 뒤) (§12.2 1). docstring·주석 (`build.py:269-271`, `:282-286`, `rig.py:31-32`, `:62-69`, `minegs/ingest/common/equirect.py:1-6`). 이름 있는 테스트 변경 둘 (`tests/video_survey.py:186-188`, `tests/test_phase3_gate.py:433`) | P10-T21 (§12.3): 새 `tests/test_phase3_crop_rig.py` 의 다섯과 다시 쓴 T3 | Phase 3 §17.8, Phase 9 §12.7, 이 §12 |
 | V1 후속 1 (`claude/phase10-v1fu-select`, PO 결정 2026-12-20 P10-33, PO 확인 답 2026-12-22 Q48 (b)·관찰 답 2) | P10-33 을 Q48 (b) 로 (§12.2 의 "V1 후속 1"). 10 fps 표본 decoder (`minegs/ingest/video/frames.py` 의 `sample_command`·`iter_samples`·`open_samples`), 창 선택기 (`minegs/ingest/video/dedup_blur.py` 의 `select_by_interval`), FrameSetRecord 1.1 과 재도출 (`minegs/ingest/video/models.py` 의 `_check_window_choice`, MIGRATIONS 1.0→1.1), Phase 3 resolver 와 창 방식의 build (`minegs/ingest/video/build.py` 의 `resolve_selection`·`extract_select_interval`), `ingest video frameset --interval-s`, e2e 의 `Phase3Inputs.interval_s` 와 지문, visual run 의 kind video `--fps` 거부와 재개 비교 (`minegs/visual/run.py`), `--fps` 도움말 (`minegs/cli/visual.py`). video360 영상 파일의 투영 증거 거부 (`build_frameset`) 와 그 판독기의 이동 (`minegs/ingest/common/projection_evidence.py`, `minegs/visual/theta.py` 는 재수출). S6 의 이름 있는 테스트 변경 (Phase 9 §12.9) | T39–T55 (`tests/test_phase3_interval_select.py`, `tests/test_phase3_video360_evidence.py`; Phase 3 §17.10–§17.11), V-T64–V-T69 (`tests/test_visual_run.py`, `tests/test_visual_run_tools.py`, `tests/test_visual_theta.py`), V-T70–V-T75 (`tests/test_visual_real_select.py`, visual_real; Phase 9 §12.9) | Phase 3 §17.10·§17.11, Phase 9 §12.9, 이 §12 와 §13.8, `docs/ROADMAP.md:36`·`:1219`, `docs/PHASE3_ACCEPTANCE.md` 의 A1 메모 |
 | M1a (`claude/phase10-m1a`, PO 결정 2026-12-17·2026-12-20, PO 확인 답 2026-12-22) | §1.5 의 M1a 행 (`:187`) 과 §13.6 단계 PR 표의 1′ (`:3538`). 명령: `minegs site validate`, `minegs ingest tags detect`, `minegs ingest tags triangulate --sfm`, `minegs site tag-sheet`, `minegs site datum-check`, `minegs eval register` 의 P10-19 거부. 새 코드: `minegs/core/publish.py` (AD-14 의 `publish_once`·`publish_set`), `minegs/site/` (`ids`·`guard`·`paths`·`records`·`csvio`·`load`·`validate`·`fit`·`consume`·`datum`), `minegs/tags/` (`cv2gate`·`idlist`·`detector`·`detect`·`sheet`·`colmap_text`·`rig360`·`triangulate`·`tagset`), `minegs/eval/register/target_frame.py`, CLI `minegs/cli/site.py`·`minegs/cli/tags.py` (`minegs/cli/main.py` 와 `minegs/cli/ingest.py` 에는 등록 줄만). 바꾼 곳: `minegs/viz/wording.py` (157 행 뒤에 `RANKING`·`ranking_violations()`, P10-22), `minegs/eval/register/run.py` (`load_targets_csv` 앞의 호출 둘), `minegs/cli/eval_cmd.py` (`--targets`·`--targets-tls` 도움말), heavy profile 넷의 `ply_steps` (RD29), `pyproject.toml` (`tags` extra, `all`, marker), `.github/workflows/ci.yml` (core job 설치 줄, 새 job `m1a-360-real`), `tests/conftest.py` (끝에 hook 추가) | §12.3 의 M1a 표: `tests/test_phase10_*.py` 열다섯 (`tests/phase10_scene.py` 는 도우미), `tests/test_phase4_trainer.py` 에 더한 P10-T129 함수 하나 | Phase 3 §17.12, Phase 8 §12.9, 이 §12, `docs/PHASE10_ACCEPTANCE.md` (새 파일), `docs/ROADMAP.md:36` 과 §6 의 행 |
+| M2 (`claude/phase10-m2`, PO 결정 2026-12-25 P10-39, PO 답 2026-12-26) | §13.9 단계 PR 표의 2 (`:6040`). 감사 문서 `docs/PHASE10_K2_AUDIT.md` (A7, 첫 작업 commit). 명령: `minegs ingest k2 cloud`, `minegs ingest k2 register`. 새 코드: `minegs/site/k2_records.py` (K2ImportRecord 1.0, MetricRegistrationRecord 1.0), `minegs/site/k2_las.py` (판독), `minegs/site/k2_cloud.py` (가져오기), `minegs/site/k2_register.py` (정합), CLI `minegs/cli/k2.py` (`minegs/cli/ingest.py` 에는 등록 두 줄만). 바꾼 곳: `minegs/core/publish.py` (조각으로 쓰는 구성 파일 `MemberStream`), `minegs/site/load.py`·`minegs/site/validate.py` (SiteRecord 1.1, K2 핀), `minegs/cli/site.py` (`site validate` 도움말의 exit 3), `pyproject.toml` (`k2` extra, `all`), `.github/workflows/ci.yml` (설치 줄 둘, step 이름 하나, 주석 한 줄) | §12.3 의 M2 표: 새 `tests/test_phase10_publish_stream.py`·`tests/test_phase10_k2_cloud.py`·`tests/test_phase10_site_11.py`·`tests/test_phase10_k2_register.py` (`tests/phase10_k2.py` 는 도우미), 이름 있는 테스트 변경 하나 (`tests/test_phase10_site.py`) | `docs/PHASE10_K2_AUDIT.md` (새 파일), Phase 8 §12.10, `docs/ARCHITECTURE.md` §14, 이 §12, `docs/PHASE10_ACCEPTANCE.md` (새 §8, §2 의 AC-21, K2 의 두 줄), `docs/ROADMAP.md:36` 과 §6 의 행 |
 
 실제 commit: crop-rig 는 commit 둘이다. "Phase 3: bind 360 crops of one panorama into one COLMAP rig frame (P10-14 b)"
 (base `cc1c2f0`) 와 그 위의 리뷰 반영 "Phase 3 crop-rig review: refuse old crop names before --overwrite and in
@@ -2761,6 +2762,12 @@ commit 이다. V1 후속 1 의 글 (이 §12 의 "V1 후속 1" 몫, §13.8, Phas
 셋 (이 문서, Phase 3 계약, ROADMAP) 뿐이었고 코드와 테스트에는 없었다. M1a 의 글은 문서 줄을 base `b8814fe` 로 인용하고
 (§13.6 안의 `:N` 은 base `aff7e5f`, §14.1·§14.3 의 M0 행은 base `441b2f0` 이다), 이 PR 이 더한 코드는 파일과 함수
 이름으로 적는다. base 의 코드 줄은 base `b8814fe` 의 줄이다.
+
+**M2.** base 는 `e3acd74` (#43 의 merge) 다. 작업 commit 은 하나로 합쳐 올리고, 그 번호는 PR 본문에 적는다. M2 의 글 (이
+§12 의 "M2" 몫, Phase 8 §12.10, ARCHITECTURE §14 의 항목, `docs/PHASE10_K2_AUDIT.md`, ACCEPTANCE 의 M2 몫) 은 문서 줄을
+base `e3acd74` 로 인용한다. 그 안에서 §13.9 를 인용할 때도 `e3acd74` 의 줄이다 (§13.9 자신의 `:N` 은 base `13d5a63`
+이다). 이 PR 이 더한 코드는 파일과 함수 이름으로 적는다. 코드, 테스트, `pyproject.toml`, `ci.yml` 은 `13d5a63` 과
+`e3acd74` 에서 같다 (`git diff --stat 13d5a63 e3acd74 -- minegs tests .github pyproject.toml` 이 비어 있다) **[ran]**.
 
 ### 12.2 구현하며 정한 것
 
@@ -3344,6 +3351,126 @@ Q42 도 (b) 다. 나머지 Q1–Q51 은 기본값이다. 아래는 그 답으로
     match 가 4–5 배라 5–20 분으로 추정, `:2888`, `:2908`). 계획의 core job CLI smoke 줄은 더하지 않았다 (`ci.yml` 의
     변경을 작게; 같은 경로는 P10-T124 테스트가 돈다).
 
+**M2.** M2 는 §13.9 의 "P10-39" 와 PO 답 (2026-12-26, §13.10 의 답 1) 을 구현한다. P10-40 과 P10-41 에서는 site.yaml 의
+구조만 넣는다. 열린 질문 Q63, Q69, Q70, Q88, Q89 는 기본값 (a) 를 따른다. 계약이 정하지 않아 M2 가 고른 읽기에는
+**PO 확인** 을 붙였고, 그 목록은 §12.6 의 "M2" 에 다시 모았다. 문서 줄은 base `e3acd74` 이고, M2 가 더한 코드는 파일과
+함수 이름으로 적는다.
+1. **모듈 자리.** K2 의 레코드 모델 둘은 `minegs/site/k2_records.py` 에 있고 자기 목록 `K2_RECORD_MODELS` 를 갖는다.
+   `minegs/site/records.py` 의 `RECORD_MODELS` 는 M1a 의 목록이고 기존 테스트가 그것을 fixture 와 견주므로 늘리지
+   않았다. 같은 까닭으로 `minegs/site/load.py` 의 `RECORD_FILES` 도 그대로 두고 `K2_RECORD_FILES` 를 따로 두었다. LAS 와
+   LAZ 의 판독은 `k2_las.py`, 가져오기와 K2 점군 PLY 의 쓰기·읽기는 `k2_cloud.py`, 정합은 `k2_register.py` 다. SE3,
+   배치, 반사는 M1a 의 `fit.py` 를 쓰고, 태그 대각의 검사와 centerline 투영은 `datum.py` 의 함수를 고치지 않고 불러
+   쓴다. laspy 와 lazrs 는 `ingest k2 cloud` 가 돌 때 함수 안에서만 import 한다. 그래서 `minegs --help`,
+   `site validate`, `ingest k2 register` 는 laspy 없이 돈다.
+2. **조각으로 쓰는 구성 파일 (AD-14, RD52).** `publish_set` 의 구성 파일은 지금처럼 bytes 이거나, bytes 조각을 차례로
+   내는 함수 (`MemberStream`) 다. 함수이면 조각을 집합 디렉터리의 임시 파일 `.<이름>.<hex>.partial` 에 쓰면서 sha256 을
+   계산하고 fsync 한다. 그 다음 모든 입력을 다시 해시하고, 바뀐 것이 없을 때만 이름을 붙이고, 레코드를 마지막에 낸다.
+   예외가 나면 임시 파일까지 모두 지운다. bytes 로 준 구성 파일의 순서는 M1a 때와 같고 기존 테스트가 그대로 통과한다.
+   이름은 hard link 로 붙인다. hard link 가 없는 디스크에서는 다 쓴 임시 파일을 `open("xb")` 로 새로 만든 이름에
+   복사한다. 이 읽기는 §13.9 의 순서 (`:5458-5459`) 를 그대로 지키지만, 그런 디스크에서는 쓰는 동안 자리가 두 배 든다
+   (PO 확인). 쓰기의 `OSError` 는 거부로 바꾸고, 조각을 내는 쪽의 예외는 그대로 지나간다.
+3. **출력 id.** M1a 3 의 `output_id` 를 쓴다. `k2_` 는 LAS 파일의 sha256 과 parameters `{unit}` (`"m"` 또는 null) 이다.
+   그래서 헤더가 미터인 파일을 `--unit m` 을 적어서 한 번, 적지 않고 한 번 가져오면 내용이 같은 집합이 둘 생긴다.
+   `k2reg_` 는 `k2_import.json` 과 picked CSV 의 sha256, site.yaml 이 핀한 `datum.json` 과 centerline 의 sha256, 그리고
+   parameters `{sensor_id, split_sha256, tag_spec_sha256, picked_in_sha256}` 이다. site.yaml 의 sha256 은 넣지 않는다
+   (AD-13).
+4. **`ingest k2 cloud` 의 순서 (§8.1).** `--unit` 의 값 → 경로 (UTF-8 이 아닌 이름, 폴더, 없는 파일의 거부) → AD-26 →
+   laspy (exit 4) → 파일의 sha256 과 출력 id → 이미 있는 출력의 거부 → 헤더와 형식 → LAZ 이면 lazrs (exit 4) → 단위 →
+   축척, offset, 점 수 → 점을 `CHUNK_POINTS` (1,000,000) 개씩 읽어 씀 → 읽은 점 수와 헤더의 비교 → 파일을 다시 해시 →
+   이름 → 레코드. 화면에는 publish 뒤에 네 줄 (점 수, 형식, 단위의 근거, 출력 자리) 이 나온다. 폴더를 주면 그 안의
+   `.las`·`.laz` 이름을 적으며 파일을 지정하라고 하고, 그런 파일이 없으면 S3 을 짚으며 LAS 로 내보내라고 한다. UTF-8 이
+   아닌 경로는 `ingest k2 register` 도 (K2_DIR, `--picked`, `--out-root`) 아무것도 읽기 앞에 거부하고 이름을 바꾸라고
+   한다. JSON 레코드와 화면이 그런 이름을 담지 못해서, 그 거부가 없으면 점군을 다 읽고 쓴 뒤에 traceback 으로 끝난다
+   **[ran]**. 한글 Windows 에서 만든 ZIP 을 Linux 에서 풀면 이런 이름이 생길 수 있다.
+5. **단위의 판독 (§13.9 의 단위 표).** 유효한 GeoKeyDirectory (기록 34735) 가 하나 있으면 WKT 기록이 함께 있어도 GeoKey
+   가 정한다. "읽을 수 없음" 은 이렇다: 좌표계 기록이 있는데 GeoKeyDirectory 가 없거나 (WKT 만 있는 파일이 그렇다) 둘
+   이상임, 바이트 수가 8 + 8 × 키 수가 아님, 3076 이 없음, 3076 이나 4099 가 두 번 적힘, 값이 directory 밖에 저장됨,
+   값이 0 이나 32767 임. 점 자료 앞의 어디든 (마지막 기록 뒤, 227 B 보다 긴 헤더 안, 다른 기록의 자료 안) 좌표계 기록의
+   머리 (`LASF_Projection` 과 그 뒤의 NUL) 가 기록 목록에서 찾은 것보다 많이 있어도 읽을 수 없음이다. 기록의 수나 길이,
+   헤더의 길이가 틀린 파일이 단위 기록을 숨긴 채 선언으로 들어오는 것을 막는다. 다른 기록의 글에 그 이름이 나오기만 한
+   것은 세지 않는다. 미터가 아닌 단위는 GeoKey 와 그 번호를 적으며 거부하고, 9002 와 9003 에는 foot 과 US survey foot
+   이라는 이름도 적는다. `las_geokey` 의 `note` 는 고정 문장 "LAS 헤더의 GeoKey 3076 이 9001 (미터)" 이다 (PO 확인).
+   좌표계의 종류를 적는 GeoKey 1024 는 보지 않는다 (PO 확인).
+6. **점을 읽기 앞의 검사.** 판, 점 형식, 압축 비트, 기록 길이가 다르면 찾은 값을 적으며 거부한다. PLY 는 3DGS PLY 인지
+   점군 PLY 인지 짚고, 그 밖의 파일은 접미사를 적는다. 점 수가 0 인 파일은 따로 거부한다 (PO 확인). 크기 규칙만으로는 빈
+   LAS 가 지나가기 때문이다. 축척과 offset 은 유한해야 하고, 그 둘로 만든 가장 큰 좌표도 유한해야 한다. `.las` 는 파일
+   크기가 헤더와 정확히 맞아야 한다.
+7. **LAZ (PO 확인).** 점을 읽기 앞에 laszip 기록과 압축 조각의 표를 헤더와 견준다: laszip 기록이 하나이고 그 항목이 점
+   형식 3 의 셋 (종류 6, 7, 8, 크기 20, 8, 6 B) 인지, 표의 자리가 파일 안인지, 조각의 크기가 0 이나 "가변" 이 아닌지,
+   조각의 수가 점 수에 맞는지, 그만큼의 조각이 파일에 들어가는지 (조각마다 첫 점 34 B 는 압축하지 않고 적는다). 항목의
+   종류 한 바이트가 틀린 파일은 lazrs 가 오류 없이 다른 좌표로 읽는다. 점 수, 조각의 크기, 조각의 수가 서로는 맞고
+   파일과는 맞지 않는 39 KB 파일에서는 lazrs 가 메모리 64 GB 를 달라고 하며 process 를 끝낸다 **[ran]**. 이 검사를 끄면
+   표의 한 바이트가 틀린 파일 가운데 process 를 SIGABRT (exit −6) 로 끝내는 것이 있다. 검사를 두어도 여러 thread 를 쓰는
+   기본 판독기는 조각 크기의 한 바이트가 틀린 파일에서 그렇게 끝났다 **[ran]** (자식 process 의 테스트). 그것은 예외가
+   아니라서 exit 2 로 바꿀 수 없다. 그래서 검사를 앞에 두고 thread 하나인 판독기를 쓴다. 읽는 동안 나는 모든 예외는 "the
+   file is cut or damaged" 로 시작하는 exit 2 다. lazrs 안의 panic 은 `Exception` 이 아니라서 형의 모듈 이름으로 가려
+   같은 거부로 바꾼다. 표를 파일 끝에 따로 적은 LAZ 와 조각의 크기가 가변인 LAZ 는 거부된다.
+8. **K2ImportRecord 의 내용.** `point_attributes` 는 점 형식 3 의 속성 이름의 고정 목록이다. 스캔 각도의 이름은
+   `scan_angle` 로 적는다 (PO 확인). laspy 가 쓰는 이름에는 AD-25 의 패턴이 거부하는 낱말이 들어 있다. `sh_degree` 는
+   null `not_3dgs` 이고, `has_panoramas` 와 `has_trajectory` 는 null `export_folder_not_read` 다. 두 물음의 답은
+   `docs/PHASE10_K2_AUDIT.md` 에 있다. laspy 의 판은 레코드에 적지 않는다. §6.0 의 provenance 목록에 없기 때문이다.
+   설치된 laspy 의 판을 검사해 거부하지도 않는다. §7.2 의 exit 4 는 판을 cv2 에만 적는다 (둘 다 PO 확인).
+9. **화면과 레코드에 없는 것.** 좌표, offset, 경계 값, LAS 헤더의 글자, GPS 시각, 같은 폴더의 다른 파일은 화면에도
+   레코드에도 없다. 거부 메시지도 offset 과 좌표의 값을 적지 않는다. laspy 가 손상된 파일에 대해 스스로 내는 말은 화면에
+   나오지 않게 했다 (lazrs 의 panic 문장은 §12.6). `ingest k2 register` 도 태그와 점의 좌표를 찍지 않는다. 태그마다 찍는
+   것은 chainage 와 잔차다. 레코드에는 §6.0 대로 준 경로가 남고, 정합 레코드의 `T` 에는 TLS_GLOBAL 의 평행이동이 들어
+   있다. 그래서 실데이터의 레코드는 commit 하지 않는다.
+10. **SiteRecord 1.1 (P10-39, P10-40, P10-41).** 파일은 자기가 적은 판으로 검사하고 다른 판으로 옮기지 않는다. minegs 는
+    site.yaml 을 쓰지 않는다. `site validate` 의 마지막 줄이 그 판을 적으며, 받아들인 1.0 파일의 출력은 base 와
+    바이트까지 같다 **[ran]**. 거부 메시지에서는 태그 핀의 자리 이름만 파일에 적힌 대로 바뀌었다 (예:
+    `datum.e57_tags.sha256` 대신 `datum.e57_tags.picked.sha256`). 1.0 이라고 적은 파일에 1.1 의 key 가 있으면 그 key 를
+    짚어 거부하고, 빈 목록이나 null 로 적어도 key 가 있는 것이다. `k2_import`, `k2_registration`, `tags.picked` 는
+    `xgrids_k2` 센서만 가질 수 있고 `combined` 행도 가질 수 없다. `scanner_assisted[]` 의 `row_id` 는 센서와 조합의 id
+    와 같은 규칙 (정규식, AD-25) 을 따르고 어느 행의 id 와도 달라야 한다. `base` 는 role 이 `measured` 인 theta360 이나
+    iphone 센서, `supervised_by` 는 `xgrids_k2` 센서다. 이 행의 핀도 다른 핀처럼 검증하고, profile 과 데이터셋의 관계는
+    M3-b 가 본다. `dark_masks` 의 핀은 "defined by M3-b" 로 거부한다. 파일을 읽을 때 거부하므로 `site validate` 만이
+    아니라 site.yaml 을 읽는 모든 명령이 exit 2 다. null 은 받는다. K2 센서의 `view_model` 은 1.1 파일에서 `none` 만
+    받는다. 1.0 파일의 `k2_3dgs_import` 는 그대로 읽는다 (PO 확인).
+11. **`site validate` 의 K2 결속.** `tags.picked` 와 `k2_import` 가 함께 핀되어 있으면 `picked_in_sha256` 이 그 import
+    의 `k2_SOURCE.ply` 의 sha256 이어야 한다. `k2_registration` 이 핀되어 있으면 레코드의 `split_sha256` 이 site.yaml 의
+    분할과 같은지 먼저 보고, 다르면 exit 3 이다 (PO 확인). M1a 15 는 exit 3 이 DatumRecord 의 분할뿐이라고 적었으므로,
+    이 읽기가 거기에 하나를 더한다. 그 밖의 차이는 모두 한 exit 2 메시지에 적는다: `sensor_id`, import 레코드의 sha256,
+    옮겨 적은 `cloud_sha256`·`files`·`unit_evidence`, picked CSV, `datum.record`. 레코드가 묶은 입력을 site.yaml 이
+    핀하지 않아도 exit 2 다 (PO 확인).
+12. **정합의 입력 (Q70).** 센서는 `k2_import` 핀이 K2_DIR 의 레코드와 같은 `xgrids_k2` 행이고, 없거나 둘이면 거부한다
+    (PO 확인). `--picked` 는 그 센서의 `artifacts.tags.picked` 가 핀한 바로 그 파일이어야 한다 (PO 확인). 그래서
+    site.yaml 은 1.1 이어야 하고, 1.0 파일이면 메시지가 그렇게 말한다. 통제 태그와 검사 태그는 모두 찍혀 있어야 하고
+    (대각 하나 이상), 사진 태그는 빠져도 된다 (PO 확인). 빠진 태그를 조용히 빼지 않는다 (AD-27). `datum.*` 의 핀은 모두
+    검증하고 다른 센서의 핀은 보지 않는다.
+13. **`ingest k2 register` 의 순서.** 경로의 이름 (4) → site.yaml → AD-26 → `k2_import.json` 과 CSV 의 sha256 → 빠진 핀
+    (`datum.record`, `datum.centerline`) → 센서와 CSV 의 핀 → 출력 id 와 이미 있는 출력의 거부 → 누수 검사 → datum 의
+    핀과 분할 (다르면 exit 3) → import 집합 (점군을 다시 해시) → `picked_in_sha256` → datum 의 CSV 와 picked CSV →
+    `.ctr` 을 만들 수 없는 통제 태그의 거부 → TH20 → TH14, 빠진 검사 태그, TH15, 반사 → 맞춤 → 점군 → 다시 해시 → 이름 →
+    레코드. 누수 검사는 datum 의 통제 CSV 어디에든 검사 태그의 id 가 있으면 (따옴표로 묶였거나 다른 열이어도) exit 3
+    이고, 핀의 sha256 을 견주기 앞에 본다. 뒤에 보면 그 자리에서 고친 CSV 가 exit 2 로만 보인다. M1b 의
+    `site register-check` 도 같은 규칙과 순서로 본다.
+14. **거부하는 것 (AD-20, TH14, TH15, TH20).** 통제 태그로 잰 Sim3 스케일이 1 에서 0.10 넘게 벗어나면 TH14, TH15,
+    반사보다 먼저 거부한다. 메시지는 스케일, |s − 1|, 한계, import 가 적은 단위의 근거, mm·cm·ft·inch 를 적고, K2 의
+    축이 뒤집혔는지와 CSV 에서 태그가 뒤바뀌었는지도 묻는다. 먼 두 태그의 id 가 바뀌어도 스케일이 움직이고, 짧은
+    구간에서는 거울상도 그렇기 때문이다 (폭 5 m 갱도의 10 m 구간에서 통제 태그 다섯의 거울상은 스케일이 0.852 다)
+    **[ran]**. 좌표가 너무 크거나 모두 같아서 스케일을 잴 수 없을 때도 같은 거부다. TH15 는 pinned `datum.json` 의
+    `layout` 을 옮기지 않고 datum 의 통제 CSV 와 centerline 에서 다시 계산한다 (PO 확인). 반사는 배치가 TH15 를 지났을
+    때만 거부 사유로 센다 (PO 확인). 평평한 배치에서는 반사와 정상 맞춤이 같은 잔차를 내고, 그 배치는 TH15 가 이미
+    거부한다.
+15. **재기만 하는 것.** 맞춤은 모든 통제 `.ctr` 의 SE3 이고 RANSAC 이 없다. 통제와 검사의 잔차, 통제의 LOO, Sim3 스케일,
+    드리프트를 적고 어느 것도 거부나 보정에 쓰지 않는다. TH16 의 LOO 0.10 m 와 스케일 0.01 은 보지 않는다 (P10-T67).
+    드리프트는 통제와 검사 태그의 오차 `T·p − q` 를 그 chainage 의 centerline 접선에 투영한 값의, chainage 에 대한
+    기울기다. 상수항이 있는 최소제곱이고 표준오차의 자유도는 n − 2 이며, 양수는 K2 점군이 TLS 보다 길다는 뜻이다 (PO
+    확인).
+16. **MetricRegistrationRecord.** 점군은 레코드의 `T` 를 한 번 적용한 것이고 색과 순서는 그대로다. `k2_import` 블록은
+    import 레코드의 sha256, 점군의 sha256, 원본 파일의 sha256 과 형식, 단위의 근거를 옮겨 적는다. picked CSV 의 sha256
+    은 `inputs[]` 의 role `picked` 에만 있다 (PO 확인). 읽을 때마다 `sim3_diag.scale` 로 TH20 을 다시 보고, 이어서
+    `gates` 의 값이 |s − 1| 과 같은지, `T` 가 강체인지, 태그가 두 번 나오지 않는지, 통제 목록이 `gates.layout` 과
+    같은지, 두 목록이 chainage 순인지, 구성 파일이 `k2_TLS_GLOBAL.ply` 하나이고 picked 입력이 하나인지 본다. TH15 와
+    반사의 판정도 datum 과 같은 모델이라 읽을 때 다시 본다. 다시 해시하는 입력은 일곱이다: `k2_import.json`,
+    `k2_SOURCE.ply`, picked CSV, `datum.json` 과 그 CSV 둘, centerline.
+17. **laspy 의 상한, extra, CI job (`:2767` 이 M2 에 넘긴 것).** extra 는 `k2 = ["laspy[lazrs]>=2.7,<2.8"]` 이고 `all`
+    에도 넣었다. 더하기 직전의 dry-run 은 §12.5 에 있다. laspy 는 `laspy.lib.open_las` 로 연다. `laspy.open` 과 같은
+    함수이고, 이름이 `open` 이면 텍스트 encoding 검사 (`tests/test_text_encoding.py`) 가 텍스트 열기로 센다. CI 에서 K2
+    의 테스트를 도는 것은 core job `test` (Python 3.10–3.12) 다. job `m1a-360-real` 의 설치 줄에도 `k2` 를 더했다. viz
+    job 과 visual-real job 의 설치는 바꾸지 않았고, 두 job 은 laspy 없이 모든 테스트 모듈을 collect 한다. 새 job 은
+    없다.
+
 ### 12.3 negative test 대응 (§9)
 
 (각 단계 PR 과 `claude/phase3-crop-rig` (P10-T21) 가 채운다. §9 의 P10-T 번호마다 테스트 이름과 규칙을 끈 변이의 결과를
@@ -3480,6 +3607,61 @@ percentile 방식 둘). 하나를 빼고 모두 잡혔다. 남은 하나 (`not m
 triangulate 의 `check_frameset` (publish 의 이미지 재해시가 먼저 잡았다; stowaway 경우를 더함), 측량 모서리 전부로 PnP
 (대각 짝 없는 모서리 경우를 더함), TH4 RMS × 10 (E57 의 0.24 mrad × 10 은 아직 4 mrad 아래; × 100), 값의 형을 바꾸는
 손상 (숫자 → 글자 손상을 더함).
+
+**M2.** 테스트는 새 파일 넷이다. 짧은 이름 `publish_stream`, `k2_cloud`, `site_11`, `k2_register` 는
+`tests/test_phase10_<이름>.py` 이고, `site` 는 M1a 의 `tests/test_phase10_site.py` 다. 도우미 `tests/phase10_k2.py` 는
+PO 가 준 특징 (`:6278-6279`) 을 모두 가진 LAS 를 laspy 도 minegs 의 판독기도 쓰지 않고 만들고, 결과도 그 두 코드 없이
+읽는다. LAZ 만 테스트가 laspy 로 압축한다. 모든 CLI 테스트는 기대 종료 코드와 traceback 없음을 단언하고, 거부마다 출력
+디렉터리가 없음을 본다. "변이" 의 뜻은 위 M1a 와 같다 **[ran]**.
+
+| P10-T / gate | 테스트 | 변이 (모두 실패로 잡힘) |
+|---|---|---|
+| T63 (`:5512` 의 읽기) | `k2_cloud::test_t63_without_a_unit_nothing_is_imported` (단위도 `--unit` 도 없는 LAS, US survey foot, 단위 없는 PLY 점군, `.lcc` 뿐인 폴더와 S3 의 메시지) | 단위가 없으면 미터로 봄; `--unit` 의 기본값을 `m` 으로 |
+| T64 | `k2_cloud::test_t64_every_3dgs_ply_is_refused` (표준, rot_3 없음, f_rest 열 개, vendor 속성, f_rest 하나뿐). 모든 3DGS PLY 의 거부이고 로더의 시험이 아니다 | PLY 를 받음 |
+| T65 | `k2_register::test_t65_the_import_is_source_and_the_registration_is_measured` (`resolve_tls_from_source` 는 부르면 실패하게 바꿔 둠), `::test_t65_an_import_record_in_tls_global_is_refused`, `::test_t65_a_tls_global_cloud_without_its_record_is_never_read` | 선언의 문을 부름; 출력의 frame 을 SOURCE 로; import 레코드의 frame 을 자유롭게 |
+| T66 | `k2_register::test_t66_a_drift_is_measured_and_not_corrected` (+5 와 −5 mm/m), `::test_t66_the_numbers_are_those_of_a_second_calculation` (SE3, LOO, 스케일, 반사, 드리프트와 표준오차, 배치를 테스트가 따로 계산해 견줌), `::test_t66_the_check_tags_never_touch_the_fit`, `::test_the_drift_has_its_slope_and_standard_error` (손으로 계산한 값), `::test_the_rows_follow_the_chainage_and_not_the_tag_number` (거꾸로 가는 centerline, basis e57) | Sim3 를 점군에 적용; Sim3 로 잔차를 잼; 드리프트를 보정; 부호를 바꿈; m 로 적음; 표준오차를 n 으로; 상수항 없음; 접선 대신 x 축; 행을 태그 번호순으로; 검사 태그도 맞춤에 (SE3, 스케일); LOO 가 가장 큰 통제 태그를 뺌; LOO 자리에 잔차를 적음; 드리프트를 통제 태그만으로; 표준오차, s2/s1, 반사의 rms 를 틀리게 적음 |
+| T67 | `k2_register::test_t67_one_percent_is_measured_and_not_refused`, `::test_t67_millimetres_read_as_metres_name_the_unit`, `::test_t67_one_wall_control_is_refused_from_the_coordinates` (datum 의 `layout` 은 통과로 적혀 있음), `::test_t67_a_check_tag_in_the_control_csv_is_exit_3` (그 자리에서 고침, 다시 묶음; CSV 의 네 형식), `::test_t67_the_leak_check_reads_whole_tag_ids`, `::test_t67_another_split_than_the_datum_s_is_exit_3` | TH16 의 LOO gate; 더 좁은 스케일 gate; 배치를 보지 않음; 배치를 다른 점에서; 누수 검사를 뺌, 핀 뒤로 옮김, exit 2 로, 줄의 첫 칸만 봄, id 의 앞부분만 봄; `check_pinned_datum` 을 뺌; datum 핀을 검증하지 않음, 레코드와 centerline 의 핀만 검증함 |
+| T68 | `k2_register::test_t68_corners_picked_in_another_cloud_are_refused` (LAS 의 sha256 도 거부), `::test_t68_the_csv_is_the_one_site_yaml_pins`, `::test_what_site_yaml_has_to_pin`, `::test_a_1_0_file_cannot_pin_the_csv` | `picked_in_sha256` 비교를 뺌; LAS 의 sha256 도 받음; CSV 의 핀 비교를 뺌; 센서 둘 가운데 첫째를 씀; 아무 K2 센서나 씀; 빠진 핀을 짚지 않음 |
+| T117 | `k2_cloud::test_t117_an_existing_output_is_refused_before_the_file_is_parsed`, `k2_register::test_t117_an_existing_output_is_refused_before_the_cloud_is_read`, `::test_the_output_id_follows_every_input`, `k2_cloud::test_the_declaration_is_part_of_the_output_id`, `publish_stream::test_a_name_that_appears_while_streaming_is_never_overwritten` | 읽은 뒤에 거부 (두 명령); id 에서 CSV, 센서, datum, `unit` 을 하나씩 뺌; `os.replace` 로 이름을 붙임; `"xb"` 대신 `"wb"` |
+| T118 | `publish_stream` 의 나머지 (이름의 순서, 조각을 내다 난 예외, 바뀐 입력, 가득 찬 디스크, 죽은 자식 process), `k2_cloud::test_t118_an_exception_while_publishing_leaves_nothing`, `k2_register::test_t118_an_exception_while_publishing_leaves_nothing`; 소비자 반: `site_11::test_t159_an_edited_k2_artifact_is_refused` | 다시 해시하기 앞에 이름을 붙임; 임시 파일을 남김; 쓰기 오류를 거부로 바꾸지 않음; 복사하다 만 파일을 남김; sha256 을 첫 조각으로만 계산함; 구성 파일의 순서를 바꿈 |
+| T119 | `k2_cloud::test_t119_a_file_changed_after_it_was_read_is_refused`, `k2_register::test_t119_an_input_changed_after_it_was_read_is_refused` (입력 일곱) | 다시 해시하지 않음 (`cloud`); 일곱 입력을 하나씩 뺌 (`register`) |
+| T120 | `k2_cloud::test_t120_t124_texts_help_and_options`, `site_11::test_free_text_of_the_new_keys_never_reaches_the_console`, `k2_register::test_t120_t122_t123_the_record_and_the_console`, `::test_t120_the_help_names_the_outputs_and_exits` | 순위어를 template 에 (`cloud`, `register`, `validate`); `tool`, `operator`, `reason` 을 찍음; 태그 좌표를 찍음 (두 자리); 준 경로를 그대로 옮기는 키에서 뺌 |
+| T121 | `site_11::test_t121_scanner_assisted_rows_keep_the_order_of_the_file` | 행을 id 로 정렬 |
+| T122, T123 | `k2_cloud::test_t122_t123_the_record`, `::test_the_record_refuses_what_the_command_never_writes`, `site_11::test_t122_t123_the_registration_record`, `::test_the_registration_record_refuses_what_the_command_never_writes` | 맨 `float` 필드 (두 모델); laspy 의 속성 이름; note 를 kind 와 묶지 않음; 원본의 sha256 을 입력과 묶지 않음; import 의 구성 파일을 자유롭게; 성숙도 key 를 더함; 정합 모델의 규칙을 하나씩 뺌 (gate 값, `T`, 두 번 나온 태그, 다른 태그의 배치, chainage 순 둘, 구성 파일, picked 입력, 파일의 수) |
+| T124 | `k2_register::test_t124_a_damaged_input_is_exit_2`, `::test_t124_a_damaged_registration_is_refused_by_site_validate` (손상 여덟 가지), `::test_t124_an_unreadable_input_is_exit_2`, `::test_t124_a_child_process_shows_no_traceback`, `::test_coordinates_without_a_scale_are_refused`, `k2_cloud::test_a_file_that_cannot_be_read_is_exit_2`, `::test_the_commands_have_these_options_and_run_guarded`; 두 파일의 `::test_a_path_that_is_no_utf_8_is_refused_before_any_work`, `::test_a_cloud_cut_while_it_is_read_is_refused` | `OSError` 를 거부로 바꾸지 않음 (두 명령); UTF-8 이 아닌 경로를 받음 (다섯 자리); 읽는 동안 짧아진 PLY 를 보지 않음; 스케일 계산의 오류를 바꾸지 않음; 명령을 `run_guarded` 밖으로; `--tags` 옵션을 더함 |
+| T151 | `k2_cloud::test_t151_the_cloud_is_the_file_bit_for_bit` (LAS 와 그 LAZ), `::test_the_cloud_is_read_again_in_blocks` (`write_ply` 가 쓴 파일과 바이트까지 같음) | float32; 축척을 0.001 로 반올림; X 를 부호 없는 수로; 시각으로 정렬; 마지막 조각을 빠뜨림; `laspy.read`; PLY 를 다시 읽을 때 크기를 보지 않음 |
+| T152 | `k2_cloud::test_t152_a_damaged_las_is_refused` (18 가지), `::test_t152_a_reader_that_drops_the_last_block_is_refused`, `::test_t152_a_damaged_laz_is_refused` (열두 가지), `::test_t152_a_panic_of_the_reader_is_a_refusal`, `::test_t152_a_damaged_laz_never_ends_the_process` (자식 process), `::test_a_laz_of_one_point_many_times_is_imported`, `::test_a_laz_count_lowered_over_a_chunk_edge_is_refused` | 크기 규칙을 뺌; 점의 시작을 넘는 헤더를 받음, 점 자료로 넘어가는 기록을 받음; 점 수 비교를 뺌; 읽기 오류를 거부로 바꾸지 않음; lazrs 의 panic 을 바꾸지 않음; LAZ 의 검사를 뺌; laszip 기록의 항목을 보지 않음 (모두, 종류, 크기, 수); 조각의 수를 파일 크기와 견주지 않음, 너무 좁게 견줌; 여러 thread 판독기; 점 0 개를 받음; 축척과 offset 을 보지 않음, offset 만 보지 않음, 둘로 만든 좌표를 보지 않음 |
+| T153 | `k2_cloud::test_t153_*` 다섯 (표의 여덟 칸; 미터 다섯, 미터가 아님 여섯, 읽을 수 없음 18 을 `--unit` 없이와 `--unit m` 으로), `::test_a_unit_hidden_in_a_longer_header_is_found` | 선언이 헤더를 덮음; `las_geokey` 를 선언으로 적음; 4099 를 보지 않음; 두 번 적힌 key 의 뒤의 값을 씀; 값의 자리를 보지 않음; 길이가 틀린 directory, directory 둘, 3076 없는 directory 를 받음; 숨은 기록을 찾지 않음 (기록 뒤, 긴 헤더, 다른 기록 안, 찾은 기록이 있을 때, 찾은 기록의 id 가 깨졌을 때); 글에 나온 이름을 기록으로 셈; 나눠 읽는 경계의 이름을 놓침, 두 번 셈; 정의되지 않은 값을 미터로; `--unit ft` 를 받음; user id 를 정확히만 견줌 |
+| T154 | `k2_cloud::test_t154_eight_bit_colour_is_kept_and_sixteen_bit_is_refused` | 색을 8 비트 줄임; 첫 조각의 색만 봄 |
+| T155 | `k2_register::test_t155_a_wrong_unit_is_found_by_the_tags` (ft, mm, cm, 12 %) | TH20 을 뺌; 선언이 있으면 TH20 을 건너뜀; TH14 를 먼저 봄; 단위의 근거를 메시지에서 뺌 |
+| T156 | `k2_register::test_t156_the_cloud_is_moved_once_and_the_import_is_copied`, `::test_t156_an_edited_artifact_of_the_chain_is_refused`, `::test_t156_a_scale_edited_into_the_record_is_refused_on_read`, `site_11::test_th20_is_judged_on_every_read` | `T` 를 두 번; 역변환; float32; 색을 잃음; 단위의 근거를 바꿔 적음; import 의 sha256 을 틀리게; 점군을 한꺼번에; `read_ply`; 읽을 때 TH20 을 보지 않음, `gates` 의 값으로 봄, 한계를 0.20 이나 0.05 로; 입력의 준 경로를 파일 이름만으로, datum 의 sha256 과 센서를 틀리게 적음 |
+| T157 | `k2_cloud::test_t157_another_version_or_point_format_is_refused`, `::test_t157_proprietary_files_folders_and_missing_files_are_refused` | 판, 점 형식, 기록 길이, 압축 비트의 검사를 하나씩 뺌; 폴더에서 LAS 를 고름 |
+| T158 | `k2_cloud::test_t158_without_laspy_only_this_command_stops`, `::test_t158_a_laz_needs_lazrs_too`, `::test_t158_the_command_line_loads_no_reader_at_startup`, `k2_register::test_t158_the_registration_needs_no_laspy` | laspy 를 모듈 머리에서 import (`k2_las.py`, `cli/k2.py`); laspy 검사를 뺌; lazrs 검사를 뺌; `register` 가 laspy 를 import (모듈 머리, 함수 안), laspy 를 요구 |
+| T159 | `site_11::test_t159_*` 여덟, `::test_the_version_refusal_names_both_versions`, `::test_the_k2_pins_of_one_sensor_belong_together`, `::test_what_a_registration_copied_from_its_import_is_compared`, `::test_a_registration_of_another_split_is_exit_3`, `::test_a_changed_scanner_assisted_artifact_is_refused`, `::test_a_refusal_names_the_key_as_the_file_writes_it`, `k2_register::test_t159_a_dark_masks_pin_is_refused_by_every_command`; 이름 있는 변경 `site::test_k2_pins_are_verified` | K2 핀을 검증하지 않음 (둘); picked CSV 를 해시하지 않음, `picked_in_sha256` 을 찍지 않음; kind 규칙을 뺌 (센서, 조합, `tags.picked`); 1.0 을 거부; 1.0 파일의 1.1 key 를 받음 (세 가지); `dark_masks` 를 받음, `site validate` 에서만 거부; 판의 문구 (둘); 1.0 파일에 행을 찍음; `view_model` 규칙 (둘); `row_id` 의 규칙 넷; `base` 와 `supervised_by` 의 규칙 넷; 행의 핀을 검증하지 않음; 거부의 자리 이름 셋; 레코드 파일 이름; `validate` 의 K2 결속을 통째로 뺌, 비교를 하나씩 빼거나 틀리게 함 (열); 분할의 차이를 exit 2 로 |
+| T160 | `k2_cloud::test_t160_no_header_text_coordinate_or_sibling_file_is_carried` | offset 을 거부 메시지에, 화면에; 헤더의 글자를 레코드에; 같은 폴더의 CSV 를 읽어 레코드에 |
+| AD-26 | `k2_cloud::test_ad26_a_file_inside_a_phase_8_or_9_tree_is_refused`, `k2_register::test_ad26_inputs_inside_a_phase_8_or_9_tree_are_refused` | 트리의 거부를 뺌 (`cloud`; `register` 의 K2_DIR 과 CSV) |
+| TH14, AD-27 | `k2_register::test_the_picked_corners_are_complete_and_consistent`, `::test_one_diagonal_is_enough_and_photo_tags_are_optional`, `::test_the_datum_csvs_name_exactly_the_tags_of_the_split`, `::test_a_mirrored_cloud_is_refused`, `::test_a_mirrored_cloud_of_a_short_section_is_asked_about_too` | TH14 를 뺌, 측량의 한계로, 대각 중점의 한계를 10 m 로; 빠진 검사 태그를 받음; `.ctr` 없는 통제 태그를 받음, 조용히 뺌; 사진 태그도 요구; 쓰지 않은 행을 짚지 않음; datum 의 행을 분할과 견주지 않음; 반사를 뺌, 평평한 배치에서도 반사를 말함, 단위의 거부에서 거울상을 묻지 않음 |
+| G1-M2 (LAS 부분, `:6710`) | `k2_register::test_g1_m2_a_known_transform_comes_back` (seed 여섯), `::test_g1_m2_without_noise_from_the_las_to_tls_global`, `::test_g1_m2_a_cloud_without_its_frame_is_refused`; 드리프트와 1 % 는 T66 과 T67, 단위 없는 헤더와 3DGS PLY 는 T63 과 T64 | import 한 PLY 의 frame 을 보지 않음; 위 T66, T67, T156 의 변이 |
+
+T152 의 변이에 대해. 계약 (`:5805`) 은 "읽기 오류를 거부로 바꾸지 않으면 잘린 LAZ 가 traceback" 이라고 적었다.
+구현에서는 잘린 LAZ 를 표 검사가 먼저 찾으므로 그 변이는 잘린 LAZ 로는 드러나지 않는다. 대신 표가 멀쩡하고 압축된 점의
+한 바이트가 틀린 LAZ (`LazrsError`), laszip 기록의 번호 한 비트가 틀린 LAZ (`ValueError`) 가 그 변이를 잡는다. lazrs 의
+panic 을 내는 것으로 알려진 파일 (항목의 크기가 틀린 것) 은 laszip 기록의 검사가 먼저 거부한다. 그래서 panic 을 거부로
+바꾸는 코드는 그 검사를 끄고 시험한다.
+
+이름 있는 테스트 변경은 `:6152-6154` 가 적은 하나다. `tests/test_phase10_site.py` 의 `test_k2_pins_are_refused_until_m2`
+가 `test_k2_pins_are_verified` 가 되었다: K2 센서의 import 핀이 검증되고, 고친 레코드와 iPhone 센서의 같은 핀은 exit 2
+다. 그 밖의 기존 테스트는 고치지 않았다. `tests/test_phase10_site.py:241-246` 의 판 거부 단언도 `:6156-6157` 이 적은
+대로 그대로 통과한다.
+
+변이는 모두 **[ran]** (2026-12-27) 247 번이다: publisher 와 가져오기 60, SiteRecord 1.1 과 레코드 58, 정합 71, 리뷰 반영
+33, 마지막 확인 23, 누수 검사 2. 저장소 사본 하나에 하나씩 넣었고, 모두 잡혔다. 앞의 222 번은 리뷰를 반영한 commit 에서
+돌렸고, 그 뒤에 고친 코드 (숨은 단위 기록을 세는 줄) 의 것은 다시 돌렸다. 첫 실행에서 살아남은 셋 (점 형식 검사, 모듈
+머리의 laspy import, 아무 K2 센서나 쓰기) 은 경우를 더해 (34 B 기록의 점 형식 2, laspy 가 없는 새 process, 다른 import
+를 핀한 K2 센서) 잡았다. 리뷰는 그 뒤에 테스트를 통과하는 변이를 더 찾았다: 검사 태그까지 맞춤에 넣기, 찍은 대각의 중점
+한계, id 의 datum, `register` 안의 laspy import 들이다. 위 표의 새 테스트가 이것들을 잡는다. 마지막 확인에서 살아남은 둘
+(점의 시작을 넘는 헤더를 받기, 정합 레코드의 입력 경로를 줄여 적기) 은 경우 하나와 단언 하나를 더해 잡았다. 누수 검사가
+줄의 첫 칸만 보던 것은 M1b 의 리뷰가 찾았고, 올리기 전에 같은 규칙으로 고쳤다.
 
 ### 12.4 hostile review
 
@@ -3750,6 +3932,70 @@ M1a 앞의 것이라 고치지 않고 보고한다 (S6). viz 26 passed, 실제 f
 detect` 가 모두 읽고 태그를 찾았으며, triangulate 의 레코드 읽기도 1.0 을 1.1 로 옮긴다. merge commit 의 CI 결과는 PR
 #42 본문에 적는다.
 
+**M2.** 모두 2026-12-26 과 27 (UTC) 에 이 branch 의 작업 commit 위에서 돌린 값이다 **[ran]**. 아래의 개수와 시간은
+마지막 코드의 것이고, dry-run, G1-M2 의 표, 시간과 메모리의 표 (52,356,958 점의 두 줄은 빼고) 는 그 앞의 commit 에서
+돌렸다. Python 3.11.18 (작업 venv), numpy 2.4.6, pydantic 2.14.4, pytest 9.2.0, ruff 0.17.6 이다. OpenCV 4.11.0.86,
+laspy 2.7.0, lazrs 0.8.2 는 작업 venv 밖의 디렉터리에 설치해 `PYTHONPATH` 로만 주었다. 이 branch 의 `minegs` 를 import
+함을 확인했다. CPU 4 개를 다른 두 단계와 나눴고 이 단계의 테스트 process 는 전체 suite 의 두 반을 빼면 한 번에 하나였다.
+**G1 (M2): 합성 테스트 통과, 실데이터 미실행.** AC-19 는 대기다.
+* `ruff check .` 과 `ruff format --check .`: 통과 (346 파일).
+* collection: 전체 4216/4229 (13 deselected), `-m "not viz and not visual_real"` 4190/4229, `-m viz` 26,
+  `-m visual_real` 12, `-m m1a_360_real` 1. M2 가 더한 항목은 353 이다: 새 파일 넷의 349 와, `minegs/site/` 의 모듈마다
+  하나씩 도는 `tests/test_phase10_infra.py` 의 문자열 검사 넷.
+* `tests/test_phase10_*.py` 전부 (OpenCV, laspy 와 함께): 885 passed, 1 deselected (360-real) (198 s). 그 가운데 새 파일
+  넷은 349 개다 (`publish_stream` 17, `k2_cloud` 143, `site_11` 54, `k2_register` 135).
+* 저장소 전체를 훑는 검사와 문서를 읽는 테스트 (`test_text_encoding`, `test_visual_wording`, `test_phase8_export`,
+  `test_phase8_viewer`, `test_phase3_gate`, `test_phase8_h1_sample`, `test_gate_prep`) 와 CLI 표면 (`test_cli`,
+  `test_visual_cli_surface`): 354 passed (130 s).
+* CI 의 console 처럼 (80 열, 색; `env -u COLUMNS GITHUB_ACTIONS=true`) 새 파일 넷과 `tests/test_phase10_site.py`: 384
+  passed (38 s).
+* Python 3.10.20, numpy 1.26.4, OpenCV 없음: 새 파일 넷 342 passed (누수 검사의 경우 일곱을 더하기 전).
+* laspy 와 OpenCV 없이: `-m viz` 가 26/4229 로, 새 파일 넷이 349 로 오류 없이 collect 되고, `tests/test_phase10_site.py`
+  와 `site_11` 은 89 passed 다.
+* 핀이 든 1.0 site.yaml 하나의 `site validate` 출력을 base `e3acd74` 의 사본과 이 트리에서 내어 견줬다: 3,033 바이트가
+  모두 같다.
+* 전체 suite (core job 의 식 `-m "not viz and not visual_real"`, 테스트 파일을 둘로 나눠 나란히): 4181 passed, 1 skipped
+  (사람이 켜야 도는 RunPod 테스트), 실패 없음 (915 s 와 1,155 s). 그 뒤에 더한 경우 여덟은 위의 885 에 들어 있다.
+  `-m viz` 는 26 passed 다. `-m visual_real` 과 `-m m1a_360_real` 은 돌리지 않았다. CI 의 결과는 PR 본문에 적는다.
+
+`k2` extra 의 dry-run (`:5444-5450`, P10-12). 더하기 직전인 2026-12-26 23:30–23:35 UTC 에 고친 `pyproject.toml` 로
+돌렸다: `pip install --dry-run --ignore-installed --prefer-binary "./proj[<extras>]" "numpy<2"`. 여섯 번 모두 exit 0
+이다.
+
+| extras | Python 3.10.20 (pip 23.0.1) | Python 3.12.3 (pip 24.0) |
+|---|---|---|
+| `k2` | laspy 2.7.0, lazrs 0.8.2, numpy 1.26.4 | 같음 |
+| `dev,e57,export,tags,k2` | 같은 셋, opencv-python-headless 4.11.0.86, pye57 0.4.19 | 같은 셋, 4.11.0.86, pye57 0.6.0 |
+| `e57,video,tags,k2,eval,viz,export,runpod,dev` (`all` 에서 pdal 을 뺀 것; 계약의 조건이 아니라 기록) | 같은 셋, open3d 0.20.0, pycolmap 4.2.1, viser 1.1.1 | 같음 |
+
+G1-M2 (LAS 부분) 의 값이다. 허용치는 M0 값 그대로다. 태그 아홉 (통제 다섯) 의 70 m 합성 장면에서 datum 의 잡음은 끄고,
+찍은 모서리에 축마다 5 mm 의 잡음을 넣어 명령을 seed 100 개로 돌렸다. CI 의 테스트는 seed 여섯과 잡음 없는 경우를 돈다.
+
+| 경우 | 결과 (100 seed) | 허용치 |
+|---|---|---|
+| 알려진 SE3 | 회전 최대 1.02 mrad, 통제 무게중심 최대 4.1 mm, 통제 LOO 최대 0.0153 m, 반사 음성 | 4 mrad, 15 mm, 0.10 m |
+| 잡음 없음 | 모든 태그 점과 LAS 의 모든 점에서 T 가 1e-6 m 안 | 1e-6 m |
+| 드리프트 5 mm/m | 기울기 4.91–5.08 mm/m, 표준오차 약 0.036; LOO 최대 0.213 m 이고 거부되지 않음 | ± 0.5 mm/m |
+| 1 % 스케일 | \|s − 1\| 0.00982–0.01000, LOO 최대 0.410–0.420 m, 거부되지 않음 | 0.0099; 계약 (`:2385`) 의 "약 0.39 m" 는 저장소 밖 probe 의 장면에서 온 값이라 테스트는 0.35–0.45 m 를 본다 |
+
+시간과 메모리 최대 (합성 자료, 명령마다 새 process, `ru_maxrss`. 52,356,958 은 PO 가 적은 큰 파일의 점 수이고, 그 두
+줄은 LAS 와 정합의 출력을 tmpfs 에 두고 쟀다. 계약의 값 (`:5455-5456`) 은 M2 앞의 probe 다).
+
+| 명령 | 점 수 | 시간 | 메모리 최대 |
+|---|---|---|---|
+| `ingest k2 cloud` (LAS 340 MB) | 10,000,000 | 2.4 s | 0.279 GB |
+| `ingest k2 cloud` (LAS 1.78 GB) | 52,356,958 | 11.3 s | 0.293 GB |
+| `ingest k2 cloud` (LAZ 159 MB) | 10,000,000 | 7.1 s | 0.282 GB |
+| `ingest k2 register` | 1,500,000 | 1.2 s | 0.218 GB |
+| `ingest k2 register` | 5,000,000 | 1.7 s | 0.294 GB |
+| `ingest k2 register` | 12,000,000 | 3.1 s | 0.294 GB |
+| `ingest k2 register` | 52,356,958 | 9.8 s | 0.293 GB |
+
+1천만 점과 52,356,958 점의 LAS 에서 PLY 의 xyz 와 색은 따로 둔 판독기의 값과 같았다 (xyz 는 비트까지). 명령을 저마다 새
+process 로 이어 돌린 것: `site datum-check` 0 → 핀 → `ingest k2 cloud --unit m` 0 → import 와 picked CSV 의 핀 →
+`site validate` 0 → `ingest k2 register` 0 → 핀 → `site validate` 0 → `ingest k2 register` 를 다시 2 ("already computed
+at").
+
 ### 12.6 한계와 미룬 것
 
 (각 단계 PR 이 채운다. §13.4 의 열린 항목 가운데 그 단계에서 닫히지 않은 것을 포함한다.)
@@ -3935,6 +4181,59 @@ S1 때문에 M1a 에 두자고 제안한다 (§13 머리말)." 는 merge 전에 
 절의 미룬 항목을 바꾼다 (§13.9). P10-38 은 kind `combined` 를 구현하는 일을 보류했다. P10-39 는 K2 핀의 거부를 푸는 M2
 를 M3 앞으로 당겼다.
 
+**M2.**
+* **AC-19 는 대기이고 merge 를 막는다 (`:5881-5888`, `:6040`).** PO 가 실제 K2 파일 둘로 `ingest k2 cloud … --unit m` 을
+  한 번씩 돌려 exit code 와 점 수를 준다. 기대는 둘 다 exit 0 과 52,356,958, 48,051,576 이다. 실제 파일은 이 저장소와 이
+  기계에 없고 minegs 는 아직 하나도 열지 않았다. 다르면 판독기를 말없이 넓히지 않고 까닭을 찾아 보고한다 (S3). 돌리는
+  법은 `docs/PHASE10_ACCEPTANCE.md` §8 이다.
+* G1 은 합성 자료뿐이다 ("G1 (M2): 합성 테스트 통과, 실데이터 미실행"). `ingest k2 register` 는 DatumRecord 와 tag36h11
+  태그가 있어야 하므로 실데이터에서는 4차 촬영과 M1b 뒤에만 돌 수 있다. 3차 촬영의 K2 는 가져오기까지만 된다. native
+  Windows 는 NOT VERIFIED 이고, WSL2 `/mnt/<drive>` 에서의 hard link 도 확인하지 않았다 (`publish_method` 가 실제 방식을
+  적는다).
+* §13.4 의 열린 항목 가운데 K2 파일 목록 (`:4100-4101`, `:4144`) 은 PO 답과 `docs/PHASE10_K2_AUDIT.md` 로 닫혔고, laspy
+  의 dry-run (`:4143`) 은 §12.5 의 "M2" 가 닫는다. 측량 좌표계와 E57 inventory 는 M2 의 몫이 아니고 그대로 대기다.
+* TH20 은 틀린 단위를 찾는 검사다. 야드 (|s − 1| 0.086) 나 9 % 틀린 점군은 지나간다 (`:5502-5505`). 그 값은 레코드에
+  남는다. CSV 에서 태그 둘이 뒤바뀐 경우도 언제나 거부되지는 않는다. 태그 아홉의 합성 장면에서 통제 태그 둘을 바꾼 열
+  경우는 모두 거부됐고 (TH20 아홉, 반사 하나), 검사 태그 둘을 바꾼 경우는 거부되지 않고 검사 잔차 약 17 m 로 드러났다
+  **[ran]**.
+* LAZ 의 한계. 헤더의 점 수를 한 압축 조각 안에서 줄인 파일은 찾지 못한다 (`:5473`). 테스트에서 60,000 점의 수를 59,999
+  로 고친 파일은 가져와지고 화면이 59,999 를 적는다. LAZ 에는 점의 checksum 이 없다. 압축된 점의 한 바이트를 뒤집은 400
+  번 가운데 9 번은 점 수가 맞고 좌표가 다르게 읽혔다 **[ran]** (계획 단계의 probe). 표를 파일 끝에 적은 LAZ 와 조각의
+  크기가 가변인 LAZ 는 거부된다 (§12.2 의 M2 7). PO 의 두 파일은 LAS 라 여기에 닿지 않는다.
+* 헤더에 남는 한계. foot 이라고 적은 합성 LAS 의 헤더와 기록 387 바이트에서 비트를 하나씩 뒤집어 `--unit m` 으로
+  판독했다. 3,096 가지 가운데 120 가지가 들어왔고, 모두 user id `LASF_Projection` 의 글자 자체가 깨진 것이다 **[ran]**.
+  그런 파일에는 좌표계 기록이라고 알아볼 것이 없다. 축척이나 offset 이 다른 유한한 값으로 바뀐 파일도 판독만으로는 찾지
+  못한다. 1 에서 0.10 넘게 벗어난 축척은 정합의 TH20 이 거부하고, 그보다 작은 차이는 레코드에 남는다.
+* lazrs 가 panic 을 내는 손상된 LAZ 에서는 거부 메시지 앞에 라이브러리 자신의 문장이 stderr 에 찍힌다. exit 2 이고
+  Python traceback 과 남은 파일은 없다. process 의 stderr 를 돌려 그 문장을 감추지는 않았다. 알려진 경우 (laszip 기록의
+  항목 크기) 는 읽기 앞의 검사가 거부한다. 바이트 하나에서 셋을 아무렇게나 바꾼 LAZ 1,500 개에서는 panic 도 process 의
+  죽음도 없었다 **[ran]**.
+* hard link 가 없는 디스크에서는 쓰는 동안 자리가 두 배 든다 (§12.2 의 M2 2). 실제 K2 한 스캔의 점군은 약 1.4 GB 다.
+  정합을 하면 TLS_GLOBAL 로 옮긴 점군이 같은 크기로 하나 더 생긴다.
+* `scanner_assisted` 와 `dark_masks` 는 구조뿐이다. `scanner_assisted` 를 읽어 비교하는 명령은 없고, `dark_masks` 의
+  핀은 M3-b 까지 거부한다. 그 거부를 단언하는 `site_11::test_t159_a_dark_masks_pin_is_refused_until_m3b` 와
+  `k2_register::test_t159_a_dark_masks_pin_is_refused_by_every_command` 는 M3-b 가 핀 검증의 단언으로 바꾼다
+  (`:6158-6159`).
+* 하지 않은 것: `ingest k2 register --tags`, 실측 거리의 진단 명령 (Q88), 3DGS PLY 로더, 단위의 환산, `poses.csv` 와
+  사진의 판독, centerline 투영을 나누는 일 (M3-a, RD52).
+* M1b 와의 병행. 누수 검사 (통제 CSV 의 검사 태그 id) 는 나란히 진행하는 M1b 의 `minegs/site/regcheck.py` 에도 같은
+  뜻으로 들어간다. 두 단계가 모두 merge 된 뒤 하나로 줄일 수 있다. 나중에 merge 되는 PR 은 합친 트리에서 자기 정합
+  테스트를 돌린다.
+* 다른 단계의 항목. K2 점군의 깊이 감사와 감사 기준의 검사 (P10-T165) 는 M3-a, 감독 스캔의 자격 (TH16 을 더 봄) 은 M3-s
+  가 한다.
+* PO 확인 (기본값으로 구현했고 막지 않는다; 괄호는 §12.2 의 M2 번호).
+  * publisher: hard link 가 없는 디스크에서 다 쓴 파일을 복사한다 (2).
+  * 단위: `las_geokey` 의 note 문장, GeoKey 1024 를 보지 않음 (5). WKT 가 함께 있어도 유효한 GeoKey 가 정하는 것은
+    계약의 단위 표 그대로라 질문이 아니다.
+  * 판독: 점 0 개인 파일의 거부 (6), 거부하는 LAZ 의 꼴과 thread 하나인 판독기 (7), 속성 이름 `scan_angle`, laspy 의
+    판을 적지도 검사하지도 않음 (8).
+  * site.yaml: K2 센서의 `view_model` 은 1.1 파일에서만 `none` 으로 제한 (10).
+  * 결속: 정합 레코드의 분할이 다르면 exit 3, 레코드가 묶은 입력이 핀되어 있지 않으면 exit 2 (11). 센서는 import 의
+    핀으로 찾고, `--picked` 는 핀한 CSV 와 같아야 하며, 통제와 검사 태그는 모두 찍어야 하고 사진 태그는 빠져도 됨 (12).
+    picked CSV 의 sha256 은 `inputs[]` 에만 적음 (16).
+  * 정합: TH15 를 datum 의 CSV 에서 다시 계산하고, 평평한 배치에서는 반사를 사유로 세지 않음 (14), 드리프트의 정의와
+    부호 (15).
+
 ### 12.7 개정 표시 (§14.3)
 
 (각 개정을 구현하는 PR (단계 PR 과 `claude/phase3-crop-rig`) 이 채운다. 해당 계약의 구현 기록 절에 넣은 개정 표시 소절을
@@ -3952,6 +4251,8 @@ S1 때문에 M1a 에 두자고 제안한다 (§13 머리말)." 는 merge 전에 
 | `claude/contract-realdata-2` | `docs/PHASE3_CONTRACT.md` §17.13 "Phase 10 계약의 개정 표시: 실데이터 결정 (P10-36·P10-37·P10-38, 2026-12-25)" (base `13d5a63` 1303 행 뒤, 파일 끝) | 2026-12-25 의 RD34, RD38, RD42 행 | Phase 3 의 2026-12-25 행 |
 | `claude/contract-realdata-2` | `docs/PHASE4_CONTRACT.md` §14.6 "Phase 10 계약의 개정 표시: 스캐너 보조 깊이 감독 (P10-40, 2026-12-25)" (base `13d5a63` 754 행 뒤, 파일 끝) | 2026-12-25 의 RD54 행 | Phase 4 의 2026-12-25 행 |
 | `claude/contract-realdata-2` | `docs/PHASE9_CONTRACT.md` §12.10 "Phase 10 계약의 개정 표시: 실데이터 결정 (P10-36·P10-37·P10-38, 2026-12-25)" (base `13d5a63` 2971 행 뒤, §13 앞) | 2026-12-25 의 RD35, RD39, RD43 행 | Phase 9 의 2026-12-25 행 |
+| M2 `claude/phase10-m2` | `docs/PHASE8_CONTRACT.md` §12.10 "Phase 10 계약의 개정 표시: CI core job 의 k2 extra (M2)" (base `e3acd74` 1480 행 뒤, §13 앞) | 2026-12-25 의 RD48 행 | 목록 "표시 소절이 없는 2026-12-25 행" 의 RD48 항목 (`:6797-6798`) |
+| M2 `claude/phase10-m2` | `docs/ARCHITECTURE.md` §14 의 2026-12-27 항목 (base `e3acd74` 593 행 뒤; 계약이 아니라 표시 소절 대신 항목이다) | `docs/ARCHITECTURE.md:105-119` 행 (`:6654`) | ARCHITECTURE 행 (`:6763`) |
 
 Phase 9 §12.7 이 §13 앞에 27 줄을 넣으므로, 이 PR 뒤에는 Phase 9 의 base 1855 행부터 27 줄 밀린다 (#13 은 1919 행,
 O-6 은 1952 행). 이 문서는 머리말의 인용 규칙대로 그 줄도 base 번호로 인용한다. Phase 3 §17.8 은 파일 끝에 붙어 밀리는
@@ -3990,6 +4291,16 @@ Phase 3 §17.10 이 표시하고, 근거는 §13.8 이다. 줄 밀림은 이렇�
 (3976 행 뒤, 8 줄) 이 들어가 §13 (3977 행) 부터 17 줄 밀린다. 그 뒤의 밀림은 §14.5 에 있다. `docs/PHASE10_ACCEPTANCE.md`
 에는 머리말 끝의 빈 21 행 뒤에 문단 하나 (5 줄) 가 들어가 22 행부터 민다. 2026-12-25 의 글은 밀린 줄도 base 번호로
 인용한다.
+
+**M2.** §14.1 의 2026-12-25 행 가운데 M2 의 코드 행 (RD50, RD52 의 M2 몫, RD48 의 `pyproject.toml` 과 `ci.yml`, RD58 과
+RD63 의 구조) 은 표시 소절이 없고 §12.2 의 "M2" 가 적는다. 이 문서의 절인 RD46, RD47, RD49, RD51 도 다른 계약의 표시
+소절이 없다. `docs/PHASE10_ACCEPTANCE.md` 에서는 §7 의 번호를 나란히 진행하는 M1b 에 남기고 §8 을 썼다. 줄 밀림은 base
+`e3acd74` 의 줄로 적는다 (`git diff -U0 e3acd74 -- docs` 의 hunk 자리) **[ran]**. Phase 8 §12.10 (17 줄) 은 빈 1480 행
+뒤에 들어가 1481 행 (§13) 부터 민다. ARCHITECTURE 의 항목 (10 줄) 은 593 행 뒤에 들어가 마지막 594 행만 민다. 이
+문서에서는 §12.1 의 행 (2746 행 뒤, 1 줄) 과 문단 (2764 행 뒤, 6 줄), §12.2 의 블록 (3346 행 뒤, 120 줄), §12.3 (3483 행
+뒤, 55 줄), §12.5 (3752 행 뒤, 64 줄), §12.6 (3937 행 뒤, 53 줄), 이 절의 행 (3954 행 뒤, 2 줄) 과 이 문단 (3993 행 뒤,
+10 줄) 이 들어간다. 그래서 §13 (3994 행) 부터 끝까지 311 줄 밀린다. M2 의 글은 밀린 줄도 base 번호로 인용한다. 나란히
+진행하는 V1 후속 2 나 M1b 가 먼저 merge 되면 이 자리는 merge commit 에서 다시 맞춘다.
 
 ## 13. PO 결정과 STOP
 

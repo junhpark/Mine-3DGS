@@ -1478,6 +1478,23 @@ Phase 10 의 단계 PR M1a (`claude/phase10-m1a`) 다. 아래 `:N` 은 base `b88
   §5.3.4 문구 guard 와 `minegs/viz/wording.py` 의 1–157 행 (Phase 10 은 그 뒤에 순위 문구 패턴만 더한다, Phase 10
   P10-22; `:413-418` 의 인용은 그대로), T1–T45.
 
+### 12.10 Phase 10 계약의 개정 표시: CI core job 의 k2 extra (M2)
+
+Phase 10 계약 (`docs/PHASE10_CONTRACT.md` §13.9 의 "P10-39", §14.1 의 RD48) 이 이 계약에 대해 적은 개정이다. §0–§11·§13
+의 본문은 고치지 않았다 (Phase 9 #21 선례). 효력: PO 결정 2026-12-25 와 답 2026-12-26 을 적은 Phase 10 개정 PR (#43) 을
+PO 가 merge 한 때부터다. 구현은 Phase 10 의 단계 PR M2 (`claude/phase10-m2`) 다. 아래 `:N` 은 base `e3acd74` 에서 이
+파일의 줄이고, `.github/workflows/ci.yml` 의 줄도 base `e3acd74` 다.
+* §5.6 의 core job 문장 (`:612`, "`.[dev,e57,export]` + CPU torch, `pytest -m "not viz"`") 은 §12.9 가 적은 대로
+  `.[dev,e57,export,tags]` 와 `opencv-python-headless==4.11.0.86` 으로 읽었다. 이 개정부터 그 설치는
+  `.[dev,e57,export,tags,k2]` 이고 (`ci.yml:32`), OpenCV 의 줄은 그대로다. `k2` extra 는 `laspy[lazrs]>=2.7,<2.8` 이고
+  `minegs ingest k2 cloud` 만 쓴다. 이 계약의 줄 자체와 테스트 줄은 고치지 않았다.
+* 같은 PR 이 job `m1a-360-real` 의 설치 줄 (`ci.yml:561`) 에도 `k2` 를 더한다. 이 계약에는 그 job 의 문장이 없다.
+* Phase 8 의 코드와 테스트는 laspy 를 import 하지 않는다. minegs 의 어느 모듈도, 어느 테스트 모듈도 머리에서 laspy 나
+  lazrs 를 import 하지 않는다. 그래서 둘을 설치하지 않는 viz job (`:616`) 과 visual-real job 은 지금처럼 모든 테스트
+  모듈을 collect 한다. 두 job 의 설치 줄은 이 PR 이 바꾸지 않는다.
+* 개정하지 않는다: §5.6 의 나머지 (exit 4 경로의 시험 방식, `importorskip` 없음, viz job 의 `MINEGS_REQUIRE_VIZ=1`),
+  §5.3.4 문구 guard 와 `minegs/viz/wording.py`, T1–T45.
+
 ## 13. PO 결정이 필요한 항목
 
 결정 전에는 오른쪽 기본값이 계약이다. 어느 결정이든 계약 개정과 ARCHITECTURE §14 기록으로만 바뀐다.

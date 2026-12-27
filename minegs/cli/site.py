@@ -30,8 +30,9 @@ def validate(
     Paths are resolved against the site.yaml folder, never the current folder. Prints the
     split_sha256, the tag_spec_sha256 and a binding summary of every sensor in site.yaml order.
     Writes nothing. Exit 0 valid; 2 refused (site.yaml rules, a pin whose sha256 does not hold);
-    3 the split differs from the pinned DatumRecord. Free text (description, exclude reasons,
-    frame_label, tool, operator) is kept verbatim and never printed.
+    3 the split differs from the one the pinned DatumRecord or K2 registration was made for. Free
+    text (description, exclude reasons, frame_label, tool, operator) is kept verbatim and never
+    printed.
     """
 
     def go() -> None:

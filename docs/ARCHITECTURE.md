@@ -591,4 +591,14 @@ end-to-end MVP(v0.1) → **3** 영상·360 독립 재구성 → **4** Advanced G
   2026-12-21 자료의 실험에서 정해 이 계약에 고정했다. P10-42: "사진 밝기 전처리는 보류한다. 조명 맞춤 실험이 끝난 뒤
   정한다." §6.2 의 "지하 조명 변동은 백엔드 capability 로 처리" (`:266`) 는 그대로다. 표시 소절: Phase 3 §17.13, Phase 4
   §14.6, Phase 9 §12.10. 근거: [docs/PHASE10_CONTRACT.md](PHASE10_CONTRACT.md) §13.9–§13.11·§14.
+* 2026-12-27 — Phase 10 M2: 스스로 미터인 센서 점군 (XGRIDS K2) 이 측정한 SE3 로 `TLS_GLOBAL` 에 들어가는 문 (P10-29,
+  P10-39; PO 결정 2026-12-17·2026-12-25, 답 2026-12-26). 위 §3 의 frame 규칙 (`:105-119`) 에서 `SOURCE` 가 `TLS_GLOBAL`
+  이 되는 문은 0C 의 선언 하나였다. 여기에 문이 하나 더 생긴다. `minegs ingest k2 cloud` 는 LAS 를 frame `SOURCE` 로만
+  가져오고 (그래서 `SOURCE` 는 Phase 0B ingest 밖에서도 쓰이지만, dataset 계약에는 여전히 나오지 않는다),
+  `minegs ingest k2 register` 는 사람이 그 점군에서 찍은 통제 태그로 SE3 를 재어 MetricRegistrationRecord 에 적고 그
+  변환을 한 번 적용한 점군을 낸다. 선언의 문 (`resolve_tls_from_source`) 은 쓰지 않는다. 스케일은 재기만 하고 적용하지
+  않으며, |s − 1| 이 0.10 을 넘으면 단위가 틀린 것으로 보고 거부한다 (TH20). 이 문은 LAS 의 import 레코드가 있는 점군만
+  받고 PLY 는 모두 거부하므로, minegs 가 `SFM_INTERNAL` 로 쓴 결과가 이 문으로 들어오는 길은 없다. 단위는 LAS 헤더가
+  정하고, 헤더에 단위 기록이 없을 때만 사용자의 `--unit m` 을 받는다. 근거:
+  [docs/PHASE10_CONTRACT.md](PHASE10_CONTRACT.md) §13.9 의 "P10-39", §12.2 의 "M2".
 * 보류 — GLUEMAP: 갱도 조건에 특화되나 의존성 무거움. Phase 2 이후 experimental 백엔드.
