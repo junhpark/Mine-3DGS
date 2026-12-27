@@ -638,7 +638,8 @@ def video_sfm(
     vocab_tree: Path | None = typer.Option(None, help="enables loop detection"),
     use_gpu: bool = typer.Option(True, "--gpu/--no-gpu"),
     component: str | None = typer.Option(
-        None, help="which reconstruction to use when COLMAP produced several"
+        None,
+        help="which reconstruction to use when COLMAP produced several (not for a 360 frame set)",
     ),
     dry_run: bool = typer.Option(False),
     overwrite: bool = typer.Option(False),
@@ -665,13 +666,15 @@ def video_sfm(
         )
         if dry_run:
             if rec_fs.crops:
-                from minegs.ingest.video.rig import rig_config_from_crops
+                from minegs.ingest.video.rig import RIG_CONFIG_FILE, rig_config_from_crops
 
                 # The run would refuse crop names from before P10-14; so does its preview.
                 rig_config_from_crops(rec_fs.crops)
+                opts.rig_config = out_dir / RIG_CONFIG_FILE
             be = get_sfm_backend(backend, mapper)
             for c in be.commands(rec_fs.image_root(fs_dir), out_dir, opts):
-                console.print(" ".join(c))
+                # Not the console: it would wrap the line and read [...] and :...: in a path.
+                typer.echo(" ".join(c))
             return
         rec, root = run_sfm(
             fs_dir,

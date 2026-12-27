@@ -1813,6 +1813,7 @@ FAKE_COLMAP_COMMANDS = (
     "vocab_tree_matcher",
     "rig_configurator",
     "mapper",
+    "bundle_adjuster",
     "model_converter",
 )
 

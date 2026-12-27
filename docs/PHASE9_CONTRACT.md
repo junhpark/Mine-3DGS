@@ -3011,6 +3011,64 @@ Phase 10 의 V1 후속 2 (`claude/phase10-v1fu-rig`) 이다. P10-37 은 시각�
   단언 둘, kind 목록을 적은 `tests/test_visual_profiles.py` 의 단언 하나이고, Phase 10 §13.9 의 **이름 있는 테스트
   변경** 목록에 있다. V-T50 은 바뀌지 않는다. V1 후속 2 가 구현 사실을 이 §12 에 적는다.
 
+### 12.11 Phase 10 P10-36 의 구현 기록 (V1 후속 2)
+
+Phase 10 의 단계 PR V1 후속 2 (`claude/phase10-v1fu-rig`) 가 §12.10 의 RD35 를 구현한 사실이다. 규칙은 Phase 10 §13.9 의
+P10-36 이다. 명령과 검사와 레코드는 Phase 3 §17.14 에, 계약이 정하지 않아 고른 읽기는 Phase 10 §12.2 의 "V1 후속 2" 에
+있다. 아래 `:N` 은 base `e3acd74` 에서 이 파일의 줄이고, 다른 파일 이름 뒤의 `:N` 은 그 파일의 base `e3acd74` 줄이며, 이
+PR 이 더한 코드는 함수 이름으로 적는다. 이 소절과 그 뒤의 빈 줄 (58 줄) 은 §12.10 끝의 빈 3013 행 뒤에 들어가 base 3014
+행 (§13) 부터 58 줄을 민다.
+
+* 코드. `minegs/visual/run.py` 에서 바뀐 것은 재개 때 비교할 옵션을 내는 `_sfm_compared` 와 그 호출 하나다
+  (`visual_sfm_options` 는 docstring 의 첫 줄만 고쳤다). `visual run` 은 Phase 3 의 `run_sfm` 을 지금처럼 부르므로
+  관계를 고정하는 명령과 검사도 그 안에서 돈다. `visual_sfm_options` 와 `extra`, VisualRunRecord 1.0, visual.json 의
+  내용, console 의 줄은 그대로다. 관계의 값과 초점 진단은 `sfm/sfm.json` 에만 있다.
+* 재개 (§6 `:1321-1324`). video360 에서만 `options.rig_relation` 을 `"fixed"` 와 비교한다. 이 PR 앞에 만든 video360 작업
+  폴더의 SfM 단계는 damaged 가 아니라 "differs" 다. exit 2 이고, 메시지의 이유는
+  `options.rig_relation: recorded '(missing)', requested 'fixed'` 하나이며, 작업 폴더의 파일은 바이트 그대로다. video 와
+  image_set 의 작업 폴더는 완료 (done) 그대로다.
+  * 사용자가 할 일은 둘 가운데 하나다. 그 작업 폴더의 `sfm/` 을 다른 곳으로 옮기고 같은 명령을 다시 돌리거나 (frame set
+    단계는 건너뛴다), 메시지가 말하는 대로 새 WORKDIR 을 준다.
+* 명령 (§5.4 `:1023-1026`, `:1039-1040`). video360 이 부르는 COLMAP 명령은 다섯에서 아홉이 되었다 (Phase 3 §17.14).
+  mapper 는 global 그대로고 mapper 의 옵션 넷 (K 를 고정하는 셋과 `GlobalMapper.skip_retriangulation`) 도 그대로다.
+  `extra` 는 mapper 에만 간다. video 와 image_set 의 명령 넷은 바뀌지 않았다.
+* 새 거부가 보이는 모양. Phase 3 §17.14 의 거부가 나면 `visual run` 의 SfM 단계가 exit 2 이고, 다른 SfM 실패처럼
+  `sfm.partial/` 을 남기지 않는다. 그 메시지에 §5.2 가 막는 낱말이 없는지는 Phase 3 T60 이 본다. 파노라마가 하나만
+  등록된 실제 360 실행 (예: `--max-frames 1`) 은 이제 거부된다. 파노라마 사이의 간격이 없어서 관계를 판정할 수 없기
+  때문이다 (P10-36 ⑨). 대체 SfM 으로 만든 실행은 지금처럼 지나간다.
+* O-11 (`:3089`). 360 입력에서만 닫혔다. Phase 3 이 mapper 의 폴더에서 binary 모델까지 센다. video 와 image_set 의 Phase
+  3 실행에는 그 구멍이 남고, `visual run` 에서는 지금처럼 시각용 문 (§5.3 2) 이 직접 센다.
+* V-T50. `tests/test_visual_real.py` 는 고치지 않았다. 관계의 검사가 `run_sfm` 안에 있어서 `[video360]` 도 그 검사를
+  지나야 통과한다. 이 PR 의 코드와 실제 COLMAP 4.0.4 로 이 기계에서 (2 core 로 묶음, 다른 단계와 나눔) 돌린 결과는
+  아래다 **[ran]** (2026-12-27; 1 passed). CI 의 값과 시간은 Phase 10 §12.5 에 적는다.
+
+| V-T50 `[video360]` (파노라마 12 장 × crop 8, 1200 px) | 값 |
+|---|---|
+| 등록 이미지 / 점 | 96 / 96, 48,904 |
+| Sim(3) 중심 잔차 최대 (τ 0.0449) | 0.00029 (0.0064 τ) |
+| 방향 오차 최대 (판정하지 않음; τ_rot 0.955°) | 0.0066° |
+| `rig_relation` | `unchanged`, 회전 최대 2.8e-14°, 중심 최대 간격의 3.6e-15 배 |
+| `free_ba` (판정하지 않음) | 0.0090°, 간격의 0.00079 배 |
+| 시간 | 테스트 557 s, 그 가운데 frame set 과 SfM 의 CLI 단계 530 s |
+
+* 테스트. 번호는 §12.10 대로 V-T76 이다.
+
+| V-T | 테스트 (`tests/test_visual_run.py`) | 보는 것 |
+|---|---|---|
+| V-T76 | `test_vt76_a_360_sfm_from_before_p10_36_differs` | video360: 새로 만든 SfM 단계는 건너뛴다. `sfm.json` 을 이 PR 앞의 꼴 (1.0, 그 key 없음) 로 되돌리면 library 와 CLI 가 위 문장 그대로 거부하고 (exit 2, traceback 없음), 작업 폴더의 바이트가 그대로이며 SfM 을 다시 부르지 않는다 |
+| V-T76 | `test_vt76_the_sfm_of_the_other_kinds_stays_done` (video, image_set) | 새 레코드에 그 key 가 없고, 새로 만든 것과 1.0 으로 되돌린 것 모두 건너뛴다 |
+
+* 변이. scratch 의 저장소 사본에 하나씩 넣어 V-T76 으로 돌렸다 **[ran]** (commit 하지 않음). 넷 모두 잡혔다: 비교를 뺌,
+  모든 kind 에 비교, key 가 없는 것을 받음, Phase 3 이 그 option key 를 실제 실행에만 적음.
+* 이름 있는 기존 테스트 변경 (Phase 10 §13.9 의 **이름 있는 테스트 변경** 목록; 단언의 뜻은 그대로다).
+
+| 이름 있는 자리 | 바꾼 것 |
+|---|---|
+| `tests/test_visual_run_tools.py:341-348` | video360 의 명령 목록에 `rig_configurator`, `bundle_adjuster`, `model_converter`, `bundle_adjuster` 를 더해 아홉으로. image_set 의 목록은 그대로 |
+| `tests/test_visual_run_tools.py:356` | mapper 를 뒤에서 둘째로 집던 것을 이름 `global_mapper` 로 찾는다. 이어지는 옵션 단언은 그대로 |
+| `tests/visual_fakes.py:1809-1817` | 대체 COLMAP 이 아는 명령에 `bundle_adjuster` 를 더함 |
+| `tests/test_visual_run.py:1902-1906`, `:1958` | FrameSetRecord 의 판 "1.1" 대신 `FrameSetRecord.SCHEMA_VERSION`. 그래서 `:40` 의 import 에 `FrameSetRecord` 가 더해졌다. 이 import 줄은 목록에 없고 이름 있는 변경에서 따라온 것이다 |
+
 ## 13. PO 결정 (결정됨 2026-12-16)
 
 PO 가 2026-12-16 에 #1–#31 과 O-17 을 정했다. 각 표의 오른쪽 열 "결정 (2026-12-16)" 이 계약이다. freeze 리뷰에서 찾은

@@ -1,11 +1,18 @@
 """360 crops of one frame -> COLMAP rig (§6.2). Same maths as the E57 ring crop; here the
 frame's pose is unknown (SfM estimates rig_from_world) but the sensor_from_rig extrinsics
 are exact because K and the crop rotations are synthetic. Emits COLMAP's
-``rig_config.json`` (for ``colmap rig_configurator``) and our own ``Rig`` objects."""
+``rig_config.json`` (for ``colmap rig_configurator``) and our own ``Rig`` objects.
+
+``measure_rig_relation`` is the other direction: how far a finished model is from the relation
+the records configured (docs/PHASE10_CONTRACT.md P10-36)."""
 
 from __future__ import annotations
 
+import itertools
 import json
+import math
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
@@ -13,7 +20,17 @@ import numpy as np
 from minegs.core.errors import ContractError
 from minegs.core.frames import SE3
 from minegs.ingest.common import colmap_io
-from minegs.ingest.common.equirect import RingCropSpec
+from minegs.ingest.common.equirect import CropView, RingCropSpec
+
+RIG_CONFIG_FILE = "rig_config.json"
+
+#: How far the rig relation of a finished model may be from the configured one (P10-36): degrees,
+#: and parts of the median panorama step. They only have to exceed the rounding of a text file (a
+#: kept relation written with 17 digits came back within 1.2e-13 deg and 1.3e-10 of a step, and
+#: the smallest real move COLMAP made was 0.007 deg and 1.3e-3 of a step). They say nothing about
+#: accuracy, and they are not TH rows.
+RIG_ROTATION_TOL_DEG = 1e-6
+RIG_TRANSLATION_TOL_STEP = 1e-6
 
 
 def rig_from_ring(spec: RingCropSpec, camera_ids: list[int] | None = None) -> colmap_io.Rig:
@@ -65,6 +82,13 @@ def write_rig_config(
     return path
 
 
+def _pano_from_cam(crop) -> SE3:
+    """The crop's pose in its panorama, from its yaw and pitch; every crop shares the centre."""
+    spec = RingCropSpec(n_yaw=1, fov_deg=90.0, width=crop.width, height=crop.height)
+    view = CropView(crop.view, crop.yaw_deg, crop.pitch_deg, spec)
+    return SE3(view.R_scanner_from_cam, np.zeros(3))
+
+
 def rig_config_from_crops(crops: list) -> list[dict]:
     """COLMAP ``rig_config.json`` derived from the crop records, not from a directory listing.
 
@@ -82,9 +106,6 @@ def rig_config_from_crops(crops: list) -> list[dict]:
     ``check_frameset`` does not refuse it, because ``dataset from-sfm`` still reads such sets.
     Every crop is checked, so one stray name among new ones is refused by its name too.
     """
-    from minegs.core.frames import SE3
-    from minegs.ingest.common.equirect import CropView, RingCropSpec
-
     by_view: dict[str, object] = {}
     for crop in crops:
         prefix = f"{crop.view}/{crop.view}_"
@@ -101,20 +122,15 @@ def rig_config_from_crops(crops: list) -> list[dict]:
         raise ValueError("no crop records to build a rig from")
     views = list(by_view.values())
 
-    def rotation(crop) -> SE3:
-        spec = RingCropSpec(n_yaw=1, fov_deg=90.0, width=crop.width, height=crop.height)
-        view = CropView(crop.view, crop.yaw_deg, crop.pitch_deg, spec)
-        return SE3(view.R_scanner_from_cam, np.zeros(3))
-
     ref = views[0]
-    T_ref = rotation(ref)
+    T_ref = _pano_from_cam(ref)
     cams = []
     for crop in views:
         entry: dict = {"image_prefix": f"{crop.view}/{crop.view}_"}
         if crop is ref:
             entry["ref_sensor"] = True
         else:
-            cam_from_ref = rotation(crop).inverse() @ T_ref
+            cam_from_ref = _pano_from_cam(crop).inverse() @ T_ref
             entry["cam_from_rig_rotation"] = cam_from_ref.quat().tolist()
             entry["cam_from_rig_translation"] = cam_from_ref.t.tolist()
         entry["camera_model_name"] = "PINHOLE"
@@ -128,3 +144,101 @@ def write_rig_config_from_crops(crops: list, path: str | Path) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(rig_config_from_crops(crops), indent=2), encoding="utf-8")
     return path
+
+
+def crop_cam_from_rig(crops: list) -> dict[str, SE3]:
+    """Crop name -> its configured ``cam_from_rig``; the rig frame is the panorama's."""
+    return {crop.name: _pano_from_cam(crop).inverse() for crop in crops}
+
+
+@dataclass(frozen=True)
+class RigMeasurement:
+    """How far a model's rig relation is from the configured one. A value that does not exist is
+    ``None`` and ``null_reasons`` says why, under the field's name in the SfM record."""
+
+    #: Registered panoramas, and registered members compared with their panorama's reference.
+    n_parents: int
+    n_pairs: int
+    max_rotation_deg: float | None
+    max_translation_over_step: float | None
+    #: The members the two maxima belong to.
+    worst_rotation: str | None
+    worst_translation: str | None
+    null_reasons: dict[str, str]
+
+
+def _angle_deg(R: np.ndarray) -> float:
+    """The angle of a rotation from its sine and cosine: ``acos`` alone cannot resolve 1e-6 deg."""
+    s = 0.5 * math.hypot(R[2, 1] - R[1, 2], R[0, 2] - R[2, 0], R[1, 0] - R[0, 1])
+    c = 0.5 * (float(np.trace(R)) - 1.0)
+    return math.degrees(math.atan2(s, c))
+
+
+def measure_rig_relation(
+    members: Sequence[tuple[str, str]],
+    cam_from_rig: Mapping[str, SE3],
+    cam_from_world: Mapping[str, SE3],
+) -> RigMeasurement:
+    """Compare the relation between the images of each panorama with the configured one.
+
+    ``members`` is every ``(image name, panorama)`` in record order; the images registered in the
+    model are the keys of ``cam_from_world``. Each panorama's first registered member is its
+    reference, and every other registered one is compared with it: the angle between the found and
+    the configured relative rotation, and the distance between its centre and the centre the
+    configuration gives it from the reference's pose. That distance is divided by the median step
+    between the rig origins of consecutive registered panoramas; with members that share one centre
+    this is TH9's step. The configured relation may have an offset.
+    """
+    by_parent: dict[str, list[str]] = {}
+    for name, parent in members:
+        # Filled for unregistered members too, so the panoramas keep the order of the records.
+        registered = by_parent.setdefault(parent, [])
+        if name in cam_from_world:
+            registered.append(name)
+    parents = [names for names in by_parent.values() if names]
+
+    rotations: list[tuple[float, str]] = []
+    offsets: list[tuple[float, str]] = []
+    for ref, *others in parents:
+        for name in others:
+            configured = cam_from_rig[name] @ cam_from_rig[ref].inverse()
+            found = cam_from_world[name] @ cam_from_world[ref].inverse()
+            rotations.append((_angle_deg(configured.R.T @ found.R), name))
+            expected = configured @ cam_from_world[ref]
+            offset = cam_from_world[name].inverse().t - expected.inverse().t
+            offsets.append((float(np.linalg.norm(offset)), name))
+
+    if not rotations:
+        fields = (
+            "max_rotation_deg",
+            "max_translation_over_step",
+            "worst.rotation",
+            "worst.translation",
+        )
+        reasons = dict.fromkeys(fields, "no_parent_with_two_crops")
+        return RigMeasurement(len(parents), 0, None, None, None, None, reasons)
+
+    origins = [
+        np.mean([(cam_from_world[n].inverse() @ cam_from_rig[n]).t for n in names], axis=0)
+        for names in parents
+    ]
+    steps = [float(np.linalg.norm(b - a)) for a, b in itertools.pairwise(origins)]
+    rotation, worst_rotation = max(rotations)
+    offset_max, worst_translation = max(offsets)
+    over_step: float | None = None
+    reasons = {}
+    if not steps:
+        reasons["max_translation_over_step"] = "fewer_than_two_registered_parents"
+    elif not (step := float(np.median(steps))) > 0:
+        reasons["max_translation_over_step"] = "zero_median_step"
+    else:
+        over_step = offset_max / step
+    return RigMeasurement(
+        n_parents=len(parents),
+        n_pairs=len(rotations),
+        max_rotation_deg=rotation,
+        max_translation_over_step=over_step,
+        worst_rotation=worst_rotation,
+        worst_translation=worst_translation,
+        null_reasons=reasons,
+    )

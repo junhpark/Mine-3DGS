@@ -179,7 +179,7 @@ Echo = Callable[[str], None]
 
 
 def visual_sfm_options(kind: str, sfm_cpu: bool = False) -> SfMOptions:
-    """A fresh ``SfMOptions`` of §5.4 for ``kind`` (``run_sfm`` fills it in, so never share one).
+    """The ``SfMOptions`` of §5.4 for ``kind``. ``run_sfm`` works on a copy and leaves it as it is.
 
     video360 fixes the crop intrinsics and skips retriangulation; video and image_set estimate one
     focal (``SIMPLE_PINHOLE``). Phase 3's sequential matcher, no vocabulary tree. ``sfm_cpu`` turns
@@ -194,10 +194,11 @@ def visual_sfm_options(kind: str, sfm_cpu: bool = False) -> SfMOptions:
     return opts
 
 
-def _sfm_compared(opts: SfMOptions) -> dict[str, Any]:
+def _sfm_compared(kind: str, opts: SfMOptions) -> dict[str, Any]:
     """The SfM options that change the reconstruction, as ``SfmRecord.options`` records them
-    (§6: ``use_gpu`` is not one of them)."""
-    return {
+    (§6: ``use_gpu`` is not one of them). ``rig_relation`` is a 360 run's only: Phase 3 writes no
+    such key for the other kinds, whose SfM stages from before Phase 10 P10-36 stay done."""
+    want = {
         "camera_model": opts.camera_model,
         "fix_intrinsics": opts.fix_intrinsics,
         "camera_params": opts.camera_params,
@@ -205,6 +206,9 @@ def _sfm_compared(opts: SfMOptions) -> dict[str, Any]:
         "extra": dict(opts.extra),
         "vocab_tree": None,
     }
+    if kind == "video360":
+        want["rig_relation"] = "fixed"
+    return want
 
 
 # ---------------------------------------------------------------- the request
@@ -576,7 +580,7 @@ def judge_sfm(workdir: Path, req: RunRequest, rec_fs: FrameSetRecord | None) -> 
         _compare(diffs, "images_sha256", rec.images_sha256, rec_fs.images_sha256)
     if not rec.backend.endswith(f"{SFM_BACKEND}_{SFM_MAPPER}"):
         diffs.append(f"backend: recorded {rec.backend!r}, requested {SFM_BACKEND}_{SFM_MAPPER}")
-    want = _sfm_compared(visual_sfm_options(req.kind, req.sfm_cpu))
+    want = _sfm_compared(req.kind, visual_sfm_options(req.kind, req.sfm_cpu))
     for key, value in want.items():
         _compare(diffs, f"options.{key}", rec.options.get(key, "(missing)"), value)
     if diffs:

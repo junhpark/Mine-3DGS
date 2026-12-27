@@ -46,6 +46,7 @@ import numpy as np
 from minegs.core.errors import ContractError, MissingDependencyError
 from minegs.core.provenance import make_id, sha256_file, source_asset, stamp
 from minegs.ingest.common.equirect import CropView, RingCropSpec, crop_equirect
+from minegs.ingest.common.focal35 import QUICKTIME_KEY, quicktime_focal_35mm
 from minegs.ingest.common.geometry import PanoConvention
 from minegs.ingest.common.projection_evidence import PHASE3_WORDING, mp4_projection_evidence
 from minegs.ingest.video.frames import CANDIDATE_FPS, FFMPEG_MISSING
@@ -56,6 +57,7 @@ from minegs.ingest.video.models import (
     # without a word. Shared with the record's own check, which enumerates this same set.
     IMAGE_SUFFIXES,
     INTERVAL_METHOD,
+    CameraMetadata,
     CropRecord,
     ExtractionRecord,
     FrameDecision,
@@ -736,6 +738,13 @@ def write_masks(
     return out
 
 
+def _camera_metadata(video: str | Path) -> CameraMetadata | None:
+    focal = quicktime_focal_35mm(video)
+    if focal is None:
+        return None
+    return CameraMetadata(focal_35mm=focal, source="quicktime_mdta", key=QUICKTIME_KEY)
+
+
 def build_frameset(
     out_dir: str | Path,
     *,
@@ -883,6 +892,7 @@ def build_frameset(
         kind=kind,
         source_name=Path(video).name if video is not None else None,
         source_sha256=sha256_file(video) if video is not None else None,
+        camera_metadata=_camera_metadata(video) if video is not None else None,
         extraction=extraction,
         selection=selection,
         pano_convention=pano_convention,

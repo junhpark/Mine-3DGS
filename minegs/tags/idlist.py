@@ -7,8 +7,8 @@ P10-31, P10-T2, P10-T12).
   OpenCV is asked for anything (``generateImageMarker(dict, 587, ...)`` raises ``cv2.error``).
 * :func:`require_family` accepts ``tag36h11`` only. AprilTag 3 families (``tagStandard*``,
   ``tagCircle*``, ``tagCustom*``) have no ``cv2.aruco`` dictionary; the message names the family
-  and P10-31 (the 2nd capture's tagStandard41h12 tags were processed outside minegs; from the 3rd
-  capture the prints are tag36h11).
+  and P10-31 (the tags of the 2nd and 3rd captures were tagStandard41h12, which minegs does not
+  read; the prints are tag36h11 from the 4th capture on).
 """
 
 from __future__ import annotations
@@ -33,9 +33,9 @@ def require_family(family: object, what: str = "--family") -> str:
     if isinstance(family, str) and family.startswith(APRILTAG3_PREFIXES):
         raise ContractError(
             f"{what} {shown}: cv2.aruco 에 사전이 없음 (OpenCV has no dictionary of the AprilTag 3 "
-            f"family {shown}). minegs detects and prints {TAG_FAMILY} only (TH6); tags of the 2nd "
-            "capture (tagStandard41h12) were processed outside minegs and the prints are "
-            f"{TAG_FAMILY} from the 3rd capture on (docs/PHASE10_CONTRACT.md P10-31)"
+            f"family {shown}). minegs detects and prints {TAG_FAMILY} only (TH6); the tags of the "
+            "2nd and 3rd captures were tagStandard41h12, which minegs does not read, and the "
+            f"prints are {TAG_FAMILY} from the 4th capture on (docs/PHASE10_CONTRACT.md P10-31)"
         )
     raise ContractError(
         f"{what} {shown}: minegs detects and prints {TAG_FAMILY} only (TH6, "

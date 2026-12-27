@@ -29,11 +29,15 @@ What is asserted (structural only; no accuracy tolerance, critic should 6, COORD
 * the TH7–TH10 line (Q51) is the first line triangulate prints, and the 360 preconditions pass
   (exit 0, verdict ``pass``, ``preconditions.360.verdict == "pass"``);
 * ``rot_disagreement_deg`` {p50, p95, max} is recorded, with the TH8 and TH9 values: recorded,
-  printed in the numbers line, never judged by a new tolerance (``:3262``).
+  printed in the numbers line, never judged by a new tolerance (``:3262``);
+* P10-36: COLMAP kept the relation between the crops of a panorama (``rig_relation.verdict
+  "unchanged"``), ``rig_configurator`` and then ``bundle_adjuster`` ran next after
+  ``global_mapper``, and both ``free_ba`` values are recorded, never judged.
 
 **STOP** (report; never a tolerance, never a threshold change): rig frames not of size 8, K not
-exactly equal, or TH8, TH9 or TH10 refusing on real COLMAP 4.0.4. The failure message says so and
-carries every number. Every check is computed before any is asserted.
+exactly equal, TH8, TH9 or TH10 refusing on real COLMAP 4.0.4, or a relation that is not
+``unchanged`` (S11: the SfM step then exits 2). The failure message says so and carries every
+number. Every check is computed before any is asserted.
 """
 
 from __future__ import annotations
@@ -221,6 +225,10 @@ def test_g1_m1a_360_real(tmp_path):
     rig = rig_frame_check(model_dir, rec_fs.crops)
     banner = COLMAP_BANNER_RE.search(rec_sfm.backend_version or "")
     version = None if banner is None else tuple(int(g or 0) for g in banner.groups())
+    relation = rec_sfm.rig_relation
+    free_ba = None if relation is None else relation.free_ba
+    ran = [c[1] for c in rec_sfm.commands]
+    after_mapper = ran[ran.index("global_mapper") + 1 :] if "global_mapper" in ran else []
     lines = tri.stdout.splitlines()
     first = LINE.fullmatch(lines[0]) if lines else None
     tag_dirs = sorted(tags_root.glob("tags_*")) if tags_root.is_dir() else []
@@ -242,6 +250,8 @@ def test_g1_m1a_360_real(tmp_path):
                 "real_sfm_execution": rec_sfm.real_sfm_execution,
                 "registered_images": rec_sfm.registered_images,
                 "options": rec_sfm.options,
+                "commands": ran,
+                "rig_relation": None if relation is None else relation.model_dump(),
             },
             "rig_frames": rig,
             "triangulate_exit": tri.returncode,
@@ -282,6 +292,13 @@ def test_g1_m1a_360_real(tmp_path):
         and all(
             isinstance(pre360["rot_disagreement_deg"].get(k), float) for k in ("p50", "p95", "max")
         ),
+        "P10-36: the rig relation is unchanged": relation is not None
+        and relation.verdict == "unchanged",
+        "P10-36: rig_configurator, bundle_adjuster next after global_mapper": after_mapper[:2]
+        == ["rig_configurator", "bundle_adjuster"],
+        "P10-36: free_ba recorded": free_ba is not None
+        and isinstance(free_ba.max_rotation_deg, float)
+        and isinstance(free_ba.max_translation_over_step, float),
     }
     failed = [name for name, ok in checks.items() if not ok]
     assert not failed, f"{STOP}: {failed}; numbers: {json.dumps(numbers, default=str)}"

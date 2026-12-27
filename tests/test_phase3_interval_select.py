@@ -701,14 +701,14 @@ def window_set(tmp_path) -> tuple[FrameSetRecord, Path]:
 
 
 def test_t47_frameset_1_1_round_trip_and_a_1_0_record_migrates(tmp_path, window_set):
-    """A record built in code is 1.1 and loads back unchanged; a threshold frame set is written
-    as 1.1; a 1.0 file loads as the threshold method with none of the window fields and passes
+    """A record built in code is 1.2 and loads back unchanged; a threshold frame set is written
+    as 1.2; a 1.0 file loads as the threshold method with none of the window fields and passes
     ``check_frameset``; a newer file is refused. Rules that must make this fail: no migration
     1.0→1.1 (a 1.0 file is then refused, which ``visual run`` calls damaged); a field default
     left at 1.0 (a record built in code then says 1.0)."""
-    assert FrameSetRecord.SCHEMA_VERSION == "1.1"
+    assert FrameSetRecord.SCHEMA_VERSION == "1.2"
     rec, out = window_set
-    assert rec.schema_version == "1.1"
+    assert rec.schema_version == FrameSetRecord.SCHEMA_VERSION
     loaded, _ = load_frameset(out)
     assert loaded == rec
     assert loaded.selection.empty_windows == [] and loaded.selection.max_gap_s == 0.5
@@ -718,7 +718,8 @@ def test_t47_frameset_1_1_round_trip_and_a_1_0_record_migrates(tmp_path, window_
     textured_frames(src, 3, (64, 48))
     rec_t, out_t = build_frameset(tmp_path / "threshold", kind="video", image_dir=src)
     on_disk = json.loads((out_t / FRAMESET_FILE).read_text(encoding="utf-8"))
-    assert on_disk["schema_version"] == "1.1" and on_disk["selection"]["method"] == "threshold"
+    assert on_disk["schema_version"] == FrameSetRecord.SCHEMA_VERSION
+    assert on_disk["selection"]["method"] == "threshold"
     assert rec_t.selection.interval_s is None and rec_t.selection.empty_windows is None
 
     old = json.loads((out_t / FRAMESET_FILE).read_text(encoding="utf-8"))
@@ -729,7 +730,7 @@ def test_t47_frameset_1_1_round_trip_and_a_1_0_record_migrates(tmp_path, window_
         del row["sample"], row["window"]
     (out_t / FRAMESET_FILE).write_text(json.dumps(old, indent=2), encoding="utf-8")
     migrated, _ = load_frameset(out_t)
-    assert migrated.schema_version == "1.1"
+    assert migrated.schema_version == FrameSetRecord.SCHEMA_VERSION
     assert migrated.selection.method == "threshold"
     assert (migrated.selection.blur_threshold, migrated.selection.hamming_threshold) == (60.0, 6)
     assert migrated.model_dump(exclude={"schema_version"}) == rec_t.model_dump(
@@ -737,7 +738,7 @@ def test_t47_frameset_1_1_round_trip_and_a_1_0_record_migrates(tmp_path, window_
     )
     check_frameset(migrated, out_t)
 
-    newer = {**old, "schema_version": "1.2"}
+    newer = {**old, "schema_version": "1.3"}
     with pytest.raises(ContractError, match="newer than supported"):
         FrameSetRecord.from_dict(newer)
 
@@ -1064,7 +1065,7 @@ def test_t43_every_candidate_is_a_row_and_only_kept_frames_are_written_by_window
     calls = pipe_ffmpeg.calls()  # the sample, then the version probes (_cli_version, stamp)
     assert calls[0] == repr(sample_command(video)[1:])
     assert set(calls[1:]) == {"['--version']", "['-h']"}
-    assert rec.schema_version == "1.1" and rec.kind == "video"
+    assert rec.schema_version == FrameSetRecord.SCHEMA_VERSION and rec.kind == "video"
     loaded, root = load_frameset(out)
     assert loaded == rec
     check_frameset(loaded, root)

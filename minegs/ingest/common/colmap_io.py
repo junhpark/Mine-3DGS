@@ -12,7 +12,7 @@ from pathlib import Path
 
 import numpy as np
 
-from minegs.core.errors import ContractError
+from minegs.core.errors import ContractError, FrameError
 from minegs.core.frames import SE3, quat_to_rotmat, rotmat_to_quat
 
 CAMERA_MODELS = {
@@ -334,6 +334,50 @@ def read_model(sparse_dir: str | Path) -> ColmapModel:
     if (d / "rigs.txt").exists():
         _read_rigs(model, d)
     return model
+
+
+def read_images_by_name(sparse_dir: str | Path) -> dict[str, Image]:
+    """The pose and camera id of every image in ``images.txt``, under its whole name.
+
+    ``read_model`` cuts a name at its first space; here ``p0y00/p0y00_R001 (0).png`` stays whole.
+    The layout is COLMAP's: a header line, then exactly one POINTS2D line, which may be empty and
+    is not kept. A file that cannot be read, a header line that is not one and a name that appears
+    twice are refused.
+    """
+    path = Path(sparse_dir) / "images.txt"
+    images: dict[str, Image] = {}
+    try:
+        with open(path, encoding="utf-8") as f:
+            lines = enumerate(f, start=1)
+            for n, line in lines:
+                header = line.strip()
+                if not header or header.startswith("#"):
+                    continue
+                next(lines, None)  # the POINTS2D line
+                image = _image_from_header(header, f"{path} line {n}")
+                if image.name in images:
+                    raise ContractError(f"{path} line {n}: image {image.name} appears twice")
+                images[image.name] = image
+    except (OSError, UnicodeDecodeError) as e:
+        raise ContractError(f"{path} cannot be read as a COLMAP images.txt ({e})") from e
+    return images
+
+
+def _image_from_header(header: str, where: str) -> Image:
+    tok = header.split(maxsplit=9)
+    try:
+        if len(tok) != 10:
+            raise ValueError(f"{len(tok)} fields, not 10")
+        pose = np.array([float(v) for v in tok[1:8]])
+        if not np.isfinite(pose).all():
+            raise ValueError("a pose value is not finite")
+        image = Image(int(tok[0]), pose[:4], pose[4:], int(tok[8]), tok[9])
+        quat_to_rotmat(image.qvec)  # refuses a quaternion that is no rotation
+    except (ValueError, FrameError) as e:
+        raise ContractError(
+            f"{where} is not IMAGE_ID QW QX QY QZ TX TY TZ CAMERA_ID NAME ({e})"
+        ) from e
+    return image
 
 
 def _looks_like_image_line(tok: list[str]) -> bool:
