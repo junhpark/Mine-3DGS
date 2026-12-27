@@ -3016,8 +3016,8 @@ Phase 10 의 V1 후속 2 (`claude/phase10-v1fu-rig`) 이다. P10-37 은 시각�
 Phase 10 의 단계 PR V1 후속 2 (`claude/phase10-v1fu-rig`) 가 §12.10 의 RD35 를 구현한 사실이다. 규칙은 Phase 10 §13.9 의
 P10-36 이다. 명령과 검사와 레코드는 Phase 3 §17.14 에, 계약이 정하지 않아 고른 읽기는 Phase 10 §12.2 의 "V1 후속 2" 에
 있다. 아래 `:N` 은 base `e3acd74` 에서 이 파일의 줄이고, 다른 파일 이름 뒤의 `:N` 은 그 파일의 base `e3acd74` 줄이며, 이
-PR 이 더한 코드는 함수 이름으로 적는다. 이 소절과 그 뒤의 빈 줄 (58 줄) 은 §12.10 끝의 빈 3013 행 뒤에 들어가 base 3014
-행 (§13) 부터 58 줄을 민다.
+PR 이 더한 코드는 함수 이름으로 적는다. 이 소절과 그 뒤의 빈 줄 (62 줄) 은 §12.10 끝의 빈 3013 행 뒤에 들어가 base 3014
+행 (§13) 부터 62 줄을 민다.
 
 * 코드. `minegs/visual/run.py` 에서 바뀐 것은 재개 때 비교할 옵션을 내는 `_sfm_compared` 와 그 호출 하나다
   (`visual_sfm_options` 는 docstring 의 첫 줄만 고쳤다). `visual run` 은 Phase 3 의 `run_sfm` 을 지금처럼 부르므로
@@ -3033,11 +3033,15 @@ PR 이 더한 코드는 함수 이름으로 적는다. 이 소절과 그 뒤의 
   mapper 는 global 그대로고 mapper 의 옵션 넷 (K 를 고정하는 셋과 `GlobalMapper.skip_retriangulation`) 도 그대로다.
   `extra` 는 mapper 에만 간다. video 와 image_set 의 명령 넷은 바뀌지 않았다.
 * 새 거부가 보이는 모양. Phase 3 §17.14 의 거부가 나면 `visual run` 의 SfM 단계가 exit 2 이고, 다른 SfM 실패처럼
-  `sfm.partial/` 을 남기지 않는다. 그 메시지에 §5.2 가 막는 낱말이 없는지는 Phase 3 T60 이 본다. 파노라마가 하나만
-  등록된 실제 360 실행 (예: `--max-frames 1`) 은 이제 거부된다. 파노라마 사이의 간격이 없어서 관계를 판정할 수 없기
-  때문이다 (P10-36 ⑨). 대체 SfM 으로 만든 실행은 지금처럼 지나간다.
+  `sfm.partial/` 을 남기지 않는다. 그 메시지에 §5.2 가 막는 낱말이 없는지는 Phase 3 T60 과 T80 이 본다. 파노라마가
+  하나만 등록된 실제 360 실행 (예: `--max-frames 1`) 은 이제 거부된다. 파노라마 사이의 간격이 없어서 관계를 판정할 수
+  없기 때문이다 (P10-36 ⑨). 대체 SfM 으로 만든 실행은 지금처럼 지나간다. K 를 고정하지 않은 360 실행의 거부 (Phase 3
+  T79) 는 `visual run` 에 닿지 않는다. `visual_sfm_options` 가 video360 에서 언제나 K 를 고정하기 때문이다. `visual run`
+  의 실제 실행도 결과의 K 를 보는 검사 (T80) 를 지나야 한다.
 * O-11 (`:3089`). 360 입력에서만 닫혔다. Phase 3 이 mapper 의 폴더에서 binary 모델까지 센다. video 와 image_set 의 Phase
   3 실행에는 그 구멍이 남고, `visual run` 에서는 지금처럼 시각용 문 (§5.3 2) 이 직접 센다.
+* O-5 (`:3083`, `:3262`). Phase 3 의 360 실제 실행과 `--dry-run` 에서도 닫혔다: `fix_intrinsics` 가 꺼져 있으면 거부한다
+  (Phase 3 T79). CLI 의 기본값 False 와 `docs/ARCHITECTURE.md:261` 은 그대로다.
 * V-T50. `tests/test_visual_real.py` 는 고치지 않았다. 관계의 검사가 `run_sfm` 안에 있어서 `[video360]` 도 그 검사를
   지나야 통과한다. 이 PR 의 코드와 실제 COLMAP 4.0.4 로 이 기계에서 (2 core 로 묶음, 다른 단계와 나눔) 돌린 결과는
   아래다 **[ran]** (2026-12-27; 1 passed). CI 의 값과 시간은 Phase 10 §12.5 에 적는다.

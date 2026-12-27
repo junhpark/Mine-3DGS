@@ -270,12 +270,13 @@ PO 가 사실만 적는다. 숫자는 명령이 찍은 값 그대로이고, 거�
 입력에서 거부된다). minegs 밖의 값 (1차 0.4°, 2차 0.79°) 은 다른 설정의 값으로 옆에 적는다. 거부는 발견이고 TH10 을
 바꾸지 않는다.
 
-돌리는 때. 이 측정은 V1 후속 2 (`claude/phase10-v1fu-rig`) 가 merge 되기 전의 main 에서 돌린다. commit `13d5a63` 부터면
-된다. V1 후속 2 뒤에는 `ingest video sfm` 이 crop 사이의 관계를 설정값으로 고정하므로 TH10 이 언제나 0 근처이고, 재는
-뜻이 없다 (계약 §13.9 의 P10-36 ⑫). V1 후속 2 의 merge 는 이 기록을 기다린다 (기본값, PO 확인 Q53). merge 뒤에 돌리게
-되면 그 바로 앞의 commit 을 checkout 한다. 어느 쪽이든 네 명령 (frameset, sfm, detect, triangulate) 을 모두 같은 commit
-에서 새 폴더로 돌린다. V1 후속 2 뒤에 만든 frame set 은 앞의 commit 이 읽지 못한다 (exit 2). `git rev-parse HEAD` 와
-`colmap -h | head -1` 의 결과를 함께 적는다.
+돌리는 때. 이 측정은 V1 후속 2 (`claude/phase10-v1fu-rig`) 가 들어 있지 않은 main 의 commit 에서 돌린다 (`13d5a63` 부터
+V1 후속 2 의 merge 바로 앞까지). V1 후속 2 뒤에는 `ingest video sfm` 이 crop 사이의 관계를 설정값으로 고정하므로 TH10 이
+언제나 0 근처이고, 재는 뜻이 없다 (계약 §13.9 의 P10-36 ⑫). V1 후속 2 의 merge 는 이 기록을 기다리지 않는다 (PO 답
+2026-12-27, Q53 (b)). merge 뒤에 돌릴 때는 그 바로 앞의 commit 을 checkout 한다 (`git switch --detach <V1 후속 2 의
+merge commit>^`). 어느 쪽이든 네 명령 (frameset, sfm, detect, triangulate) 을 모두 같은 commit 에서 새 폴더로 돌린다. V1
+후속 2 뒤에 만든 frame set 은 앞의 commit 이 읽지 못한다 (exit 2). `git rev-parse HEAD` 와 `colmap -h | head -1` 의
+결과를 함께 적는다.
 
 | 촬영 | commit / COLMAP | frame set (파노라마 수, crop 수) | 360 한 줄 (TH7 / TH8 / TH9 / TH10 p50·p95·max) 또는 exit 2 메시지 | minegs 밖 값 (다른 설정) | 날짜 |
 |---|---|---|---|---|---|
@@ -298,16 +299,17 @@ print(r["verdict"], r["max_rotation_deg"], r["max_translation_over_step"], r["fr
 PY
 ```
 
-* `ingest video sfm` 이 exit 2 이고 메시지에 `P10-36` 이 있으면 관계에 대한 발견이다. 메시지를 그대로 적는다. 관계가
-  달라졌거나, 등록된 파노라마가 둘보다 적거나 간격이 0 이어서 판정할 수 없거나, COLMAP 이 재구성을 둘 이상 냈거나, crop
-  레코드에 없는 이미지가 등록된 경우다. 이때 새 `sfm.json` 은 없다. 거부는 발견이고 허용치를 바꾸지 않는다.
+* `ingest video sfm` 이 COLMAP 을 부른 뒤 exit 2 이고 메시지에 `P10-36` 이 있으면 관계나 K 에 대한 발견이다. 메시지를
+  그대로 적는다. 관계가 달라졌거나, 등록된 파노라마가 둘보다 적거나 간격이 0 이어서 판정할 수 없거나, COLMAP 이 재구성을
+  둘 이상 냈거나, crop 레코드에 없는 이미지가 등록됐거나, 결과의 K 가 crop 의 K 와 다른 경우다. 이때 새 `sfm.json` 은
+  없다. 거부는 발견이고 허용치를 바꾸지 않는다.
 * 메시지에 `P10-36` 이 없는 exit 2 는 보통의 SfM 실패다. COLMAP 명령의 실패, 4.0 보다 낮은 COLMAP, 비어 있지 않은 출력
   폴더가 그렇다. 이 표에 적지 않고, 메시지의 까닭을 고친 뒤 새 출력 폴더로 다시 돌린다. 출력 폴더가 비어 있지 않아서
   거부된 경우에는 그 안에 앞 실행의 `sfm.json` 이 남아 있을 수 있으므로 그 값을 적지 않는다.
 * V1 후속 2 앞에 만든 360 SfM 은 `ingest tags triangulate` 가 exit 2 로 거부한다. TH7–TH10 의 한 줄은 그래도 먼저
   나온다. `ingest video sfm` 을 새 출력 폴더로 다시 돌린다. frame set 은 그대로 써도 된다.
-* `--fix-intrinsics` 를 빼지 않는다. 합성 자료에서 이 옵션 없이 돌린 360 실행은 `unchanged` 이면서 초점거리가 틀렸고,
-  triangulate 가 거부했다 (계약 §12.6 의 "V1 후속 2").
+* `--fix-intrinsics` 를 빼면 COLMAP 을 부르기 전에 exit 2 다 (계약 §12.6 의 "V1 후속 2" PQ4). 이 거부의 메시지에도
+  `P10-36` 이 있지만 관계에 대한 발견이 아니므로 표에 적지 않는다. 옵션을 넣고 다시 돌린다.
 * 360 SfM 의 출력 폴더에는 모델이 셋 들어간다 (`mapper/`, `sparse/`, `free_rig/`). 디스크 자리를 그만큼 더 둔다.
 
 | 자료 | commit / COLMAP | verdict 또는 exit 2 메시지 | `max_rotation_deg` | `max_translation_over_step` | `free_ba` 회전 (°) | `free_ba` 위치 (간격의 배) | 날짜 |
