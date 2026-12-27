@@ -120,6 +120,11 @@ def _residuals(obs: Sequence[Observation], j: int, X: np.ndarray) -> tuple[np.nd
     return np.concatenate(r), np.vstack(J)
 
 
+def _eigvalsh(A: np.ndarray) -> np.ndarray | None:
+    """The eigenvalues of a symmetric matrix, ascending; ``None`` where an entry is not finite."""
+    return np.linalg.eigvalsh(A) if np.all(np.isfinite(A)) else None
+
+
 def triangulate_corner(obs: Sequence[Observation], j: int) -> np.ndarray | None:
     """Corner *j* from its rays and px least squares; ``None`` where no point is defined."""
     A = np.zeros((3, 3))
@@ -129,8 +134,8 @@ def triangulate_corner(obs: Sequence[Observation], j: int) -> np.ndarray | None:
         P = np.eye(3) - np.outer(d, d)
         A += P
         b += P @ o.camera_centre
-    w = np.linalg.eigvalsh(A)
-    if not (np.all(np.isfinite(w)) and w[0] > _DEGENERATE * max(w[-1], 1e-300)):
+    w = _eigvalsh(A)
+    if w is None or not w[0] > _DEGENERATE * max(w[-1], 1e-300):
         return None
     X = np.linalg.solve(A, b)
     r, J = _residuals(obs, j, X)
@@ -197,6 +202,15 @@ def _max_pair_angle(directions: Sequence[np.ndarray]) -> float:
         (_angle_between(a, b) for i, a in enumerate(directions) for b in directions[i + 1 :]),
         default=0.0,
     )
+
+
+def _finite(value: Any) -> bool:
+    """Whether every number in *value* (nested dicts and tuples, null allowed) is finite."""
+    if isinstance(value, dict):
+        value = tuple(value.values())
+    if isinstance(value, tuple):
+        return all(map(_finite, value))
+    return value is None or math.isfinite(value)
 
 
 def triangulate_tag(
@@ -279,13 +293,15 @@ def triangulate_tag(
     rms = values["rms_mrad"]
     if rms is not None and rms > MAX_RMS_MRAD:
         reasons.append("reprojection_rms_exceeded")
-    if not reasons and fit is None:
-        # Rays this close to parallel subtend far under 20°; should a tag that passes TH2 and TH3
-        # still have no point (no pixel residual defined at the start), refuse the run (fail
-        # closed) rather than write a tag that is neither accepted nor rejected by a gate.
+    if not _finite(values) or (not reasons and values["ctr_sigma_pred_mm"] is None):
+        # Rays this close to parallel subtend far under 20°; should a tag that passes TH2 to TH4
+        # still have no point or no predicted sigma, or should a value be no number (a focal
+        # length or principal point that is finite and absurd), refuse the run (fail closed)
+        # rather than write a tag that is neither accepted nor rejected by a gate.
         raise ContractError(
             f"{tag_id}: its corner rays from {n_centres} optical centres define no point to "
-            "triangulate (a pixel residual is undefined there); nothing was written"
+            "triangulate, or one whose residuals or predicted sigma are undefined; check the "
+            "camera parameters of the model. Nothing was written"
         )
     entry["status"] = "rejected" if reasons else "accepted"
     entry["reasons"] = reasons
@@ -317,8 +333,8 @@ def _ctr_sigma_mm(jacobians: Sequence[np.ndarray]) -> tuple[float | None, str | 
     cov = np.zeros((3, 3))
     for J in jacobians:
         n = J.T @ J
-        w = np.linalg.eigvalsh(n)
-        if not w[0] > _DEGENERATE * max(w[-1], 1e-300):
+        w = _eigvalsh(n)
+        if w is None or not w[0] > _DEGENERATE * max(w[-1], 1e-300):
             return None, "degenerate_rays"
         cov += CORNER_SIGMA_PX**2 * np.linalg.inv(n)
     cov /= len(jacobians) ** 2

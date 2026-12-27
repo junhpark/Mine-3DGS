@@ -9,7 +9,8 @@ through its record and refused (``ContractError``, exit 2) unless it is bound to
 * :func:`open_e57_dataset` — the dataset's ``manifest.json`` (strict layout), its
   ``build_config.json`` only when ``config_hash(config)`` is the manifest's
   ``provenance.config_hash``, ``camera.mode`` ``e57_pinhole``, and the declared
-  ``source_frame`` (mode and ``T_tls_from_source``): the ``tls_global_definition`` of §6.9.
+  ``source_frame`` (mode and ``T_tls_from_source``): the ``tls_global_definition`` of §6.9. The
+  two M1b producers open their DATASET_DIR with it too.
 * :func:`check_reference_cloud` — a ReferenceCloudRecord of that dataset (id, manifest and
   build_config sha256, ``T_tls_from_source``), and both PLY files float64 xyz with exactly one
   ``comment minegs frame=TLS_GLOBAL`` and the vertex count the record names (§6.8).
@@ -39,6 +40,7 @@ from minegs.site.records import (
     ReferenceCloudRecord,
     TagSetRecord,
     TriangulatedTag,
+    _rigid,
 )
 
 MANIFEST_FILE = "manifest.json"
@@ -70,6 +72,9 @@ class E57Dataset:
     source_frame_mode: str
     T_tls_from_source: list[list[float]]
     T_tls_from_local: list[list[float]]
+    #: sha256 of the manifest's ``provenance.source_assets``, in order: the E57 itself, the three
+    #: artifacts of the staging tree the dataset was built from, then its other inputs.
+    source_sha256s: tuple[str, ...]
 
     def definition(self) -> dict[str, Any]:
         return {
@@ -82,15 +87,35 @@ class E57Dataset:
         }
 
 
-def open_e57_dataset(directory: str | Path, manifest_sha256: str) -> E57Dataset:
-    """``datum.e57_dataset``: a 0C ``e57_pinhole`` dataset, read through its manifest and its
-    verified build declaration only (AD-7)."""
+def _require_rigid(T_tls_from_source: list[list[float]], where: str) -> None:
+    """The rigidity a Phase 10 record needs of the declared transform (0C accepts 1e-6)."""
+    try:
+        _rigid(T_tls_from_source, "source_frame.T_tls_from_source")
+    except ValueError as e:
+        r = _matrix(T_tls_from_source)[:3, :3]
+        off = np.abs(r.T @ r - np.diag(np.diag(r.T @ r))).max()
+        raise ContractError(
+            f"{where}: source_transform_not_rigid: {e} (largest off-diagonal element of RᵀR "
+            f"{off:.2g}, a Phase 10 record needs 1e-9 or less). Write the rotation of the build "
+            "config's source_frame with 12 or more digits and build the dataset again"
+        ) from None
+
+
+def open_e57_dataset(
+    directory: str | Path,
+    manifest_sha256: str,
+    *,
+    where: str = "datum.e57_dataset",
+    modes: tuple[str, ...] = ("e57_pinhole",),
+) -> E57Dataset:
+    """A 0C dataset whose ``camera.mode`` is one of *modes*, read through its manifest and its
+    verified build declaration only (AD-7). *where* names it in the messages."""
     from minegs.core.config import config_hash
     from minegs.core.manifest import Manifest
     from minegs.dataset.build_config import SourceFrameConfig
 
     d = Path(directory)
-    where = f"datum.e57_dataset {d}"
+    where = f"{where} {d}"
     mpath = d / MANIFEST_FILE
     if sha256_file(mpath) != manifest_sha256:
         raise ContractError(f"{where}: {MANIFEST_FILE} changed after its sha256 was read")
@@ -121,15 +146,17 @@ def open_e57_dataset(directory: str | Path, manifest_sha256: str) -> E57Dataset:
         )
     camera = config.get("camera")
     mode = camera.get("mode") if isinstance(camera, dict) else None
-    if mode != "e57_pinhole":
+    if mode not in modes:
         raise ContractError(
-            f"{where}: camera.mode is {mode!r}; the TLS_GLOBAL definition is a 0C e57_pinhole "
-            "dataset (docs/PHASE10_CONTRACT.md AD-7, §6.9)"
+            f"{where}: camera.mode is {mode!r}; the TLS_GLOBAL definition is a 0C "
+            f"{' or '.join(modes)} dataset (docs/PHASE10_CONTRACT.md AD-7, §6.9)"
         )
     try:
         sf = SourceFrameConfig.model_validate(config.get("source_frame"))
     except ValidationError as e:
         raise ContractError(f"{where}: unusable source_frame declaration ({e})") from None
+    T_tls_from_source = sf.se3().to_list()
+    _require_rigid(T_tls_from_source, where)
     return E57Dataset(
         directory=d,
         dataset_id=manifest.dataset_id,
@@ -139,8 +166,9 @@ def open_e57_dataset(directory: str | Path, manifest_sha256: str) -> E57Dataset:
         build_config_sha256=sha256_file(bc_path),
         camera_mode=mode,
         source_frame_mode=sf.mode,
-        T_tls_from_source=sf.se3().to_list(),
+        T_tls_from_source=T_tls_from_source,
         T_tls_from_local=[list(map(float, r)) for r in manifest.coordinate_frames.T_tls_from_local],
+        source_sha256s=tuple(a.sha256 for a in manifest.provenance.source_assets),
     )
 
 
@@ -254,6 +282,28 @@ class E57TagSet:
         return [self.loaded.directory / m.name for m in self.record.members]
 
 
+def check_tagset_csvs(loaded: LoadedSet[TagSetRecord], where: str) -> None:
+    """The target and corner CSVs of a tag set hold the values of its ``tags.json`` (§6.5)."""
+    rec = loaded.record
+    accepted = [t for t in rec.tags if t.status == "accepted"]
+    for out in rec.outputs:
+        rows = read_points_csv(loaded.directory / out.file, frame=rec.frame, kind=out.point_kind)
+        if out.point_kind == "ctr":
+            want = {f"{t.tag_id}.ctr": tuple(t.ctr) for t in accepted if t.ctr is not None}
+        else:
+            want = {
+                f"{t.tag_id}.{c}": tuple(getattr(t.corners, c))
+                for t in accepted
+                if t.corners is not None
+                for c in ("c0", "c1", "c2", "c3")
+            }
+        if rows != want:
+            raise ContractError(
+                f"{where}: {out.file} does not hold the values of tags.json (§6.5: the CSV and "
+                "the record agree bit for bit)"
+            )
+
+
 def check_e57_tagset(loaded: LoadedSet[TagSetRecord], dataset: E57Dataset) -> E57TagSet:
     """``datum.e57_tags``: a TagSetRecord in TLS_GLOBAL from the TLS_GLOBAL dataset (P10-T44)."""
     rec = loaded.record
@@ -282,25 +332,8 @@ def check_e57_tagset(loaded: LoadedSet[TagSetRecord], dataset: E57Dataset) -> E5
             f"{where}: the tag set {rec.tagset_id} was not triangulated in datum.e57_dataset "
             f"({dataset.dataset_id}): " + "; ".join(problems)
         )
-    tagset = E57TagSet(loaded)
-    accepted = [t for t in rec.tags if t.status == "accepted"]
-    for out in rec.outputs:
-        rows = read_points_csv(loaded.directory / out.file, frame="TLS_GLOBAL", kind=out.point_kind)
-        if out.point_kind == "ctr":
-            want = {f"{t.tag_id}.ctr": tuple(t.ctr) for t in accepted if t.ctr is not None}
-        else:
-            want = {
-                f"{t.tag_id}.{c}": tuple(getattr(t.corners, c))
-                for t in accepted
-                if t.corners is not None
-                for c in ("c0", "c1", "c2", "c3")
-            }
-        if rows != want:
-            raise ContractError(
-                f"{where}: {out.file} does not hold the values of tags.json (§6.5: the CSV and "
-                "the record agree bit for bit)"
-            )
-    return tagset
+    check_tagset_csvs(loaded, where)
+    return E57TagSet(loaded)
 
 
 __all__ = [
@@ -312,6 +345,7 @@ __all__ = [
     "ReferenceCloud",
     "check_e57_tagset",
     "check_reference_cloud",
+    "check_tagset_csvs",
     "open_e57_dataset",
     "ply_header",
 ]

@@ -146,14 +146,17 @@ def _sha(path: Path, what: str) -> str:
         raise ContractError(f"{what} {path} cannot be read ({e})") from None
 
 
-def _identify(src: Path) -> tuple[SourceKind, list[tuple[str, Path, str]]]:
-    """The source kind and its record files ``(role, path, sha256)``, hashed without parsing."""
+def identify_source(
+    src: Path, what: str = "SOURCE_DIR"
+) -> tuple[SourceKind, list[tuple[str, Path, str]]]:
+    """The source kind and its record files ``(role, path, sha256)``, hashed without parsing.
+    *what* names the directory in the messages."""
     fs = src / FRAMESET_FILE
     mf = src / MANIFEST_FILE
     has_fs, has_mf = fs.is_file(), mf.is_file()
     if has_fs and has_mf:
         raise ContractError(
-            f"SOURCE_DIR {src} holds both {FRAMESET_FILE} and {MANIFEST_FILE}; it is neither one "
+            f"{what} {src} holds both {FRAMESET_FILE} and {MANIFEST_FILE}; it is neither one "
             "Phase 3 frame set nor one 0C dataset"
         )
     if has_fs:
@@ -162,7 +165,7 @@ def _identify(src: Path) -> tuple[SourceKind, list[tuple[str, Path, str]]]:
         bc = src / BUILD_CONFIG_FILE
         if not bc.is_file():
             raise ContractError(
-                f"SOURCE_DIR {src} has a {MANIFEST_FILE} but no {BUILD_CONFIG_FILE}: only a 0C "
+                f"{what} {src} has a {MANIFEST_FILE} but no {BUILD_CONFIG_FILE}: only a 0C "
                 "dataset built by `minegs dataset from-e57` (camera.mode e57_pinhole) is a tag "
                 "source; an image-only dataset has no build declaration to verify"
             )
@@ -172,12 +175,12 @@ def _identify(src: Path) -> tuple[SourceKind, list[tuple[str, Path, str]]]:
         ]
     if (src / STAGING_FILE).is_file():
         raise ContractError(
-            f"SOURCE_DIR {src} is a Phase 0B staging tree; tags are detected in a 0C dataset "
+            f"{what} {src} is a Phase 0B staging tree; tags are detected in a 0C dataset "
             "(build it with `minegs dataset from-e57`, camera.mode e57_pinhole) or a Phase 3 "
             "frame set (docs/PHASE10_CONTRACT.md §7.1, AD-7)"
         )
     raise ContractError(
-        f"SOURCE_DIR {src} is neither a Phase 3 frame set ({FRAMESET_FILE}) nor a 0C dataset "
+        f"{what} {src} is neither a Phase 3 frame set ({FRAMESET_FILE}) nor a 0C dataset "
         f"({MANIFEST_FILE} + {BUILD_CONFIG_FILE})"
     )
 
@@ -220,7 +223,8 @@ def _open_frameset(src: Path, record_sha: str) -> _Source:
     )
 
 
-def _open_dataset(src: Path, manifest_sha: str) -> _Source:
+def open_dataset(src: Path, manifest_sha: str) -> _Source:
+    """A 0C ``e57_pinhole`` dataset as a source: its declaration and every image verified."""
     from minegs.core.config import config_hash
     from minegs.core.manifest import Manifest
     from minegs.ingest.video.models import IMAGE_SUFFIXES
@@ -384,7 +388,7 @@ def detect_tags(
         raise ContractError(f"SOURCE_DIR {as_given} is not a directory")
     refuse_visual_tree(src, "SOURCE_DIR")
     refuse_phase9_workdir(src, "SOURCE_DIR")
-    kind, record_files = _identify(src)
+    kind, record_files = identify_source(src)
 
     provenance = current_provenance(cv2_version=backend.version)
     det_id = site_ids.output_id(
@@ -400,7 +404,7 @@ def detect_tags(
         if kind == "frameset":
             opened = _open_frameset(src, record_sha)
         else:
-            opened = _open_dataset(src, record_sha)
+            opened = open_dataset(src, record_sha)
     except OSError as e:
         raise ContractError(f"SOURCE_DIR {as_given}: an input cannot be read ({e})") from None
     # The record files once more: the source was parsed from the bytes these name.
@@ -545,4 +549,11 @@ def _summary(published: Published, rec: TagDetectionRecord, src: _Source) -> lis
     ]
 
 
-__all__ = ["TEMPLATES", "DetectResult", "centre_groups", "detect_tags"]
+__all__ = [
+    "TEMPLATES",
+    "DetectResult",
+    "centre_groups",
+    "detect_tags",
+    "identify_source",
+    "open_dataset",
+]

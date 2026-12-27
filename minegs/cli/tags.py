@@ -15,7 +15,7 @@ from minegs.cli._common import run_guarded
 app = typer.Typer(
     no_args_is_help=True,
     help="Phase 10 tags: detect tag36h11 in a Phase 3 frame set or a 0C e57_pinhole dataset, "
-    "triangulate them with a Phase 3 SfM",
+    "triangulate them with the poses of a Phase 3 SfM or of that dataset",
 )
 
 
@@ -59,36 +59,57 @@ def detect(
 @app.command("triangulate")
 def triangulate(
     det_dir: str = typer.Argument(
-        ..., help="a `tags detect` output `det_<id>/` of a Phase 3 frame set (tag_detections.json)"
-    ),
-    sfm: str = typer.Option(
         ...,
+        help="a `tags detect` output `det_<id>/` (tag_detections.json) of a Phase 3 frame set or a "
+        "0C e57_pinhole dataset",
+    ),
+    sfm: str | None = typer.Option(
+        None,
         "--sfm",
         help="the Phase 3 SfM output (sfm.json) of the frame set the detections were made from",
+    ),
+    e57_dataset: str | None = typer.Option(
+        None,
+        "--e57-dataset",
+        help="the 0C e57_pinhole dataset the detections were made from (instead of --sfm)",
     ),
     out_root: str = typer.Option(
         ...,
         "--out-root",
         help="writes `OUT_ROOT/tags_<id>/targets_SFM_INTERNAL.csv`, corners_SFM_INTERNAL.csv "
-        "(when a tag is accepted) and tags.json, once",
+        "(when a tag is accepted; both named TLS_GLOBAL with --e57-dataset) and tags.json, once",
     ),
 ) -> None:
-    """Triangulate the detected tag corners with the SfM poses (frame SFM_INTERNAL, numpy only).
+    """Triangulate the detected tag corners with known camera poses (numpy only).
 
-    The frame set is the one the detections name (found as `tags detect` was given it: run from
-    the same folder, or give detect an absolute path), bound to the SfM by id and digest. Cameras
-    must be PINHOLE or SIMPLE_PINHOLE. A 360 frame set first prints one line with the measured
-    TH7-TH10 values (K match, view completeness, panorama centre spread, rotation disagreement)
-    and is refused when one fails. A tag needs 3 optical centres, a 20 deg angle and a 4 mrad
-    reprojection RMS; rejected tags stay in tags.json with their reasons and in no CSV.
+    Give exactly one pose source; it decides the frame: --sfm gives SFM_INTERNAL, --e57-dataset
+    gives TLS_GLOBAL. The 0C dataset must be the one the detections were made from, with camera mode
+    e57_pinhole and every camera centre under 4096 m in the E57's own coordinates.
+
+    With --sfm the frame set is the one the detections name (found as `tags detect` was given it:
+    run from the same folder, or give detect an absolute path), bound to the SfM by id and digest.
+    Cameras must be PINHOLE or SIMPLE_PINHOLE. A 360 frame set first prints one line with the
+    measured TH7-TH10 values (K match, view completeness, panorama centre spread, rotation
+    disagreement) and is refused when one fails. A tag needs 3 optical centres, a 20 deg angle and a
+    4 mrad reprojection RMS; rejected tags stay in tags.json with their reasons and in no CSV.
     Exit 0 written (rejected tags inside); 2 binding, camera model, image size, 360
-    preconditions, Phase 8/9 tree, output exists.
+    preconditions, coordinate size, Phase 8/9 tree, output exists.
     """
 
     def go() -> None:
+        from minegs.core.errors import ContractError
+        from minegs.tags.e57pose import triangulate_e57
         from minegs.tags.tagset import triangulate_tags
 
-        result = triangulate_tags(det_dir, sfm, out_root, emit=typer.echo)
+        if (sfm is None) == (e57_dataset is None):
+            raise ContractError(
+                "give exactly one pose source: --sfm SFM_DIR or --e57-dataset DATASET_DIR "
+                "(docs/PHASE10_CONTRACT.md §7.1)"
+            )
+        if sfm is not None:
+            result = triangulate_tags(det_dir, sfm, out_root, emit=typer.echo)
+        else:
+            result = triangulate_e57(det_dir, e57_dataset, out_root)
         for line in result.lines:
             typer.echo(line)
 

@@ -6,7 +6,19 @@ import sys
 import typer
 
 import minegs
-from minegs.cli import dataset, e2e_cmd, eval_cmd, gate, ingest, site, sync, train, visual, viz
+from minegs.cli import (
+    dataset,
+    e2e_cmd,
+    eval_cmd,
+    gate,
+    ingest,
+    site,
+    site_tls,  # noqa: F401 -- adds its commands to site.app
+    sync,
+    train,
+    visual,
+    viz,
+)
 
 
 def _tolerate_console_encoding() -> None:
@@ -67,7 +79,8 @@ app.add_typer(
 app.add_typer(
     site.app,
     name="site",
-    help="Phase 10 site project (site.yaml): validate, tag-sheet, datum-check",
+    help="Phase 10 site project (site.yaml): validate, tag-sheet, reference-cloud, datum-check, "
+    "register-check",
 )
 
 
