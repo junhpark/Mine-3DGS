@@ -437,13 +437,23 @@ def test_sensor_phase10_pins_are_read_as_records(tmp_path):
     )
 
 
-def test_k2_pins_are_refused_until_m2(tmp_path):
-    """M1a reading (§12.2): the K2 records are M2's; a pin M1a cannot verify is refused."""
+def test_k2_pins_are_verified(tmp_path):
+    """M2 (§13.9, named change): a K2 sensor's import is read as its record; an edited record and
+    the same pin on a sensor of another kind are refused."""
+    import phase10_k2 as k2
 
-    def edit(s):
-        s["sensors"][2]["artifacts"]["k2_import"] = ps.artifact_dir(tmp_path, "k2", "k2.json")
+    pub = k2.publish_import(tmp_path / "out", *k2.small_cloud())
+    pin = {"path": f"out/{pub.directory.name}", "record_sha256": pub.record_sha256}
+    site = with_(tmp_path, lambda s: s["sensors"].append(k2.k2_sensor(k2_import=pin)))
+    assert f"k2_import: {pub.directory} (sha256 {pub.record_sha256}, verified)" in ok(site)
+    with (pub.directory / "k2_import.json").open("ab") as f:
+        f.write(b"\n")
+    refused(site, "sensors[3].artifacts.k2_import: sha256 mismatch", "k2_import.json")
 
-    refused(with_(tmp_path, edit), "sensors[2].artifacts.k2_import", "defined by M2")
+    def on_the_iphone(s):
+        s["sensors"][2]["artifacts"]["k2_import"] = pin
+
+    refused(with_(tmp_path, on_the_iphone), "sensors[2]: artifacts.k2_import", "kind xgrids_k2")
 
 
 # ---------------------------------------------------------------- split (P10-T35)

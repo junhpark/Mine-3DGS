@@ -17,6 +17,10 @@ refused naming it.
   the single-writer lock), publishes the members one by one, re-hashes every input it was
   given (one that changed since it was read is refused and nothing stays published), and
   publishes the record last. An exception removes what this call wrote and nothing else.
+* A member too large for memory is a :data:`MemberStream`: its blocks go to a temporary file in
+  the set directory (hashed while written), and the file gets its name only after the inputs were
+  hashed again. Without hard links the finished file is copied into an exclusively created target,
+  so such a disk needs twice the space while the set is written.
 * :func:`refuse_existing` is the early check of §8.1: called once the input sha256s that decide
   the output id are known, before any input is parsed or anything is computed.
 """
@@ -24,10 +28,12 @@ refused naming it.
 from __future__ import annotations
 
 import contextlib
+import hashlib
 import os
 import re
 import secrets
-from collections.abc import Callable, Sequence
+import shutil
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Literal
@@ -221,19 +227,76 @@ class Published:
 
     directory: Path
     publish_method: PublishMethod
-    members: tuple[tuple[str, str], ...]  # (name, sha256) in publication order
+    members: tuple[tuple[str, str], ...]  # (name, sha256) in the order they were given
     record_name: str
     record_sha256: str
 
 
 RecordMaker = Callable[[list[tuple[str, str]], PublishMethod], bytes]
+#: A member too large for memory: called once, it yields the bytes of the file in order.
+MemberStream = Callable[[], Iterable[bytes]]
+
+
+@contextlib.contextmanager
+def _writing(path: Path) -> Iterator[None]:
+    """A failed write is refused as one; an ``OSError`` of the stream (a read) stays itself."""
+    try:
+        yield
+    except OSError as e:
+        raise ContractError(f"cannot write {path}: {e}; nothing was written") from e
+
+
+def _write_stream(tmp: Path, fd: int, stream: MemberStream) -> str:
+    """Write *stream* to the temporary file *tmp* (open as *fd*); the sha256 of what was written.
+
+    An exception of the stream itself (a refused input) passes through unchanged.
+    """
+    digest = hashlib.sha256()
+    f = os.fdopen(fd, "wb")
+    try:
+        for block in stream():
+            digest.update(block)
+            with _writing(tmp):
+                f.write(block)
+        with _writing(tmp):
+            f.flush()
+            os.fsync(f.fileno())
+            f.close()
+    except BaseException:
+        with contextlib.suppress(OSError):  # closing writes the rest of the buffer again
+            f.close()
+        raise
+    return digest.hexdigest()
+
+
+def _name_streamed(tmp: Path, target: Path, method: PublishMethod) -> None:
+    """Give the finished temporary file its name with the set's one method, never over a name."""
+    try:
+        if method == "link":
+            os.link(tmp, target)
+        else:
+            with open(tmp, "rb") as src, open(target, "xb") as dst:
+                try:
+                    shutil.copyfileobj(src, dst, 1 << 20)
+                    dst.flush()
+                    os.fsync(dst.fileno())
+                except BaseException:
+                    with contextlib.suppress(OSError):
+                        target.unlink()
+                    raise
+    except FileExistsError:
+        raise ContractError(
+            f"already computed at {target}; it is not overwritten ({_REF})"
+        ) from None
+    except OSError as e:
+        raise ContractError(f"cannot publish {target}: {e}; nothing was written") from e
 
 
 def publish_set(
     out_root: str | Path,
     prefix: str,
     set_id: str,
-    members: Sequence[tuple[str, bytes]],
+    members: Sequence[tuple[str, bytes | MemberStream]],
     record_name: str,
     make_record: RecordMaker,
     rehash: Sequence[Rehash] = (),
@@ -243,13 +306,13 @@ def publish_set(
 ) -> Published:
     """Publish one output set ``<out_root>/<prefix>_<set_id>/`` (AD-14).
 
-    *members* are ``(file name, bytes)`` in publication order. *make_record* gets the published
-    ``(name, sha256)`` list and the publication method and returns the record JSON bytes,
-    which are published last as *record_name*, after every input of *rehash* was hashed again.
+    *members* are ``(file name, bytes)`` in publication order; a :data:`MemberStream` instead of
+    the bytes is written as it is made and named after the re-hash. *make_record* gets the
+    ``(name, sha256)`` list in the order of *members* and the publication method and returns the
+    record JSON bytes, which are published last as *record_name*, after every input of *rehash*
+    was hashed again.
     The keyword-only hooks exist for the tests of P10-T118/T119 only (no CLI reaches them).
     """
-    import hashlib
-
     directory = set_directory(out_root, prefix, set_id)
     names = [name for name, _ in members]
     for name in [*names, record_name]:
@@ -258,8 +321,8 @@ def publish_set(
     if len(set(names)) != len(names) or record_name in names:
         raise ValueError(f"set member names must be distinct and differ from {record_name}")
     for _, data in members:
-        if not isinstance(data, bytes):
-            raise TypeError("set members are bytes")
+        if not isinstance(data, bytes) and not callable(data):
+            raise TypeError("set members are bytes, or a callable that yields them")
 
     made = _make_parents(Path(out_root))
     try:
@@ -272,20 +335,34 @@ def publish_set(
         raise ContractError(f"cannot create {directory}: {e}; nothing was written") from e
 
     written: list[Path] = []
+    staged: dict[str, Path] = {}  # streamed members, unnamed until the inputs were hashed again
     try:
         method = _probe_method(directory)
-        published: list[tuple[str, str]] = []
+        shas: dict[str, str] = {}
         for name, data in members:
             target = directory / name
-            publish_once(target, data, method=method)
-            written.append(target)
-            published.append((name, hashlib.sha256(data).hexdigest()))
-            if _after_member is not None:
-                _after_member(name)
+            if isinstance(data, bytes):
+                publish_once(target, data, method=method)
+                written.append(target)
+                shas[name] = hashlib.sha256(data).hexdigest()
+                if _after_member is not None:
+                    _after_member(name)
+            else:
+                tmp, fd = _tmp_beside(target)
+                staged[name] = tmp
+                shas[name] = _write_stream(tmp, fd, data)
         if _before_rehash is not None:
             _before_rehash()
         for item in rehash:
             _require_unchanged(item)
+        for name, tmp in staged.items():
+            _name_streamed(tmp, directory / name, method)
+            written.append(directory / name)
+            with _writing(tmp):
+                tmp.unlink()
+            if _after_member is not None:
+                _after_member(name)
+        published = [(name, shas[name]) for name in names]
         record = make_record(list(published), method)
         if not isinstance(record, bytes):
             raise TypeError("make_record returns the record JSON as bytes")
@@ -300,7 +377,7 @@ def publish_set(
             record_sha256=hashlib.sha256(record).hexdigest(),
         )
     except BaseException:
-        for p in reversed(written):
+        for p in [*reversed(written), *staged.values()]:
             with contextlib.suppress(OSError):
                 p.unlink()
         _remove_dirs([directory, *made])
@@ -351,6 +428,7 @@ def _remove_dirs(dirs: Sequence[Path]) -> None:
 
 __all__ = [
     "PREFIXES",
+    "MemberStream",
     "PublishMethod",
     "Published",
     "Rehash",

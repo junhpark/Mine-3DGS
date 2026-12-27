@@ -115,6 +115,13 @@ minegs site tag-sheet --family tag36h11 --ids 0-13 --side-mm 168 --page A3 --out
 * **AC-7** Theta 스틸은 카메라 원본 JPEG. Theta 360 영상은 스티칭된 equirectangular 내보내기다 (§3.3). iPhone 은 4K,
   AE/AF 고정, HDR 끔, 전자식 손떨림 보정 끔. Theta 360 의 SfM 은 `--fix-intrinsics` 로 돈다 (CLI 기본은 끔).
 * **AC-8** 촬영 시간을 센서마다 재서 `capture_time_min` 에 적는다. 한 센서는 반복 촬영해 `repeat_of` 로 적는다.
+* **AC-21 (촬영 날의 몫)** 스캐너 보조 학습에 쓸 자료다. K2 와 Matterport 를 같은 현장 상태에서 찍는다. 두 촬영 사이에
+  장비, 태그, 적치물을 옮기지 않았는지를 날짜와 함께 아래 표에 적는다. K2 의 원본 파일은 편집하거나 다시 내보내지 않고
+  그대로 보관한다. 그날 하지 않으면 되돌릴 수 없다. 학습의 몫은 M3-s 의 runbook 이 적는다.
+
+  | K2 촬영 날짜·시각 | Matterport 촬영 날짜·시각 | 두 촬영 사이에 옮긴 것 (없으면 "없음") | K2 원본을 그대로 보관함 (예/아니오) |
+  |---|---|---|---|
+  | | | | |
 * Theta 360 스틸의 촬영 간격은 1–2 m 를 권한다. COLMAP 이 등록하지 못한 스틸은 기록에 남는다 (지시서 §8).
 
 ## 3. 10 m 파일럿 runbook (H1)
@@ -211,7 +218,7 @@ build config `$W/e57_build.yaml` 은 `minegs dataset build-config-example` 이 �
 `camera: {mode: e57_pinhole, convention_file: <calibrate-camera 의 출력>}` 이다. 예의 `centerline` 과 `geometry_holdout`
 은 centerline 파일이 있어야 하므로 빼거나 현장의 파일로 바꾼다. 이 파일에 좌표를 적지 않는다. `e57_spherical` dataset 과
 0B staging 폴더를 detect 에 주면 exit 2 다. sweep 마다 pinhole face 와 자세가 있는지 (AC-9) 는 M1b 의 항목이다. XGRIDS
-K2 는 M1a 에 검출 경로가 없다 (M2).
+K2 의 내보내기에는 태그를 검출할 사진이 없다. 사람이 K2 점군에서 태그의 모서리를 찍는다 (§8).
 
 ### 3.6 `site datum-check`
 
@@ -237,7 +244,7 @@ PO 가 사실만 적는다. 숫자는 명령이 찍은 값 그대로이고, 거�
 | Theta 영상 | | | | | | | |
 | iPhone | | | | | — | | |
 | Matterport (E57) | | | | — (M1b) | — | | |
-| XGRIDS K2 | — (M1a 에 검출 경로 없음, M2) | — | — | — | — | — | |
+| XGRIDS K2 | — (검출 경로 없음. 사람이 K2 점군에서 찍음, §8) | — | — | — | — | — | |
 
 | 명령 | exit code | 메시지 (빠진 핀, 실패한 규칙) | 날짜 |
 |---|---|---|---|
@@ -280,3 +287,61 @@ run 마다 step 14999·29999 의 checkpoint (`ckpt/`) 와 PLY (`point_cloud_1499
 * V1 후속 2 와 M6: AC-16 (iPhone 원본의 35 mm 환산 tag 줄).
 * M4: 검사 사진 (AC-6) 과 실제 gsplat RGB 렌더 (PO 데스크톱 또는 RunPod 에서 사람이 돌림).
 * M6: 현장 체크리스트 마감 (AC-12–AC-16, Q2 의 지침) 과 성숙도 표.
+
+## 8. XGRIDS K2 점군 (AC-19)
+
+### 8.1 실제 파일 둘의 가져오기 (M2 의 merge 앞)
+
+M2 의 merge 앞에 PO 가 실제 K2 파일 둘로 `ingest k2 cloud` 를 한 번씩 돌린다. 기대하는 것은 둘 다 exit 0 이고, 화면의 점
+수가 52,356,958 과 48,051,576 인 것이다. 하나라도 다르면 M2 를 merge 하지 않고 까닭을 찾는다. 파일에 맞추려고 검사를
+빼지 않는다 (계약 §13.9 의 AC-19).
+
+```bash
+git fetch origin && git switch claude/phase10-m2
+pip install -e ".[k2]"
+W="$HOME/pilot_work"
+minegs ingest k2 cloud "<스캔 1 의 LAS 파일>" --unit m --out-root "$W/k2"; echo "exit $?"
+minegs ingest k2 cloud "<스캔 2 의 LAS 파일>" --unit m --out-root "$W/k2"; echo "exit $?"
+```
+
+* `k2` extra 는 `laspy[lazrs]>=2.7,<2.8` 이고 이 명령에만 필요하다. 없으면 exit 4 다.
+* `--unit m` 은 사람이 좌표의 단위를 미터라고 선언하는 것이다. 헤더에 단위 기록이 없는 LAS 는 이것을 적지 않으면 exit 2
+  다. 화면에 `unit m: declared_by_human (사람이 선언한 단위)` 가 나온다.
+* 폴더가 아니라 LAS 파일을 준다. 명령은 그 파일 하나만 연다. 화면에는 점 수, 형식, 단위의 근거, 출력 자리의 네 줄만
+  나오고 좌표는 나오지 않는다. 출력 자리와 거부 메시지에는 준 경로가 들어 있다.
+* 출력에는 스캔마다 약 1.4 GB 의 자리가 필요하다. hard link 가 없는 디스크에서는 쓰는 동안 그 두 배가 든다.
+* 같은 파일로 다시 돌리면 "already computed at" 으로 exit 2 다. 중간에 process 가 죽어 레코드 없는 `k2_<id>/` 가
+  남았으면 메시지가 "미완료" 라고 하고, 그 폴더는 사람이 지운다.
+* 파일이나 폴더의 이름이 UTF-8 이 아니면 (한글 Windows 에서 만든 ZIP 을 Linux 에서 풀면 그럴 수 있다) exit 2 다. 이름을
+  바꾸고 다시 돌린다.
+* 아래 표에는 exit code 와 점 수만 적는다. 경로, 좌표, 레코드는 옮기지 않는다. K2 내보내기의 파일과 이 명령이 만든
+  점군과 레코드는 하나도 commit 하지 않는다. `project.json` 에는 기기 일련번호가 있다.
+
+| 스캔 | exit code | 화면의 점 수 | 날짜 |
+|---|---|---|---|
+| 1 | | | |
+| 2 | | | |
+
+### 8.2 정합 (4차 촬영 뒤)
+
+`ingest k2 register` 에는 DatumRecord (§3.6 의 통과 경로) 와 tag36h11 태그가 있어야 한다. 그래서 2026-12-21 에 끝난 실제
+3차 촬영 (태그 tagStandard41h12) 의 K2 는 §8.1 까지만 된다. 정합은 4차 촬영의 K2 부터다. 순서는 이렇다.
+1. `site.yaml` 의 `schema_version` 을 `"1.1"` 로 적고, `xgrids_k2` 센서의 `artifacts.k2_import` 에 §8.1 의 `k2_<id>/` 와
+   `k2_import.json` 의 sha256 을 핀한다. 그 센서의 `view_model` 은 `none` 이다.
+2. `k2_SOURCE.ply` 를 점군 도구로 열고 통제 태그와 검사 태그의 모서리를 찍는다. 태그마다 대각 하나 (`c0`+`c2` 또는
+   `c1`+`c3`) 이상이 필요하고, 네 모서리를 권한다. CSV 의 머리는 `id,x,y,z` 이고 id 는 `T3.c0` 꼴의 무늬 번호 (§1) 다.
+   좌표는 K2 점군의 좌표 그대로 적는다.
+3. 그 CSV 를 `artifacts.tags.picked` 에 핀한다: `file`, `sha256`, `picked_in_sha256` (`k2_SOURCE.ply` 의 sha256;
+   `k2_import.json` 의 `members` 에 있다), `tool`, `operator`.
+4. 아래 명령을 돌리고, 나온 `k2reg_<id>/` 를 `artifacts.k2_registration` 에 핀하고, `site validate` 로 확인한다.
+
+```bash
+minegs ingest k2 register "$W/k2/k2_<id>" --site "$W/site/site.yaml" \
+  --picked "<찍은 CSV>" --out-root "$W/k2"; echo "exit $?"
+minegs site validate "$W/site/site.yaml"; echo "exit $?"
+```
+
+* 통제 태그로 잰 스케일이 1 에서 0.10 넘게 벗어나면 단위를 짚으며 exit 2 다 (TH20). K2 의 축이 뒤집혔거나 CSV 에서
+  태그가 뒤바뀌어도 이 거부가 날 수 있다. 그보다 작은 차이와 잔차, LOO, 드리프트는 화면과 레코드에 적기만 하고 고치지
+  않는다.
+* 검사 태그가 datum 의 통제 CSV 에 있거나 분할이 datum 을 만든 때와 다르면 exit 3 이다.

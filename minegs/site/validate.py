@@ -4,13 +4,17 @@ Reads site.yaml (:func:`minegs.site.load.load_site`) and the digest of every pin
 (:func:`minegs.site.load.verify_pins`), then reports the normalised site: resolved paths,
 ``split_sha256``, ``tag_spec_sha256`` and a per-sensor binding summary in site.yaml order. It
 writes nothing. Exit 0 valid; 2 SiteRecord refused (a ``ContractError``); 3 the split differs from
-the pinned DatumRecord (a ``ProtocolViolation``).
+the one a pinned DatumRecord or MetricRegistrationRecord was made for (a ``ProtocolViolation``).
 
 When ``datum.record`` is pinned, the DatumRecord must still be the datum of this site: its
 ``split_sha256`` (exit 3), its ``tag_spec_sha256``, its basis and the sha256 of every datum input it
 binds (survey, centerline, reference cloud, E57 tags or picked CSV, E57 dataset) are compared with
 site.yaml (exit 2). Nothing else of site.yaml binds it, so a new ``description`` or new sensor pins
 keep it valid (§6.1 pin order, P10-T47).
+
+When a K2 sensor pins its registration, the import, the picked CSV and the DatumRecord the
+registration was made from must be the ones site.yaml pins (exit 2), and its split the split of
+site.yaml (exit 3; :func:`check_pinned_k2`, §13.9 "P10-39").
 
 Console lines are fixed templates (:data:`TEMPLATES`, each checked by the AD-25 guard) filled
 with values minegs makes (numbers, codes, digests) and the user's paths and ids verbatim. The
@@ -25,6 +29,7 @@ from typing import Any
 from minegs.core.errors import ContractError, ProtocolViolation
 from minegs.site import ids
 from minegs.site.guard import require_clean
+from minegs.site.k2_records import SOURCE_PLY, K2ImportRef
 from minegs.site.load import (
     LoadedSite,
     PickedPin,
@@ -69,12 +74,21 @@ TEMPLATES: dict[str, str] = {
     ),
     "artifact": "     {}: {} (sha256 {}, verified)",
     "no_artifacts": "     no artifacts pinned",
+    "k2_picked_in": "       tags.picked: picked_in_sha256 {}",
+    "k2_registration": (
+        "       k2_registration: k2reg_id {}; its split, import, picked CSV and datum agree with "
+        "site.yaml"
+    ),
     "combined": "combined, in site.yaml order: {}",
     "combined_row": (
         "  {}. {}: components {}, role {}, capture_time_min {}, excluded {}, geometry {}, "
         "view_model {}"
     ),
-    "valid": "site.yaml is valid: SiteRecord 1.0, every pin verified",
+    "scanner_assisted": "scanner_assisted, in site.yaml order: {}",
+    "scanner_assisted_row": (
+        "  {}. {}: base {}, supervised_by {}, excluded {}, geometry {}, view_model {}"
+    ),
+    "valid": "site.yaml is valid: SiteRecord {}, every pin verified",
     "none": "none",
     "yes_reason": "yes (reason kept verbatim, not shown)",
     "no": "no",
@@ -99,6 +113,16 @@ def _free(what: str, text: str | None) -> str:
     if text is None:
         return _line("free_none", what)
     return _line("free_text", what, ids.sha256_hex(text.encode("utf-8")))
+
+
+def _not_bound(verified: dict[str, VerifiedPin], who: str, where: str, recorded: str) -> list[str]:
+    """Why the pin at *where* is not the input *recorded* in the record *who* (empty: it is)."""
+    got = verified.get(where)
+    if got is None:
+        return [f"{who} binds {where} {recorded}, which site.yaml does not pin"]
+    if got.pin.sha256 != recorded:
+        return [f"{where}: site.yaml pins {got.pin.sha256}, {who} binds {recorded}"]
+    return []
 
 
 def check_pinned_datum(loaded: LoadedSite, verified: dict[str, VerifiedPin]) -> Any:
@@ -148,13 +172,8 @@ def check_pinned_datum(loaded: LoadedSite, verified: dict[str, VerifiedPin]) -> 
                 )
 
     def bound(where: str, recorded: str | None) -> None:
-        if recorded is None:
-            return
-        got = verified.get(where)
-        if got is None:
-            problems.append(f"the datum binds {where} {recorded}, which site.yaml does not pin")
-        elif got.pin.sha256 != recorded:
-            problems.append(f"{where}: site.yaml pins {got.pin.sha256}, the datum binds {recorded}")
+        if recorded is not None:
+            problems.extend(_not_bound(verified, "the datum", where, recorded))
 
     bound("datum.survey", rec.survey.sha256 if rec.survey is not None else None)
     bound("datum.centerline", rec.centerline.sha256)
@@ -177,6 +196,60 @@ def check_pinned_datum(loaded: LoadedSite, verified: dict[str, VerifiedPin]) -> 
             "site.yaml: " + "; ".join(problems)
         )
     return rec
+
+
+def check_pinned_k2(loaded: LoadedSite, verified: dict[str, VerifiedPin]) -> None:
+    """The pinned K2 sets still belong to this site.yaml and to each other.
+
+    A registration made for another split is a ``ProtocolViolation`` (exit 3), as a datum is; every
+    other disagreement is named in one ``ContractError`` (exit 2).
+    """
+    site = loaded.site
+    split_digest = site.split_sha256()
+    problems: list[str] = []
+    for i, s in enumerate(site.sensors):
+        at = f"sensors[{i}].artifacts"
+        imported = verified.get(f"{at}.k2_import")
+        if isinstance(s.artifacts.tags, PickedPin) and imported is not None:
+            picked_in = s.artifacts.tags.picked.picked_in_sha256
+            cloud = imported.loaded.record.member_shas()[SOURCE_PLY]
+            if picked_in != cloud:
+                problems.append(
+                    f"{at}.tags.picked.picked_in_sha256: site.yaml {picked_in}, the {SOURCE_PLY} "
+                    f"of the pinned import {cloud}"
+                )
+        registration = verified.get(f"{at}.k2_registration")
+        if registration is None:
+            continue
+        rec = registration.loaded.record
+        who = f"the registration {rec.k2reg_id}"
+        if rec.split_sha256 != split_digest:
+            raise ProtocolViolation(
+                f"{loaded.path}: the split differs from the one {who} of sensor {s.sensor_id!r} "
+                f"was made for (site.yaml split_sha256 {split_digest}, metric_registration.json "
+                f"{rec.split_sha256}); a registration is bound to its split "
+                "(docs/PHASE10_CONTRACT.md AD-13, §7.2). Run `minegs ingest k2 register` for this "
+                "split and pin its record"
+            )
+        if rec.sensor_id != s.sensor_id:
+            problems.append(
+                f"{at}.k2_registration: site.yaml pins it at sensor {s.sensor_id}, {who} is of "
+                f"sensor {rec.sensor_id}"
+            )
+        problems += _not_bound(verified, who, f"{at}.k2_import", rec.k2_import.record_sha256)
+        problems += _not_bound(verified, who, f"{at}.tags.picked", rec.picked_sha256)
+        problems += _not_bound(verified, who, "datum.record", rec.datum_record_sha256)
+        if imported is not None:
+            pinned = K2ImportRef.of(imported.loaded)
+            problems += [
+                f"{at}.k2_registration: k2_import.{name} is not what the pinned import says"
+                for name in ("cloud_sha256", "files", "unit_evidence")
+                if getattr(rec.k2_import, name) != getattr(pinned, name)
+            ]
+    if problems:
+        raise ContractError(
+            f"{loaded.path}: the pinned K2 artifacts do not belong together: " + "; ".join(problems)
+        )
 
 
 def _report(loaded: LoadedSite, verified: dict[str, VerifiedPin], datum: Any) -> list[str]:
@@ -276,15 +349,37 @@ def _report(loaded: LoadedSite, verified: dict[str, VerifiedPin], datum: Any) ->
             )
         )
         out += _artifact_lines(f"combined[{i}].artifacts", c.artifacts, verified)
-    out.append(_line("valid"))
+    if site.schema_version != "1.0":
+        out.append(_line("scanner_assisted", len(site.scanner_assisted)))
+        for i, r in enumerate(site.scanner_assisted):
+            out.append(
+                _line(
+                    "scanner_assisted_row",
+                    i + 1,
+                    r.row_id,
+                    r.base,
+                    r.supervised_by,
+                    _word("yes_reason") if r.exclude is not None else _word("no"),
+                    r.geometry,
+                    r.view_model,
+                )
+            )
+            out += _artifact_lines(f"scanner_assisted[{i}].artifacts", r.artifacts, verified)
+    out.append(_line("valid", site.schema_version))
     return out
 
 
 def _artifact_lines(prefix: str, artifacts: Any, verified: dict[str, VerifiedPin]) -> list[str]:
     lines = []
-    for where, _kind, _pin in artifacts.pins():
+    for where, _kind, pin in artifacts.pins():
         v = verified[f"{prefix}.{where}"]
         lines.append(_line("artifact", where, v.pin.path, v.pin.sha256))
+        if where == "tags.picked":
+            lines.append(_line("k2_picked_in", pin.picked_in_sha256))
+            lines.append("       " + _free("tags.picked.tool", pin.tool))
+            lines.append("       " + _free("tags.picked.operator", pin.operator))
+        if where == "k2_registration":
+            lines.append(_line("k2_registration", v.loaded.record.k2reg_id))
     return lines or [_line("no_artifacts")]
 
 
@@ -297,7 +392,8 @@ def validate_site(path: str) -> list[str]:
     loaded = load_site(path)
     verified = {v.pin.where: v for v in verify_pins(loaded)}
     datum = check_pinned_datum(loaded, verified)
+    check_pinned_k2(loaded, verified)
     return _report(loaded, verified, datum)
 
 
-__all__ = ["TEMPLATES", "check_pinned_datum", "validate_site"]
+__all__ = ["TEMPLATES", "check_pinned_datum", "check_pinned_k2", "validate_site"]

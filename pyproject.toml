@@ -42,6 +42,9 @@ video = ["opencv-python-headless>=4.9", "pycolmap>=3.11"]
 # Phase 10 tag detection and tag sheets (cv2.aruco tag36h11). The detector's behaviour is fixed
 # for 4.11 (docs/PHASE10_CONTRACT.md §6.2, TH5/TH6); minegs refuses any other OpenCV (exit 4)
 tags = ["opencv-python-headless>=4.11,<4.12"]
+# Phase 10 K2 point cloud import (`ingest k2 cloud` only): LAS/LAZ reader. The bound is the one the
+# pip dry-run with numpy<2 resolved (docs/PHASE10_CONTRACT.md §13.9 "P10-39"); without it: exit 4
+k2 = ["laspy[lazrs]>=2.7,<2.8"]
 # 8 training — GPU runtime (docker/Dockerfile.gpu). torch/gsplat versions are pinned in the image.
 train = ["torch>=2.2", "gsplat==1.5.3"]  # = PINNED_GSPLAT: render and promotion refuse any other
 # 11 surface extraction (TSDF / mesh) + LPIPS
@@ -62,7 +65,8 @@ dev = [
 ]
 # tags joins all: pip dry-runs of every extra resolved opencv-python-headless 4.11.0.86 with
 # pycolmap 4.2.1 on Python 3.10, 3.11 and 3.12 (pdal, resolved from its sdist, on 3.11 only)
-all = ["minegs[e57,pdal,video,tags,eval,viz,export,runpod,dev]"]
+# k2 joins all: dry-runs of these extras but pdal resolved laspy 2.7.0 and lazrs 0.8.2 on 3.10 and 3.12
+all = ["minegs[e57,pdal,video,tags,k2,eval,viz,export,runpod,dev]"]
 
 [project.scripts]
 minegs = "minegs.cli.main:app"

@@ -57,8 +57,8 @@ from minegs.site.paths import refuse_phase9_workdir, refuse_visual_tree, resolve
 from minegs.viz.wording import ranking_violations
 
 SITE_SUFFIXES: tuple[str, ...] = (".yaml", ".yml")
-SITE_SCHEMA_VERSION = "1.0"
-#: ``site_id``, ``sensor_id`` and ``combined_id`` (§6.1, AD-25).
+SITE_SCHEMA_VERSIONS: tuple[str, ...] = ("1.0", "1.1")
+#: ``site_id``, ``sensor_id``, ``combined_id`` and ``row_id`` (§6.1, AD-25).
 SITE_ID_PATTERN = r"^[a-z0-9][a-z0-9_-]{0,31}$"
 #: The two steps whose surfaces a ``minegs_surface`` sensor pins (P10-35, §13.6).
 SURFACE_STEPS: tuple[str, ...] = ("15000", "30000")
@@ -79,8 +79,11 @@ RECORD_FILES: dict[str, str] = {
     "e57_tags": "tags.json",
     "datum": "datum.json",
 }
-#: Artifacts whose record M2 defines; M1a cannot verify such a pin and refuses it.
-M2_ARTIFACTS: tuple[str, ...] = ("k2_import", "k2_registration")
+#: The same for the pins only an ``xgrids_k2`` sensor has (``minegs.site.k2_records``).
+K2_RECORD_FILES: dict[str, str] = {
+    "k2_import": "k2_import.json",
+    "k2_registration": "metric_registration.json",
+}
 
 _YAML_MERGE = "tag:yaml.org,2002:merge"
 
@@ -236,6 +239,7 @@ SensorId = Annotated[
 CombinedId = Annotated[
     Any, BeforeValidator(_quoted("combined_id")), AfterValidator(_ident("combined_id"))
 ]
+RowId = Annotated[Any, BeforeValidator(_quoted("row_id")), AfterValidator(_ident("row_id"))]
 SensorRef = Annotated[Any, BeforeValidator(_quoted("a sensor id"))]
 
 
@@ -261,7 +265,8 @@ class FilePin(_Model):
 
 
 class Picked(_Model):
-    """§6.7: a picked CSV made by a person in the M1b reference cloud."""
+    """§6.7: a CSV of tag corners a person picked in the M1b reference cloud or in a K2 import
+    cloud (``picked_in_sha256`` is that cloud's)."""
 
     file: SitePath
     sha256: Pin
@@ -274,7 +279,7 @@ class PickedPin(_Model):
     picked: Picked
 
 
-def _e57_tags_form(v: Any) -> str | None:
+def _tags_form(v: Any) -> str | None:
     if isinstance(v, dict):
         return "picked" if "picked" in v else "dir"
     if isinstance(v, PickedPin):
@@ -284,9 +289,9 @@ def _e57_tags_form(v: Any) -> str | None:
     return None
 
 
-E57TagsPin = Annotated[
+TagsPin = Annotated[
     Annotated[DirPin, Tag("dir")] | Annotated[PickedPin, Tag("picked")],
-    Discriminator(_e57_tags_form),
+    Discriminator(_tags_form),
 ]
 
 
@@ -383,7 +388,7 @@ class DatumBlock(_Model):
     basis: Literal["survey", "e57"]
     e57_dataset: DirPin | None = None
     reference_cloud: DirPin | None = None
-    e57_tags: E57TagsPin | None = None
+    e57_tags: TagsPin | None = None
     survey: SurveyPin | None = None
     centerline: FilePin | None = None
     record: DirPin | None = None
@@ -419,20 +424,10 @@ def _surface_steps(v: Any) -> Any:
     return v
 
 
-class Artifacts(_Model):
-    """§6.1 artifacts (only those that exist), with P10-35's ``surfaces`` replacing ``surface``."""
+Surfaces = Annotated[dict[str, DirPin], BeforeValidator(_surface_steps)]
 
-    frameset: DirPin | None = None
-    sfm: DirPin | None = None
-    detections: DirPin | None = None
-    tags: DirPin | None = None
-    registration: DirPin | None = None
-    dataset: DirPin | None = None
-    run: DirPin | None = None
-    surfaces: Annotated[dict[str, DirPin], BeforeValidator(_surface_steps)] | None = None
-    k2_import: DirPin | None = None
-    k2_registration: DirPin | None = None
 
+class _ArtifactPins(_Model):
     @model_validator(mode="before")
     @classmethod
     def _no_single_surface(cls, data: Any) -> Any:
@@ -444,7 +439,7 @@ class Artifacts(_Model):
             )
         return data
 
-    def pins(self) -> Iterator[tuple[str, str, DirPin]]:
+    def pins(self) -> Iterator[tuple[str, str, DirPin | Picked]]:
         """``(where, artifact kind, pin)`` in §6.1 order; surfaces as ``surfaces.<step>``."""
         for name in type(self).model_fields:
             v = getattr(self, name)
@@ -453,8 +448,44 @@ class Artifacts(_Model):
             if name == "surfaces":
                 for step in SURFACE_STEPS:
                     yield f"surfaces.{step}", "surface", v[step]
+            elif isinstance(v, PickedPin):
+                yield f"{name}.picked", "picked", v.picked
             else:
                 yield name, name, v
+
+
+class Artifacts(_ArtifactPins):
+    """§6.1 artifacts (only those that exist), with P10-35's ``surfaces`` replacing ``surface``.
+
+    ``k2_import``, ``k2_registration`` and ``tags.picked`` belong to an ``xgrids_k2`` sensor
+    (P10-39); ``tags.picked`` is a key of SiteRecord 1.1."""
+
+    frameset: DirPin | None = None
+    sfm: DirPin | None = None
+    detections: DirPin | None = None
+    tags: TagsPin | None = None
+    registration: DirPin | None = None
+    dataset: DirPin | None = None
+    run: DirPin | None = None
+    surfaces: Surfaces | None = None
+    k2_import: DirPin | None = None
+    k2_registration: DirPin | None = None
+
+
+class ScannerAssistedArtifacts(_ArtifactPins):
+    run: DirPin | None = None
+    surfaces: Surfaces | None = None
+
+
+def _refuse_k2_keys(artifacts: Artifacts, entry: str) -> None:
+    keys = [k for k in K2_RECORD_FILES if getattr(artifacts, k) is not None]
+    if isinstance(artifacts.tags, PickedPin):
+        keys.append("tags.picked")
+    if keys:
+        raise ValueError(
+            f"{', '.join(f'artifacts.{k}' for k in keys)}: only a sensor of kind xgrids_k2 has "
+            f"such a pin; this entry is {entry} (P10-39)"
+        )
 
 
 class Exclude(_Model):
@@ -494,6 +525,12 @@ class Sensor(_Member):
     role: Literal["reference", "measured"]
     repeat_of: SensorRef | None = None
 
+    @model_validator(mode="after")
+    def _k2_keys(self) -> Sensor:
+        if self.kind != "xgrids_k2":
+            _refuse_k2_keys(self.artifacts, f"of kind {self.kind}")
+        return self
+
 
 class Combined(_Member):
     """§13.6 "P10-32": one Theta 360 sensor and one iPhone sensor read as one row (structure only
@@ -503,27 +540,52 @@ class Combined(_Member):
     components: list[SensorRef]
     role: Literal["measured"] = "measured"
 
+    @model_validator(mode="after")
+    def _k2_keys(self) -> Combined:
+        _refuse_k2_keys(self.artifacts, "a combined row")
+        return self
+
+
+class ScannerAssisted(_Model):
+    """§13.11 "P10-40": the run of a base sensor whose depth a K2 scan supervised, as a row of its
+    own (structure only; the runs are compared in M3-b)."""
+
+    row_id: RowId
+    base: SensorRef
+    supervised_by: SensorRef
+    exclude: Exclude | None = None
+    artifacts: ScannerAssistedArtifacts = Field(default_factory=ScannerAssistedArtifacts)
+    geometry: Literal["minegs_surface"]
+    view_model: Literal["minegs_run_ply"]
+
 
 # ---------------------------------------------------------------- the record
 
 
 class SiteRecord(VersionedModel):
-    """§6.1 SiteRecord, the 1.0 form revised by §13.6 (``combined``, ``artifacts.surfaces``)."""
+    """§6.1 SiteRecord, the 1.0 form revised by §13.6 (``combined``, ``artifacts.surfaces``) and
+    1.1 (§13.9): ``artifacts.tags.picked`` of a K2 sensor, ``scanner_assisted``, ``dark_masks``.
+
+    A 1.0 file is read as it is and never rewritten. A ``dark_masks`` pin is refused by every
+    command that reads the file: M3-b defines its record, so nothing can verify it yet."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    SCHEMA_VERSION: ClassVar[str] = SITE_SCHEMA_VERSION
+    SCHEMA_VERSION: ClassVar[str] = SITE_SCHEMA_VERSIONS[-1]
     #: The verbatim free text of a site.yaml (AD-25): kept, never printed.
     FREE_TEXT: ClassVar[tuple[str, ...]] = (
         "description",
         "sensors[].exclude.reason",
+        "sensors[].artifacts.tags.picked.tool",
+        "sensors[].artifacts.tags.picked.operator",
         "combined[].exclude.reason",
+        "scanner_assisted[].exclude.reason",
         "datum.survey.frame_label",
         "datum.e57_tags.picked.tool",
         "datum.e57_tags.picked.operator",
     )
 
-    schema_version: Literal["1.0"]
+    schema_version: Literal["1.0", "1.1"]
     site_id: SiteId
     description: FreeText | None = None
     thresholds_id: Literal["phase10-m0"]
@@ -534,6 +596,8 @@ class SiteRecord(VersionedModel):
     check_camera: CheckCamera = Field(default_factory=CheckCamera)
     sensors: list[Sensor] = Field(min_length=1)
     combined: list[Combined] = Field(default_factory=list)
+    scanner_assisted: list[ScannerAssisted] = Field(default_factory=list)
+    dark_masks: DirPin | None = None
 
     @model_validator(mode="after")
     def _rules(self) -> SiteRecord:
@@ -612,6 +676,58 @@ class SiteRecord(VersionedModel):
                 )
         return self
 
+    @model_validator(mode="after")
+    def _rules_1_1(self) -> SiteRecord:
+        if self.schema_version == "1.0":
+            # A key counts when it is written, also with an empty list or null.
+            keys: list[str] = [
+                k for k in ("scanner_assisted", "dark_masks") if k in self.model_fields_set
+            ]
+            keys += [
+                f"sensors[{i}].artifacts.tags.picked"
+                for i, s in enumerate(self.sensors)
+                if isinstance(s.artifacts.tags, PickedPin)
+            ]
+            if keys:
+                raise ValueError(
+                    f'the file says schema_version "1.0" and holds {", ".join(keys)}, which only '
+                    'SiteRecord 1.1 has; write schema_version: "1.1" (docs/PHASE10_CONTRACT.md '
+                    "§13.9)"
+                )
+            return self
+        for s in self.sensors:
+            if s.kind == "xgrids_k2" and s.view_model != "none":
+                raise ValueError(
+                    f"sensor {s.sensor_id!r}: the view_model of an xgrids_k2 sensor is none, not "
+                    f"{s.view_model} (minegs opens no 3DGS file of a K2, P10-39)"
+                )
+        by_id = {s.sensor_id: s for s in self.sensors}
+        taken = {*by_id, *(c.combined_id for c in self.combined)}
+        for r in self.scanner_assisted:
+            if r.row_id in taken:
+                raise ValueError(
+                    f"row_id {r.row_id!r} is already the id of another row; sensors, combined and "
+                    "scanner_assisted name different rows"
+                )
+            taken.add(r.row_id)
+            base, scan = by_id.get(r.base), by_id.get(r.supervised_by)
+            if base is None or base.kind not in ("theta360", "iphone") or base.role != "measured":
+                raise ValueError(
+                    f"scanner_assisted {r.row_id!r}: base {r.base!r} is not a theta360 or iphone "
+                    "sensor of this site with role measured (P10-40)"
+                )
+            if scan is None or scan.kind != "xgrids_k2":
+                raise ValueError(
+                    f"scanner_assisted {r.row_id!r}: supervised_by {r.supervised_by!r} is not an "
+                    "xgrids_k2 sensor of this site (P10-40)"
+                )
+        if self.dark_masks is not None:
+            raise ValueError(
+                "dark_masks: the dark_masks record is defined by M3-b, which is not implemented; "
+                "this pin cannot be verified (remove it until M3-b)"
+            )
+        return self
+
     @classmethod
     def load(cls, path: str | Path) -> SiteRecord:
         """``VersionedModel.load`` would read through ``load_structured`` (AD-27): use
@@ -645,11 +761,11 @@ class SiteRecord(VersionedModel):
 
 def _loc(loc: tuple[Any, ...]) -> str:
     out = ""
-    for part in loc:
+    for i, part in enumerate(loc):
         if isinstance(part, int):
             out += f"[{part}]"
-        elif part in ("dir", "picked") and out.endswith("e57_tags"):
-            continue  # the discriminator's tag
+        elif i > 1 and part in ("dir", "picked") and loc[i - 1] in ("e57_tags", "tags"):
+            continue  # the discriminator's tag, after datum.e57_tags or artifacts.tags
         else:
             out += f".{part}" if out else str(part)
     return out or "site.yaml"
@@ -681,7 +797,9 @@ class SitePin:
 
     @property
     def record_file(self) -> str | None:
-        return RECORD_FILES.get(self.artifact) if self.kind == "dir" else None
+        if self.kind != "dir":
+            return None
+        return RECORD_FILES.get(self.artifact) or K2_RECORD_FILES.get(self.artifact)
 
 
 @dataclass(frozen=True)
@@ -695,7 +813,8 @@ class LoadedSite:
         return resolve_site_path(raw, self.directory, "path")
 
     def pins(self) -> list[SitePin]:
-        """Every pin in site.yaml order: datum, distances, then each sensor and combined row."""
+        """Every pin in site.yaml order: datum, distances, then each sensor, combined and
+        scanner_assisted row."""
         out: list[SitePin] = []
 
         def add(where: str, artifact: str, pin: Any) -> None:
@@ -727,6 +846,9 @@ class LoadedSite:
         for i, c in enumerate(self.site.combined):
             for where, artifact, pin in c.artifacts.pins():
                 add(f"combined[{i}].artifacts.{where}", artifact, pin)
+        for i, r in enumerate(self.site.scanner_assisted):
+            for where, artifact, pin in r.artifacts.pins():
+                add(f"scanner_assisted[{i}].artifacts.{where}", artifact, pin)
         return out
 
 
@@ -748,10 +870,10 @@ def load_site(path: str | Path) -> LoadedSite:
     raw = _parse_yaml(text, p)
     if not isinstance(raw, dict):
         raise ContractError(f"{p}: site.yaml is a mapping of keys at its top level")
-    if raw.get("schema_version") != SITE_SCHEMA_VERSION:
+    if raw.get("schema_version") not in SITE_SCHEMA_VERSIONS:
         raise ContractError(
-            f'{p}: schema_version is the quoted string "{SITE_SCHEMA_VERSION}" (SiteRecord '
-            "1.0, docs/PHASE10_CONTRACT.md §6.1)"
+            f'{p}: schema_version is the quoted string "1.0" (SiteRecord 1.0, '
+            'docs/PHASE10_CONTRACT.md §6.1) or "1.1" (SiteRecord 1.1, §13.9)'
         )
     directory = Path(os.path.abspath(p.parent))
     try:
@@ -777,6 +899,7 @@ class VerifiedPin:
 
 
 def _phase10_model(artifact: str) -> Any:
+    from minegs.site.k2_records import K2ImportRecord, MetricRegistrationRecord
     from minegs.site.records import (
         DatumRecord,
         ReferenceCloudRecord,
@@ -790,16 +913,13 @@ def _phase10_model(artifact: str) -> Any:
         "e57_tags": TagSetRecord,
         "reference_cloud": ReferenceCloudRecord,
         "datum": DatumRecord,
+        "k2_import": K2ImportRecord,
+        "k2_registration": MetricRegistrationRecord,
     }.get(artifact)
 
 
 def _verify(pin: SitePin) -> tuple[VerifiedPin | None, str | None]:
     """``(verified pin, None)`` or ``(None, the problem)``."""
-    if pin.artifact in M2_ARTIFACTS:
-        return None, (
-            f"{pin.where}: the {pin.artifact} record is defined by M2, which is not implemented; "
-            "M1a cannot verify this pin (remove it until M2)"
-        )
     if pin.kind == "file":
         if not pin.path.is_file():
             return None, f"{pin.where}: no file at {pin.path}"
@@ -868,9 +988,10 @@ def verify_pins(loaded: LoadedSite, only: Collection[str] | None = None) -> list
 
 
 __all__ = [
-    "M2_ARTIFACTS",
+    "K2_RECORD_FILES",
     "RECORD_FILES",
     "SITE_ID_PATTERN",
+    "SITE_SCHEMA_VERSIONS",
     "SITE_SUFFIXES",
     "SURFACE_STEPS",
     "Artifacts",
@@ -881,6 +1002,7 @@ __all__ = [
     "LoadedSite",
     "Picked",
     "PickedPin",
+    "ScannerAssisted",
     "Sensor",
     "SitePin",
     "SiteRecord",

@@ -29,7 +29,8 @@ jobs:
           # viewer's real-server tests run in the separate viz job below.
           # tags: OpenCV for the Phase 10 tag detector and tag sheets, pinned to the exact build the
           # M1a tests were written against (docs/PHASE10_CONTRACT.md §14.1, S6 named change).
-          pip install -e ".[dev,e57,export,tags]"
+          # k2: laspy and lazrs for the K2 LAS/LAZ import; the other jobs collect without them.
+          pip install -e ".[dev,e57,export,tags,k2]"
           pip install opencv-python-headless==4.11.0.86
           # Phase 4: the trainer adapter's torch code (depth term, gradient injection, the
           # Runner subclass) runs against a stand-in upstream on the CPU. The CPU wheel is
@@ -555,10 +556,10 @@ jobs:
         run: echo "$HOME/colmap-4.0.4/bin" >> "$GITHUB_PATH"
       - name: Tool versions (log; the colmap on PATH must be 4.0.4 at the pinned commit)
         run: bash .github/colmap-4.0.4.sh check
-      - name: Install (core + dev + e57 + export + tags, OpenCV 4.11.0.86, CPU torch so every test module collects)
+      - name: Install (core + dev + e57 + export + tags + k2, OpenCV 4.11.0.86, CPU torch so every test module collects)
         run: |
           python -m pip install --upgrade pip
-          pip install -e ".[dev,e57,export,tags]"
+          pip install -e ".[dev,e57,export,tags,k2]"
           pip install opencv-python-headless==4.11.0.86
           pip install torch --index-url https://download.pytorch.org/whl/cpu
           python -c "import cv2; print('cv2', cv2.__version__)"
